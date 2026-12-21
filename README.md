@@ -3,8 +3,8 @@
 A self-hosted manager for your 3D printing projects. It keeps the files that matter, every
 version of them, and what you need to print them again months later.
 
-> **Early development.** The foundations are in place: the container starts and answers. Accounts,
-> projects and files come next. There is no release yet.
+> **Early development.** Accounts work: installation, sign-in, invitations, API tokens. Projects and
+> files come next. There is no release yet.
 
 ## What it will do
 
@@ -19,8 +19,8 @@ version of them, and what you need to print them again months later.
 
 ## Private by design
 
-No telemetry, no account elsewhere, no font or script loaded from another site. Positions are
-removed from photos, and account identifiers from the files you share. See
+No telemetry, no account elsewhere, no e-mail address to give, no font or script loaded from another
+site. Positions will be removed from photos, and account identifiers from the files you share. See
 [docs/PRIVACY.md](docs/PRIVACY.md).
 
 ## Try the current state
@@ -32,8 +32,25 @@ git clone https://github.com/WorldOfGZ/slicebook && cd slicebook
 docker compose -f compose.yaml -f compose.dev.yaml up --build
 ```
 
-Then open <http://localhost:8020>. Slicebook works on a home network as is, or behind the proxy or
-tunnel of your choice. Everything else will be configured in the interface.
+Then open <http://localhost:8020>. The first page asks for a setup code, which proves that the server
+is yours. It is in the container logs, and this command shows it again:
+
+```bash
+docker exec slicebook python -m slicebook setup-code
+```
+
+Slicebook works on a home network as is, or behind the proxy or tunnel of your choice. Everything
+else is configured in the interface.
+
+If you are locked out, this command gives you a link to choose a new password. Add
+`--two-step-off` if you also lost your phone:
+
+```bash
+docker exec slicebook python -m slicebook new-password <username>
+```
+
+To back up an instance, stop it and copy the whole `data` folder: the database is of little use
+without `secret.key`.
 
 ## Contributing
 

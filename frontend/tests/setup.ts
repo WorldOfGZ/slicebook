@@ -1,5 +1,5 @@
 import { config, enableAutoUnmount } from '@vue/test-utils';
-import { afterEach, beforeEach } from 'vitest';
+import { afterEach, beforeEach, vi } from 'vitest';
 import { createI18n } from 'vue-i18n';
 
 import en from '@/locales/en.json';
@@ -13,6 +13,10 @@ const i18n = createI18n({
     throw new Error(`missing translation: ${key}`);
   },
 });
+
+// The pretend browser does not scroll.
+window.scrollTo = vi.fn();
+Element.prototype.scrollIntoView = vi.fn();
 
 beforeEach(() => {
   config.global.plugins = [i18n];

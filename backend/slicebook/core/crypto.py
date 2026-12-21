@@ -1,0 +1,64 @@
+"""Random secrets, and the instance key that protects those kept in the database.
+
+The key is generated in ``/data`` at the first start. A copy of the database alone is then not
+enough to use a session, a token or a two-step secret (docs/adr/0009).
+"""
+
+import hashlib
+import hmac
+import os
+import secrets
+from functools import lru_cache
+
+from cryptography.fernet import Fernet
+
+from slicebook.core.config import get_settings
+
+
+@lru_cache
+def _key() -> bytes:
+    path = get_settings().key_path
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        return path.read_bytes()
+    with os.fdopen(descriptor, "wb") as file:
+        key = Fernet.generate_key()
+        file.write(key)
+    return key
+
+
+def encrypt(value: str) -> str:
+    """Encrypt a secret that must be read again, such as a password of an integration."""
+    return Fernet(_key()).encrypt(value.encode()).decode()
+
+
+def decrypt(value: str) -> str:
+    """Reverse ``encrypt``. Raises ``cryptography.fernet.InvalidToken`` with another key."""
+    return Fernet(_key()).decrypt(value.encode()).decode()
+
+
+def fingerprint(purpose: str, secret: str) -> str:
+    """Digest of a secret that only needs to be recognised: session, token, link, code."""
+    key = hashlib.sha256(b"fingerprint" + _key()).digest()
+    return hmac.new(key, f"{purpose}:{secret}".encode(), "sha256").hexdigest()
+
+
+def new_secret() -> str:
+    """256 random bits, safe in a header, a cookie or an address."""
+    return secrets.token_urlsafe(32)
+
+
+# Without the characters that look alike: 0 O 1 I L.
+_READABLE = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
+
+
+def new_readable_code() -> str:
+    """A code that a person copies by hand, 59 bits: ``K7QF-93MX-TDRA``."""
+    return "-".join("".join(secrets.choice(_READABLE) for _ in range(4)) for _ in range(3))
+
+
+def normalize_code(code: str) -> str:
+    """Accept a code typed in lower case, or with other separators."""
+    return "".join(character for character in code.upper() if character.isalnum())

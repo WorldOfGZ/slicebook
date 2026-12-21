@@ -12,5 +12,9 @@ pydantic-settings==2.16.4
 SQLAlchemy==2.1.10
 alembic==1.20.1
 
+# Accounts: password hashing, and encryption of the secrets kept in the database
+argon2-cffi==25.1.0
+cryptography==51.0.1
+
 # Logging
 structlog==26.1.0

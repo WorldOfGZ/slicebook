@@ -1,7 +1,7 @@
 {
   "include": ["backend/slicebook", "backend/migrations", "backend/tests", "scripts"],
   "exclude": ["**/__pycache__", "**/.venv", "**/node_modules"],
-  "extraPaths": ["backend"],
+  "extraPaths": ["backend", "backend/tests"],
   "pythonVersion": "3.15",
   "venvPath": ".",
   "venv": ".venv",

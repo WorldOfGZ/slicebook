@@ -1,0 +1,112 @@
+"""Who is calling, and what they may do.
+
+Every route of the API sits behind ``signed_in`` unless it is in the public router
+(slicebook/api/v1/__init__.py). A test checks that no other route answers a stranger.
+"""
+
+from dataclasses import dataclass
+from hmac import compare_digest
+from typing import Annotated
+
+from fastapi import Depends, Request, Response, Security
+from fastapi.security import APIKeyCookie, HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.orm import Session
+
+from slicebook.core import crypto, limits
+from slicebook.core.database import get_session
+from slicebook.core.errors import AppError, ErrorCode
+from slicebook.core.http import client_address
+from slicebook.models import ApiToken, Role, Scope, User, WebSession
+from slicebook.services import sessions, tokens
+
+COOKIE = "slicebook_session"
+CSRF_HEADER = "X-CSRF-Token"
+_SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+
+Db = Annotated[Session, Depends(get_session)]
+Bearer = Annotated[
+    HTTPAuthorizationCredentials | None,
+    Security(HTTPBearer(auto_error=False, description="Personal token, sb_...")),
+]
+Cookie = Annotated[
+    str | None,
+    Security(APIKeyCookie(name=COOKIE, auto_error=False, description="Session of the interface")),
+]
+
+
+@dataclass(frozen=True)
+class Caller:
+    """The account behind a request, and how it got in."""
+
+    user: User
+    session: WebSession | None = None
+    token: ApiToken | None = None
+
+
+async def limit_requests(bearer: Bearer) -> None:
+    """Keep one client from taking the whole server."""
+    if bearer:
+        limits.requests.take(crypto.fingerprint("limit", bearer.credentials))
+    else:
+        limits.requests.take(limits.address_key(client_address.get()))
+
+
+async def limit_guesses() -> None:
+    """For the routes that check a secret from a stranger."""
+    limits.anonymous.take(limits.address_key(client_address.get()))
+
+
+def signed_in(request: Request, db: Db, bearer: Bearer, cookie: Cookie) -> Caller:
+    """The caller, or a refusal. A token wins over a cookie, even when it is wrong."""
+    changes = request.method not in _SAFE_METHODS
+    if bearer:
+        token = tokens.find(db, bearer.credentials)
+        if token is None:
+            raise AppError(ErrorCode.SIGNED_OUT, "Unknown, expired or revoked token", 401)
+        if changes and token.scope == Scope.READ:
+            raise AppError(ErrorCode.FORBIDDEN, "This token can only read", 403)
+        return Caller(token.user, token=token)
+    session = sessions.find(db, cookie) if cookie else None
+    if cookie is None or session is None:
+        raise AppError(ErrorCode.SIGNED_OUT, "Sign in first", 401)
+    if changes:
+        # Another site can make a browser send the cookie, but cannot read the token.
+        sent = request.headers.get(CSRF_HEADER, "")
+        if not compare_digest(sent.encode(), sessions.csrf_token(cookie).encode()):
+            raise AppError(ErrorCode.CSRF_FAILED, f"Missing or wrong {CSRF_HEADER} header", 403)
+    return Caller(session.user, session=session)
+
+
+CallerDep = Annotated[Caller, Depends(signed_in)]
+
+
+def in_a_browser(caller: CallerDep) -> Caller:
+    """For passwords, tokens and two-step sign-in: a stolen token must not open more doors."""
+    if caller.session is None:
+        raise AppError(ErrorCode.FORBIDDEN, "Only possible in the interface, not with a token", 403)
+    return caller
+
+
+def an_admin(caller: CallerDep) -> Caller:
+    """For the routes that run the instance."""
+    allowed = caller.token is None or caller.token.scope == Scope.ADMIN
+    if caller.user.role != Role.ADMIN or not allowed:
+        raise AppError(ErrorCode.FORBIDDEN, "Administrators only", 403)
+    return caller
+
+
+BrowserDep = Annotated[Caller, Depends(in_a_browser)]
+AdminDep = Annotated[Caller, Depends(an_admin)]
+
+
+def set_cookie(request: Request, response: Response, secret: str) -> None:
+    """Give the browser its session, out of reach of scripts and of other sites."""
+    response.set_cookie(
+        COOKIE,
+        secret,
+        max_age=int(sessions.LIFETIME.total_seconds()),
+        httponly=True,
+        samesite="lax",
+        # Over plain HTTP the browser would drop a Secure cookie, and signing in would fail.
+        secure=request.url.scheme == "https",
+    )

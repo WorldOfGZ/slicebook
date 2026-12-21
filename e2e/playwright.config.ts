@@ -17,7 +17,13 @@ export default defineConfig({
     trace: 'on-first-retry',
   },
   projects: [
-    { name: 'phone', use: { ...devices['Pixel 7'] } },
-    { name: 'computer', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
+    // Installs the instance once, for the tests of both sizes.
+    { name: 'install', testMatch: 'install.setup.ts', use: devices['Pixel 7'] },
+    { name: 'phone', dependencies: ['install'], use: devices['Pixel 7'] },
+    {
+      name: 'computer',
+      dependencies: ['install'],
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+    },
   ],
 });

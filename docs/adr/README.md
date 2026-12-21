@@ -18,3 +18,4 @@ decision that changes gets a new file that replaces the old one; the old one sta
 | [0010](0010-immutable-versions.md) | File versions are immutable and numbered |
 | [0011](0011-privacy-by-design.md) | Privacy by Design |
 | [0012](0012-optional-print-journal.md) | The print journal is optional and never automatic |
+| [0013](0013-accounts-without-email.md) | Accounts without an e-mail address (proposed) |

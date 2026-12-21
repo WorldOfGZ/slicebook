@@ -6,6 +6,12 @@ import UiButton from '@/components/UiButton.vue';
 import UiDialog from '@/components/UiDialog.vue';
 import UiEmpty from '@/components/UiEmpty.vue';
 import UiField from '@/components/UiField.vue';
+import UiForm from '@/components/UiForm.vue';
+import UiNotice from '@/components/UiNotice.vue';
+import UiQrCode from '@/components/UiQrCode.vue';
+import UiRows from '@/components/UiRows.vue';
+import UiSecret from '@/components/UiSecret.vue';
+import UiSection from '@/components/UiSection.vue';
 import UiSelect from '@/components/UiSelect.vue';
 import UiStatus from '@/components/UiStatus.vue';
 import UiSwitch from '@/components/UiSwitch.vue';
@@ -19,6 +25,12 @@ const MATERIALS = [
   { value: 'pla', label: 'PLA' },
   { value: 'petg', label: 'PETG' },
 ];
+
+const ROWS = [
+  { id: '1', name: 'support-camera.stl', detail: 'Version 3, 1.2 MB' },
+  { id: '2', name: 'support-camera.step', detail: 'Version 1, 340 kB' },
+];
+const LINK = 'https://slicebook.example/join#7Qm2vX9cR4tLw8Kp';
 
 const name = ref('Support camera');
 const material = ref('pla');
@@ -64,6 +76,7 @@ const dialog = ref(false);
         <UiField v-model="name" label="Project name" hint="Used for the folder in the library.">
           <template #help><HelpTip topic="theme" subject="Project name" /></template>
         </UiField>
+        <UiField label="Password" type="password" model-value="correct horse battery" />
         <UiField label="Short name" error="This name is already used." model-value="support" />
         <UiSelect v-model="material" label="Material" :options="MATERIALS" />
         <UiSwitch v-model="journal" label="Keep a print journal" />
@@ -79,6 +92,43 @@ const dialog = ref(false);
         <UiStatus kind="warning">Partial</UiStatus>
         <UiStatus kind="danger">Failed</UiStatus>
       </div>
+    </section>
+
+    <section>
+      <h2>Notices</h2>
+      <UiNotice>The library was scanned this morning.</UiNotice>
+      <UiNotice kind="success">Password changed.</UiNotice>
+      <UiNotice kind="warning">This page uses plain HTTP.</UiNotice>
+      <UiNotice kind="danger">
+        The server does not answer.
+        <template #actions><UiButton>Try again</UiButton></template>
+      </UiNotice>
+    </section>
+
+    <UiSection title="Form in a section" text="The reason of a failure stays next to the button.">
+      <UiForm submit="Save" error="wrong_password">
+        <UiField v-model="name" label="Folder" />
+        <template #actions><UiButton variant="quiet">Cancel</UiButton></template>
+      </UiForm>
+    </UiSection>
+
+    <section>
+      <h2>List</h2>
+      <UiRows :rows="ROWS" empty="No file yet.">
+        <template #default="{ row }">
+          <strong>{{ row.name }}</strong>
+          <span class="muted">{{ row.detail }}</span>
+        </template>
+        <template #actions="{ row }">
+          <UiButton :aria-label="`Download ${row.name}`">Download</UiButton>
+        </template>
+      </UiRows>
+    </section>
+
+    <section>
+      <h2>Text to copy and QR code</h2>
+      <UiSecret label="Link, shown only now" :value="LINK" />
+      <UiQrCode :value="LINK" label="QR code of the link" />
     </section>
 
     <section>

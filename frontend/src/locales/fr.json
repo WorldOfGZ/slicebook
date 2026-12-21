@@ -1,31 +1,164 @@
 {
+  "account": {
+    "browsers": "Navigateurs",
+    "browsers_text": "Un navigateur reste connecté 30 jours après sa dernière visite. Si vous avez perdu un téléphone ou utilisé l'ordinateur de quelqu'un d'autre, déconnectez-le d'ici.",
+    "change_password": "Changer le mot de passe",
+    "current_password": "Votre mot de passe actuel",
+    "data": "Vos données",
+    "data_text": "Le fichier contient tout ce que cette instance sait de vous : votre compte, vos jetons et ce que le journal d'activité dit de vous.",
+    "delete": "Supprimer mon compte",
+    "delete_text": "Votre compte, vos jetons et votre nom dans le journal d'activité sont supprimés. C'est définitif.",
+    "delete_title": "Supprimer votre compte ?",
+    "display": "Affichage",
+    "display_text": "Conservé dans ce navigateur uniquement.",
+    "export": "Télécharger mes données",
+    "new_password": "Nouveau mot de passe",
+    "password": "Mot de passe",
+    "password_changed": "Mot de passe changé. Vos autres navigateurs sont déconnectés.",
+    "password_hint": "12 caractères ou plus. Quelques mots à la suite se retiennent facilement.",
+    "password_text": "Le changer déconnecte vos autres navigateurs.",
+    "rename": "Changer le nom",
+    "sign_out": "Me déconnecter",
+    "sign_out_elsewhere": "Déconnecter tous les autres",
+    "signed_out_elsewhere": "Vos autres navigateurs sont déconnectés.",
+    "username": "Nom d'utilisateur",
+    "username_hint": "Lettres sans accent, chiffres et . _ - {'@'} +",
+    "username_text": "Il sert à vous connecter, et les autres personnes le voient. Pas besoin de votre vrai nom."
+  },
+  "activity": {
+    "actions": {
+      "account_created": "Compte créé",
+      "account_deleted": "Compte supprimé",
+      "account_disabled": "Compte désactivé",
+      "account_enabled": "Compte réactivé",
+      "instance_set_up": "Slicebook installé",
+      "link_created": "Lien créé",
+      "link_revoked": "Lien révoqué",
+      "password_changed": "Mot de passe changé",
+      "password_reset": "Nouveau mot de passe choisi avec un lien",
+      "recovery_code_used": "Code de secours utilisé",
+      "role_changed": "Rôle changé",
+      "settings_changed": "Réglages du serveur changés",
+      "sign_in_failed": "Connexion refusée",
+      "signed_in": "Connexion",
+      "token_created": "Jeton créé",
+      "token_revoked": "Jeton révoqué",
+      "two_step_off": "Double authentification désactivée",
+      "two_step_on": "Double authentification activée"
+    },
+    "details": {
+      "admin": "administrateur",
+      "audit_days": "durée du journal",
+      "invite": "invitation",
+      "member": "membre",
+      "reset": "nouveau mot de passe",
+      "trusted_proxies": "proxys de confiance",
+      "viewer": "lecteur"
+    },
+    "nobody": "Compte inconnu ou supprimé",
+    "older": "Afficher la suite",
+    "target": "pour {name}",
+    "text": "Connexions et changements sur les comptes et les réglages. Seuls les administrateurs le voient, et il s'efface après la durée choisie dans Serveur."
+  },
+  "app": {
+    "plain_http": "Cette page utilise HTTP sans chiffrement : quelqu'un sur le même réseau pourrait lire votre mot de passe. Placez Slicebook derrière un proxy ou un tunnel en HTTPS avant de l'ouvrir à Internet.",
+    "unreachable": "Slicebook ne répond pas"
+  },
   "common": {
+    "back": "Retour",
+    "cancel": "Annuler",
     "close": "Fermer",
+    "copied": "Copié",
+    "copy": "Copier",
     "help": "Aide : {subject}",
-    "retry": "Réessayer"
+    "retry": "Réessayer",
+    "revoke": "Révoquer",
+    "save": "Enregistrer",
+    "saved": "Enregistré.",
+    "show": "Afficher"
   },
   "errors": {
+    "already_set_up": "Cette instance a déjà un compte. Connectez-vous.",
+    "code_required": "Ce compte demande aussi un code de votre application d'authentification.",
+    "csrf_failed": "Cette page n'est plus à jour. Rechargez-la, puis réessayez.",
+    "forbidden": "Votre compte ne permet pas de faire cela.",
     "internal": "Le serveur a rencontré un problème. Réessayez, puis consultez les logs du conteneur.",
     "invalid_request": "Une information manque ou n'est pas valide.",
+    "last_admin": "C'est le seul administrateur. Donnez d'abord ce rôle à quelqu'un d'autre.",
+    "link_unknown": "Il a peut-être expiré, été révoqué ou déjà servi. Demandez-en un nouveau.",
     "method_not_allowed": "Cette action n'est pas disponible ici.",
     "network": "Le serveur ne répond pas. Vérifiez que le conteneur est démarré.",
     "not_found": "Cet élément n'existe pas ou a été supprimé.",
-    "unavailable": "Le serveur est démarré mais sa base de données ne répond pas. Vérifiez le volume de données."
+    "signed_out": "Vous êtes déconnecté. Reconnectez-vous.",
+    "too_many_attempts": "Trop d'essais. Attendez quelques minutes, puis réessayez.",
+    "unavailable": "Le serveur est démarré mais sa base de données ne répond pas. Vérifiez le volume de données.",
+    "username_taken": "Ce nom d'utilisateur est déjà pris.",
+    "wrong_code": "Ce code n'est pas bon. Vérifiez que votre téléphone est à l'heure, puis essayez le code suivant.",
+    "wrong_credentials": "Nom d'utilisateur ou mot de passe incorrect.",
+    "wrong_password": "Ce n'est pas votre mot de passe actuel.",
+    "wrong_setup_code": "Ce n'est pas le code d'installation. Copiez-le à nouveau depuis les logs du conteneur."
   },
   "help": {
+    "audit_days": "Le journal contient les adresses depuis lesquelles on se connecte. Gardez-le seulement le temps qu'il vous est utile.",
+    "proxies": "Utile seulement si un proxy ou un tunnel se trouve devant Slicebook. Sans ce réglage, tout le monde semble venir de l'adresse du proxy.",
     "theme": "Automatique suit le réglage de votre téléphone ou de votre ordinateur."
   },
   "home": {
-    "checking": "Vérification du serveur",
-    "ready": "Serveur en marche",
-    "text": "L'installation fonctionne. La création du premier compte arrive avec le prochain jalon.",
-    "title": "Slicebook est installé",
-    "unavailable": "Serveur indisponible"
+    "account": "Votre compte",
+    "empty": "Aucun projet pour l'instant",
+    "invite": "Inviter quelqu'un",
+    "text": "Les projets et les fichiers arrivent avec le prochain jalon. D'ici là, vous pouvez terminer la mise en place des comptes.",
+    "title": "Projets",
+    "two_step": "Activer la double authentification"
+  },
+  "join": {
+    "submit": "Créer mon compte",
+    "text": "Choisissez le nom et le mot de passe qui serviront à vous connecter.",
+    "title": "On vous invite"
+  },
+  "link": {
+    "title": "Ce lien ne fonctionne pas"
+  },
+  "nav": {
+    "home": "Projets",
+    "main": "Principal",
+    "settings": "Réglages"
+  },
+  "new_password": {
+    "submit": "Enregistrer",
+    "text": "Pour le compte {username}. Vos autres navigateurs seront déconnectés.",
+    "title": "Nouveau mot de passe"
   },
   "not_found": {
     "back": "Retour à l'accueil",
     "text": "L'adresse est peut-être incomplète, ou l'élément a été supprimé.",
     "title": "Page introuvable"
+  },
+  "people": {
+    "change_role": "Changer le rôle",
+    "create_link": "Créer le lien",
+    "delete": "Supprimer le compte",
+    "delete_text": "Le compte et ses jetons sont supprimés. C'est définitif. Pour bloquer le compte en le gardant, désactivez-le plutôt.",
+    "disable": "Désactiver le compte",
+    "disabled": "Désactivé",
+    "enable": "Réactiver le compte",
+    "invitation_for": "Invitation : {role}",
+    "invite": "Inviter quelqu'un",
+    "invite_text": "Slicebook n'envoie pas d'e-mail : créez un lien et transmettez-le vous-même. Il sert une seule fois, pendant 7 jours.",
+    "link": "Lien d'invitation, affiché seulement maintenant",
+    "manage": "Gérer",
+    "manage_one": "Gérer {name}",
+    "new_password": "Lien pour un nouveau mot de passe",
+    "no_two_step": "sans double authentification",
+    "password_for": "Nouveau mot de passe : {name}",
+    "password_link": "Lien pour choisir un nouveau mot de passe, valable un jour et affiché seulement maintenant",
+    "pending": "Liens pas encore utilisés",
+    "pending_text": "Toute personne qui a l'un de ces liens peut l'utiliser. Révoquez ceux que vous ne reconnaissez pas.",
+    "role": "Rôle",
+    "title": "Comptes",
+    "two_step": "avec double authentification",
+    "until": "Jusqu'au {date}",
+    "you": "Vous"
   },
   "preferences": {
     "language": "Langue",
@@ -33,5 +166,90 @@
     "theme_dark": "Sombre",
     "theme_light": "Clair",
     "theme_system": "Automatique"
+  },
+  "roles": {
+    "admin": "Administrateur",
+    "admin_text": "Voit tout, gère les comptes et les réglages.",
+    "member": "Membre",
+    "member_text": "Crée des projets et travaille sur ceux qu'on lui partage.",
+    "viewer": "Lecteur",
+    "viewer_text": "Consulte seulement les projets qu'on lui partage."
+  },
+  "server": {
+    "audit_days": "Conserver le journal d'activité",
+    "days": "{count} jours",
+    "proxies": "Proxys de confiance",
+    "proxies_hint": "Adresses ou réseaux, séparés par des virgules. Le serveur vous voit comme {address} : si c'est votre proxy, ajoutez-le ici.",
+    "text": "Ces réglages s'appliquent aussitôt, sans redémarrage.",
+    "title": "Serveur"
+  },
+  "settings": {
+    "account": "Compte",
+    "activity": "Activité",
+    "people": "Personnes",
+    "server": "Serveur",
+    "tokens": "Jetons d'API"
+  },
+  "setup": {
+    "code": "Code d'installation",
+    "code_hint": "Dans les logs du conteneur, sous la forme ABCD-EFGH-JKMN.",
+    "command": "Commande qui affiche le code",
+    "submit": "Créer mon compte",
+    "text": "Créez le premier compte. Il gère cette instance et peut inviter d'autres personnes.",
+    "title": "Bienvenue",
+    "where": "Où trouver le code d'installation ?",
+    "why": "Il prouve que ce serveur est le vôtre, pour que personne ne puisse le prendre avant vous. Lisez-le dans les logs du conteneur, ou lancez cette commande sur le serveur :"
+  },
+  "sign_in": {
+    "code": "Code à usage unique",
+    "code_hint": "Les 6 chiffres de votre application d'authentification, ou l'un de vos codes de secours.",
+    "forgotten": "Mot de passe oublié ? Un administrateur peut vous donner un lien pour en choisir un nouveau.",
+    "password_changed": "Votre nouveau mot de passe est enregistré. Vous pouvez vous connecter.",
+    "submit": "Me connecter",
+    "title": "Connexion"
+  },
+  "tokens": {
+    "create": "Créer le jeton",
+    "days_30": "30 jours",
+    "days_365": "1 an",
+    "days_90": "90 jours",
+    "days_never": "Sans limite",
+    "empty": "Aucun jeton pour l'instant.",
+    "expired": "expiré le {date}",
+    "expires": "jusqu'au {date}",
+    "lasting": "sans date de fin",
+    "lifetime": "Valable",
+    "name": "Nom",
+    "name_hint": "Ce qui va l'utiliser, par exemple \"script de sauvegarde\".",
+    "new": "Nouveau jeton",
+    "revoke_one": "Révoquer {name}",
+    "scope": "Droits",
+    "scope_admin": "Administration",
+    "scope_read": "Lecture seule",
+    "scope_write": "Lecture et écriture",
+    "secret": "Votre jeton, affiché seulement maintenant",
+    "text": "Un jeton permet à un script ou à une autre application d'utiliser Slicebook en votre nom, sans votre mot de passe. Il n'a jamais plus de droits que vous.",
+    "title": "Jetons d'API",
+    "unused": "jamais utilisé",
+    "used": "utilisé le {date}"
+  },
+  "two_step": {
+    "by_hand": "Ou saisissez cette clé dans l'application",
+    "code": "Code affiché par l'application",
+    "codes": "Codes de secours",
+    "codes_saved": "Je les ai enregistrés",
+    "codes_text": "Sans votre téléphone, chacun de ces codes vous laisse entrer une fois. Gardez-les ailleurs que sur votre téléphone : ils ne s'affichent que maintenant.",
+    "codes_title": "Enregistrez vos codes de secours",
+    "off": "Désactivée",
+    "on": "Activée, {count} codes de secours restants",
+    "qr": "QR code pour votre application d'authentification",
+    "replace": "Changer d'application",
+    "same_device": "Ouvrir dans une application de cet appareil",
+    "scan": "Scannez ce code avec une application d'authentification (Aegis, 2FAS, Google Authenticator...), puis saisissez le code qu'elle affiche.",
+    "text": "Après votre mot de passe, un code de votre téléphone. Un mot de passe volé ne suffit alors plus pour entrer.",
+    "title": "Double authentification",
+    "turn_off": "Désactiver la double authentification",
+    "turn_off_text": "Votre mot de passe suffira pour vous connecter.",
+    "turn_on": "Activer la double authentification"
   }
 }

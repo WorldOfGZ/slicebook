@@ -15,7 +15,7 @@ known-first-party = ["slicebook"]
 extend-immutable-calls = ["fastapi.Depends", "fastapi.File", "fastapi.Form", "fastapi.Query"]
 
 [lint.per-file-ignores]
-"backend/tests/*" = ["PLR2004", "S101"]
+"backend/tests/*" = ["PLR2004", "S101", "S105"]
 "scripts/*" = ["T201"]
 
 [format]

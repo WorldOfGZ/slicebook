@@ -1,7 +1,8 @@
 """Application factory."""
 
+import asyncio
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
 
@@ -10,19 +11,44 @@ from slicebook.api import v1
 from slicebook.api.errors import install_error_handlers
 from slicebook.api.web import install_frontends
 from slicebook.core.config import get_settings
-from slicebook.core.database import get_engine, upgrade_database
-from slicebook.core.http import RequestLogMiddleware, SecurityHeadersMiddleware
+from slicebook.core.database import get_engine, open_database, upgrade_database
+from slicebook.core.http import ClientMiddleware, RequestLogMiddleware, SecurityHeadersMiddleware
 from slicebook.core.logging import configure_logging, get_logger
+from slicebook.services import instance, setup
 
 logger = get_logger(__name__)
+
+_DAY = 24 * 60 * 60
+
+
+def _clean_up() -> None:
+    with open_database() as db:
+        instance.clean_up(db)
+
+
+async def _clean_up_daily() -> None:
+    while True:
+        await asyncio.sleep(_DAY)
+        try:
+            await asyncio.to_thread(_clean_up)
+        except Exception as exc:
+            logger.error("daily clean-up failed", error=type(exc).__name__)
 
 
 @asynccontextmanager
 async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
     configure_logging()
     upgrade_database()
+    with open_database() as db:
+        instance.apply(instance.read(db))
+        instance.clean_up(db)
+        setup.announce(db)
+    daily = asyncio.create_task(_clean_up_daily())
     logger.info("started", version=__version__)
     yield
+    daily.cancel()
+    with suppress(asyncio.CancelledError):
+        await daily
     get_engine().dispose()
     logger.info("stopped")
 
@@ -47,4 +73,5 @@ def create_app() -> FastAPI:
     # Added last, so outermost: they also cover errors and static files.
     app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(RequestLogMiddleware)
+    app.add_middleware(ClientMiddleware)
     return app

@@ -1,13 +1,65 @@
-import { expect, test } from './fixtures';
+import { expect, OWNER_STATE, test } from './fixtures';
+
+/** The pages, with the title that tells they are ready. */
+const PAGES = [
+  ['/', 'Projects'],
+  ['/settings', 'Two-step sign-in'],
+  ['/settings/tokens', 'New token'],
+  ['/settings/people', 'Invite someone'],
+  ['/settings/server', 'Server'],
+  ['/settings/activity', 'Activity'],
+] as const;
+
+test.describe('signed in', () => {
+  test.use({ storageState: OWNER_STATE });
+
+  for (const [path, title] of PAGES) {
+    test(`${path} is accessible and fits a narrow phone`, async ({ page, checkAccessibility }) => {
+      for (const colorScheme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme });
+        await page.goto(path);
+        await expect(page.getByRole('heading', { name: title })).toBeVisible();
+        await checkAccessibility();
+      }
+      await page.setViewportSize({ width: 320, height: 640 });
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow).toBe(0);
+    });
+  }
+
+  test('a window covers the navigation and is accessible', async ({ page, checkAccessibility }) => {
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme });
+      await page.goto('/settings');
+      await page.getByRole('button', { name: 'Turn on two-step sign-in' }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await checkAccessibility();
+    }
+    // Not found by its role: an open window hides the page from screen readers too.
+    const onTop = await page.locator('header nav').evaluate((nav: HTMLElement) => {
+      // The window also turns clicks on the page off, which would hide a bar drawn over it.
+      nav.style.pointerEvents = 'auto';
+      const { x, y, width, height } = nav.getBoundingClientRect();
+      return nav.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+    });
+    expect(onTop).toBe(false);
+  });
+
+  test('the activity log tells what happened', async ({ page }) => {
+    await page.goto('/settings/activity');
+    // On a phone the menu scrolls sideways, and this is its last entry.
+    await expect(page.getByRole('link', { name: 'Activity' })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByText('Signed in').first()).toBeVisible();
+  });
+});
 
 for (const colorScheme of ['light', 'dark'] as const) {
-  test(`the home page works and is accessible in ${colorScheme}`, async ({
-    page,
-    checkAccessibility,
-  }) => {
+  test(`the sign-in page is accessible in ${colorScheme}`, async ({ page, checkAccessibility }) => {
     await page.emulateMedia({ colorScheme });
     await page.goto('/');
-    await expect(page.getByRole('status')).toHaveText('Server running');
+    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
     await checkAccessibility();
   });
 }
@@ -17,7 +69,7 @@ test.describe('in a French browser', () => {
 
   test('the interface speaks French', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Slicebook est installé');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Connexion');
     await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
   });
 });
@@ -35,5 +87,5 @@ test('language and theme are remembered, and nothing is sent to the server', asy
 test('an unknown address offers a way back', async ({ page }) => {
   await page.goto('/no/such/page');
   await page.getByRole('link', { name: 'Back to the home page' }).click();
-  await expect(page).toHaveURL('/');
+  await expect(page).toHaveURL('/sign-in');
 });

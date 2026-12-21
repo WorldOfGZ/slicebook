@@ -14,9 +14,15 @@ which need long-lived but limited access.
 - **Scripts**: personal tokens `sb_...`, stored hashed, with scopes (`read`, `write`, `admin`),
   an optional project, an expiry date, and revocation at any time.
 
-The cookie is `Secure` whenever the connection uses HTTPS, directly or through a trusted proxy.
-Over plain HTTP, common on a home network, signing in still works and administrators see a
-permanent warning.
+The cookie is `Secure` whenever the connection uses HTTPS, directly or through a proxy that says so
+with `X-Forwarded-Proto`. That header is believed from anyone, because lying about it only changes
+the sender's own cookie: an HTTPS proxy then works without any setting. `X-Forwarded-For`, which
+decides whose attempts are counted, is only believed from the proxies listed in the settings. Over
+plain HTTP, common on a home network, signing in still works and administrators see a permanent
+warning.
+
+A token cannot change passwords, tokens or two-step sign-in, whatever its scope: a stolen token must
+not open more doors.
 
 ## Consequences
 
@@ -24,6 +30,9 @@ permanent warning.
 - A `Secure` cookie on every install would have made signing in fail silently over HTTP.
 - The first account needs a setup code printed in the container logs. Otherwise, whoever reaches
   a new instance first would own it.
+- Attempts are limited in memory: 5 failures lock a username for 15 minutes, whether it exists or
+  not, and an address can check 20 secrets a minute. A restart forgets them. Someone can therefore
+  lock an account out from signing in, but not the browsers already signed in.
 
 ## Alternatives
 

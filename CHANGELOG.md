@@ -11,6 +11,10 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
   English and French with light and dark themes, public pages confined to `/s/`.
 - Visual direction: grey stage, one yellow for actions, Archivo served by the application
   (`docs/DESIGN.md`).
+- Accounts: installation with a setup code, sign-in with an optional two-step code, three roles,
+  invitations and forgotten passwords through one-time links, export and deletion of one's data.
+- API tokens with rights and an end date, and an activity log that deletes itself.
+- Commands in the container: `setup-code` and `new-password`.
 
 ### Fixes
 

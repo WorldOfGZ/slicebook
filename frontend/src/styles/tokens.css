@@ -39,6 +39,10 @@
   --change: light-dark(#cf2a1b, #f0523e);
   --change-removed: color-mix(in srgb, var(--change) 30%, transparent);
 
+  /* QR codes, the same in both themes */
+  --qr-ink: #000000;
+  --qr-paper: #ffffff;
+
   /* Type */
   --font: 'Archivo Variable', 'Helvetica Neue', Arial, sans-serif;
   --font-mono: ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
@@ -61,6 +65,7 @@
   --space-4: 1rem;
   --space-6: 1.5rem;
   --space-8: 2rem;
+  --space-10: 2.5rem;
   --space-12: 3rem;
 
   /* Shape */

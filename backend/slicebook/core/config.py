@@ -31,6 +31,16 @@ class Settings(BaseSettings):
         return self.data_dir / "slicebook.db"
 
     @property
+    def key_path(self) -> Path:
+        """Generated at the first start, and as precious as the database (core/crypto.py)."""
+        return self.data_dir / "secret.key"
+
+    @property
+    def setup_code_path(self) -> Path:
+        """Exists until the first account does (services/setup.py)."""
+        return self.data_dir / "setup-code"
+
+    @property
     def database_url(self) -> str:
         return f"sqlite:///{self.database_path.as_posix()}"
 

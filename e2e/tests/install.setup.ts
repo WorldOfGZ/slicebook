@@ -1,0 +1,52 @@
+import { execFileSync } from 'node:child_process';
+
+import { expect, OWNER, OWNER_STATE, signIn, test } from './fixtures';
+
+const CONTAINER = process.env.CONTAINER ?? 'slicebook-e2e';
+
+/**
+ * The first start, as its owner lives it. The other tests use the instance and the account made
+ * here. On an instance that is already installed (a second run), it only signs in.
+ */
+test('install', async ({ page, checkAccessibility }) => {
+  await page.goto('/');
+  await page.waitForURL(/\/(setup|sign-in)$/);
+  if (page.url().endsWith('/setup')) {
+    await expect(page.getByRole('heading', { name: 'Welcome' })).toBeVisible();
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme });
+      await checkAccessibility();
+    }
+    await page.getByText('Where is the setup code?').click();
+    const command = await page.getByLabel('Command that shows the code').inputValue();
+    expect(command).toBe('docker exec slicebook python -m slicebook setup-code');
+
+    const code = page.getByLabel('Setup code');
+    await code.fill('AAAA-BBBB-CCCC');
+    await page.getByLabel('Username').fill(OWNER.username);
+    await page.getByLabel('Password', { exact: true }).fill(OWNER.password);
+    await page.getByRole('button', { name: 'Create my account' }).click();
+    await expect(page.getByRole('alert')).toContainText('This is not the setup code');
+
+    // The command above, on the container of the tests.
+    const [program = '', ...options] = command.replace('slicebook', CONTAINER).split(' ');
+    await code.fill(execFileSync(program, options, { encoding: 'utf8' }).trim());
+    await page.getByRole('button', { name: 'Create my account' }).click();
+  } else {
+    await signIn(page, OWNER.username, OWNER.password);
+  }
+  await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
+
+  // Trust the address that the server sees, so that each test can have its own (see fixtures).
+  await page.goto('/settings/server');
+  const hint = await page.getByText('The server sees you as').innerText();
+  const address = /sees you as ([\da-f.:]+):/.exec(hint)?.[1] ?? '';
+  if (!address.startsWith('10.')) {
+    await page.getByRole('textbox', { name: 'Trusted proxies' }).fill(address);
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText('Saved.')).toBeVisible();
+    await page.reload();
+    await expect(page.getByText('The server sees you as 10.')).toBeVisible();
+  }
+  await page.context().storageState({ path: OWNER_STATE });
+});

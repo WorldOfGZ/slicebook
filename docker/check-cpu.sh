@@ -20,7 +20,9 @@ sys.path[:0] = ["/app", *__import__("glob").glob("/venv/lib/python3*/site-packag
 
 import asyncio
 
+from slicebook.core import crypto
 from slicebook.main import create_app
+from slicebook.services import passwords
 
 
 async def main() -> None:
@@ -46,6 +48,8 @@ async def main() -> None:
 
 asyncio.run(main())
 import uvloop, httptools, watchfiles, websockets.speedups  # noqa: E401 - compiled server parts
+assert passwords.matches("correct horse battery", passwords.hash_password("correct horse battery"))
+assert crypto.decrypt(crypto.encrypt("secret")) == "secret"
 print("CPU compatibility: OK")
 PYTHON
 '

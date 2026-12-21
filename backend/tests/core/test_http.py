@@ -1,10 +1,12 @@
-"""Security headers and request log."""
+"""Client address, security headers and request log."""
+
+from ipaddress import ip_network
 
 import pytest
 import structlog
 from fastapi.testclient import TestClient
 
-from slicebook.core.http import loggable_path
+from slicebook.core.http import loggable_path, real_address, trust_proxies
 from slicebook.main import create_app
 
 
@@ -55,3 +57,40 @@ def test_the_request_log_holds_no_personal_data(web_client: TestClient) -> None:
     [entry] = [log for log in logs if log["event"] == "request"]
     assert set(entry) == {"event", "log_level", "method", "path", "status", "duration_ms"}
     assert entry["path"] == "/s/[token]"
+
+
+@pytest.mark.parametrize(
+    ("peer", "forwarded", "expected"),
+    [
+        ("203.0.113.7", "", "203.0.113.7"),
+        # Anyone can send the header: it only counts when it comes from a trusted proxy.
+        ("203.0.113.7", "1.2.3.4", "203.0.113.7"),
+        ("172.18.0.1", "203.0.113.7", "203.0.113.7"),
+        ("::ffff:172.18.0.1", "203.0.113.7", "203.0.113.7"),
+        # The client made the first one up; the nearest proxy added the last one.
+        ("172.18.0.1", "1.2.3.4, 203.0.113.7", "203.0.113.7"),
+        ("172.18.0.1", "203.0.113.7, 172.18.0.9", "203.0.113.7"),
+        ("172.18.0.1", "2001:db8::1", "2001:db8::1"),
+        ("172.18.0.1", "not an address", "172.18.0.1"),
+        ("172.18.0.1", "", "172.18.0.1"),
+        ("testclient", "203.0.113.7", None),
+    ],
+)
+def test_the_address_of_the_client(peer: str, forwarded: str, expected: str | None) -> None:
+    """Read from the end of X-Forwarded-For, as far as the trusted proxies go."""
+    trust_proxies([ip_network("172.18.0.0/16")])
+    assert real_address(peer, forwarded) == expected
+
+
+def test_a_proxy_with_https_needs_no_setting(client: TestClient) -> None:
+    """The scheme is believed from anyone: lying only affects the sender."""
+    headers = client.get("/api/v1/health", headers={"X-Forwarded-Proto": "https, http"}).headers
+    assert "strict-transport-security" in headers
+
+
+def test_health_checks_only_show_in_the_log_when_they_fail(client: TestClient) -> None:
+    """One line every thirty seconds would hide the setup code."""
+    with structlog.testing.capture_logs() as logs:
+        client.get("/api/v1/health")
+        client.post("/api/v1/health")
+    assert [log["status"] for log in logs if log["event"] == "request"] == [405]

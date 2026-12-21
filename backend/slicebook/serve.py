@@ -41,8 +41,7 @@ def main() -> None:
     config = uvicorn.Config(
         "slicebook.main:create_app",
         factory=True,
-        # The real client address is read from trusted proxies only, once they can be configured
-        # in the interface (milestone 2).
+        # Done by ClientMiddleware, with the proxies chosen in the interface.
         proxy_headers=False,
         server_header=False,
         access_log=False,

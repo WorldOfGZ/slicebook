@@ -1,31 +1,164 @@
 {
+  "account": {
+    "browsers": "Browsers",
+    "browsers_text": "A browser stays signed in for 30 days after its last visit. If you lost a phone or used someone else's computer, sign it out from here.",
+    "change_password": "Change password",
+    "current_password": "Your current password",
+    "data": "Your data",
+    "data_text": "The file holds everything this instance knows about you: your account, your tokens and what the activity log says you did.",
+    "delete": "Delete my account",
+    "delete_text": "Your account, your tokens and your name in the activity log are deleted. This cannot be undone.",
+    "delete_title": "Delete your account?",
+    "display": "Display",
+    "display_text": "Kept in this browser only.",
+    "export": "Download my data",
+    "new_password": "New password",
+    "password": "Password",
+    "password_changed": "Password changed. Your other browsers are signed out.",
+    "password_hint": "12 characters or more. A few words in a row are easy to remember.",
+    "password_text": "Changing it signs your other browsers out.",
+    "rename": "Change username",
+    "sign_out": "Sign out",
+    "sign_out_elsewhere": "Sign out everywhere else",
+    "signed_out_elsewhere": "Your other browsers are signed out.",
+    "username": "Username",
+    "username_hint": "Letters without accents, digits and . _ - {'@'} +",
+    "username_text": "You sign in with it, and other people see it. No need for your real name."
+  },
+  "activity": {
+    "actions": {
+      "account_created": "Account created",
+      "account_deleted": "Account deleted",
+      "account_disabled": "Account disabled",
+      "account_enabled": "Account enabled",
+      "instance_set_up": "Slicebook installed",
+      "link_created": "Link created",
+      "link_revoked": "Link withdrawn",
+      "password_changed": "Password changed",
+      "password_reset": "New password chosen with a link",
+      "recovery_code_used": "Recovery code used",
+      "role_changed": "Role changed",
+      "settings_changed": "Server settings changed",
+      "sign_in_failed": "Sign-in refused",
+      "signed_in": "Signed in",
+      "token_created": "Token created",
+      "token_revoked": "Token revoked",
+      "two_step_off": "Two-step sign-in turned off",
+      "two_step_on": "Two-step sign-in turned on"
+    },
+    "details": {
+      "admin": "administrator",
+      "audit_days": "life of the log",
+      "invite": "invitation",
+      "member": "member",
+      "reset": "new password",
+      "trusted_proxies": "trusted proxies",
+      "viewer": "viewer"
+    },
+    "nobody": "Unknown or deleted account",
+    "older": "Show older entries",
+    "target": "for {name}",
+    "text": "Sign-ins and changes to accounts and settings. Only administrators see it, and it deletes itself after the time set in Server."
+  },
+  "app": {
+    "plain_http": "This page uses plain HTTP: anyone on the same network could read your password. Put Slicebook behind a proxy or tunnel with HTTPS before you open it to the internet.",
+    "unreachable": "Slicebook does not answer"
+  },
   "common": {
+    "back": "Back",
+    "cancel": "Cancel",
     "close": "Close",
+    "copied": "Copied",
+    "copy": "Copy",
     "help": "Help: {subject}",
-    "retry": "Try again"
+    "retry": "Try again",
+    "revoke": "Revoke",
+    "save": "Save",
+    "saved": "Saved.",
+    "show": "Show"
   },
   "errors": {
+    "already_set_up": "This instance already has an account. Sign in instead.",
+    "code_required": "This account also needs a code from your authenticator application.",
+    "csrf_failed": "This page is out of date. Reload it and try again.",
+    "forbidden": "Your account is not allowed to do this.",
     "internal": "Something went wrong on the server. Try again, then check the container logs.",
     "invalid_request": "Some information is missing or not valid.",
+    "last_admin": "This is the only administrator. Give the role to someone else first.",
+    "link_unknown": "It may have expired, been withdrawn, or already been used. Ask for a new one.",
     "method_not_allowed": "This action is not available here.",
     "network": "The server does not answer. Check that the container is running.",
     "not_found": "This item does not exist or has been deleted.",
-    "unavailable": "The server is running but its database does not respond. Check the data volume."
+    "signed_out": "You are signed out. Sign in again.",
+    "too_many_attempts": "Too many attempts. Wait a few minutes, then try again.",
+    "unavailable": "The server is running but its database does not respond. Check the data volume.",
+    "username_taken": "This username is already used.",
+    "wrong_code": "This code is not right. Check that the clock of your phone is on time, then try the next code.",
+    "wrong_credentials": "Wrong username or password.",
+    "wrong_password": "This is not your current password.",
+    "wrong_setup_code": "This is not the setup code. Copy it again from the container logs."
   },
   "help": {
+    "audit_days": "The log holds the addresses people sign in from. Keep it only as long as it is useful to you.",
+    "proxies": "Only needed if a proxy or tunnel stands in front of Slicebook. Without it, everybody seems to come from the address of the proxy.",
     "theme": "Automatic follows the setting of your phone or computer."
   },
   "home": {
-    "checking": "Checking the server",
-    "ready": "Server running",
-    "text": "The installation works. Creating the first account comes with the next milestone.",
-    "title": "Slicebook is installed",
-    "unavailable": "Server unavailable"
+    "account": "Your account",
+    "empty": "No project yet",
+    "invite": "Invite someone",
+    "text": "Projects and files come with the next milestone. In the meantime, you can finish setting up your accounts.",
+    "title": "Projects",
+    "two_step": "Turn on two-step sign-in"
+  },
+  "join": {
+    "submit": "Create my account",
+    "text": "Choose the name and password you will sign in with.",
+    "title": "You are invited"
+  },
+  "link": {
+    "title": "This link does not work"
+  },
+  "nav": {
+    "home": "Projects",
+    "main": "Main",
+    "settings": "Settings"
+  },
+  "new_password": {
+    "submit": "Save password",
+    "text": "For the account {username}. Your other browsers will be signed out.",
+    "title": "New password"
   },
   "not_found": {
     "back": "Back to the home page",
     "text": "The address may be incomplete, or the item may have been deleted.",
     "title": "Page not found"
+  },
+  "people": {
+    "change_role": "Change role",
+    "create_link": "Create link",
+    "delete": "Delete account",
+    "delete_text": "The account and its tokens are deleted. This cannot be undone. To keep the account but block it, disable it instead.",
+    "disable": "Disable account",
+    "disabled": "Disabled",
+    "enable": "Enable account",
+    "invitation_for": "Invitation: {role}",
+    "invite": "Invite someone",
+    "invite_text": "Slicebook sends no e-mail: create a link and pass it on yourself. It works once, for 7 days.",
+    "link": "Invitation link, shown only now",
+    "manage": "Manage",
+    "manage_one": "Manage {name}",
+    "new_password": "Link for a new password",
+    "no_two_step": "without two-step sign-in",
+    "password_for": "New password: {name}",
+    "password_link": "Link to choose a new password, valid for a day and shown only now",
+    "pending": "Links not used yet",
+    "pending_text": "Anyone who has one of these links can use it. Revoke those you do not recognise.",
+    "role": "Role",
+    "title": "Accounts",
+    "two_step": "with two-step sign-in",
+    "until": "Until {date}",
+    "you": "You"
   },
   "preferences": {
     "language": "Language",
@@ -33,5 +166,90 @@
     "theme_dark": "Dark",
     "theme_light": "Light",
     "theme_system": "Automatic"
+  },
+  "roles": {
+    "admin": "Administrator",
+    "admin_text": "Sees everything, manages accounts and settings.",
+    "member": "Member",
+    "member_text": "Creates projects and works on those shared with them.",
+    "viewer": "Viewer",
+    "viewer_text": "Only looks at the projects shared with them."
+  },
+  "server": {
+    "audit_days": "Keep the activity log for",
+    "days": "{count} days",
+    "proxies": "Trusted proxies",
+    "proxies_hint": "Addresses or networks, separated by commas. The server sees you as {address}: if that is your proxy, add it here.",
+    "text": "These settings apply at once, without a restart.",
+    "title": "Server"
+  },
+  "settings": {
+    "account": "Account",
+    "activity": "Activity",
+    "people": "People",
+    "server": "Server",
+    "tokens": "API tokens"
+  },
+  "setup": {
+    "code": "Setup code",
+    "code_hint": "In the container logs, like ABCD-EFGH-JKMN.",
+    "command": "Command that shows the code",
+    "submit": "Create my account",
+    "text": "Create the first account. It manages this instance and can invite other people.",
+    "title": "Welcome",
+    "where": "Where is the setup code?",
+    "why": "It proves that this server is yours, so that nobody else can take it before you. Read it in the container logs, or run this command on the server:"
+  },
+  "sign_in": {
+    "code": "Two-step code",
+    "code_hint": "The 6 digits of your authenticator application, or one of your recovery codes.",
+    "forgotten": "Forgotten password? An administrator can give you a link to choose a new one.",
+    "password_changed": "Your new password is saved. You can sign in.",
+    "submit": "Sign in",
+    "title": "Sign in"
+  },
+  "tokens": {
+    "create": "Create token",
+    "days_30": "30 days",
+    "days_365": "1 year",
+    "days_90": "90 days",
+    "days_never": "No limit",
+    "empty": "No token yet.",
+    "expired": "expired on {date}",
+    "expires": "until {date}",
+    "lasting": "no end date",
+    "lifetime": "Valid for",
+    "name": "Name",
+    "name_hint": "What will use it, for example \"backup script\".",
+    "new": "New token",
+    "revoke_one": "Revoke {name}",
+    "scope": "Rights",
+    "scope_admin": "Administration",
+    "scope_read": "Read only",
+    "scope_write": "Read and write",
+    "secret": "Your token, shown only now",
+    "text": "A token lets a script or another application use Slicebook in your name, without your password. It never has more rights than you.",
+    "title": "API tokens",
+    "unused": "never used",
+    "used": "last used on {date}"
+  },
+  "two_step": {
+    "by_hand": "Or type this key in the application",
+    "code": "Code shown by the application",
+    "codes": "Recovery codes",
+    "codes_saved": "I saved them",
+    "codes_text": "Without your phone, each of these codes lets you in once. Keep them somewhere other than your phone: they are shown only now.",
+    "codes_title": "Save your recovery codes",
+    "off": "Off",
+    "on": "On, {count} recovery codes left",
+    "qr": "QR code for your authenticator application",
+    "replace": "Change application",
+    "same_device": "Open in an application on this device",
+    "scan": "Scan this code with an authenticator application (Aegis, 2FAS, Google Authenticator...), then type the code it shows.",
+    "text": "After your password, a code from your phone. A stolen password is then not enough to get in.",
+    "title": "Two-step sign-in",
+    "turn_off": "Turn off two-step sign-in",
+    "turn_off_text": "Your password alone will be enough to sign in.",
+    "turn_on": "Turn on two-step sign-in"
   }
 }

@@ -19,10 +19,11 @@ RUN SLICEBOOK_DEV_UI=$DEV_UI npm run build
 # Python dependencies, in a virtual environment copied as a whole.
 # ---------------------------------------------------------------------------
 FROM python:3.15-slim AS dependencies
-RUN python -m venv /venv
+# Without pip: the application never installs anything, and pip brings libraries of its own to patch.
+RUN python -m venv --without-pip /venv
 COPY backend/requirements.txt .
 RUN --mount=type=cache,target=/root/.cache/pip \
-    /venv/bin/pip install --disable-pip-version-check -r requirements.txt
+    pip --python /venv/bin/python install --disable-pip-version-check -r requirements.txt
 
 # ---------------------------------------------------------------------------
 # Runtime
@@ -38,6 +39,8 @@ ENV APP_VERSION=$APP_VERSION \
     SLICEBOOK_LIBRARY_DIR=/library \
     PUID=1000 \
     PGID=1000
+
+RUN pip uninstall --yes --root-user-action=ignore pip
 
 WORKDIR /app
 COPY --from=dependencies /venv /venv

@@ -11,12 +11,16 @@ a restart.
 
 Every setting is edited in the interface and stored in the database. `compose.yaml` only holds
 what the container needs before it starts: the port, the two volumes, the time zone, and the
-owner of the files (`PUID`, `PGID`). Keys are generated in `/data` at the first start.
+owner of the files (`PUID`, `PGID`). The key of the
+instance is generated at the first start, in `/data/secret.key`.
 
 ## Consequences
 
-- Secrets of integrations are encrypted in the database and never returned by the API. The key is
-  in `/data` too: this protects a leaked database, not a leaked volume.
+- Two-step secrets, and later those of integrations, are encrypted in the database. Sessions, tokens
+  and links are stored as fingerprints made with the same key. It is in `/data` too: this protects a
+  leaked database, not a leaked volume.
+- A backup needs both files. Without the key, everyone signs in again, tokens stop working and
+  two-step sign-in has to be reset.
 - `SLICEBOOK_*` variables exist in the image for paths and tests. They are not settings.
 
 ## Alternatives

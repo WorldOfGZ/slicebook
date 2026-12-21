@@ -1,0 +1,85 @@
+"""Opening the application: first account, sign-in, one-time links."""
+
+from fastapi import APIRouter, Depends, Request, Response, status
+
+from slicebook.api.access import COOKIE, CallerDep, Cookie, Db, limit_guesses, set_cookie
+from slicebook.models import User
+from slicebook.schemas.accounts import (
+    Account,
+    Join,
+    LinkInfo,
+    LinkSecret,
+    PasswordReset,
+    SessionState,
+    SetupRequest,
+    SignIn,
+)
+from slicebook.services import accounts, links, sessions, setup
+
+# Open to strangers. The second one checks secrets, so its use is limited.
+public = APIRouter(tags=["session"])
+guarded = APIRouter(tags=["session"], dependencies=[Depends(limit_guesses)])
+private = APIRouter(tags=["session"])
+
+
+def _signed_in(request: Request, response: Response, user: User, secret: str) -> SessionState:
+    set_cookie(request, response, secret)
+    return SessionState(
+        state="signed_in", account=Account.of(user), csrf_token=sessions.csrf_token(secret)
+    )
+
+
+@public.get("/session", operation_id="getSession")
+def get_session_state(request: Request, response: Response, db: Db, cookie: Cookie) -> SessionState:
+    """Tell the interface what to show. Never an error: being signed out is not a failure."""
+    session = sessions.find(db, cookie) if cookie else None
+    if cookie and session:
+        # Also renews the cookie, so that a browser in regular use stays signed in.
+        return _signed_in(request, response, session.user, cookie)
+    if cookie:
+        response.delete_cookie(COOKIE)
+    return SessionState(state="signed_out" if accounts.any_account(db) else "setup")
+
+
+@guarded.post("/setup", operation_id="setUp", status_code=status.HTTP_201_CREATED)
+def set_up(request: Request, response: Response, db: Db, body: SetupRequest) -> SessionState:
+    """Create the first account, with the code from the container logs."""
+    user, secret = setup.complete(db, body.code, body.username, body.password)
+    return _signed_in(request, response, user, secret)
+
+
+@guarded.post("/session", operation_id="signIn")
+def sign_in(request: Request, response: Response, db: Db, body: SignIn) -> SessionState:
+    """Sign in. Answers code_required when the account also needs a two-step code."""
+    user, secret = sessions.sign_in(db, body.username, body.password, body.code)
+    return _signed_in(request, response, user, secret)
+
+
+@private.delete("/session", operation_id="signOut", status_code=status.HTTP_204_NO_CONTENT)
+def sign_out(response: Response, db: Db, caller: CallerDep) -> None:
+    """Sign this browser out."""
+    if caller.session:
+        sessions.close(db, caller.session)
+    response.delete_cookie(COOKIE)
+
+
+@guarded.post("/links/read", operation_id="readLink")
+def read_link(db: Db, body: LinkSecret) -> LinkInfo:
+    """Tell what a one-time link does, without using it."""
+    link = links.find(db, body.secret)
+    return LinkInfo(purpose=link.purpose, username=link.user.username if link.user else None)
+
+
+@guarded.post("/links/join", operation_id="join", status_code=status.HTTP_201_CREATED)
+def join(request: Request, response: Response, db: Db, body: Join) -> SessionState:
+    """Create an account with an invitation, and sign in."""
+    user, secret = links.join(db, body.secret, body.username, body.password)
+    return _signed_in(request, response, user, secret)
+
+
+@guarded.post(
+    "/links/password", operation_id="resetPassword", status_code=status.HTTP_204_NO_CONTENT
+)
+def reset_password(db: Db, body: PasswordReset) -> None:
+    """Choose a new password with a link. Signing in comes next, two-step code included."""
+    links.set_password(db, body.secret, body.password)

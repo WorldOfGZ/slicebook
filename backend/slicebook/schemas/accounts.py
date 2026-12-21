@@ -1,0 +1,223 @@
+"""Accounts, sign-in, tokens and links."""
+
+import uuid
+from datetime import datetime
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+from slicebook.models import AuditAction, LinkPurpose, Role, Scope, User
+
+Username = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True,
+        to_lower=True,
+        min_length=2,
+        max_length=64,
+        pattern=r"^[A-Za-z0-9._@+-]+$",
+    ),
+]
+# Length is what makes a password strong. No rule about digits or symbols.
+NewPassword = Annotated[str, StringConstraints(min_length=12, max_length=256)]
+# Bounded, so that a huge body costs nothing to hash or compare.
+Typed = Annotated[str, StringConstraints(min_length=1, max_length=256)]
+
+
+class Account(BaseModel):
+    """An account, as its owner and the administrators see it."""
+
+    id: uuid.UUID
+    username: str
+    role: Role
+    active: bool
+    two_step: bool = Field(description="Whether two-step sign-in is on")
+    recovery_codes_left: int
+    created_at: datetime
+
+    @classmethod
+    def of(cls, user: User) -> Account:
+        return cls(
+            id=user.id,
+            username=user.username,
+            role=user.role,
+            active=user.active,
+            two_step=user.totp_secret is not None,
+            recovery_codes_left=len(user.recovery_codes),
+            created_at=user.created_at,
+        )
+
+
+class SessionState(BaseModel):
+    """What the interface needs to know when it opens."""
+
+    state: Literal["setup", "signed_out", "signed_in"]
+    account: Account | None = None
+    csrf_token: str | None = Field(
+        default=None, description="Send it back in X-CSRF-Token with every change"
+    )
+
+
+class SetupRequest(BaseModel):
+    """Create the first account."""
+
+    code: Typed = Field(description="Setup code, from the container logs")
+    username: Username
+    password: NewPassword
+
+
+class SignIn(BaseModel):
+    """Open a session."""
+
+    username: Typed
+    password: Typed
+    code: Typed | None = Field(
+        default=None, description="Two-step code or recovery code, after a code_required error"
+    )
+
+
+class AccountChange(BaseModel):
+    """Change one's own account."""
+
+    username: Username
+
+
+class PasswordChange(BaseModel):
+    """Replace one's password."""
+
+    current_password: Typed
+    new_password: NewPassword
+
+
+class PasswordConfirmation(BaseModel):
+    """Confirm a sensitive action."""
+
+    password: Typed
+
+
+class TwoStepSecret(BaseModel):
+    """A secret to add to an authenticator application. Nothing is saved yet."""
+
+    secret: str
+    address: str = Field(description="otpauth:// address, shown as a QR code")
+
+
+class TwoStepActivation(BaseModel):
+    """Prove that the application has the secret."""
+
+    secret: Annotated[str, StringConstraints(pattern=r"^[A-Z2-7]{32}$")]
+    code: Typed
+    password: Typed
+
+
+class RecoveryCodes(BaseModel):
+    """Each code replaces a two-step code, once. They cannot be read again."""
+
+    recovery_codes: list[str]
+
+
+class TokenRequest(BaseModel):
+    """Create a personal token."""
+
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+    scope: Scope = Scope.READ
+    days: Annotated[int, Field(ge=1, le=3650)] | None = Field(
+        default=90, description="Lifetime in days; null for a token that does not expire"
+    )
+
+
+class Token(BaseModel):
+    """A personal token, without its secret."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    name: str
+    scope: Scope
+    created_at: datetime
+    expires_at: datetime | None
+    last_used_at: datetime | None = Field(description="To the nearest day")
+
+
+class NewToken(BaseModel):
+    """A token that was just created."""
+
+    token: Token
+    secret: str = Field(description="Send it as 'Authorization: Bearer'. Cannot be read again")
+
+
+class LinkRequest(BaseModel):
+    """Create a one-time link: an invitation, or a new password for an account."""
+
+    role: Role | None = Field(default=None, description="Role of the account to create")
+    user_id: uuid.UUID | None = Field(default=None, description="Account that gets a new password")
+
+
+class Link(BaseModel):
+    """A one-time link that was not used yet."""
+
+    id: uuid.UUID
+    purpose: LinkPurpose
+    role: Role | None
+    username: str | None
+    expires_at: datetime
+
+
+class NewLink(BaseModel):
+    """A link that was just created."""
+
+    link: Link
+    path: str = Field(description="Add it to the address of the instance. Cannot be read again")
+
+
+class LinkSecret(BaseModel):
+    """The part of a link that comes after the #."""
+
+    secret: Typed
+
+
+class LinkInfo(BaseModel):
+    """What a link does, for the person who opens it."""
+
+    purpose: LinkPurpose
+    username: str | None
+
+
+class Join(LinkSecret):
+    """Create an account with an invitation."""
+
+    username: Username
+    password: NewPassword
+
+
+class PasswordReset(LinkSecret):
+    """Choose a new password with a link."""
+
+    password: NewPassword
+
+
+class AccountUpdate(BaseModel):
+    """What an administrator may change on an account."""
+
+    role: Role | None = None
+    active: bool | None = None
+
+
+class Activity(BaseModel):
+    """An entry of the audit log."""
+
+    id: uuid.UUID
+    created_at: datetime
+    action: AuditAction
+    actor: str | None = Field(description="Null when nobody signed in, or for a deleted account")
+    target: str | None
+    detail: str | None
+    address: str | None
+
+
+class AccountExport(BaseModel):
+    """Everything the instance knows about an account."""
+
+    account: Account
+    tokens: list[Token]
+    activity: list[Activity]

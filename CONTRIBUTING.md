@@ -22,7 +22,8 @@ cd frontend && npm run dev                  # interface on http://localhost:5180
 ```
 
 Data goes to `data/` and `library/` at the root, both ignored by git. All the components are shown
-on <http://localhost:5180/dev/ui>.
+on <http://localhost:5180/dev/ui>. The first page asks for the setup code that the first terminal
+printed.
 
 ## Check
 
@@ -35,6 +36,9 @@ docker run --rm -d --name slicebook-e2e -p 8021:8020 slicebook:e2e
 (cd e2e && npm test)
 docker stop slicebook-e2e
 ```
+
+The first test installs the instance and creates its administrator; the others use it. They can run
+again on the same container.
 
 ## Rules
 

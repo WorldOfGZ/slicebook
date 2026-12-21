@@ -1,14 +1,88 @@
-import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
+import {
+  createRouter,
+  createWebHistory,
+  type RouteLocationNormalized,
+  type RouteLocationRaw,
+  type RouteRecordRaw,
+} from 'vue-router';
 
+import { useSession } from '@/stores/session';
 import HomeView from '@/views/HomeView.vue';
+
+declare module 'vue-router' {
+  interface RouteMeta {
+    /** Who sees the page: signed-in people unless it says otherwise. */
+    access?: 'anyone' | 'signed_out' | 'setup' | 'admin';
+  }
+}
 
 const routes: RouteRecordRaw[] = [
   { path: '/', component: HomeView },
-  { path: '/:path(.*)*', component: () => import('@/views/NotFoundView.vue') },
+  { path: '/setup', component: () => import('@/views/SetupView.vue'), meta: { access: 'setup' } },
+  {
+    path: '/sign-in',
+    component: () => import('@/views/SignInView.vue'),
+    meta: { access: 'signed_out' },
+  },
+  { path: '/join', component: () => import('@/views/JoinView.vue'), meta: { access: 'anyone' } },
+  {
+    path: '/new-password',
+    component: () => import('@/views/NewPasswordView.vue'),
+    meta: { access: 'anyone' },
+  },
+  {
+    path: '/settings',
+    component: () => import('@/views/settings/SettingsView.vue'),
+    children: [
+      { path: '', component: () => import('@/views/settings/AccountPage.vue') },
+      { path: 'tokens', component: () => import('@/views/settings/TokensPage.vue') },
+      {
+        path: 'people',
+        component: () => import('@/views/settings/PeoplePage.vue'),
+        meta: { access: 'admin' },
+      },
+      {
+        path: 'server',
+        component: () => import('@/views/settings/ServerPage.vue'),
+        meta: { access: 'admin' },
+      },
+      {
+        path: 'activity',
+        component: () => import('@/views/settings/ActivityPage.vue'),
+        meta: { access: 'admin' },
+      },
+    ],
+  },
+  {
+    path: '/:path(.*)*',
+    component: () => import('@/views/NotFoundView.vue'),
+    meta: { access: 'anyone' },
+  },
 ];
 
 if (__DEV_UI__) {
-  routes.unshift({ path: '/dev/ui', component: () => import('@/views/dev/UiGallery.vue') });
+  routes.unshift({
+    path: '/dev/ui',
+    component: () => import('@/views/dev/UiGallery.vue'),
+    meta: { access: 'anyone' },
+  });
+}
+
+/** Where to go instead, if the page is not for this person. The server checks again anyway. */
+export async function redirect(to: RouteLocationNormalized): Promise<RouteLocationRaw | true> {
+  const { access } = to.meta;
+  if (access === 'anyone') return true;
+  const session = useSession();
+  if (!session.state) await session.load();
+  // Without an answer from the server, App.vue explains it instead of the page.
+  if (!session.state) return true;
+  if (session.state === 'setup') return access === 'setup' || '/setup';
+  if (session.state === 'signed_out') {
+    if (access === 'signed_out') return true;
+    return { path: '/sign-in', query: to.fullPath === '/' ? {} : { next: to.fullPath } };
+  }
+  if (access === 'setup' || access === 'signed_out') return '/';
+  return access !== 'admin' || session.isAdmin || '/settings';
 }
 
 export const router = createRouter({
@@ -16,3 +90,4 @@ export const router = createRouter({
   routes,
   scrollBehavior: (_to, _from, saved) => saved ?? { top: 0 },
 });
+router.beforeEach((to) => redirect(to));

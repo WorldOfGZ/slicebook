@@ -26,7 +26,11 @@ export default tseslint.config(
       // Every visible text goes through the language files.
       '@intlify/vue-i18n/no-raw-text': [
         'error',
-        { attributes: { '/.+/': ['aria-label', 'title', 'placeholder', 'alt', 'label'] } },
+        {
+          attributes: { '/.+/': ['aria-label', 'title', 'placeholder', 'alt', 'label'] },
+          // The name of the application.
+          ignoreText: ['slicebook'],
+        },
       ],
       '@intlify/vue-i18n/no-missing-keys': 'error',
       '@intlify/vue-i18n/no-v-html': 'error',

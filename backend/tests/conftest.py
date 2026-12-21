@@ -1,14 +1,31 @@
 """Shared fixtures: every test runs against its own data directory and static files."""
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import Any
 
+import httpx2
 import pytest
+from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
+from starlette.types import ASGIApp
 
+from slicebook.core import crypto, http, limits
 from slicebook.core.config import get_settings
 from slicebook.core.database import get_engine
 from slicebook.main import create_app
+from slicebook.services import passwords
+
+PASSWORD = "correct horse battery"
+
+
+def _forget() -> None:
+    """Drop everything the application keeps in memory."""
+    get_settings.cache_clear()
+    get_engine.cache_clear()
+    crypto._key.cache_clear()
+    limits.reset_all()
+    http.trust_proxies(())
 
 
 @pytest.fixture(autouse=True)
@@ -18,12 +35,14 @@ def isolated_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterat
     monkeypatch.setenv("SLICEBOOK_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("SLICEBOOK_LIBRARY_DIR", str(tmp_path / "library"))
     monkeypatch.setenv("SLICEBOOK_STATIC_DIR", str(tmp_path / "static"))
-    get_settings.cache_clear()
-    get_engine.cache_clear()
+    # A real hash takes as long as it should, which tests do not need.
+    monkeypatch.setattr(
+        passwords, "_hasher", PasswordHasher(time_cost=1, memory_cost=8, parallelism=1)
+    )
+    _forget()
     yield
     get_engine().dispose()
-    get_engine.cache_clear()
-    get_settings.cache_clear()
+    _forget()
 
 
 @pytest.fixture
@@ -54,3 +73,56 @@ def web_client(static_dir: Path) -> Iterator[TestClient]:
     """The API with both frontends."""
     with TestClient(create_app(), raise_server_exceptions=False) as test_client:
         yield test_client
+
+
+class Browser:
+    """A browser with its own cookies, that proves its requests like the interface does."""
+
+    def __init__(self, app: ASGIApp, **options: Any) -> None:
+        self.http = TestClient(app, raise_server_exceptions=False, **options)
+
+    def send(self, method: str, path: str, body: object = None) -> httpx2.Response:
+        """Call the API and keep the CSRF token it gives."""
+        response = self.http.request(method, f"/api/v1{path}", json=body)
+        data = response.json() if response.content else None
+        if isinstance(data, dict) and data.get("csrf_token"):
+            self.http.headers["X-CSRF-Token"] = data["csrf_token"]
+        return response
+
+    def sign_in(
+        self, username: str, password: str = PASSWORD, code: str | None = None
+    ) -> httpx2.Response:
+        """Sign in and return the answer."""
+        body = {"username": username, "password": password, "code": code}
+        return self.send("POST", "/session", body)
+
+
+@pytest.fixture
+def browser(client: TestClient) -> Callable[..., Browser]:
+    """Make browsers on a running instance."""
+    return lambda **options: Browser(client.app, **options)
+
+
+@pytest.fixture
+def admin(browser: Callable[..., Browser]) -> Browser:
+    """The owner of a new instance, signed in."""
+    owner = browser()
+    code = get_settings().setup_code_path.read_text(encoding="ascii")
+    body = {"code": code, "username": "owner", "password": PASSWORD}
+    answer = owner.send("POST", "/setup", body)
+    assert answer.status_code == 201, answer.text
+    return owner
+
+
+@pytest.fixture
+def invite(admin: Browser, browser: Callable[..., Browser]) -> Callable[..., Browser]:
+    """Add people to the instance through an invitation, and return their browser."""
+
+    def join(username: str, role: str = "member") -> Browser:
+        path = admin.send("POST", "/links", {"role": role}).json()["path"]
+        guest = browser()
+        body = {"secret": path.partition("#")[2], "username": username, "password": PASSWORD}
+        assert guest.send("POST", "/links/join", body).status_code == 201
+        return guest
+
+    return join

@@ -1,17 +1,22 @@
-"""HTTP hardening and request logging, applied to every response.
+"""Client address, HTTP hardening and request logging, applied to every request.
 
-The application may sit behind any proxy, or none: these headers never rely on one.
+The application may sit behind any proxy, or none: nothing here relies on one.
 """
 
 import time
+from collections.abc import Iterable
+from contextvars import ContextVar
+from http import HTTPStatus
+from ipaddress import IPv4Address, IPv4Network, IPv6Address, IPv6Network, ip_address
 
-from starlette.datastructures import MutableHeaders
+from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from slicebook.core.logging import get_logger
 
 logger = get_logger(__name__)
 
+HEALTH_PATH = "/api/v1/health"
 SHARE_PREFIX = "/s/"
 SHARE_ASSETS_PREFIX = "/s/assets/"
 
@@ -50,6 +55,62 @@ def loggable_path(path: str) -> str:
     if path.startswith(SHARE_PREFIX) and not path.startswith(SHARE_ASSETS_PREFIX):
         return f"{SHARE_PREFIX}[token]"
     return path
+
+
+# Address of the client of the current request, for the limits and the audit log. Never log it.
+client_address: ContextVar[str | None] = ContextVar("client_address", default=None)
+
+
+class _TrustedProxies:
+    """The proxies whose word is taken about client addresses, set in the interface."""
+
+    networks: tuple[IPv4Network | IPv6Network, ...] = ()
+
+
+def trust_proxies(networks: Iterable[IPv4Network | IPv6Network]) -> None:
+    """Replace the trusted proxies. Takes effect on the next request."""
+    _TrustedProxies.networks = tuple(networks)
+
+
+def _parse(address: str) -> IPv4Address | IPv6Address | None:
+    try:
+        parsed = ip_address(address.strip())
+    except ValueError:
+        return None
+    # The socket listens on IPv4 and IPv6 at once: IPv4 clients appear as ::ffff:192.0.2.1.
+    return getattr(parsed, "ipv4_mapped", None) or parsed
+
+
+def real_address(peer: str, forwarded_for: str) -> str | None:
+    """The nearest address that is not a trusted proxy.
+
+    Each proxy adds the address it saw at the end of X-Forwarded-For, so the list is read from
+    the end. What comes before an untrusted address may have been made up by the client.
+    """
+    current = _parse(peer)
+    for hop in reversed(forwarded_for.split(",")):
+        if current is None or not any(current in net for net in _TrustedProxies.networks):
+            break
+        current = _parse(hop) or current
+    return None if current is None else str(current)
+
+
+class ClientMiddleware:
+    """Find out who is calling, and whether the browser uses HTTPS."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http":
+            headers = Headers(scope=scope)
+            peer = scope["client"][0] if scope["client"] else ""
+            client_address.set(real_address(peer, headers.get("x-forwarded-for", "")))
+            # Believed from anyone: lying about it only changes the sender's own cookie, and a
+            # proxy with HTTPS then works without any setting (docs/adr/0007).
+            if headers.get("x-forwarded-proto", "").split(",")[0].strip().lower() == "https":
+                scope["scheme"] = "https"
+        await self.app(scope, receive, send)
 
 
 class SecurityHeadersMiddleware:
@@ -99,10 +160,12 @@ class RequestLogMiddleware:
         try:
             await self.app(scope, receive, capture_status)
         finally:
-            logger.info(
-                "request",
-                method=scope["method"],
-                path=loggable_path(scope["path"]),
-                status=status,
-                duration_ms=round((time.perf_counter() - started) * 1000, 1),
-            )
+            # The container checks itself twice a minute, which would bury everything else.
+            if scope["path"] != HEALTH_PATH or status != HTTPStatus.OK:
+                logger.info(
+                    "request",
+                    method=scope["method"],
+                    path=loggable_path(scope["path"]),
+                    status=status,
+                    duration_ms=round((time.perf_counter() - started) * 1000, 1),
+                )

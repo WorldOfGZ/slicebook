@@ -51,6 +51,12 @@ until [ "$(docker inspect -f '{{.State.Health.Status}}' "$NAME")" = healthy ]; d
 done
 echo "ok    becomes healthy"
 expect "keeps no privilege" "CapEff:	0000000000000000" "$(docker exec "$NAME" grep CapEff /proc/1/status)"
+code="$(docker exec "$NAME" python -m slicebook setup-code)"
+expect "gives the setup code on demand" "ok" "$(echo "$code" | grep -Eqx '([0-9A-Z]{4}-){2}[0-9A-Z]{4}' && echo ok)"
+expect "gives the same setup code in the logs" "$code" "$(docker logs "$NAME" 2>&1)"
+expect "refuses a new password for nobody" "No account" "$(docker exec "$NAME" python -m slicebook \
+  new-password nobody 2>&1 || true)"
+expect "leaves no file of root in the data" "[]" "[$(docker exec "$NAME" find /data -user root)]"
 docker exec "$NAME" python -c "
 import urllib.error, urllib.request
 try:

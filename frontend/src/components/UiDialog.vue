@@ -13,7 +13,7 @@ import { useI18n } from 'vue-i18n';
 import UiIcon from './UiIcon.vue';
 
 /** A modal window. It opens from the bottom of the screen on a phone. */
-defineProps<{ title: string; text: string }>();
+defineProps<{ title: string; text?: string }>();
 const open = defineModel<boolean>('open', { default: false });
 const { t } = useI18n();
 </script>
@@ -27,7 +27,7 @@ const { t } = useI18n();
           <DialogTitle as="h2">{{ title }}</DialogTitle>
           <DialogClose class="close" :aria-label="t('common.close')"><UiIcon name="close" /></DialogClose>
         </header>
-        <DialogDescription>{{ text }}</DialogDescription>
+        <DialogDescription v-if="text">{{ text }}</DialogDescription>
         <slot />
         <footer v-if="$slots.actions"><slot name="actions" /></footer>
       </DialogContent>

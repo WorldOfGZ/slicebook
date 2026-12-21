@@ -11,6 +11,8 @@ permissions:
 
 jobs:
   codeql:
+    # GitHub only offers it on public repositories, unless one pays for it.
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     permissions:
       contents: read

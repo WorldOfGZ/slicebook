@@ -1,5 +1,7 @@
 """Turn every failure into the same error body."""
 
+from collections.abc import Mapping
+
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -14,13 +16,17 @@ logger = get_logger(__name__)
 _HTTP_CODES = {404: ErrorCode.NOT_FOUND, 405: ErrorCode.METHOD_NOT_ALLOWED}
 
 
-def _response(status_code: int, error: ApiError) -> JSONResponse:
-    return JSONResponse(status_code=status_code, content=error.model_dump(mode="json"))
+def _response(
+    status_code: int, error: ApiError, headers: Mapping[str, str] | None = None
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=status_code, content=error.model_dump(mode="json"), headers=headers
+    )
 
 
 async def _app_error(_request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, AppError)  # noqa: S101 - registered for this type only
-    return _response(exc.status_code, ApiError(code=exc.code, message=exc.message))
+    return _response(exc.status_code, ApiError(code=exc.code, message=exc.message), exc.headers)
 
 
 async def _http_error(_request: Request, exc: Exception) -> JSONResponse:

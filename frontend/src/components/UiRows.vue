@@ -1,0 +1,46 @@
+<script setup lang="ts" generic="T extends { id: string }">
+/** A list of things with a few words and actions each. One column on a phone. */
+defineProps<{ rows: readonly T[]; empty: string }>();
+</script>
+
+<template>
+  <p v-if="!rows.length" class="muted">{{ empty }}</p>
+  <ul v-else>
+    <li v-for="row in rows" :key="row.id">
+      <div class="text"><slot :row="row" /></div>
+      <div v-if="$slots.actions" class="actions"><slot name="actions" :row="row" /></div>
+    </li>
+  </ul>
+</template>
+
+<style scoped>
+ul {
+  margin: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--line);
+  list-style: none;
+}
+
+li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding-block: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+.text {
+  display: grid;
+  flex: 1 1 14rem;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+</style>

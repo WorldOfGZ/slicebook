@@ -1,0 +1,63 @@
+import { flushPromises, mount } from '@vue/test-utils';
+import { createPinia, setActivePinia } from 'pinia';
+import { vi } from 'vitest';
+import type { Component } from 'vue';
+
+import type { Account } from '@/api/client';
+import { router } from '@/router';
+import { useSession } from '@/stores/session';
+
+type Answer = unknown | ((body: unknown) => unknown);
+
+/** An error answer: `fail(403, 'wrong_password')`. */
+export function fail(status: number, code: string): Response {
+  return Response.json({ code, message: code, fields: [] }, { status });
+}
+
+/**
+ * A pretend server. Routes are written "GET /users"; a function receives the body of the request.
+ * Returns the requests it got, so that a test can check what was sent.
+ */
+export function serve(routes: Record<string, Answer>) {
+  const requests: { route: string; body: unknown; headers: Headers }[] = [];
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const request = input as Request;
+    const { pathname } = new URL(request.url);
+    const route = `${request.method} ${pathname.replace('/api/v1', '')}`;
+    const text = await request.text();
+    const body: unknown = text ? JSON.parse(text) : undefined;
+    requests.push({ route, body, headers: request.headers });
+    if (!(route in routes)) throw new Error(`unexpected request: ${route}`);
+    const answer = routes[route];
+    const result = typeof answer === 'function' ? (answer as (b: unknown) => unknown)(body) : answer;
+    if (result instanceof Response) return result.clone();
+    return result === undefined ? new Response(null, { status: 204 }) : Response.json(result);
+  });
+  return requests;
+}
+
+export const OWNER: Account = {
+  id: 'owner-id',
+  username: 'owner',
+  role: 'admin',
+  active: true,
+  two_step: false,
+  recovery_codes_left: 0,
+  created_at: '2026-12-21T18:00:00Z',
+};
+
+export const signedIn = (account: Partial<Account> = {}) => ({
+  state: 'signed_in' as const,
+  account: { ...OWNER, ...account },
+  csrf_token: 'proof',
+});
+
+/** Mount a page as a signed-in person sees it. */
+export async function open(page: Component, account: Partial<Account> = {}) {
+  const pinia = createPinia();
+  setActivePinia(pinia);
+  useSession().apply(signedIn(account));
+  const wrapper = mount(page, { global: { plugins: [pinia, router] }, attachTo: document.body });
+  await flushPromises();
+  return wrapper;
+}

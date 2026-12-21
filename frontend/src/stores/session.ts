@@ -1,0 +1,44 @@
+import { defineStore } from 'pinia';
+import { computed, ref } from 'vue';
+
+import { useAction } from '@/api/action';
+import { type Account, api, connection, type SessionState, unwrap } from '@/api/client';
+
+/** Who uses this browser. Unknown until the server has answered once. */
+export const useSession = defineStore('session', () => {
+  const state = ref<SessionState['state']>();
+  const account = ref<Account>();
+  const { busy, error, run } = useAction();
+
+  function apply(next: SessionState): void {
+    state.value = next.state;
+    account.value = next.account ?? undefined;
+    connection.csrfToken = next.csrf_token ?? undefined;
+  }
+
+  async function load(): Promise<void> {
+    await run(async () => apply(await unwrap(api.GET('/api/v1/session'))));
+  }
+
+  function forget(): void {
+    apply({ state: 'signed_out' });
+  }
+  connection.onSignedOut = forget;
+
+  async function signOut(): Promise<void> {
+    await unwrap(api.DELETE('/api/v1/session'));
+    forget();
+  }
+
+  return {
+    state,
+    account,
+    isAdmin: computed(() => account.value?.role === 'admin'),
+    busy,
+    error,
+    apply,
+    load,
+    signOut,
+    forget,
+  };
+});

@@ -38,9 +38,14 @@ def get_engine() -> Engine:
     return build_engine(get_settings().database_url)
 
 
+def open_database() -> Session:
+    """A session on the database, rolled back unless committed. Use it with ``with``."""
+    return sessionmaker(get_engine(), expire_on_commit=False)()
+
+
 def get_session() -> Iterator[Session]:
-    """FastAPI dependency: one session per request, rolled back unless committed."""
-    with sessionmaker(get_engine(), expire_on_commit=False)() as session:
+    """FastAPI dependency: one session per request."""
+    with open_database() as session:
         yield session
 
 

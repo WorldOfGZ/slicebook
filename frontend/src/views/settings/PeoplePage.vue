@@ -1,0 +1,195 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
+
+import { useAction } from '@/api/action';
+import { type Account, api, type Link, type Role, unwrap } from '@/api/client';
+import UiButton from '@/components/UiButton.vue';
+import UiDialog from '@/components/UiDialog.vue';
+import UiForm from '@/components/UiForm.vue';
+import UiNotice from '@/components/UiNotice.vue';
+import UiRows from '@/components/UiRows.vue';
+import UiSecret from '@/components/UiSecret.vue';
+import UiSection from '@/components/UiSection.vue';
+import UiSelect from '@/components/UiSelect.vue';
+import UiStatus from '@/components/UiStatus.vue';
+import { useDates } from '@/i18n/format';
+import { useSession } from '@/stores/session';
+
+const ROLES = ['member', 'viewer', 'admin'] as const satisfies Role[];
+
+const { t } = useI18n();
+const { moment } = useDates();
+const session = useSession();
+const list = useAction();
+const invitation = useAction();
+const change = useAction();
+
+const people = ref<Account[]>([]);
+const links = ref<Link[]>([]);
+const roles = computed(() => ROLES.map((value) => ({ value, label: t(`roles.${value}`) })));
+
+async function load(): Promise<void> {
+  await list.run(async () => {
+    [people.value, links.value] = await Promise.all([
+      unwrap(api.GET('/api/v1/users')),
+      unwrap(api.GET('/api/v1/links')),
+    ]);
+  });
+}
+void load();
+
+const describe = (account: Account) =>
+  [
+    t(`roles.${account.role}`),
+    t(account.two_step ? 'people.two_step' : 'people.no_two_step'),
+  ].join(', ');
+
+/** Only the browser knows the address of the instance: the server gives the rest. */
+async function createLink(body: { role?: Role; user_id?: string }): Promise<string> {
+  const { path } = await unwrap(api.POST('/api/v1/links', { body }));
+  return window.location.origin + path;
+}
+
+const role = ref<Role>('member');
+const address = ref('');
+async function invite(): Promise<void> {
+  await invitation.run(async () => {
+    address.value = await createLink({ role: role.value });
+  });
+  await load();
+}
+
+async function withdraw(link: Link): Promise<void> {
+  const params = { path: { link_id: link.id } };
+  await list.run(() => unwrap(api.DELETE('/api/v1/links/{link_id}', { params })));
+  if (!list.error.value) await load();
+}
+
+/** The account whose window is open, and what was asked about it. */
+const managed = ref<Account>();
+const newRole = ref<Role>('member');
+const passwordLink = ref('');
+const deleting = ref(false);
+
+function manage(account?: Account): void {
+  managed.value = account;
+  newRole.value = account?.role ?? 'member';
+  passwordLink.value = '';
+  deleting.value = false;
+  change.error.value = undefined;
+}
+
+async function apply(work: (params: { path: { user_id: string } }) => Promise<unknown>, close = true) {
+  const params = { path: { user_id: managed.value?.id ?? '' } };
+  const done = await change.run(() => work(params));
+  await load();
+  if (done && close) manage();
+}
+
+const update = (body: { role?: Role; active?: boolean }) =>
+  apply((params) => unwrap(api.PATCH('/api/v1/users/{user_id}', { params, body })));
+const turnTwoStepOff = () =>
+  apply((params) => unwrap(api.DELETE('/api/v1/users/{user_id}/two-step', { params })));
+const remove = () =>
+  apply((params) => unwrap(api.DELETE('/api/v1/users/{user_id}', { params })));
+const makePasswordLink = () =>
+  apply(async ({ path }) => {
+    passwordLink.value = await createLink({ user_id: path.user_id });
+  }, false);
+</script>
+
+<template>
+  <UiSection :title="t('people.title')">
+    <UiNotice v-if="list.error.value" kind="danger">{{ t(`errors.${list.error.value}`) }}</UiNotice>
+    <UiRows :rows="people" empty="">
+      <template #default="{ row }">
+        <strong>{{ row.username }}</strong>
+        <span class="muted">{{ describe(row) }}</span>
+        <UiStatus v-if="!row.active" kind="warning">{{ t('people.disabled') }}</UiStatus>
+      </template>
+      <template #actions="{ row }">
+        <span v-if="row.id === session.account?.id" class="muted">{{ t('people.you') }}</span>
+        <UiButton v-else :aria-label="t('people.manage_one', { name: row.username })" @click="manage(row)">
+          {{ t('people.manage') }}
+        </UiButton>
+      </template>
+    </UiRows>
+  </UiSection>
+
+  <UiSection :title="t('people.invite')" :text="t('people.invite_text')">
+    <UiForm
+      :submit="t('people.create_link')"
+      :busy="invitation.busy.value"
+      :error="invitation.error.value"
+      @submit="invite"
+    >
+      <UiSelect v-model="role" :label="t('people.role')" :options="roles" />
+      <p class="muted">{{ t(`roles.${role}_text`) }}</p>
+    </UiForm>
+    <UiSecret v-if="address" :label="t('people.link')" :value="address" />
+  </UiSection>
+
+  <UiSection v-if="links.length" :title="t('people.pending')" :text="t('people.pending_text')">
+    <UiRows :rows="links" empty="">
+      <template #default="{ row }">
+        <strong v-if="row.username">{{ t('people.password_for', { name: row.username }) }}</strong>
+        <strong v-else>{{ t('people.invitation_for', { role: t(`roles.${row.role ?? 'viewer'}`) }) }}</strong>
+        <span class="muted">{{ t('people.until', { date: moment(row.expires_at) }) }}</span>
+      </template>
+      <template #actions="{ row }">
+        <UiButton @click="withdraw(row)">{{ t('common.revoke') }}</UiButton>
+      </template>
+    </UiRows>
+  </UiSection>
+
+  <UiDialog
+    :open="!!managed"
+    :title="managed?.username ?? ''"
+    :text="deleting ? t('people.delete_text') : undefined"
+    @update:open="manage()"
+  >
+    <template v-if="managed && !deleting">
+      <UiForm
+        :submit="t('people.change_role')"
+        variant="secondary"
+        :busy="change.busy.value"
+        :error="change.error.value"
+        @submit="update({ role: newRole })"
+      >
+        <UiSelect v-model="newRole" :label="t('people.role')" :options="roles" />
+        <p class="muted">{{ t(`roles.${newRole}_text`) }}</p>
+      </UiForm>
+      <UiSecret v-if="passwordLink" :label="t('people.password_link')" :value="passwordLink" />
+      <div class="more">
+        <UiButton v-if="!passwordLink" @click="makePasswordLink">{{ t('people.new_password') }}</UiButton>
+        <UiButton v-if="managed.two_step" @click="turnTwoStepOff">{{ t('two_step.turn_off') }}</UiButton>
+        <UiButton @click="update({ active: !managed.active })">
+          {{ t(managed.active ? 'people.disable' : 'people.enable') }}
+        </UiButton>
+        <UiButton variant="danger" @click="deleting = true">{{ t('people.delete') }}</UiButton>
+      </div>
+    </template>
+    <UiNotice v-if="deleting && change.error.value" kind="danger">
+      {{ t(`errors.${change.error.value}`) }}
+    </UiNotice>
+    <template v-if="deleting" #actions>
+      <UiButton @click="deleting = false">{{ t('common.cancel') }}</UiButton>
+      <UiButton variant="danger" :busy="change.busy.value" @click="remove">{{ t('people.delete') }}</UiButton>
+    </template>
+  </UiDialog>
+</template>
+
+<style scoped>
+.more {
+  display: grid;
+  gap: var(--space-2);
+}
+
+@media (width >= 40rem) {
+  .more {
+    display: flex;
+    flex-wrap: wrap;
+  }
+}
+</style>

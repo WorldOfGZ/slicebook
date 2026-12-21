@@ -1,0 +1,39 @@
+/** What depends on the browser and on the address in use. */
+
+const THIS_DEVICE = ['localhost', '127.0.0.1', '[::1]'];
+
+/** Whether passwords travel in clear on the network. The browser knows, whatever the proxy. */
+export function isPlainHttp(location: Pick<Location, 'protocol' | 'hostname'> = window.location) {
+  return location.protocol === 'http:' && !THIS_DEVICE.includes(location.hostname);
+}
+
+/**
+ * Copy the content of a field. Over plain HTTP browsers hide the clipboard, but still copy a
+ * selection. Returns false when neither works: the text is then selected, ready for Ctrl+C.
+ */
+export async function copyField(field: HTMLInputElement | HTMLTextAreaElement): Promise<boolean> {
+  field.select();
+  try {
+    await navigator.clipboard.writeText(field.value);
+    return true;
+  } catch {
+    return document.execCommand('copy');
+  }
+}
+
+/** Save data as a file, without a trip through the server. */
+export function saveJson(name: string, data: unknown): void {
+  const file = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(file);
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
+
+/** The secret of a one-time link, then out of the address bar and of the history. */
+export function takeSecret(): string {
+  const secret = window.location.hash.slice(1);
+  if (secret) window.history.replaceState(window.history.state, '', window.location.pathname);
+  return secret;
+}
