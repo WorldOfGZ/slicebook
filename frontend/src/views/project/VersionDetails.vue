@@ -1,0 +1,217 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import { useI18n } from 'vue-i18n';
+
+import type { Project } from '@/api/client';
+import HelpTip from '@/components/HelpTip.vue';
+import type { Difference, Shown } from '@/components/ObjectViewer.vue';
+import { useDates, useMeasures, useSizes } from '@/i18n/format';
+
+import { before, type Chosen, madeFrom, totals } from './files';
+
+/** What is known about a version, or what changed since the one before. */
+const props = defineProps<{
+  project: Project;
+  chosen: Chosen;
+  comparing: boolean;
+  difference?: Difference;
+  /** Measured on the object on screen, before the server knows it. */
+  shape?: Shown['shape'];
+}>();
+const { t } = useI18n();
+const { moment } = useDates();
+const size = useSizes();
+const { size: dimensions, volume, millimetres, grams, duration } = useMeasures();
+
+const version = computed(() => props.chosen.version);
+const twin = computed(() =>
+  props.chosen.file.versions.find(
+    ({ sha256, number }) => sha256 === version.value.sha256 && number !== version.value.number,
+  ),
+);
+
+type Text = string | false | null | undefined;
+interface Row {
+  name: string;
+  value: string;
+  /** Before the change. */
+  old?: string;
+}
+const row = (name: string, value: Text): Row[] =>
+  value ? [{ name: t(`files.${name}`), value }] : [];
+
+const uses = computed(() =>
+  madeFrom(props.project, props.chosen)
+    .map(({ file: { name }, version: { number } }) => t('files.name_version', { name, number }))
+    .join(', '),
+);
+const known = computed<Row[]>(() => {
+  const { details, author, size: bytes, created_at } = version.value;
+  const { seconds, grams: weight } = totals(version.value);
+  const shape = props.shape ?? version.value.shape;
+  return [
+    ...row('dimensions', shape && dimensions(shape)),
+    ...row('volume', shape && volume(shape.volume)),
+    ...row('time', !!seconds && duration(seconds)),
+    ...row('weight', !!weight && grams(weight)),
+    ...row('printer', details?.printer),
+    ...row('layer_height', !!details?.layer_height && millimetres(details.layer_height)),
+    ...row('slicer', details?.slicer),
+    ...row('used_in', uses.value),
+    ...row('role', t(`files.role_${props.chosen.file.role}`)),
+    ...row('size', size(bytes)),
+    ...row('sent', moment(created_at)),
+    ...row('sender', props.project.members.length > 1 && author),
+    ...row('content', !!twin.value && t('files.same_as', { number: twin.value.number })),
+  ];
+});
+
+/** Two values, or a single "unchanged". */
+function change(name: string, now: Text, then: Text): Row[] {
+  if (now === then) return row(name, now && t('files.unchanged'));
+  return [{ name: t(`files.${name}`), value: now || '-', old: then || '-' }];
+}
+
+const changed = computed<Row[]>(() => {
+  const old = before(props.chosen);
+  if (!old) return [];
+  const [now, then] = [totals(version.value), totals(old)];
+  const [details, previous] = [version.value.details, old.details];
+  const { difference } = props;
+  const layer = (of: typeof details) => !!of?.layer_height && millimetres(of.layer_height);
+  const time = ({ seconds }: typeof now) => !!seconds && duration(seconds);
+  const weight = ({ grams: value }: typeof now) => !!value && grams(value);
+  return [
+    ...(difference
+      ? [
+          ...change('volume', volume(difference.after.volume), volume(difference.before.volume)),
+          ...change('dimensions', dimensions(difference.after), dimensions(difference.before)),
+        ]
+      : []),
+    ...change('time', time(now), time(then)),
+    ...change('weight', weight(now), weight(then)),
+    ...change('printer', details?.printer ?? false, previous?.printer ?? false),
+    ...change('layer_height', layer(details), layer(previous)),
+    ...change('size', size(version.value.size), size(old.size)),
+  ];
+});
+
+const personal = computed(() =>
+  (version.value.details?.personal ?? []).map((kind) => t(`personal.${kind}`)).join(', '),
+);
+</script>
+
+<template>
+  <div class="details">
+    <dl>
+      <template v-if="comparing && difference">
+        <div>
+          <dt><span class="mark added" />{{ t('files.added') }}</dt>
+          <dd>{{ volume(difference.added) }}</dd>
+        </div>
+        <div>
+          <dt><span class="mark removed" />{{ t('files.removed') }}</dt>
+          <dd>{{ volume(difference.removed) }}</dd>
+        </div>
+      </template>
+      <div v-for="{ name, value, old } in comparing ? changed : known" :key="name">
+        <dt>{{ name }}</dt>
+        <dd>
+          <template v-if="old"><span class="old">{{ old }}</span>{{ ' ' }}<span aria-hidden="true">{{ t('files.arrow') }}</span>{{ ' ' }}</template>{{ value }}
+        </dd>
+      </div>
+      <template v-if="!comparing">
+        <slot />
+        <div>
+          <dt>{{ t('files.hash') }}</dt>
+          <dd><code>{{ version.sha256 }}</code></dd>
+        </div>
+      </template>
+    </dl>
+    <p v-if="version.analysis === 'pending'" class="muted">{{ t('files.reading') }}</p>
+    <p v-if="version.analysis === 'failed'" class="muted">{{ t('files.unreadable') }}</p>
+    <p v-if="personal && !comparing" class="personal">
+      <span>{{ t('personal.contains', { list: personal }) }}</span>
+      <HelpTip topic="personal" :subject="t('personal.title')" />
+    </p>
+  </div>
+</template>
+
+<style scoped>
+.details {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  margin: 0;
+}
+
+dl,
+.muted,
+.personal {
+  font-size: var(--text-sm);
+}
+
+dl :deep(> div) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+dl :deep(dt) {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-muted);
+}
+
+dl :deep(dd) {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-weight: var(--weight-strong);
+  text-align: right;
+  text-overflow: ellipsis;
+}
+
+.old {
+  color: var(--text-muted);
+  font-weight: normal;
+}
+
+code {
+  font-family: var(--font-mono);
+  font-weight: normal;
+  white-space: nowrap;
+  user-select: all;
+}
+
+.mark {
+  width: 0.875rem;
+  height: 0.875rem;
+  border: 1px solid var(--change);
+  border-radius: 3px;
+}
+
+.added {
+  background: var(--change);
+}
+
+.removed {
+  background: var(--change-removed);
+}
+
+.personal {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-muted);
+}
+</style>

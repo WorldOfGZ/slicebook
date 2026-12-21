@@ -19,6 +19,9 @@ import { fail, open, serve } from './server';
 const Blob = SendableBlob as typeof globalThis.Blob;
 const file = (name: string) => Object.assign(new Blob(['solid']), { name }) as File;
 
+// Objects have tests of their own: objects.test.ts.
+vi.mock('@/three/read', () => ({ formatOf: () => undefined }));
+
 const page = new DOMWrapper(document.body);
 const dialog = () => page.get('[role="dialog"]');
 
@@ -29,15 +32,21 @@ const version = (number: number, more = {}) => ({
   comment: `Change ${number}`,
   created_at: '2026-12-21T18:00:00Z',
   author: 'owner',
+  analysis: 'none' as const,
+  details: null,
+  shape: null,
+  picture: null,
+  sources: [],
   ...more,
 });
 const ARM: ProjectFile = {
   id: 'arm',
   name: 'arm.stl',
   role: 'mesh',
+  color: null,
   versions: [version(1), version(2)],
 };
-const PLATE: ProjectFile = { id: 'plate', name: 'plate.gcode', role: 'sliced', versions: [version(1)] };
+const PLATE: ProjectFile = { id: 'plate', name: 'plate.gcode', role: 'sliced', color: null, versions: [version(1)] };
 const NOTE = {
   id: 'n1',
   title: 'Assembly',
@@ -72,6 +81,7 @@ const summary = (id: string, more = {}) => ({
   files: 0,
   version: null,
   cover: null,
+  object: null,
   ...more,
 });
 

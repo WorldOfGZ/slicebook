@@ -1,6 +1,7 @@
 <script setup lang="ts">
 const SHAPES = {
   close: 'M4 4l8 8M12 4l-8 8',
+  expand: 'M9.6 2.7h3.7v3.7M13.3 2.7 9 7M6.4 13.3H2.7V9.6M2.7 13.3 7 9',
   back: 'M9.7 3.3 5 8l4.7 4.7',
   more: 'M3.4 8h.1M8 8h.1M12.6 8h.1',
   projects: 'M8 1.8l5.5 3.1v6.2L8 14.2l-5.5-3.1V4.9zM2.5 4.9 8 8l5.5-3.1M8 8v6.2',

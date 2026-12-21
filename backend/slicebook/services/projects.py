@@ -33,6 +33,8 @@ class Overview:
     # Only when there is a single file: the version of several files has no meaning.
     version: int | None
     cover: uuid.UUID | None
+    # The current version of its first object that has a picture, with the plate if it is sliced.
+    object: tuple[FileVersion, int | None] | None
 
 
 def find(db: Session, user: User, project_id: uuid.UUID) -> tuple[Project, ProjectRole]:
@@ -65,6 +67,7 @@ def list_visible(db: Session, user: User) -> list[Overview]:
     files = {project_id: (count, version) for project_id, count, version in counts}
     first = select(Photo.project_id, func.min(Photo.id)).group_by(Photo.project_id)
     covers = {project_id: photo_id for project_id, photo_id in db.execute(first)}
+    objects = _objects(db)
     found = []
     for project in db.scalars(query):
         role = (
@@ -74,9 +77,43 @@ def list_visible(db: Session, user: User) -> list[Overview]:
         )
         count, version = files.get(project.id, (0, None))
         found.append(
-            Overview(project, role, count, version if count == 1 else None, covers.get(project.id))
+            Overview(
+                project,
+                role,
+                count,
+                version if count == 1 else None,
+                covers.get(project.id),
+                objects.get(project.id),
+            )
         )
     return found
+
+
+def _objects(db: Session) -> dict[uuid.UUID, tuple[FileVersion, int | None]]:
+    """What stands for each project: an object rather than a plate, then the first file."""
+    current = (
+        select(FileVersion.file_id, func.max(FileVersion.number).label("number"))
+        .group_by(FileVersion.file_id)
+        .subquery()
+    )
+    rows = db.execute(
+        select(ProjectFile.project_id, FileVersion)
+        .join(current, current.c.file_id == ProjectFile.id)
+        .join(
+            FileVersion,
+            (FileVersion.file_id == current.c.file_id) & (FileVersion.number == current.c.number),
+        )
+        .order_by(ProjectFile.id)
+    )
+    drawn: dict[uuid.UUID, tuple[FileVersion, int | None]] = {}
+    sliced: dict[uuid.UUID, tuple[FileVersion, int | None]] = {}
+    for project_id, version in rows:
+        if version.picture:
+            drawn.setdefault(project_id, (version, None))
+        for plate in (version.details or {}).get("plates", []):
+            if plate["picture"]:
+                sliced.setdefault(project_id, (version, plate["number"]))
+    return sliced | drawn
 
 
 def create(db: Session, user: User, title: str, description: str, status: ProjectStatus) -> Project:

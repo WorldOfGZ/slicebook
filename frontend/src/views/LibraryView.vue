@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { useAction } from '@/api/action';
@@ -8,7 +8,9 @@ import ProjectPicture from '@/components/ProjectPicture.vue';
 import UiButton from '@/components/UiButton.vue';
 import UiEmpty from '@/components/UiEmpty.vue';
 import UiNotice from '@/components/UiNotice.vue';
+import UiSegments from '@/components/UiSegments.vue';
 import UiSelect from '@/components/UiSelect.vue';
+import { useMeasures } from '@/i18n/format';
 import { useSession } from '@/stores/session';
 
 import ProjectDialog from './project/ProjectDialog.vue';
@@ -39,6 +41,38 @@ void run(async () => {
   projects.value = await unwrap(api.GET('/api/v1/projects'));
 });
 
+/** Objects at the same scale by default, as they would stand side by side. */
+const SCALE = 'slicebook.scale';
+const scale = ref<'same' | 'fitted'>(localStorage.getItem(SCALE) === 'fitted' ? 'fitted' : 'same');
+watch(scale, (value) => localStorage.setItem(SCALE, value));
+const scales = computed(() => [
+  { value: 'same' as const, label: t('library.scale_same') },
+  { value: 'fitted' as const, label: t('library.scale_fitted') },
+]);
+
+/** Width of the picture of an object, in mm. */
+function widthOf({ object }: ProjectSummary): number {
+  return object?.picture ? object.picture.width * object.picture.scale : 0;
+}
+const widest = computed(() => Math.max(0, ...(shown.value ?? []).map(widthOf)));
+const shareOf = (project: ProjectSummary) =>
+  scale.value === 'same' && widest.value ? widthOf(project) / widest.value : 1;
+
+/** A round length to compare with, and what it takes on screen. */
+const { millimetres } = useMeasures();
+const list = useTemplateRef<HTMLElement>('list');
+const tile = ref(0);
+const ruler = computed(() => {
+  if (scale.value !== 'same' || !widest.value || !tile.value) return undefined;
+  const perMm = tile.value / widest.value;
+  const length = [200, 100, 50, 20, 10, 5].find((mm) => mm * perMm <= 90) ?? 1;
+  return { length, width: length * perMm };
+});
+const measure = () => (tile.value = list.value?.querySelector('li')?.clientWidth ?? 0);
+watch([shown, scale], () => nextTick(measure), { flush: 'post' });
+onMounted(() => window.addEventListener('resize', measure));
+onBeforeUnmount(() => window.removeEventListener('resize', measure));
+
 function describe({ files, version, status }: ProjectSummary): string {
   const content = version ? t('library.version', { number: version }) : t('library.files', files);
   return `${content}, ${t(`status.${status}`)}`;
@@ -56,6 +90,12 @@ function describe({ files, version, status }: ProjectSummary): string {
       :options="filters"
       bare
     />
+    <div v-if="widest" class="scale">
+      <span v-if="ruler" class="ruler">
+        <span class="line" :style="{ width: `${ruler.width}px` }" />{{ millimetres(ruler.length) }}
+      </span>
+      <UiSegments v-model="scale" :label="t('library.scale')" :options="scales" />
+    </div>
     <UiButton v-if="canCreate && projects?.length" variant="primary" @click="creating = true">
       {{ t('library.new') }}
     </UiButton>
@@ -74,10 +114,15 @@ function describe({ files, version, status }: ProjectSummary): string {
     <RouterLink v-if="session.isAdmin" to="/settings/people">{{ t('people.invite') }}</RouterLink>
   </UiEmpty>
   <p v-else-if="shown?.length === 0" class="muted">{{ t('library.none') }}</p>
-  <ul v-else>
+  <ul v-else ref="list">
     <li v-for="project in shown" :key="project.id">
       <RouterLink :to="`/projects/${project.id}`">
-        <ProjectPicture :project-id="project.id" :photo-id="project.cover" />
+        <ProjectPicture
+          :project-id="project.id"
+          :object="project.object"
+          :photo-id="project.cover"
+          :share="shareOf(project)"
+        />
         <strong>{{ project.title }}</strong>
         <span class="muted">{{ describe(project) }}</span>
       </RouterLink>
@@ -102,7 +147,38 @@ h1 {
 }
 
 .filter {
-  flex: 1;
+  flex: 1 1 9rem;
+}
+
+/* On a phone, under the filter and the button */
+.scale {
+  display: flex;
+  flex: 1 1 100%;
+  order: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.ruler {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.line {
+  height: var(--space-2);
+  border: solid var(--text);
+  border-width: 0 1px;
+}
+
+.line::before {
+  display: block;
+  height: 50%;
+  border-bottom: 1px solid var(--text);
+  content: '';
 }
 
 ul {
@@ -148,8 +224,10 @@ li .muted {
     flex: 1;
   }
 
-  .filter {
+  .filter,
+  .scale {
     flex: none;
+    order: 0;
   }
 
   ul {

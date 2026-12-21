@@ -1,0 +1,281 @@
+import { DOMWrapper, flushPromises } from '@vue/test-utils';
+import { createPinia, setActivePinia } from 'pinia';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { Project, ProjectFile, Version } from '@/api/client';
+import { router } from '@/router';
+import { useSession } from '@/stores/session';
+import { compare, load } from '@/three/reader';
+import { Stage } from '@/three/stage';
+import LibraryView from '@/views/LibraryView.vue';
+import ProjectView from '@/views/project/ProjectView.vue';
+
+import { fail, open, serve, signedIn } from './server';
+
+// What draws needs a graphics card: the end-to-end tests cover it.
+vi.mock('@/three/reader', () => ({ load: vi.fn(), compare: vi.fn() }));
+vi.mock('@/three/stage', () => ({ Stage: vi.fn() }));
+
+const page = new DOMWrapper(document.body);
+const SHAPE = { x: 72, y: 44, z: 64, volume: 39_900 };
+const PATIENCE = { timeout: 4000 };
+
+const version = (number: number, more: Partial<Version> = {}): Version => ({
+  number,
+  size: 1_200_000,
+  sha256: `hash-${number}`,
+  comment: '',
+  created_at: `2026-12-2${number}T18:00:00Z`,
+  author: 'owner',
+  analysis: 'none',
+  details: null,
+  shape: SHAPE,
+  picture: { width: 800, height: 600, scale: 0.2, color: '#e8e6e0', tag: `t${number}` },
+  sources: [],
+  ...more,
+});
+const ARM: ProjectFile = {
+  id: 'arm', name: 'arm.stl', role: 'mesh', color: null, versions: [version(1), version(2)],
+};
+const plate = (number: number, more = {}) => ({
+  number, name: '', seconds: 9360, grams: 41.2, layers: 320, objects: ['Arm.stl'], picture: true,
+  filaments: [{ type: 'PETG', color: '#f0b010', grams: 41.2, metres: 13.8 }], ...more,
+});
+const sliced = (number: number, more: Partial<Version> = {}) =>
+  version(number, {
+    shape: null, picture: null, analysis: 'done',
+    details: {
+      slicer: 'OrcaSlicer 2.5', printer: 'Snapmaker U1', nozzle: 0.4, layer_height: 0.2,
+      plates: [plate(1)], personal: ['account', 'paths'],
+    },
+    ...more,
+  });
+const PLATE: ProjectFile = {
+  id: 'plate', name: 'plate.gcode.3mf', role: 'sliced', color: null, versions: [sliced(3)],
+};
+
+const project = (...files: ProjectFile[]): Project => ({
+  id: 'p1', title: 'Camera mount', description: '', status: 'active', role: 'owner',
+  folder: 'camera-mount', created_at: '2026-12-21T18:00:00Z', updated_at: '2026-12-21T18:00:00Z',
+  files, notes: [], photos: [], links: [],
+  members: [{ user_id: 'owner-id', username: 'owner', role: 'owner' }],
+});
+
+const stage = {
+  set: vi.fn(), setLook: vi.fn(), resize: vi.fn(), dispose: vi.fn(), turn: vi.fn(), setFree: vi.fn(), reset: vi.fn(),
+  // The pretend browser cannot send its own files.
+  snapshot: vi.fn(async () => ({ image: 'drawn' as unknown as Blob, scale: 0.25 })),
+};
+const surface = { positions: new Float32Array(9), normals: new Float32Array(9) };
+
+beforeEach(() => {
+  setActivePinia(createPinia());
+  useSession().apply(signedIn());
+  vi.mocked(Stage).mockImplementation(function () {
+    return stage as unknown as Stage;
+  });
+  vi.mocked(load).mockResolvedValue({ ...surface, shape: SHAPE });
+  vi.mocked(compare).mockResolvedValue({
+    marks: new Uint8Array(3), current: surface, gone: surface, added: 7700, removed: 3100,
+    before: { ...SHAPE, volume: 35_300 }, after: SHAPE,
+  });
+});
+afterEach(() => vi.clearAllMocks());
+
+async function show(files: ProjectFile[], routes = {}) {
+  const requests = serve({ 'GET /projects/p1': project(...files), ...routes });
+  await router.push('/projects/p1');
+  const wrapper = await open(ProjectView);
+  await vi.waitFor(() => expect(wrapper.find('[aria-busy="true"]').exists()).toBe(false), PATIENCE);
+  await flushPromises();
+  return { wrapper, requests };
+}
+
+async function click(text: string): Promise<void> {
+  const button = page.findAll('button').find((one) => one.text() === text);
+  if (!button) throw new Error(`no button "${text}"`);
+  await button.trigger('click');
+  await flushPromises();
+}
+
+describe('an object', () => {
+  it('is shown, turned with the keyboard, and compared', async () => {
+    const { wrapper } = await show([ARM]);
+    await vi.waitFor(() => expect(wrapper.find('canvas').exists()).toBe(true), PATIENCE);
+    await vi.waitFor(() => expect(stage.set).toHaveBeenCalled(), PATIENCE);
+    expect(vi.mocked(load).mock.calls[0]?.[0].url).toMatch(/arm\/versions\/2\/content$/);
+    expect(wrapper.text()).toContain('72 x 44 x 64 mm');
+    await wrapper.get('canvas').trigger('keydown', { key: 'ArrowLeft' });
+    await wrapper.get('canvas').trigger('keydown', { key: 'Tab' });
+    expect(stage.turn).toHaveBeenCalledTimes(1);
+
+    await wrapper.get('input[value="compared"]').setValue();
+    await vi.waitFor(() => expect(wrapper.text()).toContain('7.7 cm³'), PATIENCE);
+    expect(vi.mocked(compare).mock.calls[0]?.[1].url).toMatch(/arm\/versions\/1\/content$/);
+    expect(wrapper.text()).toContain('35.3 cm³ → 39.9 cm³');
+    expect(wrapper.text()).toContain('unchanged');
+    // Its picture is up to date: nothing is drawn, and a comparison never is.
+    expect(stage.snapshot).not.toHaveBeenCalled();
+  });
+
+  it('takes the whole screen, and gives it back', async () => {
+    const { wrapper } = await show([ARM]);
+    await vi.waitFor(() => expect(wrapper.find('canvas').exists()).toBe(true), PATIENCE);
+    const touch = (type: string, clientX: number) => {
+      const event = new MouseEvent(type, { clientX, clientY: 50, bubbles: true });
+      Object.assign(event, { pointerType: 'touch', isPrimary: true });
+      wrapper.get('canvas').element.dispatchEvent(event);
+    };
+    // Turning the object is not a tap.
+    touch('pointerdown', 50);
+    touch('pointerup', 150);
+    await flushPromises();
+    expect(router.currentRoute.value.query.view).toBeUndefined();
+    touch('pointerdown', 50);
+    touch('pointerup', 52);
+    await vi.waitFor(() => expect(page.get('[role="dialog"]').text()).toContain('pinch or use the wheel'), PATIENCE);
+    expect(stage.setFree).toHaveBeenLastCalledWith(true);
+    // Comparing goes on from there.
+    await page.get('[role="dialog"] input[value="compared"]').setValue();
+    await vi.waitFor(() => expect(compare).toHaveBeenCalled(), PATIENCE);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await vi.waitFor(() => expect(page.find('[role="dialog"]').exists()).toBe(false), PATIENCE);
+    expect(stage.setFree).toHaveBeenLastCalledWith(false);
+  });
+
+  it('stays on screen when the comparison does not finish', async () => {
+    vi.mocked(compare).mockRejectedValueOnce(new Error('no news'));
+    const { wrapper } = await show([ARM]);
+    await vi.waitFor(() => expect(wrapper.find('canvas').exists()).toBe(true), PATIENCE);
+    await wrapper.get('input[value="compared"]').setValue();
+    await vi.waitFor(() => expect(wrapper.text()).toContain('did not finish'), PATIENCE);
+    expect(wrapper.find('canvas').exists()).toBe(true);
+    await click('Try again');
+    await vi.waitFor(() => expect(wrapper.text()).toContain('7.7 cm³'), PATIENCE);
+  });
+
+  it('gets a picture the first time, and another one with its colour', async () => {
+    const naked = { ...ARM, versions: [version(1, { picture: null, shape: null })] };
+    const drawn = { ...ARM, versions: [version(1)] };
+    const requests = serve({
+      'GET /projects/p1': project(naked),
+      'PUT /projects/p1/files/arm/versions/1/picture': drawn,
+      'PUT /projects/p1/files/arm/color': { ...drawn, color: '#b3202c' },
+    });
+    await router.push('/projects/p1');
+    const wrapper = await open(ProjectView);
+    const times = (route: string) => requests.filter((one) => one.route.endsWith(route)).length;
+    await vi.waitFor(() => expect(times('/picture')).toBe(1), PATIENCE);
+    await vi.waitFor(() => expect(wrapper.text()).toContain('72 x 44 x 64 mm'), PATIENCE);
+
+    await click('Change');
+    await page.get('input[value="#b3202c"]').setValue();
+    await page.get('[role="dialog"] form').trigger('submit');
+    await vi.waitFor(() => expect(times('/picture')).toBe(2), PATIENCE);
+    expect(requests.find(({ route }) => route.endsWith('/color'))?.body).toEqual({ color: '#b3202c' });
+  });
+
+  it('is replaced by its picture when it cannot be shown', async () => {
+    vi.mocked(load).mockRejectedValue(new Error('unreadable'));
+    const { wrapper } = await show([ARM]);
+    await vi.waitFor(() => expect(wrapper.text()).toContain('cannot be shown here'), PATIENCE);
+    expect(wrapper.get('.object img').attributes('src')).toContain('/arm/versions/2/picture?tag=t2');
+  });
+
+  it('waits for a click when it is large', async () => {
+    const heavy = { ...ARM, versions: [version(1, { size: 80_000_000 })] };
+    const { wrapper } = await show([heavy]);
+    expect(load).not.toHaveBeenCalled();
+    await click('Show the object (80 MB)');
+    await vi.waitFor(() => expect(wrapper.find('canvas').exists()).toBe(true), PATIENCE);
+  });
+});
+
+describe('a sliced file', () => {
+  it('says how long it takes and what it needs', async () => {
+    const { wrapper } = await show([PLATE]);
+    for (const text of ['2 h 36 min', '41 g', 'Snapmaker U1', '0.2 mm', 'OrcaSlicer 2.5', 'Plate 1']) {
+      expect(wrapper.text()).toContain(text);
+    }
+    expect(wrapper.text()).toContain('an account identifier, folders of your computer');
+    expect(wrapper.get('.object img').attributes('src')).toContain('picture?plate=1');
+    expect(wrapper.find('canvas').exists()).toBe(false);
+  });
+
+  it('is read in the background', async () => {
+    let looks = 0;
+    const waiting = { ...PLATE, versions: [sliced(3, { analysis: 'pending', details: null })] };
+    const { wrapper } = await show([], {
+      'GET /projects/p1': () => project((looks += 1) === 1 ? waiting : PLATE),
+    });
+    expect(wrapper.text()).toContain('being read');
+    await vi.waitFor(() => expect(wrapper.text()).toContain('2 h 36 min'), PATIENCE);
+  });
+
+  it('shows what changed since the version before', async () => {
+    const before = sliced(2);
+    if (before.details) before.details = { ...before.details, layer_height: 0.28, plates: [plate(1, { seconds: 7200 })] };
+    const { wrapper } = await show([{ ...PLATE, versions: [before, sliced(3)] }]);
+    await wrapper.get('input[value="compared"]').setValue();
+    expect(wrapper.text()).toContain('2 h 00 min → 2 h 36 min');
+    expect(wrapper.text()).toContain('0.28 mm → 0.2 mm');
+    expect(compare).not.toHaveBeenCalled();
+  });
+
+  it('is tied to what it was made from', async () => {
+    const tied = { ...PLATE, versions: [sliced(3, { sources: [{ file_id: 'arm', number: 2 }] })] };
+    const { wrapper, requests } = await show([PLATE, ARM], {
+      'PUT /projects/p1/files/plate/versions/3/sources': tied,
+    });
+    await click('Say which');
+    // Its name is on the plate.
+    expect(page.get('[role="dialog"]').text()).toContain('Check before saving');
+    await page.get('[role="dialog"] form').trigger('submit');
+    await flushPromises();
+    expect(requests.at(-1)?.body).toEqual({ sources: [{ file_id: 'arm', number: 2 }] });
+    await click('arm.stl, v2');
+    expect(wrapper.get('h2').text()).toBe('arm.stl, v2');
+    expect(wrapper.text()).toContain('Used inplate.gcode.3mf, v3');
+  });
+
+  it('shows its other plates', async () => {
+    const details = PLATE.versions[0]?.details;
+    if (!details) throw new Error('unreachable');
+    const plates = [plate(1), plate(2, { name: 'Feet', seconds: null, grams: null, filaments: [], picture: false })];
+    const several = { ...PLATE, name: 'project.3mf', versions: [sliced(3, { details: { ...details, plates } })] };
+    const { wrapper } = await show([several], {
+      'PUT /projects/p1/files/plate/versions/3/picture': several,
+    });
+    await vi.waitFor(() => expect(vi.mocked(load).mock.calls.at(-1)?.[0].plate).toBe(1), PATIENCE);
+    const second = wrapper.findAll('.plates button')[1];
+    expect(second?.text()).toBe('Plate 2, FeetArm.stl');
+    await second?.trigger('click');
+    await vi.waitFor(() => expect(vi.mocked(load).mock.calls.at(-1)?.[0].plate).toBe(2), PATIENCE);
+  });
+});
+
+describe('the library', () => {
+  const summary = (id: string, scale: number) => ({
+    id, title: id, status: 'active', role: 'owner', updated_at: '2026-12-21T18:00:00Z',
+    files: 1, version: 1, cover: null,
+    object: { file_id: 'f', number: 1, plate: null, picture: { width: 800, height: 600, scale, color: '#e8e6e0', tag: 'x' } },
+  });
+
+  it('keeps objects at the same scale until someone prefers them large', async () => {
+    vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(200);
+    serve({ 'GET /projects': [summary('vase', 0.4), summary('clip', 0.1)] });
+    const wrapper = await open(LibraryView);
+    const widths = () => wrapper.findAll('li img').map((image) => (image.element as HTMLElement).style.width);
+    expect(widths()).toEqual(['100%', '25%']);
+    // 320 mm take 200 pixels: 100 mm take 62.
+    await vi.waitFor(() => expect(wrapper.text()).toContain('100 mm'), PATIENCE);
+    await wrapper.get('input[value="fitted"]').setValue();
+    expect(widths()).toEqual(['100%', '100%']);
+    expect(localStorage.getItem('slicebook.scale')).toBe('fitted');
+  });
+
+  it('explains what went wrong', async () => {
+    serve({ 'GET /projects': fail(503, 'unavailable') });
+    expect((await open(LibraryView)).text()).toContain('database');
+  });
+});

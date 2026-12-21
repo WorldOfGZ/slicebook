@@ -676,6 +676,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/files/{file_id}/color": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Paint File
+         * @description Choose the colour an object is shown in.
+         */
+        put: operations["paintFile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/files/{file_id}/versions/{number}/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Sources
+         * @description Say which versions a sliced file was made from.
+         */
+        put: operations["setSources"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/files/{file_id}/versions/{number}/picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Version Picture
+         * @description The picture of an object, or of a plate.
+         */
+        get: operations["getVersionPicture"];
+        /**
+         * Draw Version
+         * @description Keep the picture of an object, as WebP or PNG, and its size.
+         *
+         *     The server does not read geometry: the interface sends this the first time it shows an object.
+         */
+        put: operations["drawVersion"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/photos": {
         parameters: {
             query?: never;
@@ -1070,6 +1136,12 @@ export interface components {
             address: string | null;
         };
         /**
+         * Analysis
+         * @description Whether what a file says about itself was read (services/analysis.py).
+         * @enum {string}
+         */
+        Analysis: "none" | "pending" | "done" | "failed";
+        /**
          * ApiError
          * @description Body of every error response.
          */
@@ -1093,6 +1165,37 @@ export interface components {
          */
         AuditAction: "access_given" | "access_removed" | "account_created" | "account_deleted" | "account_disabled" | "account_enabled" | "instance_set_up" | "item_deleted" | "item_erased" | "item_restored" | "link_created" | "link_revoked" | "password_changed" | "password_reset" | "project_deleted" | "recovery_code_used" | "role_changed" | "settings_changed" | "signed_in" | "sign_in_failed" | "token_created" | "token_revoked" | "two_step_off" | "two_step_on";
         /**
+         * Details
+         * @description Everything that was read from a file.
+         */
+        Details: {
+            /** Slicer */
+            slicer?: string | null;
+            /** Printer */
+            printer?: string | null;
+            /**
+             * Nozzle
+             * @description In mm
+             */
+            nozzle?: number | null;
+            /**
+             * Layer Height
+             * @description In mm
+             */
+            layer_height?: number | null;
+            /**
+             * Plates
+             * @default []
+             */
+            plates: components["schemas"]["Plate"][];
+            /**
+             * Personal
+             * @description What the file says about people. Removed from public downloads
+             * @default []
+             */
+            personal: components["schemas"]["Personal"][];
+        };
+        /**
          * ErrorCode
          * @description Every code the API can return.
          * @enum {string}
@@ -1115,6 +1218,23 @@ export interface components {
             reason: string;
         };
         /**
+         * Filament
+         * @description What one filament does on a plate.
+         */
+        Filament: {
+            /** Type */
+            type?: string | null;
+            /**
+             * Color
+             * @description As #rrggbb
+             */
+            color?: string | null;
+            /** Grams */
+            grams?: number | null;
+            /** Metres */
+            metres?: number | null;
+        };
+        /**
          * File
          * @description A file and its versions, the current one last.
          */
@@ -1127,8 +1247,21 @@ export interface components {
             /** Name */
             name: string;
             role: components["schemas"]["FileRole"];
+            /**
+             * Color
+             * @description Colour of the filament, as #rrggbb, when chosen
+             */
+            color: string | null;
             /** Versions */
             versions: components["schemas"]["Version"][];
+        };
+        /**
+         * FileColor
+         * @description Choose the colour of the filament.
+         */
+        FileColor: {
+            /** Color */
+            color: string | null;
         };
         /**
          * FileRole
@@ -1455,6 +1588,22 @@ export interface components {
             revision: number;
         };
         /**
+         * ObjectPicture
+         * @description Where the picture of an object is. A plate has no known scale.
+         */
+        ObjectPicture: {
+            /**
+             * File Id
+             * Format: uuid
+             */
+            file_id: string;
+            /** Number */
+            number: number;
+            /** Plate */
+            plate: number | null;
+            picture: components["schemas"]["Picture"] | null;
+        };
+        /**
          * PasswordChange
          * @description Replace one's password.
          */
@@ -1483,6 +1632,12 @@ export interface components {
             password: string;
         };
         /**
+         * Personal
+         * @description Something about a person that a slicer wrote in a file.
+         * @enum {string}
+         */
+        Personal: "account" | "author" | "dates" | "paths";
+        /**
          * Photo
          * @description A photo, without its metadata.
          */
@@ -1506,6 +1661,63 @@ export interface components {
         PhotoUpdate: {
             /** Caption */
             caption: string;
+        };
+        /**
+         * Picture
+         * @description A picture of an object on nothing, with its shadow. Always from the same angle.
+         */
+        Picture: {
+            /** Width */
+            width: number;
+            /** Height */
+            height: number;
+            /**
+             * Scale
+             * @description Size of a pixel, in mm
+             */
+            scale: number;
+            /** Color */
+            color: string;
+            /**
+             * Tag
+             * @description Changes with the picture
+             */
+            tag: string;
+        };
+        /**
+         * Plate
+         * @description One print. The numbers are missing when the file is not sliced.
+         */
+        Plate: {
+            /** Number */
+            number: number;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /** Seconds */
+            seconds?: number | null;
+            /** Grams */
+            grams?: number | null;
+            /** Layers */
+            layers?: number | null;
+            /**
+             * Filaments
+             * @default []
+             */
+            filaments: components["schemas"]["Filament"][];
+            /**
+             * Objects
+             * @description Names given by the slicer
+             * @default []
+             */
+            objects: string[];
+            /**
+             * Picture
+             * @default false
+             */
+            picture: boolean;
         };
         /**
          * ProjectLink
@@ -1563,9 +1775,11 @@ export interface components {
             version: number | null;
             /**
              * Cover
-             * @description Photo that stands for the project
+             * @description First photo of the project
              */
             cover: string | null;
+            /** @description Its first object that has a picture */
+            object: components["schemas"]["ObjectPicture"] | null;
         };
         /**
          * ProjectUpdate
@@ -1697,6 +1911,26 @@ export interface components {
             password: string;
         };
         /**
+         * Shape
+         * @description Size and volume of an object.
+         */
+        Shape: {
+            /**
+             * X
+             * @description In mm, like the others
+             */
+            x: number;
+            /** Y */
+            y: number;
+            /** Z */
+            z: number;
+            /**
+             * Volume
+             * @description In mm3
+             */
+            volume: number;
+        };
+        /**
          * SignIn
          * @description Open a session.
          */
@@ -1710,6 +1944,27 @@ export interface components {
              * @description Two-step code or recovery code, after a code_required error
              */
             code?: string | null;
+        };
+        /**
+         * Source
+         * @description A version that another one was made from.
+         */
+        Source: {
+            /**
+             * File Id
+             * Format: uuid
+             */
+            file_id: string;
+            /** Number */
+            number: number;
+        };
+        /**
+         * Sources
+         * @description Say what a version was made from.
+         */
+        Sources: {
+            /** Sources */
+            sources: components["schemas"]["Source"][];
         };
         /**
          * Token
@@ -1888,6 +2143,17 @@ export interface components {
              * @description Null when the account was deleted
              */
             author: string | null;
+            analysis: components["schemas"]["Analysis"];
+            /** @description What a sliced file says about itself */
+            details: components["schemas"]["Details"] | null;
+            /** @description Null until a browser showed the object once */
+            shape: components["schemas"]["Shape"] | null;
+            picture: components["schemas"]["Picture"] | null;
+            /**
+             * Sources
+             * @description What it was made from
+             */
+            sources: components["schemas"]["Source"][];
         };
         /**
          * VersionUpdate
@@ -4340,6 +4606,268 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["File"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    paintFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileColor"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["File"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    setSources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+                number: number;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Sources"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["File"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getVersionPicture: {
+        parameters: {
+            query?: {
+                /** @description A plate of a sliced file */
+                plate?: number | null;
+            };
+            header?: never;
+            path: {
+                file_id: string;
+                number: number;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    drawVersion: {
+        parameters: {
+            query: {
+                /** @description In mm, like the others */
+                x: number;
+                y: number;
+                z: number;
+                /** @description In mm3 */
+                volume: number;
+                /** @description Size of a pixel, in mm */
+                scale: number;
+                color: string;
+            };
+            header?: never;
+            path: {
+                file_id: string;
+                number: number;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

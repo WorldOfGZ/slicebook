@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n';
 
 import { useAction } from '@/api/action';
 import { api, FILE_ROLES, type FileRole, type Project, type ProjectFile, unwrap, type Version } from '@/api/client';
+import type { Difference, Shown } from '@/components/ObjectViewer.vue';
 import UiButton from '@/components/UiButton.vue';
 import UiConfirm from '@/components/UiConfirm.vue';
 import UiDialog from '@/components/UiDialog.vue';
@@ -11,27 +12,59 @@ import UiField from '@/components/UiField.vue';
 import UiForm from '@/components/UiForm.vue';
 import UiMenu from '@/components/UiMenu.vue';
 import UiNotice from '@/components/UiNotice.vue';
+import UiSegments from '@/components/UiSegments.vue';
 import UiSelect from '@/components/UiSelect.vue';
 import UiTextArea from '@/components/UiTextArea.vue';
-import { useDates, useSizes } from '@/i18n/format';
+import { useSizes } from '@/i18n/format';
+
+import ColorDialog from './ColorDialog.vue';
+import { before, find } from './files';
+import PlateList from './PlateList.vue';
+import SourcesDialog from './SourcesDialog.vue';
+import VersionDetails from './VersionDetails.vue';
 
 /** The version shown, what can be done with it, and the other files of the project. */
-const props = defineProps<{ project: Project; file: ProjectFile; version: Version }>();
-const emit = defineEmits<{ changed: []; select: [file?: ProjectFile, number?: number]; add: [] }>();
+const props = defineProps<{
+  project: Project;
+  file: ProjectFile;
+  version: Version;
+  plate?: number;
+  /** The object on screen, once it is there. */
+  shown?: Shown;
+  difference?: Difference;
+}>();
+/** Shows what changed since the version before, when there is one. */
+const comparing = defineModel<boolean>('comparing', { required: true });
+const emit = defineEmits<{
+  changed: [];
+  replaced: [file: ProjectFile];
+  select: [file?: ProjectFile, number?: number];
+  plate: [number: number];
+  add: [];
+}>();
 const { t } = useI18n();
-const { moment } = useDates();
 const size = useSizes();
 const { busy, error, run } = useAction();
 
 const canEdit = computed(() => props.project.role !== 'viewer');
 const isCurrent = computed(() => props.version === props.file.versions.at(-1));
 const others = computed(() => props.project.files.filter((one) => one.id !== props.file.id));
-const twin = computed(() =>
-  props.file.versions.find(
-    (one) => one.sha256 === props.version.sha256 && one.number !== props.version.number,
-  ),
+const chosen = computed(() => ({ file: props.file, version: props.version }));
+const previous = computed(() => before(chosen.value));
+const views = computed(() => [
+  { value: 'alone' as const, label: t('compare.alone', { number: props.version.number }) },
+  { value: 'compared' as const, label: t('compare.with', { number: previous.value?.number }) },
+]);
+const view = computed({
+  get: () => (comparing.value ? 'compared' : 'alone'),
+  set: (value) => (comparing.value = value === 'compared'),
+});
+const plates = computed(() => props.version.details?.plates ?? []);
+const origins = computed(() =>
+  props.version.sources.flatMap(({ file_id, number }) => find(props.project, file_id, number) ?? []),
 );
-const sender = computed(() => (props.project.members.length > 1 ? props.version.author : null));
+const painting = ref(false);
+const tracing = ref(false);
 const roles = computed(() =>
   FILE_ROLES.map((value) => ({ value, label: t(`files.role_${value}`) })),
 );
@@ -120,16 +153,55 @@ const remove = () =>
       </div>
       <UiNotice v-if="error && !task" kind="danger">{{ t(`errors.${error}`) }}</UiNotice>
       <p v-if="version.comment" class="comment">{{ version.comment }}</p>
+      <UiSegments v-if="previous" v-model="view" :label="t('compare.title')" :options="views" />
     </section>
 
-    <dl>
-      <div><dt>{{ t('files.role') }}</dt><dd>{{ t(`files.role_${file.role}`) }}</dd></div>
-      <div><dt>{{ t('files.size') }}</dt><dd>{{ size(version.size) }}</dd></div>
-      <div><dt>{{ t('files.sent') }}</dt><dd>{{ moment(version.created_at) }}</dd></div>
-      <div v-if="sender"><dt>{{ t('files.sender') }}</dt><dd>{{ sender }}</dd></div>
-      <div v-if="twin"><dt>{{ t('files.content') }}</dt><dd>{{ t('files.same_as', { number: twin.number }) }}</dd></div>
-      <div><dt>{{ t('files.hash') }}</dt><dd><code>{{ version.sha256 }}</code></dd></div>
-    </dl>
+    <VersionDetails
+      class="known"
+      :class="{ comparing }"
+      :project="project"
+      :chosen="chosen"
+      :comparing="comparing"
+      :difference="difference"
+      :shape="shown?.shape"
+    >
+      <div v-if="shown && !shown.colored">
+        <dt>{{ t('color.title') }}</dt>
+        <dd>
+          <button type="button" class="color" :disabled="!canEdit" @click="painting = true">
+            <span :style="{ background: shown.color }" />
+            {{ t(canEdit ? 'common.change' : 'color.shown') }}
+          </button>
+        </dd>
+      </div>
+      <div v-if="file.role === 'sliced' && (canEdit || origins.length)">
+        <dt>{{ t('sources.row') }}</dt>
+        <dd class="origins">
+          <button
+            v-for="origin in origins"
+            :key="origin.file.id"
+            type="button"
+            @click="emit('select', origin.file, origin.version.number)"
+          >
+            {{ t('files.name_version', { name: origin.file.name, number: origin.version.number }) }}
+          </button>
+          <button v-if="canEdit" type="button" @click="tracing = true">
+            {{ t(origins.length ? 'common.change' : 'sources.choose') }}
+          </button>
+        </dd>
+      </div>
+    </VersionDetails>
+
+    <section v-if="plates.length" class="plates" :aria-label="t('files.plates')">
+      <h3>{{ t('files.plates') }}</h3>
+      <PlateList
+        :project-id="project.id"
+        :chosen="chosen"
+        :plates="plates"
+        :current="plate"
+        @select="emit('plate', $event)"
+      />
+    </section>
 
     <section v-if="others.length || canEdit" class="others" :aria-label="t('files.others')">
       <h3 v-if="others.length">{{ t('files.others') }}</h3>
@@ -144,6 +216,20 @@ const remove = () =>
       <UiButton v-if="canEdit" @click="emit('add')">{{ t('files.add') }}</UiButton>
     </section>
 
+    <ColorDialog
+      v-if="shown"
+      v-model:open="painting"
+      :project="project"
+      :file="file"
+      :shown="shown.color"
+      @changed="emit('replaced', $event)"
+    />
+    <SourcesDialog
+      v-model:open="tracing"
+      :project="project"
+      :chosen="chosen"
+      @changed="emit('replaced', $event)"
+    />
     <UiDialog
       :open="task === 'comment' || task === 'file'"
       :title="t(task === 'comment' ? 'files.edit_comment' : 'files.edit')"
@@ -190,12 +276,21 @@ section {
   display: contents;
 }
 
-dl {
+.known {
   order: 1;
 }
 
-.others {
+/* What changed is then what matters: right under the object */
+.known.comparing {
+  order: 0;
+}
+
+.plates {
   order: 2;
+}
+
+.others {
+  order: 3;
 }
 
 @media (width >= 64rem) {
@@ -236,39 +331,39 @@ h3 {
   white-space: pre-line;
 }
 
-dl {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-2);
-  margin: 0;
-  font-size: var(--text-sm);
-}
-
-dl div {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-4);
-}
-
-dt {
-  flex: none;
-  color: var(--text-muted);
-}
-
-dd {
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  font-weight: var(--weight-strong);
+dd button {
+  min-height: 1.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: inherit;
   text-align: right;
-  text-overflow: ellipsis;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
 }
 
-code {
-  font-family: var(--font-mono);
-  font-weight: normal;
-  white-space: nowrap;
-  user-select: all;
+dd button:disabled {
+  text-decoration: none;
+  cursor: default;
+}
+
+.color {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.color span {
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 1px solid var(--line-control);
+  border-radius: 50%;
+}
+
+.origins {
+  display: grid;
+  justify-items: end;
 }
 
 ul {

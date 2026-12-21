@@ -3525,6 +3525,513 @@
         }
       }
     },
+    "/api/v1/projects/{project_id}/files/{file_id}/color": {
+      "put": {
+        "tags": [
+          "files"
+        ],
+        "summary": "Paint File",
+        "description": "Choose the colour an object is shown in.",
+        "operationId": "paintFile",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "File Id"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FileColor"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/File"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/files/{file_id}/versions/{number}/sources": {
+      "put": {
+        "tags": [
+          "files"
+        ],
+        "summary": "Set Sources",
+        "description": "Say which versions a sliced file was made from.",
+        "operationId": "setSources",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "File Id"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Number"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Sources"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/File"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/files/{file_id}/versions/{number}/picture": {
+      "put": {
+        "tags": [
+          "files"
+        ],
+        "summary": "Draw Version",
+        "description": "Keep the picture of an object, as WebP or PNG, and its size.\n\nThe server does not read geometry: the interface sends this the first time it shows an object.",
+        "operationId": "drawVersion",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "File Id"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Number"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "x",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 100000,
+              "exclusiveMinimum": 0,
+              "description": "In mm, like the others",
+              "title": "X"
+            },
+            "description": "In mm, like the others"
+          },
+          {
+            "name": "y",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 100000,
+              "exclusiveMinimum": 0,
+              "title": "Y"
+            }
+          },
+          {
+            "name": "z",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 100000,
+              "exclusiveMinimum": 0,
+              "title": "Z"
+            }
+          },
+          {
+            "name": "volume",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 1000000000000.0,
+              "minimum": 0,
+              "description": "In mm3",
+              "title": "Volume"
+            },
+            "description": "In mm3"
+          },
+          {
+            "name": "scale",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 1000,
+              "exclusiveMinimum": 0,
+              "description": "Size of a pixel, in mm",
+              "title": "Scale"
+            },
+            "description": "Size of a pixel, in mm"
+          },
+          {
+            "name": "color",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^#[0-9a-f]{6}$",
+              "title": "Color"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "contentMediaType": "application/octet-stream",
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/File"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "files"
+        ],
+        "summary": "Get Version Picture",
+        "description": "The picture of an object, or of a plate.",
+        "operationId": "getVersionPicture",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "File Id"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Number"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "plate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A plate of a sliced file",
+              "title": "Plate"
+            },
+            "description": "A plate of a sliced file"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/projects/{project_id}/photos": {
       "post": {
         "tags": [
@@ -5215,6 +5722,17 @@
         "title": "Activity",
         "description": "An entry of the audit log."
       },
+      "Analysis": {
+        "type": "string",
+        "enum": [
+          "none",
+          "pending",
+          "done",
+          "failed"
+        ],
+        "title": "Analysis",
+        "description": "Whether what a file says about itself was read (services/analysis.py)."
+      },
       "ApiError": {
         "properties": {
           "code": {
@@ -5272,6 +5790,76 @@
         ],
         "title": "AuditAction",
         "description": "Every recorded action. The interface translates it: ``activity.actions.<action>``."
+      },
+      "Details": {
+        "properties": {
+          "slicer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slicer"
+          },
+          "printer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printer"
+          },
+          "nozzle": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nozzle",
+            "description": "In mm"
+          },
+          "layer_height": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Layer Height",
+            "description": "In mm"
+          },
+          "plates": {
+            "items": {
+              "$ref": "#/components/schemas/Plate"
+            },
+            "type": "array",
+            "title": "Plates",
+            "default": []
+          },
+          "personal": {
+            "items": {
+              "$ref": "#/components/schemas/Personal"
+            },
+            "type": "array",
+            "title": "Personal",
+            "description": "What the file says about people. Removed from public downloads",
+            "default": []
+          }
+        },
+        "type": "object",
+        "title": "Details",
+        "description": "Everything that was read from a file."
       },
       "ErrorCode": {
         "type": "string",
@@ -5331,6 +5919,58 @@
         "title": "FieldError",
         "description": "One invalid field. The rejected value is never repeated back."
       },
+      "Filament": {
+        "properties": {
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          },
+          "color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color",
+            "description": "As #rrggbb"
+          },
+          "grams": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grams"
+          },
+          "metres": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metres"
+          }
+        },
+        "type": "object",
+        "title": "Filament",
+        "description": "What one filament does on a plate."
+      },
       "File": {
         "properties": {
           "id": {
@@ -5345,6 +5985,18 @@
           "role": {
             "$ref": "#/components/schemas/FileRole"
           },
+          "color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color",
+            "description": "Colour of the filament, as #rrggbb, when chosen"
+          },
           "versions": {
             "items": {
               "$ref": "#/components/schemas/Version"
@@ -5358,10 +6010,33 @@
           "id",
           "name",
           "role",
+          "color",
           "versions"
         ],
         "title": "File",
         "description": "A file and its versions, the current one last."
+      },
+      "FileColor": {
+        "properties": {
+          "color": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^#[0-9a-f]{6}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color"
+          }
+        },
+        "type": "object",
+        "required": [
+          "color"
+        ],
+        "title": "FileColor",
+        "description": "Choose the colour of the filament."
       },
       "FileRole": {
         "type": "string",
@@ -5955,6 +6630,49 @@
         "title": "NoteUpdate",
         "description": "Replace a note."
       },
+      "ObjectPicture": {
+        "properties": {
+          "file_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "File Id"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "plate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate"
+          },
+          "picture": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Picture"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "file_id",
+          "number",
+          "plate",
+          "picture"
+        ],
+        "title": "ObjectPicture",
+        "description": "Where the picture of an object is. A plate has no known scale."
+      },
       "PasswordChange": {
         "properties": {
           "current_password": {
@@ -6017,6 +6735,17 @@
         "title": "PasswordReset",
         "description": "Choose a new password with a link."
       },
+      "Personal": {
+        "type": "string",
+        "enum": [
+          "account",
+          "author",
+          "dates",
+          "paths"
+        ],
+        "title": "Personal",
+        "description": "Something about a person that a slicer wrote in a file."
+      },
       "Photo": {
         "properties": {
           "id": {
@@ -6061,6 +6790,116 @@
         ],
         "title": "PhotoUpdate",
         "description": "Change the caption of a photo."
+      },
+      "Picture": {
+        "properties": {
+          "width": {
+            "type": "integer",
+            "title": "Width"
+          },
+          "height": {
+            "type": "integer",
+            "title": "Height"
+          },
+          "scale": {
+            "type": "number",
+            "title": "Scale",
+            "description": "Size of a pixel, in mm"
+          },
+          "color": {
+            "type": "string",
+            "title": "Color"
+          },
+          "tag": {
+            "type": "string",
+            "title": "Tag",
+            "description": "Changes with the picture"
+          }
+        },
+        "type": "object",
+        "required": [
+          "width",
+          "height",
+          "scale",
+          "color",
+          "tag"
+        ],
+        "title": "Picture",
+        "description": "A picture of an object on nothing, with its shadow. Always from the same angle."
+      },
+      "Plate": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "default": ""
+          },
+          "seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds"
+          },
+          "grams": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grams"
+          },
+          "layers": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Layers"
+          },
+          "filaments": {
+            "items": {
+              "$ref": "#/components/schemas/Filament"
+            },
+            "type": "array",
+            "title": "Filaments",
+            "default": []
+          },
+          "objects": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Objects",
+            "description": "Names given by the slicer",
+            "default": []
+          },
+          "picture": {
+            "type": "boolean",
+            "title": "Picture",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "number"
+        ],
+        "title": "Plate",
+        "description": "One print. The numbers are missing when the file is not sliced."
       },
       "ProjectLink": {
         "properties": {
@@ -6158,7 +6997,18 @@
               }
             ],
             "title": "Cover",
-            "description": "Photo that stands for the project"
+            "description": "First photo of the project"
+          },
+          "object": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ObjectPicture"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its first object that has a picture"
           }
         },
         "type": "object",
@@ -6170,7 +7020,8 @@
           "updated_at",
           "files",
           "version",
-          "cover"
+          "cover",
+          "object"
         ],
         "title": "ProjectSummary",
         "description": "A project in a list."
@@ -6460,6 +7311,45 @@
         "title": "SetupRequest",
         "description": "Create the first account."
       },
+      "Shape": {
+        "properties": {
+          "x": {
+            "type": "number",
+            "maximum": 100000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "X",
+            "description": "In mm, like the others"
+          },
+          "y": {
+            "type": "number",
+            "maximum": 100000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Y"
+          },
+          "z": {
+            "type": "number",
+            "maximum": 100000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Z"
+          },
+          "volume": {
+            "type": "number",
+            "maximum": 1000000000000.0,
+            "minimum": 0.0,
+            "title": "Volume",
+            "description": "In mm3"
+          }
+        },
+        "type": "object",
+        "required": [
+          "x",
+          "y",
+          "z",
+          "volume"
+        ],
+        "title": "Shape",
+        "description": "Size and volume of an object."
+      },
       "SignIn": {
         "properties": {
           "username": {
@@ -6496,6 +7386,44 @@
         ],
         "title": "SignIn",
         "description": "Open a session."
+      },
+      "Source": {
+        "properties": {
+          "file_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "File Id"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file_id",
+          "number"
+        ],
+        "title": "Source",
+        "description": "A version that another one was made from."
+      },
+      "Sources": {
+        "properties": {
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Sources"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sources"
+        ],
+        "title": "Sources",
+        "description": "Say what a version was made from."
       },
       "Token": {
         "properties": {
@@ -6847,6 +7775,49 @@
             ],
             "title": "Author",
             "description": "Null when the account was deleted"
+          },
+          "analysis": {
+            "$ref": "#/components/schemas/Analysis"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Details"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a sliced file says about itself"
+          },
+          "shape": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Shape"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null until a browser showed the object once"
+          },
+          "picture": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Picture"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "type": "array",
+            "title": "Sources",
+            "description": "What it was made from"
           }
         },
         "type": "object",
@@ -6856,7 +7827,12 @@
           "sha256",
           "comment",
           "created_at",
-          "author"
+          "author",
+          "analysis",
+          "details",
+          "shape",
+          "picture",
+          "sources"
         ],
         "title": "Version",
         "description": "A version of a file. Its content never changes."

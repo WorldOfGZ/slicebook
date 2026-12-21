@@ -1,0 +1,37 @@
+# 0016 - Browsers draw objects, the server reads what slicers write
+
+Accepted, 2026-12-21
+
+## Context
+
+A library of objects needs pictures of them, on the same scale. Drawing in three dimensions needs a
+graphics card, which a home server does not have. Sliced files also hold a time, a weight and a
+picture, in formats that differ and that anyone can forge.
+
+## Decision
+
+- **The browser reads geometry**: STL, OBJ and 3MF, in a worker, with the colours of parts and those
+  painted in Bambu Studio and OrcaSlicer. It draws the object, measures it, and compares two versions.
+- The first time an editor opens a version, their browser also sends a picture and the size of the
+  object. The picture is drawn without perspective, with a known scale. A new colour makes a new one.
+- **The server reads sliced files** in the background, one at a time, in a process of its own with
+  little memory and little time. A file made to exhaust it only loses its details.
+- What was read is kept with the version and written in `_slicebook.json`. The pictures are in
+  `/data/pictures`, always written again by the server before they are kept.
+- A sliced file is tied to the versions it was made from by people. The names found in the file are
+  only a suggestion.
+
+## Consequences
+
+- A file sent through the API has no picture until someone opens its project.
+- The size and the volume of an object are what a browser of an editor said. Nothing relies on them.
+- Added and removed surfaces are found by comparing each version with the other, and volumes by
+  sending rays through both. It takes a few seconds, and the volumes are accurate to about 1 %. The
+  number of pieces is bounded, the page shows how far the work is, and starts another worker when the
+  first one gives no news: phones stop them without a word.
+- three.js, three-mesh-bvh and fflate only load on the page of an object.
+
+## Alternatives
+
+- **Drawing on the server** with a software renderer: heavy image, slow, and one more parser exposed.
+- **Boolean operations** to compare: exact, but 20 to 70 seconds, and they fail on imperfect meshes.

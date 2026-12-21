@@ -9,16 +9,21 @@ from fastapi.responses import FileResponse
 
 from slicebook.api.access import Db, EditorDep, ViewerDep
 from slicebook.core.http import MAX_PIECE
+from slicebook.metadata.details import Details
 from slicebook.models import ProjectFile, Upload
 from slicebook.schemas.projects import (
     File,
+    FileColor,
     FileUpdate,
     NewUpload,
     NewVersion,
+    Source,
+    Sources,
     UploadState,
     Version,
     VersionUpdate,
 )
+from slicebook.schemas.shapes import Drawing, Picture, Shape
 from slicebook.services import accounts, files, uploads
 
 router = APIRouter(prefix="/projects/{project_id}", tags=["files"])
@@ -26,17 +31,21 @@ _CREATED = status.HTTP_201_CREATED
 _DONE = status.HTTP_204_NO_CONTENT
 _BYTES = "application/octet-stream"
 _VERSION = "/files/{file_id}/versions/{number}"
+# Kept for a while: showing a library again must be immediate. Asked again after signing out.
+PICTURE_HEADERS = {"Cache-Control": "private, max-age=3600"}
 
 
 def describe_files(db: Db, found: Sequence[ProjectFile]) -> list[File]:
     """Files with their versions and the names of who sent them."""
     senders = {version.created_by for file in found for version in file.versions}
     authors = accounts.names(db, senders)
+    origins = files.locate(db, found)
     return [
         File(
             id=file.id,
             name=file.name,
             role=file.role,
+            color=file.color,
             versions=[
                 Version(
                     number=version.number,
@@ -45,6 +54,16 @@ def describe_files(db: Db, found: Sequence[ProjectFile]) -> list[File]:
                     comment=version.comment,
                     created_at=version.created_at,
                     author=authors.get(version.created_by),
+                    analysis=version.analysis,
+                    details=Details.model_validate(version.details) if version.details else None,
+                    shape=Shape.model_validate(version.shape) if version.shape else None,
+                    picture=Picture.model_validate(version.picture) if version.picture else None,
+                    sources=[
+                        Source(file_id=origins[one][0], number=origins[one][1])
+                        for one in version.sources
+                        # One that was deleted may come back from the trash.
+                        if one in origins
+                    ],
                 )
                 for version in file.versions
             ],
@@ -145,3 +164,47 @@ def restore_version(db: Db, access: EditorDep, file_id: uuid.UUID, number: int) 
 def delete_version(db: Db, access: EditorDep, file_id: uuid.UUID, number: int) -> None:
     """Move one version to the trash. The file goes with its last one."""
     files.delete_version(db, access.project.id, access.user, file_id, number)
+
+
+@router.put("/files/{file_id}/color", operation_id="paintFile")
+def paint_file(db: Db, access: EditorDep, file_id: uuid.UUID, body: FileColor) -> File:
+    """Choose the colour an object is shown in."""
+    file = files.paint(db, access.project.id, file_id, body.color)
+    return describe_files(db, [file])[0]
+
+
+@router.put(f"{_VERSION}/sources", operation_id="setSources")
+def set_sources(db: Db, access: EditorDep, file_id: uuid.UUID, number: int, body: Sources) -> File:
+    """Say which versions a sliced file was made from."""
+    sources = [(source.file_id, source.number) for source in body.sources]
+    file = files.trace(db, access.project.id, file_id, number, sources)
+    return describe_files(db, [file])[0]
+
+
+@router.put(f"{_VERSION}/picture", operation_id="drawVersion", max_body_size=MAX_PIECE)
+def draw_version(  # noqa: PLR0913, PLR0917 - one object, and what the browser says of it
+    db: Db,
+    access: EditorDep,
+    file_id: uuid.UUID,
+    number: int,
+    drawing: Annotated[Drawing, Query()],
+    body: Annotated[bytes, Body(media_type=_BYTES)],
+) -> File:
+    """Keep the picture of an object, as WebP or PNG, and its size.
+
+    The server does not read geometry: the interface sends this the first time it shows an object.
+    """
+    file = files.draw(db, access.project, file_id, number, body, drawing)
+    return describe_files(db, [file])[0]
+
+
+@router.get(f"{_VERSION}/picture", operation_id="getVersionPicture", response_class=FileResponse)
+def get_version_picture(
+    access: ViewerDep,
+    file_id: uuid.UUID,
+    number: int,
+    plate: Annotated[int | None, Query(description="A plate of a sliced file")] = None,
+) -> FileResponse:
+    """The picture of an object, or of a plate."""
+    path = files.picture(access.project, file_id, number, plate)
+    return FileResponse(path, media_type="image/webp", headers=PICTURE_HEADERS)

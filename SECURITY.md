@@ -25,7 +25,7 @@ Slicebook is meant to be reachable from the internet, but does not require it.
   A token can be limited to one project.
 - Uploaded files are not trusted: names are rewritten, every path is checked, sizes are limited, and
   recognisable formats must match their extension. Files are always downloaded, never opened as a
-  page of the site. Notes cannot contain HTML, scripts or pictures from elsewhere.
+  page of the site. Sliced files are read by a process of its own, with little memory and time. Notes cannot contain HTML, scripts or pictures from elsewhere.
 
 If Slicebook is reachable from the internet, put HTTPS in front of it. If a proxy provides it, add
 its address in Settings > Server: without it, every visitor seems to come from the proxy, and they

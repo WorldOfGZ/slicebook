@@ -3,8 +3,9 @@
 A self-hosted manager for your 3D printing projects. It keeps the files that matter, every
 version of them, and what you need to print them again months later.
 
-> **Early development.** Accounts and projects work: files and their versions, notes, photos, links.
-> The 3D viewer and the reading of sliced files come next. There is no release yet.
+> **Early development.** Accounts and projects work: files and their versions in three dimensions,
+> comparison of two versions, time and weight of sliced files, notes, photos. Sharing and printers
+> come later. There is no release yet.
 
 ## What it will do
 
@@ -63,4 +64,5 @@ behind the project.
 [AGPL-3.0](LICENSE). The interface uses the [Archivo](https://github.com/Omnibus-Type/Archivo)
 font, under the SIL Open Font License, and the word lists of
 [zxcvbn-ts](https://github.com/zxcvbn-ts/zxcvbn), whose notices are in
-`frontend/public/licenses/`, with those of markdown-it and DOMPurify.
+`frontend/public/licenses/`, with those of markdown-it, DOMPurify,
+three.js, three-mesh-bvh and fflate.

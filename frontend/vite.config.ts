@@ -25,7 +25,9 @@ export default defineConfig(({ command }) => ({
     css: { include: [/tokens\.css/] },
     coverage: {
       include: ['src/**/*.{ts,vue}', 'share/**/*.{ts,vue}'],
-      exclude: ['src/main.ts', 'share/main.ts', 'src/api/schema.d.ts', 'src/views/dev/**'],
+      exclude: ['src/main.ts', 'share/main.ts', 'src/api/schema.d.ts', 'src/views/dev/**',
+        // It needs a graphics card, and the worker a browser: covered by e2e/.
+        'src/three/stage.ts', 'src/three/reader.worker.ts'],
       reporter: ['text'],
       thresholds: { statements: 90, branches: 85, functions: 90, lines: 90 },
     },

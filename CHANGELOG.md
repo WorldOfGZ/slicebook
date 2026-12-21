@@ -20,6 +20,11 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - API tokens with rights and an end date, and an activity log that deletes itself.
 - Projects: files with numbered versions, comments, restoration, notes in Markdown, photos, links and
   people with three roles. Everything is also readable in the `library` folder.
+- Objects in three dimensions (STL, OBJ, 3MF with the colours of Bambu Studio and OrcaSlicer), in the
+  colour of their filament, and at the same scale in the library.
+- Comparison of two versions: added and removed matter, volumes, sizes, time and weight.
+- Sliced files (G-code, binary G-code, sliced 3MF) say their time, their weight, their plates and
+  what personal data they hold. They can be tied to the versions they were made from.
 - Trash: what is deleted can come back for 30 days, an adjustable duration, or be erased at once.
 - Large files are sent in pieces that adapt to the proxy, and go on after a lost connection.
 - Photos lose their position and every other trace of the camera before they leave the browser.
@@ -28,6 +33,8 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 
 ### Fixes
 
+- An object can take the whole screen, where every gesture is for it: turn, zoom, move.
+- Comparing two versions is faster, shows how far it is, and starts again when a phone stops it.
 - Help texts open in a small panel, instead of running across the page.
 
 ### Breaking changes

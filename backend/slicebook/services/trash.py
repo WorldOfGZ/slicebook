@@ -31,7 +31,7 @@ from slicebook.models import (
 )
 from slicebook.models.base import UtcDateTime, utc_now
 from slicebook.services import audit, changes, instance, rights
-from slicebook.storage import library, locks, names, previews
+from slicebook.storage import library, locks, names, pictures, previews
 
 type Content = dict[str, Any]
 type Paths = tuple[tuple[str, ...], tuple[str, ...]]
@@ -417,6 +417,9 @@ def _erase(db: Session, entry_id: uuid.UUID, project_id: uuid.UUID) -> None:
                 library.delete(*_folder(one), *inside)
                 library.delete_if_empty(*_folder(one), inside[0])
             library.delete_if_empty(*_folder(one))
+            for file in one.content["files"]:
+                for version in file["versions"]:
+                    pictures.forget(uuid.UUID(version["id"]))
             db.delete(one)
         db.commit()
 

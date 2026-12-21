@@ -12,6 +12,7 @@ from slicebook.models.account import (
 from slicebook.models.audit import AuditAction, AuditEntry
 from slicebook.models.base import Base
 from slicebook.models.project import (
+    Analysis,
     FileRole,
     FileVersion,
     Note,
@@ -29,6 +30,7 @@ from slicebook.models.trash import TrashEntry, TrashKind
 
 __all__ = [
     "AccountLink",
+    "Analysis",
     "ApiToken",
     "AuditAction",
     "AuditEntry",

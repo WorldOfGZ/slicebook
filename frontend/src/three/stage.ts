@@ -1,0 +1,490 @@
+import {
+  AddEquation, BufferAttribute, BufferGeometry, Color, ConstantAlphaFactor, CustomBlending,
+  DirectionalLight, DoubleSide, Group, HalfFloatType, LineBasicMaterial, LineSegments, type Material,
+  Mesh, MeshStandardMaterial, NeutralToneMapping, OneMinusConstantAlphaFactor, OrthographicCamera,
+  PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, ShaderMaterial,
+  ShadowMaterial, Sphere, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget,
+} from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+import type { Surface } from './worker';
+
+/** The same angle and the same light for every object: docs/DESIGN.md. */
+const VIEW = new Vector3(1, -1, 0.82).normalize();
+const LIGHT = new Vector3(-0.55, -0.8, 1.15).normalize();
+const FIELD = 20;
+/** Lights drawn one after the other, to soften the shadows once nothing moves. */
+const SAMPLES = 40;
+/** A slow device stops earlier: longest time spent on a picture, in ms, and fewest lights. */
+const PATIENCE = 1500;
+const FEWEST = 6;
+/** Time between two drawings that tells a slow device, in ms. */
+const SLOW = 200;
+const GRID = 10;
+const PICTURE = { width: 800, height: 600 };
+/** Black filament is drawn dark grey, to stay visible on the dark theme. */
+const DARKEST = 0.08;
+
+export interface Look {
+  /** Colour of the object, as #rrggbb. */
+  color: string;
+  /** Added and removed matter. */
+  change: string;
+  dark: boolean;
+}
+
+export interface Snapshot {
+  image: Blob;
+  /** Size of a pixel, in mm. */
+  scale: number;
+}
+
+/** Draws an object on its plate. The camera only moves when someone moves it. */
+export class Stage {
+  private readonly renderer: WebGLRenderer;
+  private readonly scene = new Scene();
+  private readonly camera = new PerspectiveCamera(FIELD, 1, 1, 10_000);
+  private readonly controls: OrbitControls;
+  private readonly key = new DirectionalLight('#ffffff', 2.1);
+  private readonly sky = new DirectionalLight('#ffffff', 1.5);
+  private readonly ground = new ShadowMaterial({ color: '#000000' });
+  private readonly objects = new Group();
+  private readonly plate = new Group();
+  private readonly sphere = new Sphere();
+  private readonly frame = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });
+  private readonly sum = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
+  private readonly add = screen({ share: false });
+  private readonly show = screen({ share: true });
+  private readonly quad = new Mesh(new PlaneGeometry(2, 2));
+  private readonly flat = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  private drawn = 0;
+  /** Fewer lights once the device has shown that it is slow. */
+  private lights = SAMPLES;
+  private last = 0;
+  /** The place of the object changes: show it whole again once the new size is known. */
+  private reframe = false;
+  private timer = 0;
+
+  constructor(
+    private readonly canvas: HTMLCanvasElement,
+    private look: Look,
+  ) {
+    this.renderer = new WebGLRenderer({ canvas, alpha: true, antialias: false });
+    this.renderer.setClearColor(0, 0);
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = PCFShadowMap;
+    const environment = new PMREMGenerator(this.renderer);
+    this.scene.environment = environment.fromScene(new RoomEnvironment(), 0.06).texture;
+    this.scene.environmentIntensity = 0.42;
+    this.scene.environmentRotation.set(Math.PI / 2, 0, 0);
+    environment.dispose();
+    for (const [light, size] of [[this.key, 2048], [this.sky, 1024]] as const) {
+      light.castShadow = true;
+      light.shadow.mapSize.set(size, size);
+      light.shadow.normalBias = 0.25;
+      light.shadow.bias = -0.0006;
+      this.scene.add(light, light.target);
+    }
+    const ground = new Mesh(new PlaneGeometry(20_000, 20_000), this.ground);
+    ground.receiveShadow = true;
+    ground.position.z = -0.05;
+    this.scene.add(ground, this.plate, this.objects);
+
+    this.camera.up.set(0, 0, 1);
+    this.controls = new OrbitControls(this.camera, canvas);
+    // Not under the plate.
+    this.controls.maxPolarAngle = Math.PI / 2 - 0.02;
+    this.controls.addEventListener('change', () => this.redraw());
+    this.controls.addEventListener('start', () => this.hurry(true));
+    this.controls.addEventListener('end', () => this.hurry(false));
+    this.setFree(false);
+  }
+
+  /**
+   * In the page, a finger that goes up or down scrolls, and one that goes sideways turns the
+   * object. When the object has the whole screen, every gesture is for it.
+   */
+  setFree(free: boolean): void {
+    this.canvas.style.touchAction = free ? 'none' : 'pan-y';
+    this.controls.enableZoom = this.controls.enablePan = free;
+    this.reframe = true;
+  }
+
+  /** Back to the angle of the start. */
+  reset(): void {
+    if (!this.objects.children.length) return;
+    this.frameObject();
+    this.redraw();
+  }
+
+  /** Fewer pixels while a finger moves the object: it must follow at once. */
+  private hurry(moving: boolean): void {
+    const wanted = moving ? Math.min(1, window.devicePixelRatio) : sharpness();
+    if (this.renderer.getPixelRatio() === wanted) return;
+    if (moving && !window.matchMedia('(pointer: coarse)').matches) return;
+    this.renderer.setPixelRatio(wanted);
+    this.redraw();
+  }
+
+  /** Put an object on the plate, in place of the one before. */
+  set(surface: Surface, options: { marks?: Uint8Array; gone?: Surface; keepView?: boolean } = {}) {
+    this.clear(this.objects);
+    const geometry = geometryOf(surface);
+    const { marks, gone } = options;
+    if (marks) geometry.setAttribute('color', new BufferAttribute(this.paint(marks), 3));
+    else if (surface.colors) {
+      geometry.setAttribute('color', new BufferAttribute(linear(surface.colors), 3));
+    }
+    geometry.computeBoundingSphere();
+    this.sphere.copy(geometry.boundingSphere ?? this.sphere);
+    const painted = !!marks || !!surface.colors;
+    const material = new MeshStandardMaterial({
+      color: painted ? '#ffffff' : visible(this.look.color),
+      vertexColors: painted,
+      roughness: 0.58,
+      side: DoubleSide,
+      shadowSide: DoubleSide,
+    });
+    layers(material, Math.max(0.6, this.sphere.radius / 90));
+    const object = new Mesh(geometry, material);
+    object.castShadow = object.receiveShadow = true;
+    this.objects.add(object);
+    if (gone?.positions.length) {
+      const ghost = new MeshStandardMaterial({
+        color: this.look.change,
+        transparent: true,
+        opacity: 0.32,
+        roughness: 0.8,
+        depthWrite: false,
+      });
+      const shape = new Mesh(geometryOf(gone), ghost);
+      shape.renderOrder = 1;
+      this.objects.add(shape);
+    }
+    this.grid();
+    if (!options.keepView) this.frameObject();
+    this.redraw();
+  }
+
+  setLook(look: Look): void {
+    this.look = look;
+    const object = this.objects.children[0] as Mesh | undefined;
+    const material = object?.material as MeshStandardMaterial | undefined;
+    if (material && !material.vertexColors) material.color.copy(visible(look.color));
+    this.grid();
+    this.redraw();
+  }
+
+  resize(width: number, height: number): void {
+    if (!width || !height) return;
+    this.renderer.setPixelRatio(sharpness());
+    this.renderer.setSize(width, height, false);
+    this.camera.aspect = width / height;
+    this.camera.updateProjectionMatrix();
+    if (this.reframe && this.objects.children.length) this.frameObject();
+    this.reframe = false;
+    this.redraw();
+  }
+
+  /** Turn around the object, for those who do not use a pointer. */
+  turn(angle: number): void {
+    const { target } = this.controls;
+    this.camera.position.sub(target).applyAxisAngle(new Vector3(0, 0, 1), angle).add(target);
+    this.controls.update();
+    this.redraw();
+  }
+
+  /** A picture for the library: straight, without perspective, so that sizes compare. */
+  async snapshot(): Promise<Snapshot> {
+    const { width, height } = PICTURE;
+    const camera = new OrthographicCamera();
+    camera.up.set(0, 0, 1);
+    const scale = this.aim(camera, width / height) / width;
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('this browser cannot draw');
+
+    const size = this.renderer.getSize(new Vector2());
+    const ratio = this.renderer.getPixelRatio();
+    this.plate.visible = false;
+    this.renderer.setPixelRatio(1);
+    this.renderer.setSize(width * 2, height * 2, false);
+    this.drawn = 0;
+    const start = performance.now();
+    while (this.drawn < SAMPLES) {
+      this.sample(camera);
+      if (this.drawn >= FEWEST && performance.now() - start > PATIENCE) break;
+    }
+    // At once: the browser forgets the content of the canvas afterwards.
+    this.present();
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(this.canvas, 0, 0, width, height);
+    this.plate.visible = true;
+    this.renderer.setPixelRatio(ratio);
+    this.renderer.setSize(size.x, size.y, false);
+    this.redraw();
+    const image = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/webp', 0.9));
+    if (!image) throw new Error('this browser cannot save a picture');
+    return { image, scale };
+  }
+
+  dispose(): void {
+    cancelAnimationFrame(this.timer);
+    this.controls.dispose();
+    this.clear(this.objects);
+    this.clear(this.plate);
+    this.frame.dispose();
+    this.sum.dispose();
+    this.renderer.dispose();
+    this.renderer.forceContextLoss();
+  }
+
+  private paint(marks: Uint8Array): Float32Array {
+    // Pale grey, because red would be lost on a red filament.
+    const [plain, changed] = [new Color('#cdd1d2'), new Color(this.look.change)];
+    const colors = new Float32Array(marks.length * 3);
+    for (const [corner, mark] of marks.entries()) {
+      (mark ? changed : plain).toArray(colors, corner * 3);
+    }
+    return colors;
+  }
+
+  private grid(): void {
+    this.clear(this.plate);
+    const reach = Math.ceil((this.sphere.radius * 2.2) / GRID) * GRID;
+    const points: number[] = [];
+    for (let at = -reach; at <= reach; at += GRID) {
+      points.push(at, -reach, 0, at, reach, 0, -reach, at, 0, reach, at, 0);
+    }
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new BufferAttribute(new Float32Array(points), 3));
+    const lines = new LineBasicMaterial({
+      color: this.look.dark ? '#ffffff' : '#000000',
+      transparent: true,
+      opacity: this.look.dark ? 0.07 : 0.1,
+    });
+    const grid = new LineSegments(geometry, lines);
+    grid.position.z = -0.12;
+    this.plate.add(grid);
+    this.ground.opacity = this.look.dark ? 0.75 : 0.55;
+  }
+
+  private frameObject(): void {
+    const { center, radius } = this.sphere;
+    const half = (FIELD * Math.PI) / 360;
+    const narrow = Math.min(1, this.camera.aspect);
+    const distance = (radius * 1.12) / Math.sin(half) / narrow;
+    this.controls.target.copy(center);
+    this.camera.position.copy(center).addScaledVector(VIEW, distance);
+    this.camera.near = distance / 50;
+    this.camera.far = distance * 20;
+    this.camera.updateProjectionMatrix();
+    this.controls.minDistance = radius * 1.2;
+    this.controls.maxDistance = distance * 3;
+    this.controls.update();
+  }
+
+  /** Point a camera at the object and its shadow. Returns the width it sees, in mm. */
+  private aim(camera: OrthographicCamera, aspect: number): number {
+    const { center, radius } = this.sphere;
+    camera.position.copy(center).addScaledVector(VIEW, radius * 10);
+    camera.lookAt(center);
+    camera.updateMatrixWorld();
+    const [min, max] = [new Vector2(Infinity, Infinity), new Vector2(-Infinity, -Infinity)];
+    const box = (this.objects.children[0] as Mesh).geometry;
+    box.computeBoundingBox();
+    const corners = box.boundingBox;
+    const point = new Vector3();
+    for (let i = 0; i < 8 && corners; i += 1) {
+      point.set(
+        (i & 1 ? corners.max : corners.min).x,
+        (i & 2 ? corners.max : corners.min).y,
+        (i & 4 ? corners.max : corners.min).z,
+      );
+      const fallen = point.clone().addScaledVector(LIGHT, -point.z / LIGHT.z);
+      for (const seen of [point, fallen]) {
+        seen.applyMatrix4(camera.matrixWorldInverse);
+        min.min(new Vector2(seen.x, seen.y));
+        max.max(new Vector2(seen.x, seen.y));
+      }
+    }
+    const width = Math.max(max.x - min.x, (max.y - min.y) * aspect) * 1.12;
+    const height = width / aspect;
+    const [x, y] = [(min.x + max.x) / 2, (min.y + max.y) / 2];
+    Object.assign(camera, {
+      left: x - width / 2, right: x + width / 2, top: y + height / 2, bottom: y - height / 2,
+      near: 0, far: radius * 40,
+    });
+    camera.updateProjectionMatrix();
+    return width;
+  }
+
+  private redraw(): void {
+    this.drawn = 0;
+    this.last = 0;
+    if (!this.timer) this.timer = requestAnimationFrame((time) => this.next(time));
+  }
+
+  private next(time: number): void {
+    this.timer = 0;
+    if (this.last && time - this.last > SLOW) this.lights = FEWEST;
+    this.last = time;
+    if (!this.objects.children.length) return;
+    this.sample(this.camera);
+    this.present();
+    if (this.drawn < this.lights) {
+      this.timer = requestAnimationFrame((later) => this.next(later));
+    }
+  }
+
+  /** Draw once more with the lights a little further, and mix with what is there. */
+  private sample(camera: PerspectiveCamera | OrthographicCamera): void {
+    const size = this.renderer.getDrawingBufferSize(new Vector2());
+    this.frame.setSize(size.x, size.y);
+    this.sum.setSize(size.x, size.y);
+    this.moveLights(this.drawn);
+    this.renderer.setRenderTarget(this.frame);
+    this.renderer.clear();
+    this.renderer.render(this.scene, camera);
+
+    this.drawn += 1;
+    this.add.uniforms.map = { value: this.frame.texture };
+    this.add.blendAlpha = 1 / this.drawn;
+    this.quad.material = this.add;
+    this.renderer.autoClear = false;
+    this.renderer.setRenderTarget(this.sum);
+    this.renderer.render(this.quad, this.flat);
+    this.renderer.setRenderTarget(null);
+    this.renderer.autoClear = true;
+  }
+
+  private present(): void {
+    this.show.uniforms.map = { value: this.sum.texture };
+    this.quad.material = this.show;
+    this.renderer.toneMapping = NeutralToneMapping;
+    this.renderer.render(this.quad, this.flat);
+    // Only here: the pictures that are mixed stay as they were measured.
+    this.renderer.toneMapping = 0;
+  }
+
+  /** One light like the sun, and one that visits the whole sky. */
+  private moveLights(sample: number): void {
+    const { center, radius } = this.sphere;
+    // Spread evenly from the first ones on, wherever the drawing stops.
+    const share = (0.5 + sample * 0.7548776662466927) % 1;
+    const turn = sample * 2.399963;
+    const spread = Math.sqrt(share) * 0.16;
+    const side = new Vector3(0, 0, 1).cross(LIGHT).normalize();
+    const other = LIGHT.clone().cross(side);
+    this.key.position
+      .copy(LIGHT)
+      .addScaledVector(side, spread * Math.cos(turn))
+      .addScaledVector(other, spread * Math.sin(turn));
+    const height = Math.sqrt(1 - share * 0.97);
+    const away = Math.sqrt(1 - height * height);
+    this.sky.position.set(away * Math.cos(turn), away * Math.sin(turn), height);
+    for (const light of [this.key, this.sky]) {
+      light.position.multiplyScalar(radius * 6).add(center);
+      light.target.position.copy(center);
+      const reach = radius * 1.9;
+      Object.assign(light.shadow.camera, {
+        left: -reach, right: reach, top: reach, bottom: -reach, near: radius, far: radius * 14,
+      });
+      light.shadow.camera.updateProjectionMatrix();
+    }
+  }
+
+  private clear(group: Group): void {
+    for (const child of [...group.children] as Mesh[]) {
+      child.geometry.dispose();
+      (child.material as Material).dispose();
+      group.remove(child);
+    }
+  }
+}
+
+/** Beyond two, a phone draws many pixels that nobody sees. */
+const sharpness = () => Math.min(2, window.devicePixelRatio);
+
+function geometryOf({ positions, normals }: Surface): BufferGeometry {
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(positions, 3));
+  geometry.setAttribute('normal', new BufferAttribute(normals, 3));
+  return geometry;
+}
+
+/** Colours of a file, as light: what the materials work with. */
+function linear(colors: Uint8Array): Float32Array {
+  const result = new Float32Array(colors.length);
+  const color = new Color();
+  for (let i = 0; i < colors.length; i += 3) {
+    const [r = 0, g = 0, b = 0] = colors.subarray(i, i + 3);
+    lighten(color.setRGB(r / 255, g / 255, b / 255, 'srgb')).toArray(result, i);
+  }
+  return result;
+}
+
+const visible = (color: string) => lighten(new Color(color));
+
+function lighten(color: Color): Color {
+  const light = 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b;
+  if (light >= DARKEST) return color;
+  const missing = DARKEST - light;
+  return color.setRGB(color.r + missing, color.g + missing, color.b + missing);
+}
+
+/** A trace of the layers on the sides, as on a real print. */
+function layers(material: MeshStandardMaterial, height: number): void {
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float layerZ;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nlayerZ = position.z;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float layerZ;')
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+        vec3 upward = (viewMatrix * vec4(0., 0., 1., 0.)).xyz;
+        float wall = 1. - abs(dot(normal, upward));
+        // Too small to be seen, lines would only shimmer.
+        float seen = 1. - smoothstep(.25, .5, fwidth(layerZ / ${height.toFixed(3)}));
+        normal = normalize(normal + upward * cos(layerZ * 6.28318 / ${height.toFixed(3)}) * .17 * wall * seen);`,
+      );
+  };
+}
+
+/** A material that covers the screen: it either mixes a drawing in, or shows the result. */
+function screen({ share }: { share: boolean }): ShaderMaterial {
+  return new ShaderMaterial({
+    uniforms: { map: { value: null } },
+    vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+    fragmentShader: share
+      ? `uniform sampler2D map; varying vec2 at;
+        void main() {
+          vec4 mixed = texture2D(map, at);
+          gl_FragColor = vec4(mixed.a > 0. ? mixed.rgb / mixed.a : vec3(0.), 1.);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+          // The object is opaque. Around it, the shadow and the plate fade before the edge, and the
+          // faint veil of a light that comes from everywhere is taken away.
+          vec2 near = min(at, 1. - at);
+          float soft = max(0., mixed.a - .035) * smoothstep(0., .14, min(near.x, near.y));
+          float alpha = mix(soft, mixed.a, smoothstep(.8, .95, mixed.a));
+          gl_FragColor = vec4(gl_FragColor.rgb * alpha, alpha);
+        }`
+      : 'uniform sampler2D map; varying vec2 at; void main() { gl_FragColor = texture2D(map, at); }',
+    depthTest: false,
+    depthWrite: false,
+    ...(share
+      ? { blending: 0 }
+      : {
+          blending: CustomBlending,
+          blendEquation: AddEquation,
+          blendSrc: ConstantAlphaFactor,
+          blendDst: OneMinusConstantAlphaFactor,
+        }),
+  });
+}

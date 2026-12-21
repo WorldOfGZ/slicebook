@@ -17,6 +17,11 @@ const i18n = createI18n({
 // The pretend browser does not scroll.
 window.scrollTo = vi.fn();
 Element.prototype.scrollIntoView = vi.fn();
+window.matchMedia ??= vi.fn().mockReturnValue({
+  matches: false,
+  addEventListener() {},
+  removeEventListener() {},
+});
 // Menus follow their button.
 window.ResizeObserver ??= class {
   observe() {}

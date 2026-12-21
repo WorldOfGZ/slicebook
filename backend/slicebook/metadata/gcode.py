@@ -1,0 +1,106 @@
+"""Comments of G-code: PrusaSlicer, OrcaSlicer, Bambu Studio, Snapmaker Orca, Cura."""
+
+import base64
+import binascii
+import re
+from pathlib import Path
+
+from slicebook.metadata import values
+from slicebook.metadata.details import Details, Filament, Personal, Plate
+
+# Slicers write everything that matters at the start and at the end.
+_START = 3 * 1024 * 1024
+_END = 2 * 1024 * 1024
+
+_THUMBNAIL = re.compile(
+    r"; thumbnail(?:_\w+)? begin (\d+)x(\d+) \d+\s*\n(.*?); thumbnail(?:_\w+)? end", re.DOTALL
+)
+_PAIR = re.compile(r"^;[ \t]*([\w .\[\]()%-]+?)[ \t]*[=:][ \t]*(.*)$", re.MULTILINE)
+_BY = re.compile(r"^;\s*generated (?:by|with) (\S.*?)(?: on (\d{4}-.*))?$", re.MULTILINE | re.I)
+
+type Pictures = dict[int, bytes]
+
+
+def read(path: Path) -> tuple[Details, Pictures]:
+    """Read a text G-code."""
+    size = path.stat().st_size
+    with path.open("rb") as file:
+        text = file.read(_START)
+        if size > _START:
+            file.seek(max(_START, size - _END))
+            text += b"\n" + file.read()
+    content = text.decode(errors="replace").replace("\r\n", "\n")
+    details = describe(_pairs(content))
+    if by := _BY.search(content):
+        details.slicer = values.words(by[1].replace("Cura_SteamEngine", "Cura"))
+        if by[2]:
+            details.personal = [Personal.DATES]
+    picture = _largest(content)
+    details.plates[0].picture = picture is not None
+    return details, {1: picture} if picture else {}
+
+
+def _pairs(content: str) -> dict[str, str]:
+    pairs: dict[str, str] = {}
+    for name, value in _PAIR.findall(content):
+        pairs.setdefault(name.lower(), value.strip())
+    return pairs
+
+
+def describe(pairs: dict[str, str]) -> Details:
+    """Make sense of the comments, whichever slicer wrote them."""
+
+    def first(*names: str) -> str:
+        return next((pairs[name] for name in names if pairs.get(name)), "")
+
+    grams = values.numbers(first("filament used [g]", "total filament weight [g]"))
+    metres = [
+        length / 1000
+        for length in values.numbers(first("filament used [mm]", "total filament length [mm]"))
+    ] or values.numbers(first("filament used"))
+    types = first("filament_type").split(";")
+    colors = first("filament_colour", "extruder_colour").split(";")
+    filaments = [
+        Filament(
+            type=values.words(values.at(types, index) or ""),
+            color=values.color(values.at(colors, index) or ""),
+            grams=values.at(grams, index),
+            metres=values.at(metres, index),
+        )
+        for index in range(max(len(grams), len(metres)))
+        # A filament that is loaded but not used says nothing about this print.
+        if values.at(grams, index) or values.at(metres, index)
+    ]
+    # "model printing time: 8m 1s; total estimated time: 14m 2s" is a single comment.
+    time = first("total estimated time", "estimated printing time (normal mode)", "print_time")
+    if not time and "total estimated time:" in first("model printing time"):
+        time = first("model printing time").partition("total estimated time:")[2]
+    whole = values.number(first("time"))
+    plate = Plate(
+        number=1,
+        seconds=values.seconds(time) or (int(whole) if whole else None),
+        grams=round(sum(grams), 2) or None,
+        layers=int(
+            values.number(first("total layer number", "total layers count", "layer_count")) or 0
+        )
+        or None,
+        filaments=filaments,
+    )
+    return Details(
+        printer=values.words(first("printer_model", "target_machine.name")),
+        nozzle=values.number(first("nozzle_diameter")),
+        layer_height=values.number(first("layer_height", "layer height")),
+        plates=[plate],
+    )
+
+
+def _largest(content: str) -> bytes | None:
+    found = max(
+        _THUMBNAIL.finditer(content), key=lambda one: int(one[1]) * int(one[2]), default=None
+    )
+    if found is None:
+        return None
+    try:
+        return base64.b64decode(re.sub(r"[;\s]", "", found[3]))
+    except binascii.Error:
+        return None

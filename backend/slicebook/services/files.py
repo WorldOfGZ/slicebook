@@ -1,9 +1,12 @@
 """Files and their versions. A version is only ever added or deleted (docs/adr/0010)."""
 
+import hashlib
 import uuid
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from slicebook.core.errors import AppError, ErrorCode
@@ -16,8 +19,9 @@ from slicebook.models import (
     Upload,
     User,
 )
-from slicebook.services import changes, trash, uploads
-from slicebook.storage import kinds, library, locks, names, staging
+from slicebook.schemas.shapes import Drawing, Picture, Shape
+from slicebook.services import analysis, changes, photos, trash, uploads
+from slicebook.storage import kinds, library, locks, names, pictures, staging
 
 _FALLBACK = "file"
 
@@ -104,12 +108,15 @@ def _add(
                 size=sent.size,
                 sha256=sent.sha256,
                 comment=label.comment,
+                analysis=analysis.needed(file.name),
+                sources=[],
                 created_by=user.id,
             )
         )
         upload = db.get(Upload, sent.key)
         if upload is not None:
             db.delete(upload)
+    analysis.wake()
     return file
 
 
@@ -205,6 +212,77 @@ def comment(
         file, version = _version(project, file_id, number)
         version.comment = text
     return file
+
+
+def paint(db: Session, project_id: uuid.UUID, file_id: uuid.UUID, color: str | None) -> ProjectFile:
+    """Choose the colour of the filament, or go back to the one that the file gives."""
+    with changes.to(db, project_id) as project:
+        file = changes.child(project.files, file_id)
+        file.color = color
+    return file
+
+
+def trace(
+    db: Session,
+    project_id: uuid.UUID,
+    file_id: uuid.UUID,
+    number: int,
+    sources: list[tuple[uuid.UUID, int]],
+) -> ProjectFile:
+    """Say which versions a sliced file was made from."""
+    with changes.to(db, project_id) as project:
+        file, version = _version(project, file_id, number)
+        found = [_version(project, *source)[1] for source in sources]
+        if version in found:
+            raise AppError(ErrorCode.INVALID_REQUEST, "A version cannot come from itself", 422)
+        version.sources = [str(source.id) for source in dict.fromkeys(found)]
+    return file
+
+
+def draw(  # noqa: PLR0913, PLR0917 - one object, and what the browser says of it
+    db: Session,
+    project: Project,
+    file_id: uuid.UUID,
+    number: int,
+    image: bytes,
+    drawing: Drawing,
+) -> ProjectFile:
+    """Keep the picture that a browser made of an object, and what it measured."""
+    file, version = _version(project, file_id, number)
+    width, height = photos.save_drawing(image, pictures.prepare(version.id) / "object.webp")
+    version.shape = Shape.model_validate(drawing, from_attributes=True).model_dump()
+    tag = hashlib.sha256(image).hexdigest()[:16]
+    version.picture = Picture(
+        width=width, height=height, scale=drawing.scale, color=drawing.color, tag=tag
+    ).model_dump()
+    # Nothing that someone changed: neither the date of the project nor its copies move.
+    db.commit()
+    return file
+
+
+def picture(project: Project, file_id: uuid.UUID, number: int, plate: int | None) -> Path:
+    """Where the picture of a version is, or the one of a plate."""
+    _file, version = _version(project, file_id, number)
+    path = pictures.drawn(version.id) if plate is None else pictures.plate(version.id, plate)
+    if not path.is_file():
+        raise AppError(ErrorCode.NOT_FOUND, "No picture", 404)
+    return path
+
+
+def locate(db: Session, found: Sequence[ProjectFile]) -> dict[str, tuple[uuid.UUID, int]]:
+    """The file and the number of the versions that others come from, by identifier."""
+    wanted = {uuid.UUID(one) for file in found for one in _origins(file)}
+    rows = db.execute(
+        select(FileVersion.id, FileVersion.file_id, FileVersion.number).where(
+            FileVersion.id.in_(wanted)
+        )
+    )
+    return {str(version_id): (file_id, number) for version_id, file_id, number in rows}
+
+
+def _origins(file: ProjectFile) -> Iterator[str]:
+    for version in file.versions:
+        yield from version.sources
 
 
 def content(project: Project, file_id: uuid.UUID, number: int) -> tuple[Path, str]:

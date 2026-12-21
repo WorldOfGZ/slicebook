@@ -20,6 +20,7 @@ from slicebook.core.http import (
 )
 from slicebook.core.logging import configure_logging, get_logger
 from slicebook.services import instance, setup, upkeep
+from slicebook.services.analysis import Reader
 from slicebook.storage import library
 
 logger = get_logger(__name__)
@@ -51,11 +52,13 @@ async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
         upkeep.run(db)
         setup.announce(db)
     daily = asyncio.create_task(_clean_up_daily())
+    reader = Reader()
     logger.info("started", version=__version__)
     yield
     daily.cancel()
     with suppress(asyncio.CancelledError):
         await daily
+    await asyncio.to_thread(reader.stop)
     get_engine().dispose()
     logger.info("stopped")
 

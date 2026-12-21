@@ -36,7 +36,11 @@ Everything else is grey. The yellow is the application's own: it does not follow
 
 - The title and the main action stand at the left of the object, the file on screen at its right, its
   versions side by side below. A yellow bar marks the version shown.
+- In the page, a finger that goes sideways turns the object and any other scrolls. A tap gives the
+  object the whole screen, where every gesture is for it.
 - On a phone: title, object, file, versions, buttons, and the details after them.
+- An object that has no colour of its own is shown in white filament until someone chooses one.
+- In the library, an object comes before a photo, and a photo before the picture of a plate.
 - A project without a picture shows the empty plate its object will stand on. Chosen by the
   maintainer in December 2026.
 - What is not done often is behind three dots, next to what it is about. Deleting asks, and says

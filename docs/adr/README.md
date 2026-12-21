@@ -21,3 +21,4 @@ decision that changes gets a new file that replaces the old one; the old one sta
 | [0013](0013-accounts-without-email.md) | Accounts without an e-mail address |
 | [0014](0014-uploads-in-pieces.md) | Files arrive in pieces, and join the library whole |
 | [0015](0015-trash.md) | Deleted items wait in a trash |
+| [0016](0016-browser-draws.md) | Browsers draw objects, the server reads what slicers write |

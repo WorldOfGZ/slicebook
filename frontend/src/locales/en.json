@@ -81,6 +81,22 @@
     "plain_http": "This page uses plain HTTP: anyone on the same network could read your password. Put Slicebook behind a proxy or tunnel with HTTPS before you open it to the internet.",
     "unreachable": "Slicebook does not answer"
   },
+  "color": {
+    "automatic": "Colour of the file",
+    "black": "Black",
+    "blue": "Blue",
+    "brown": "Brown",
+    "green": "Green",
+    "grey": "Grey",
+    "orange": "Orange",
+    "other": "Other",
+    "red": "Red",
+    "shown": "As shown",
+    "text": "The one of the filament this object is meant for.",
+    "title": "Colour",
+    "white": "White",
+    "yellow": "Yellow"
+  },
   "common": {
     "action_on": "{action}: {subject}",
     "back": "Back",
@@ -96,6 +112,11 @@
     "revoke": "Revoke",
     "save": "Save",
     "show": "Show"
+  },
+  "compare": {
+    "alone": "v{number} alone",
+    "title": "Comparison",
+    "with": "Compared with v{number}"
   },
   "errors": {
     "already_set_up": "This instance already has an account. Sign in instead.",
@@ -133,6 +154,8 @@
   "files": {
     "add": "Add files",
     "add_version": "Add a version",
+    "added": "Added",
+    "arrow": "→",
     "becomes_file": "new file",
     "becomes_version": "new version of {name}",
     "choose": "Choose",
@@ -148,16 +171,24 @@
     "delete_version": "Delete this version",
     "delete_version_text": "It goes to the trash. The other versions keep their number.",
     "delete_version_title": "Delete version {number} of {name}?",
+    "dimensions": "Size of the object",
     "edit": "Change the file",
     "edit_comment": "Change the comment",
     "empty": "STL, 3MF, STEP, G-code: everything it takes to print again.",
     "empty_viewer": "No file yet.",
     "hash": "SHA-256",
+    "layer_height": "Layer height",
     "menu": "Actions on {name}",
     "name": "Name",
     "name_hint": "With its extension, which stays the same.",
     "name_version": "{name}, v{number}",
     "others": "Also in this project",
+    "plate": "Plate {number}",
+    "plate_named": "Plate {number}, {name}",
+    "plates": "Plates",
+    "printer": "Printer",
+    "reading": "The file is being read...",
+    "removed": "Removed",
     "restore": "Restore this version",
     "role": "Role",
     "role_mesh": "Mesh",
@@ -170,12 +201,20 @@
     "sending": "Sending",
     "sent": "Sent",
     "size": "Size",
+    "slicer": "Slicer",
+    "time": "Time",
+    "unchanged": "unchanged",
+    "unreadable": "The time and the weight could not be read. The file is intact.",
+    "used_in": "Used in",
     "version": "Version {number}",
-    "versions_of": "Versions of {name}"
+    "versions_of": "Versions of {name}",
+    "volume": "Volume",
+    "weight": "Filament"
   },
   "help": {
     "audit_days": "The log holds the addresses people sign in from. Keep it only as long as it is useful to you.",
     "max_upload": "Files are sent in pieces: the limit of your proxy does not matter, only this one applies.",
+    "personal": "Some slicers write this in their files. Your file stays as it is; it will be removed from the copies that are shared publicly.",
     "photos": "Your browser redraws each photo before sending it: its position, its date and the model of your phone never leave your device.",
     "proxies": "Only needed if a proxy or tunnel stands in front of Slicebook. Without it, everybody seems to come from the address of the proxy.",
     "theme": "Automatic follows the setting of your phone or computer.",
@@ -200,6 +239,9 @@
     "filter_idea": "Idea",
     "new": "New project",
     "none": "No project here.",
+    "scale": "Size of the objects",
+    "scale_fitted": "Fitted",
+    "scale_same": "Same scale",
     "title": "Projects",
     "version": "v{number}"
   },
@@ -286,11 +328,19 @@
     "until": "Until {date}",
     "you": "You"
   },
+  "personal": {
+    "account": "an account identifier",
+    "author": "the name of an author",
+    "contains": "This file contains: {list}.",
+    "dates": "dates",
+    "paths": "folders of your computer",
+    "title": "Personal information"
+  },
   "photos": {
     "add": "Add photos",
     "caption": "Caption",
     "delete": "Delete the photo",
-    "empty": "No photo. The first one will stand for the project.",
+    "empty": "No photo. The first one stands for the project when it has no object to show.",
     "title": "Photos",
     "untitled": "Photo"
   },
@@ -365,6 +415,15 @@
     "submit": "Sign in",
     "title": "Sign in"
   },
+  "sources": {
+    "choose": "Say which",
+    "empty": "This project has no other file.",
+    "none": "Not on the plates",
+    "row": "Made from",
+    "suggested": "Suggested from the names found in the file. Check before saving.",
+    "text": "The versions gathered on the plates, to know later what was printed.",
+    "title": "What this file was made from"
+  },
   "status": {
     "active": "in progress",
     "archived": "archived",
@@ -438,5 +497,23 @@
     "turn_off": "Turn off two-step sign-in",
     "turn_off_text": "Your password alone will be enough to sign in.",
     "turn_on": "Turn on two-step sign-in"
+  },
+  "units": {
+    "cm3": "{value} cm³",
+    "g": "{value} g",
+    "hours": "{hours} h {minutes} min",
+    "minutes": "{minutes} min",
+    "mm": "{value} mm"
+  },
+  "viewer": {
+    "comparing": "Comparing, {percent} %",
+    "enlarge": "Enlarge",
+    "failed": "This object cannot be shown here.",
+    "gave_up": "The comparison did not finish on this device.",
+    "gestures": "Drag to turn, pinch or use the wheel to zoom.",
+    "label": "{name}, in three dimensions",
+    "loading": "Loading the object...",
+    "reset": "Reset the view",
+    "show": "Show the object ({size})"
   }
 }

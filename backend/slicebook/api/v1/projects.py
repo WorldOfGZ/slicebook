@@ -8,7 +8,7 @@ from fastapi import APIRouter, Query, status
 from slicebook.api.access import CallerDep, Db, EditorDep, OwnerDep, ViewerDep
 from slicebook.api.v1.files import describe_files
 from slicebook.core.errors import AppError, ErrorCode
-from slicebook.models import Project, ProjectRole, ProjectStatus, User
+from slicebook.models import FileVersion, Project, ProjectRole, ProjectStatus, User
 from slicebook.schemas.projects import (
     Member,
     NewMember,
@@ -17,12 +17,14 @@ from slicebook.schemas.projects import (
     NewProjectLink,
     Note,
     NoteUpdate,
+    ObjectPicture,
     Photo,
     ProjectLink,
     ProjectSummary,
     ProjectUpdate,
     ProjectView,
 )
+from slicebook.schemas.shapes import Picture
 from slicebook.services import notes, projects, rights
 
 router = APIRouter(prefix="/projects", tags=["projects"])
@@ -59,6 +61,11 @@ def _describe(db: Db, project: Project, user: User) -> ProjectView:
     )
 
 
+def _describe_object(version: FileVersion, plate: int | None) -> ObjectPicture:
+    drawn = Picture.model_validate(version.picture) if version.picture and not plate else None
+    return ObjectPicture(file_id=version.file_id, number=version.number, plate=plate, picture=drawn)
+
+
 @router.get("", operation_id="listProjects")
 def list_projects(
     db: Db,
@@ -76,6 +83,7 @@ def list_projects(
             files=found.files,
             version=found.version,
             cover=found.cover,
+            object=_describe_object(*found.object) if found.object else None,
         )
         for found in projects.list_visible(db, caller.user)
         if status is None or found.project.status == status

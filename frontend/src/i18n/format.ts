@@ -15,6 +15,31 @@ export function useSizes() {
   };
 }
 
+/** Lengths, volumes, weights and durations. */
+export function useMeasures() {
+  const { locale, t } = useI18n();
+  const write = (value: number, digits = 1, least = 0) =>
+    new Intl.NumberFormat(locale.value, {
+      minimumFractionDigits: least,
+      maximumFractionDigits: digits,
+    }).format(value);
+  return {
+    /** "72 x 44 x 64 mm" */
+    size: ({ x, y, z }: { x: number; y: number; z: number }) =>
+      t('units.mm', { value: [x, y, z].map((side) => write(side)).join(' x ') }),
+    millimetres: (value: number) => t('units.mm', { value: write(value, 2) }),
+    /** From mm3, as people count. */
+    volume: (mm3: number) => t('units.cm3', { value: write(mm3 / 1000, 1, 1) }),
+    grams: (value: number) => t('units.g', { value: write(value, value < 10 ? 1 : 0) }),
+    duration: (seconds: number) => {
+      const minutes = Math.max(1, Math.round(seconds / 60));
+      const hours = Math.floor(minutes / 60);
+      if (!hours) return t('units.minutes', { minutes });
+      return t('units.hours', { hours, minutes: String(minutes % 60).padStart(2, '0') });
+    },
+  };
+}
+
 /** Dates in the language of the interface and the time zone of the browser. */
 export function useDates() {
   const { locale } = useI18n();

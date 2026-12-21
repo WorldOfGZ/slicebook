@@ -51,6 +51,8 @@ def test_a_version_is_in_the_library_with_its_name_and_its_hash(admin: Browser) 
         "size": len(CUBE),
         "sha256": sha256(CUBE),
         "comment": "First try",
+        "sources": [],
+        "details": None,
         "created_at": version["created_at"][:19] + "+00:00",
     }
     assert not list(get_settings().uploads_dir.iterdir())

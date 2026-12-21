@@ -81,6 +81,22 @@
     "plain_http": "Cette page utilise HTTP sans chiffrement : quelqu'un sur le même réseau pourrait lire votre mot de passe. Placez Slicebook derrière un proxy ou un tunnel en HTTPS avant de l'ouvrir à Internet.",
     "unreachable": "Slicebook ne répond pas"
   },
+  "color": {
+    "automatic": "Couleur du fichier",
+    "black": "Noir",
+    "blue": "Bleu",
+    "brown": "Marron",
+    "green": "Vert",
+    "grey": "Gris",
+    "orange": "Orange",
+    "other": "Autre",
+    "red": "Rouge",
+    "shown": "Affichée",
+    "text": "Celle du filament prévu pour cet objet.",
+    "title": "Couleur",
+    "white": "Blanc",
+    "yellow": "Jaune"
+  },
   "common": {
     "action_on": "{action} : {subject}",
     "back": "Retour",
@@ -96,6 +112,11 @@
     "revoke": "Révoquer",
     "save": "Enregistrer",
     "show": "Afficher"
+  },
+  "compare": {
+    "alone": "v{number} seule",
+    "title": "Comparaison",
+    "with": "Comparée à la v{number}"
   },
   "errors": {
     "already_set_up": "Cette instance a déjà un compte. Connectez-vous.",
@@ -133,6 +154,8 @@
   "files": {
     "add": "Ajouter des fichiers",
     "add_version": "Ajouter une version",
+    "added": "Ajouté",
+    "arrow": "→",
     "becomes_file": "nouveau fichier",
     "becomes_version": "nouvelle version de {name}",
     "choose": "Choisir",
@@ -148,16 +171,24 @@
     "delete_version": "Supprimer cette version",
     "delete_version_text": "Elle part à la corbeille. Les autres versions gardent leur numéro.",
     "delete_version_title": "Supprimer la version {number} de {name} ?",
+    "dimensions": "Dimensions",
     "edit": "Modifier le fichier",
     "edit_comment": "Modifier le commentaire",
     "empty": "STL, 3MF, STEP, G-code : tout ce qu'il faut pour réimprimer.",
     "empty_viewer": "Aucun fichier pour l'instant.",
     "hash": "SHA-256",
+    "layer_height": "Hauteur de couche",
     "menu": "Actions sur {name}",
     "name": "Nom",
     "name_hint": "Avec son extension, qui ne change pas.",
     "name_version": "{name}, v{number}",
     "others": "Aussi dans ce projet",
+    "plate": "Plaque {number}",
+    "plate_named": "Plaque {number}, {name}",
+    "plates": "Plaques",
+    "printer": "Imprimante",
+    "reading": "Lecture du fichier en cours...",
+    "removed": "Enlevé",
     "restore": "Restaurer cette version",
     "role": "Rôle",
     "role_mesh": "Maillage",
@@ -170,12 +201,20 @@
     "sending": "Envoi en cours",
     "sent": "Envoyée le",
     "size": "Taille",
+    "slicer": "Slicer",
+    "time": "Temps",
+    "unchanged": "sans changement",
+    "unreadable": "Le temps et le poids n'ont pas pu être lus. Le fichier est intact.",
+    "used_in": "Utilisée dans",
     "version": "Version {number}",
-    "versions_of": "Versions de {name}"
+    "versions_of": "Versions de {name}",
+    "volume": "Volume",
+    "weight": "Filament"
   },
   "help": {
     "audit_days": "Le journal contient les adresses depuis lesquelles on se connecte. Gardez-le seulement le temps qu'il vous est utile.",
     "max_upload": "Les fichiers sont envoyés par morceaux : la limite de votre proxy ne compte pas, seule celle-ci s'applique.",
+    "personal": "Certains slicers écrivent ces informations dans leurs fichiers. Votre fichier reste tel quel ; elles seront retirées des copies partagées publiquement.",
     "photos": "Votre navigateur redessine chaque photo avant l'envoi : sa position, sa date et le modèle du téléphone ne quittent pas votre appareil.",
     "proxies": "Utile seulement si un proxy ou un tunnel se trouve devant Slicebook. Sans ce réglage, tout le monde semble venir de l'adresse du proxy.",
     "theme": "Automatique suit le réglage de votre téléphone ou de votre ordinateur.",
@@ -200,6 +239,9 @@
     "filter_idea": "Idée",
     "new": "Nouveau projet",
     "none": "Aucun projet ici.",
+    "scale": "Taille des objets",
+    "scale_fitted": "Ajustée",
+    "scale_same": "Même échelle",
     "title": "Projets",
     "version": "v{number}"
   },
@@ -286,11 +328,19 @@
     "until": "Jusqu'au {date}",
     "you": "Vous"
   },
+  "personal": {
+    "account": "un identifiant de compte",
+    "author": "un nom d'auteur",
+    "contains": "Ce fichier contient : {list}.",
+    "dates": "des dates",
+    "paths": "des dossiers de votre ordinateur",
+    "title": "Informations personnelles"
+  },
   "photos": {
     "add": "Ajouter des photos",
     "caption": "Légende",
     "delete": "Supprimer la photo",
-    "empty": "Aucune photo. La première représentera le projet.",
+    "empty": "Aucune photo. La première représentera le projet s'il n'a pas d'objet à montrer.",
     "title": "Photos",
     "untitled": "Photo"
   },
@@ -365,6 +415,15 @@
     "submit": "Me connecter",
     "title": "Connexion"
   },
+  "sources": {
+    "choose": "Préciser",
+    "empty": "Ce projet n'a pas d'autre fichier.",
+    "none": "Pas sur les plaques",
+    "row": "Origine",
+    "suggested": "Proposé d'après les noms trouvés dans le fichier. Vérifiez avant d'enregistrer.",
+    "text": "Les versions réunies sur les plaques, pour savoir plus tard ce qui a été imprimé.",
+    "title": "Origine de ce fichier"
+  },
   "status": {
     "active": "en cours",
     "archived": "archivé",
@@ -438,5 +497,23 @@
     "turn_off": "Désactiver la double authentification",
     "turn_off_text": "Votre mot de passe suffira pour vous connecter.",
     "turn_on": "Activer la double authentification"
+  },
+  "units": {
+    "cm3": "{value} cm³",
+    "g": "{value} g",
+    "hours": "{hours} h {minutes}",
+    "minutes": "{minutes} min",
+    "mm": "{value} mm"
+  },
+  "viewer": {
+    "comparing": "Comparaison en cours, {percent} %",
+    "enlarge": "Agrandir",
+    "failed": "Cet objet ne peut pas être affiché ici.",
+    "gave_up": "La comparaison n'a pas abouti sur cet appareil.",
+    "gestures": "Glissez pour tourner, pincez ou utilisez la molette pour zoomer.",
+    "label": "{name}, en trois dimensions",
+    "loading": "Chargement de l'objet...",
+    "reset": "Recentrer",
+    "show": "Afficher l'objet ({size})"
   }
 }

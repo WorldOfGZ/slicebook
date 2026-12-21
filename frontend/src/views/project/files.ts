@@ -1,0 +1,59 @@
+import type { ObjectPicture, Plate, Project, ProjectFile, Version } from '@/api/client';
+import { formatOf } from '@/three/read';
+import type { Source } from '@/three/worker';
+
+/** A version with the file it belongs to. */
+export interface Chosen {
+  file: ProjectFile;
+  version: Version;
+}
+
+export const contentOf = (project: Project, { file, version }: Chosen) =>
+  `/api/v1/projects/${project.id}/files/${file.id}/versions/${version.number}/content`;
+
+/** What the viewer needs to show a version, or nothing if it has no shape to show. */
+export function sourceOf(project: Project, chosen: Chosen, plate?: number): Source | undefined {
+  const format = formatOf(chosen.file.name);
+  return format && { url: contentOf(project, chosen), format, plate };
+}
+
+/** The picture of a version: its object, or one of its plates. */
+export function pictureOf({ file, version }: Chosen, plate?: number): ObjectPicture | undefined {
+  const at = { file_id: file.id, number: version.number };
+  if (version.picture && !plate) return { ...at, plate: null, picture: version.picture };
+  const plates = version.details?.plates ?? [];
+  const drawn = plates.find((one) => one.picture && (!plate || one.number === plate));
+  return drawn && { ...at, plate: drawn.number, picture: null };
+}
+
+/** The version just before, to compare with. */
+export function before({ file, version }: Chosen): Version | undefined {
+  return file.versions[file.versions.indexOf(version) - 1];
+}
+
+const total = (plates: Plate[], of: 'seconds' | 'grams') =>
+  plates.reduce((sum, plate) => sum + (plate[of] ?? 0), 0);
+
+/** Time and weight of every plate together. */
+export function totals(version: Version): { seconds: number; grams: number } {
+  const plates = version.details?.plates ?? [];
+  return { seconds: total(plates, 'seconds'), grams: total(plates, 'grams') };
+}
+
+/** A version of the project, to follow what a plate was made from. */
+export function find(project: Project, fileId: string, number: number): Chosen | undefined {
+  const file = project.files.find(({ id }) => id === fileId);
+  const version = file?.versions.find((one) => one.number === number);
+  return file && version && { file, version };
+}
+
+/** The sliced files that were made from a version. */
+export function madeFrom(project: Project, { file, version }: Chosen): Chosen[] {
+  return project.files.flatMap((other) =>
+    other.versions
+      .filter(({ sources }) =>
+        sources.some(({ file_id, number }) => file_id === file.id && number === version.number),
+      )
+      .map((one) => ({ file: other, version: one })),
+  );
+}

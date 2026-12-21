@@ -2,8 +2,9 @@
 
 import uuid
 from enum import StrEnum
+from typing import Any
 
-from sqlalchemy import ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import JSON, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from slicebook.models.account import User, text_enum
@@ -36,6 +37,15 @@ class FileRole(StrEnum):
     MESH = "mesh"
     SLICED = "sliced"
     OTHER = "other"
+
+
+class Analysis(StrEnum):
+    """Whether what a file says about itself was read (services/analysis.py)."""
+
+    NONE = "none"
+    PENDING = "pending"
+    DONE = "done"
+    FAILED = "failed"
 
 
 class Project(Base):
@@ -90,6 +100,8 @@ class ProjectFile(Base):
     name: Mapped[str] = mapped_column(_FOLDER)
     moving_from: Mapped[str | None] = mapped_column(_FOLDER, default=None)
     role: Mapped[FileRole] = mapped_column(text_enum(FileRole))
+    # Of the filament it is meant for, as #rrggbb. Empty: the one that the file gives.
+    color: Mapped[str | None] = mapped_column(String(7), default=None)
     # The number of a deleted version is never given again.
     last_number: Mapped[int] = mapped_column(default=0)
 
@@ -111,6 +123,15 @@ class FileVersion(Base):
     size: Mapped[int]
     sha256: Mapped[str] = mapped_column(String(64))
     comment: Mapped[str] = mapped_column(Text, default="")
+    analysis: Mapped[Analysis] = mapped_column(text_enum(Analysis), default=Analysis.NONE)
+    # Read by the server in sliced files and slicer projects (metadata/details.py).
+    details: Mapped[dict[str, Any] | None] = mapped_column(JSON, default=None)
+    # Measured and drawn by a browser, the only one that reads geometry (schemas/shapes.py).
+    shape: Mapped[dict[str, Any] | None] = mapped_column(JSON, default=None)
+    picture: Mapped[dict[str, Any] | None] = mapped_column(JSON, default=None)
+    # The versions it was made from, by identifier: a plate gathers several meshes. One of them
+    # may be deleted.
+    sources: Mapped[list[str]] = mapped_column(JSON, default=list)
 
 
 class Note(Base):

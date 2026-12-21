@@ -24,6 +24,8 @@ All of it is in `/data`, in the database unless stated otherwise. Files, notes a
 | People of a project, and their role | Decide who sees it. Its people and the administrators read these names. | Until they are taken out, or the account is deleted |
 | Who sent a version | Tell a team who to ask. Shown with the username of the moment; an identifier without a name is left when the account is deleted. | Until the version is deleted |
 | Files, notes, links | What Slicebook is for. Kept as they were sent: a 3MF may name its author. | Until they are deleted, then in the trash |
+| What a sliced file says: time, filament, printer, and **which kinds of personal data it holds** (account, author, dates, folders). The data itself is not copied. | Show it, and warn before sharing | Until the version is deleted |
+| Pictures and sizes of objects, in `/data/pictures` | Show the library | Until the version is erased |
 | Photos | Show the result. Only the picture is kept, see below. A small copy is in `/data/previews`. | Until they are deleted, then in the trash |
 | Trash: what was deleted, by whom and when. Its files are in `/library/.trash`. | Undo a mistake | 30 days, adjustable in Settings > Server, or until someone erases it |
 | Files being sent, in `/data/uploads` | Survive a lost connection | Until they are complete, one day at most |
@@ -54,6 +56,7 @@ Projects stay, in the hands of the administrators: whoever does not want that de
 | --- | --- | --- | --- |
 | Session | Cookie `slicebook_session` | Stay signed in. Out of reach of scripts, never sent to another site. | 30 days after the last visit, or until signed out |
 | Theme | `slicebook.theme` | Remember the choice. Never sent to the server. | Until changed back to automatic |
+| Scale of the library | `slicebook.scale` | Remember the choice. Never sent to the server. | Until the browser data is cleared |
 | Language | `slicebook.locale` | Remember the choice. Never sent to the server. | Until the browser data is cleared |
 
 The cookie is only set by signing in. The public pages under `/s/` store nothing at all.

@@ -51,6 +51,11 @@ class Settings(BaseSettings):
         return self.data_dir / "previews"
 
     @property
+    def pictures_dir(self) -> Path:
+        """Pictures of the versions (storage/pictures.py)."""
+        return self.data_dir / "pictures"
+
+    @property
     def database_url(self) -> str:
         return f"sqlite:///{self.database_path.as_posix()}"
 

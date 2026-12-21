@@ -16,6 +16,7 @@ from slicebook.storage import disk, library, locks, names, previews, staging
 # Enough to look closely at a print. The original is never kept.
 _LARGEST = (2560, 2560)
 _PREVIEW = (800, 800)
+_LARGEST_DRAWING = 1600
 _QUALITY = 88
 # A small file can hide a picture that fills the memory. Checked here, before anything is decoded.
 _MAX_PIXELS = 50_000_000
@@ -96,6 +97,26 @@ def _encode(picture: Image.Image) -> bytes:
     content = io.BytesIO()
     picture.save(content, "JPEG", quality=_QUALITY, optimize=True, progressive=True)
     return content.getvalue()
+
+
+def save_drawing(content: bytes, path: Path) -> tuple[int, int]:
+    """Write the drawing of a browser again, transparent parts included. Returns its size."""
+    try:
+        with (
+            locks.held(_ONE_BY_ONE),
+            Image.open(io.BytesIO(content), formats=("WEBP", "PNG")) as sent,
+        ):
+            if max(sent.size) > _LARGEST_DRAWING:
+                raise _unreadable()
+            pixels = Image.new("RGBA", sent.size)
+            pixels.paste(sent.convert("RGBA"))
+    except (OSError, SyntaxError, ValueError) as exc:
+        raise _unreadable() from exc
+    draft = path.with_suffix(".part")
+    with disk.reported():
+        pixels.save(draft, "WEBP", quality=_QUALITY)
+        draft.replace(path)
+    return pixels.size
 
 
 def content(project: Project, photo_id: uuid.UUID) -> Path:

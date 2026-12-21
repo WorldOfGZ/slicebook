@@ -96,6 +96,7 @@ export async function redirect(to: RouteLocationNormalized): Promise<RouteLocati
 export const router = createRouter({
   history: createWebHistory(),
   routes,
-  scrollBehavior: (_to, _from, saved) => saved ?? { top: 0 },
+  // Opening something above the page does not move it.
+  scrollBehavior: (to, from, saved) => saved ?? (to.path === from.path ? false : { top: 0 }),
 });
 router.beforeEach((to) => redirect(to));

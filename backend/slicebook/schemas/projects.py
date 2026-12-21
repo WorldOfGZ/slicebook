@@ -6,8 +6,10 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from slicebook.models import FileRole, ProjectRole, ProjectStatus, TrashKind
+from slicebook.metadata.details import Details
+from slicebook.models import Analysis, FileRole, ProjectRole, ProjectStatus, TrashKind
 from slicebook.schemas.accounts import Username
+from slicebook.schemas.shapes import Color, Picture, Shape
 
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 Description = Annotated[str, StringConstraints(strip_whitespace=True, max_length=5000)]
@@ -48,7 +50,17 @@ class ProjectSummary(BaseModel):
     updated_at: datetime
     files: int
     version: int | None = Field(description="Current version, when the project has a single file")
-    cover: uuid.UUID | None = Field(description="Photo that stands for the project")
+    cover: uuid.UUID | None = Field(description="First photo of the project")
+    object: ObjectPicture | None = Field(description="Its first object that has a picture")
+
+
+class ObjectPicture(BaseModel):
+    """Where the picture of an object is. A plate has no known scale."""
+
+    file_id: uuid.UUID
+    number: int
+    plate: int | None
+    picture: Picture | None
 
 
 class Member(BaseModel):
@@ -75,6 +87,24 @@ class Version(BaseModel):
     comment: str
     created_at: datetime
     author: str | None = Field(description="Null when the account was deleted")
+    analysis: Analysis
+    details: Details | None = Field(description="What a sliced file says about itself")
+    shape: Shape | None = Field(description="Null until a browser showed the object once")
+    picture: Picture | None
+    sources: list[Source] = Field(description="What it was made from")
+
+
+class Source(BaseModel):
+    """A version that another one was made from."""
+
+    file_id: uuid.UUID
+    number: int
+
+
+class Sources(BaseModel):
+    """Say what a version was made from."""
+
+    sources: list[Source] = Field(max_length=200)
 
 
 class File(BaseModel):
@@ -83,6 +113,7 @@ class File(BaseModel):
     id: uuid.UUID
     name: str
     role: FileRole
+    color: str | None = Field(description="Colour of the filament, as #rrggbb, when chosen")
     versions: list[Version]
 
 
@@ -91,6 +122,12 @@ class FileUpdate(BaseModel):
 
     name: FileName | None = None
     role: FileRole | None = None
+
+
+class FileColor(BaseModel):
+    """Choose the colour of the filament."""
+
+    color: Color | None
 
 
 class NewUpload(BaseModel):

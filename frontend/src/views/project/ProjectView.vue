@@ -1,18 +1,22 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
 import { useAction } from '@/api/action';
 import { api, type Project, type ProjectFile, unwrap } from '@/api/client';
+import type { Difference, Shown } from '@/components/ObjectViewer.vue';
 import ProjectPicture from '@/components/ProjectPicture.vue';
 import UiButton from '@/components/UiButton.vue';
 import UiConfirm from '@/components/UiConfirm.vue';
 import UiEmpty from '@/components/UiEmpty.vue';
 import UiIcon from '@/components/UiIcon.vue';
 import UiMenu from '@/components/UiMenu.vue';
+import UiSegments from '@/components/UiSegments.vue';
+import { useSizes } from '@/i18n/format';
 
 import FilePanel from './FilePanel.vue';
+import { before, contentOf, pictureOf, sourceOf } from './files';
 import LinksSection from './LinksSection.vue';
 import MembersDialog from './MembersDialog.vue';
 import NotesSection from './NotesSection.vue';
@@ -21,7 +25,11 @@ import ProjectDialog from './ProjectDialog.vue';
 import UploadDialog from './UploadDialog.vue';
 import VersionBand from './VersionBand.vue';
 
+/** The part that draws objects is large: it only comes when there is one. */
+const ObjectViewer = defineAsyncComponent(() => import('@/components/ObjectViewer.vue'));
+
 const { t } = useI18n();
+const size = useSizes();
 const route = useRoute();
 const router = useRouter();
 const loading = useAction();
@@ -52,10 +60,112 @@ const version = computed(
     file.value?.versions.find((one) => one.number === number.value) ?? file.value?.versions.at(-1),
 );
 
-function select(chosen?: ProjectFile, chosenNumber?: number): void {
-  fileId.value = chosen?.id;
-  number.value = chosenNumber;
+const chosen = computed(
+  () => file.value && version.value && { file: file.value, version: version.value },
+);
+
+function select(next?: ProjectFile, nextNumber?: number): void {
+  fileId.value = next?.id;
+  number.value = nextNumber;
 }
+
+/** The plate shown. Those of a slicer project stand far from each other: one at a time. */
+const plate = ref<number>();
+const several = computed(() => (version.value?.details?.plates.length ?? 0) > 1);
+const source = computed(
+  () =>
+    project.value &&
+    chosen.value &&
+    sourceOf(project.value, chosen.value, several.value ? (plate.value ?? 1) : undefined),
+);
+
+/** Beyond this size, the object waits for a click: on a phone, it could cost money. */
+const HEAVY = 60_000_000;
+const accepted = ref<string>();
+const heavy = computed(
+  () => (version.value?.size ?? 0) > HEAVY && accepted.value !== source.value?.url,
+);
+
+const comparing = ref(false);
+const previous = computed(() => {
+  const old = chosen.value && before(chosen.value);
+  if (!comparing.value || !project.value || !chosen.value || !old) return undefined;
+  return sourceOf(project.value, { file: chosen.value.file, version: old });
+});
+
+/** The same choice as next to the object, for when it has the whole screen. */
+const views = computed(() => [
+  { value: 'alone' as const, label: t('compare.alone', { number: version.value?.number }) },
+  {
+    value: 'compared' as const,
+    label: t('compare.with', { number: chosen.value && before(chosen.value)?.number }),
+  },
+]);
+const view = computed({
+  get: () => (comparing.value ? 'compared' : 'alone'),
+  set: (value) => (comparing.value = value === 'compared'),
+});
+
+const shown = shallowRef<Shown>();
+const difference = shallowRef<Difference>();
+const failed = ref(false);
+watch(
+  () => [fileId.value, version.value?.number, plate.value],
+  ([nextFile, nextNumber], [oldFile, oldNumber]) => {
+    shown.value = difference.value = undefined;
+    failed.value = false;
+    if (nextFile === oldFile && nextNumber === oldNumber) return;
+    comparing.value = false;
+    plate.value = undefined;
+  },
+);
+
+function replace(changed: ProjectFile): void {
+  if (!project.value) return;
+  const files = project.value.files.map((one) => (one.id === changed.id ? changed : one));
+  project.value = { ...project.value, files };
+}
+
+/** Keep the picture of the object, for the library and for those who come next. */
+async function onLoaded(object: Shown): Promise<void> {
+  shown.value = object;
+  const now = chosen.value;
+  if (!now || !canEdit.value || comparing.value || (plate.value ?? 1) !== 1) return;
+  if (now.version.picture?.color === object.color) return;
+  // Not while the object appears, and only if it is still there.
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  if (shown.value !== object || comparing.value) return;
+  try {
+    const { image, scale } = await object.draw();
+    const at = { file_id: now.file.id, number: now.version.number };
+    const kept = await unwrap(
+      api.PUT('/api/v1/projects/{project_id}/files/{file_id}/versions/{number}/picture', {
+        params: {
+          path: { ...path.value.path, ...at },
+          query: { ...object.shape, scale, color: object.color },
+        },
+        // Described as text by the API, sent as it is.
+        body: image as unknown as string,
+        bodySerializer: (body) => body as unknown as Blob,
+        headers: { 'Content-Type': 'application/octet-stream' },
+      }),
+    );
+    if (project.value?.id === path.value.path.project_id) replace(kept);
+  } catch {
+    // The object is on screen. Its picture will be made another time.
+  }
+}
+
+/** The server reads sliced files in the background: look again until it is done. */
+let again = 0;
+watch(project, (now) => {
+  clearTimeout(again);
+  const reading = now?.files.some(({ versions }) =>
+    versions.some(({ analysis }) => analysis === 'pending'),
+  );
+  if (reading) again = window.setTimeout(load, 1500);
+});
+onBeforeUnmount(() => clearTimeout(again));
 
 const editing = ref(false);
 const sharing = ref(false);
@@ -127,27 +237,59 @@ onBeforeUnmount(() => {
         <p v-if="project.description" class="description">{{ project.description }}</p>
       </header>
 
-      <ProjectPicture
-        class="object"
-        :project-id="project.id"
-        :photo-id="project.photos[0]?.id ?? null"
-        full
-      />
+      <div class="object">
+        <ObjectViewer
+          v-if="file && version && source && !failed && !heavy"
+          :name="t('files.name_version', { name: file.name, number: version.number })"
+          :source="source"
+          :previous="previous"
+          :color="file.color"
+          @loaded="onLoaded"
+          @compared="difference = $event"
+          @failed="failed = true"
+        >
+          <UiSegments
+            v-if="chosen && before(chosen)"
+            v-model="view"
+            :label="t('compare.title')"
+            :options="views"
+          />
+        </ObjectViewer>
+        <template v-else>
+          <ProjectPicture
+            :project-id="project.id"
+            :object="chosen && pictureOf(chosen, plate)"
+            :photo-id="file ? null : project.photos[0]?.id"
+            full
+          />
+          <UiButton v-if="source && heavy" @click="accepted = source.url">
+            {{ t('viewer.show', { size: size(version?.size ?? 0) }) }}
+          </UiButton>
+          <p v-else-if="failed" class="muted">{{ t('viewer.failed') }}</p>
+        </template>
+      </div>
 
       <FilePanel
         v-if="file && version"
+        v-model:comparing="comparing"
         class="panel"
         :project="project"
         :file="file"
         :version="version"
+        :plate="plate ?? 1"
+        :shown="shown"
+        :difference="difference"
         @changed="load"
+        @replaced="replace"
         @select="select"
+        @plate="plate = $event"
         @add="upload()"
       />
 
       <VersionBand
         v-if="file && version"
         class="band"
+        :project-id="project.id"
         :file="file"
         :current="version.number"
         @select="select(file, $event)"
@@ -158,8 +300,8 @@ onBeforeUnmount(() => {
           {{ t(file ? 'files.add_version' : 'files.add') }}
         </UiButton>
         <UiButton
-          v-if="file && version"
-          :href="`/api/v1/projects/${project.id}/files/${file.id}/versions/${version.number}/content`"
+          v-if="chosen"
+          :href="contentOf(project, chosen)"
         >
           {{ t('common.download') }}
         </UiButton>
@@ -231,7 +373,17 @@ header {
 }
 
 .object {
-  max-height: 60dvh;
+  display: grid;
+  place-content: center;
+  place-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.object:has(canvas) {
+  place-content: stretch;
+  place-items: stretch;
+  height: min(24rem, 55dvh);
 }
 
 .actions {
@@ -294,7 +446,11 @@ header {
 
   .object {
     grid-area: object;
-    align-self: center;
+  }
+
+  .object:has(canvas) {
+    height: auto;
+    min-height: 28rem;
   }
 
   .panel {

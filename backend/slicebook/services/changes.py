@@ -126,6 +126,11 @@ def _copy(text: str, *parts: str) -> None:
 
 
 def _describe(project: Project) -> dict[str, Any]:
+    numbers = {
+        str(version.id): {"name": file.name, "number": version.number}
+        for file in project.files
+        for version in file.versions
+    }
     return {
         "format": _FORMAT,
         "title": project.title,
@@ -136,6 +141,7 @@ def _describe(project: Project) -> dict[str, Any]:
             {
                 "name": file.name,
                 "role": file.role,
+                "color": file.color,
                 "versions": [
                     {
                         "number": version.number,
@@ -143,6 +149,8 @@ def _describe(project: Project) -> dict[str, Any]:
                         "size": version.size,
                         "sha256": version.sha256,
                         "comment": version.comment,
+                        "sources": [numbers[one] for one in version.sources if one in numbers],
+                        "details": version.details,
                         "created_at": _date(version.created_at),
                     }
                     for version in file.versions
