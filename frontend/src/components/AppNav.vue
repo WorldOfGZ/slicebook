@@ -46,7 +46,8 @@ a {
 
 /* The text, not the button around it, lines up with the edge of the page. */
 .leave {
-  margin-inline: auto calc(var(--space-6) * -1);
+  margin-inline: auto calc(var(--space-3) * -1);
+  padding-inline: var(--space-3);
 }
 
 nav {

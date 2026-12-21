@@ -1,26 +1,28 @@
 {
   "account": {
-    "browsers": "Navigateurs",
-    "browsers_text": "Un navigateur reste connecté 30 jours après sa dernière visite. Si vous avez perdu un téléphone ou utilisé l'ordinateur de quelqu'un d'autre, déconnectez-le d'ici.",
+    "browsers": "Autres navigateurs",
+    "browsers_text": "Restent connectés 30 jours après leur dernière visite",
     "change_password": "Changer le mot de passe",
     "current_password": "Votre mot de passe actuel",
     "data": "Vos données",
-    "data_text": "Le fichier contient tout ce que cette instance sait de vous : votre compte, vos jetons et ce que le journal d'activité dit de vous.",
     "delete": "Supprimer mon compte",
     "delete_text": "Votre compte, vos jetons et votre nom dans le journal d'activité sont supprimés. C'est définitif.",
     "delete_title": "Supprimer votre compte ?",
     "display": "Affichage",
-    "display_text": "Conservé dans ce navigateur uniquement.",
-    "export": "Télécharger mes données",
+    "export": "Mes données",
+    "export_text": "Votre compte, vos jetons et ce que le journal d'activité dit de vous",
     "new_password": "Nouveau mot de passe",
+    "own": "Mon compte",
+    "own_text": "Suppression définitive",
     "password": "Mot de passe",
     "password_changed": "Mot de passe changé. Vos autres navigateurs sont déconnectés.",
     "password_hint": "{min} caractères ou plus, par exemple quelques mots.",
-    "password_text": "Le changer déconnecte vos autres navigateurs.",
-    "rename": "Changer le nom",
+    "password_text": "Le changer déconnecte vos autres navigateurs",
+    "rename": "Changer le nom d'utilisateur",
     "sign_out": "Me déconnecter",
-    "sign_out_elsewhere": "Déconnecter tous les autres",
+    "sign_out_elsewhere": "Déconnecter",
     "signed_out_elsewhere": "Vos autres navigateurs sont déconnectés.",
+    "signing_in": "Connexion",
     "strength": {
       "label": "Solidité du mot de passe :",
       "medium": "Moyen",
@@ -72,16 +74,19 @@
     "unreachable": "Slicebook ne répond pas"
   },
   "common": {
+    "action_on": "{action} : {subject}",
     "back": "Retour",
     "cancel": "Annuler",
+    "change": "Modifier",
     "close": "Fermer",
     "copied": "Copié",
     "copy": "Copier",
+    "delete": "Supprimer",
+    "download": "Télécharger",
     "help": "Aide : {subject}",
     "retry": "Réessayer",
     "revoke": "Révoquer",
     "save": "Enregistrer",
-    "saved": "Enregistré.",
     "show": "Afficher"
   },
   "errors": {
@@ -108,7 +113,8 @@
   "help": {
     "audit_days": "Le journal contient les adresses depuis lesquelles on se connecte. Gardez-le seulement le temps qu'il vous est utile.",
     "proxies": "Utile seulement si un proxy ou un tunnel se trouve devant Slicebook. Sans ce réglage, tout le monde semble venir de l'adresse du proxy.",
-    "theme": "Automatique suit le réglage de votre téléphone ou de votre ordinateur."
+    "theme": "Automatique suit le réglage de votre téléphone ou de votre ordinateur.",
+    "two_step": "Après votre mot de passe, un code de votre téléphone. Un mot de passe volé ne suffit alors plus pour entrer."
   },
   "home": {
     "account": "Votre compte",
@@ -143,6 +149,7 @@
   },
   "people": {
     "change_role": "Changer le rôle",
+    "copied": "Je l'ai copié",
     "create_link": "Créer le lien",
     "delete": "Supprimer le compte",
     "delete_text": "Le compte et ses jetons sont supprimés. C'est définitif. Pour bloquer le compte en le gardant, désactivez-le plutôt.",
@@ -169,6 +176,7 @@
   },
   "preferences": {
     "language": "Langue",
+    "text": "Dans ce navigateur uniquement",
     "theme": "Thème",
     "theme_auto": "Auto",
     "theme_dark": "Sombre",
@@ -184,8 +192,11 @@
     "viewer_text": "Consulte seulement les projets qu'on lui partage."
   },
   "server": {
-    "audit_days": "Conserver le journal d'activité",
+    "addresses": "Adresses",
+    "audit_days": "Durée du journal d'activité",
     "days": "{count} jours",
+    "lifetime": "Effacer les entrées après",
+    "no_proxy": "Aucun",
     "proxies": "Proxys de confiance",
     "proxies_hint": "Adresses ou réseaux, séparés par des virgules. Le serveur vous voit comme {address} : si c'est votre proxy, ajoutez-le ici.",
     "text": "Ces réglages s'appliquent aussitôt, sans redémarrage.",
@@ -217,6 +228,7 @@
     "title": "Connexion"
   },
   "tokens": {
+    "copied": "Je l'ai copié",
     "create": "Créer le jeton",
     "days_30": "30 jours",
     "days_365": "1 an",
@@ -248,13 +260,14 @@
     "codes_saved": "Je les ai enregistrés",
     "codes_text": "Sans votre téléphone, chacun de ces codes vous laisse entrer une fois. Gardez-les ailleurs que sur votre téléphone : ils ne s'affichent que maintenant.",
     "codes_title": "Enregistrez vos codes de secours",
+    "disable": "Désactiver",
+    "enable": "Activer",
     "off": "Désactivée",
     "on": "Activée, {count} codes de secours restants",
     "qr": "QR code pour votre application d'authentification",
     "replace": "Changer d'application",
     "same_device": "Ouvrir dans une application de cet appareil",
     "scan": "Scannez ce code avec une application d'authentification (Aegis, 2FAS, Google Authenticator...), puis saisissez le code qu'elle affiche.",
-    "text": "Après votre mot de passe, un code de votre téléphone. Un mot de passe volé ne suffit alors plus pour entrer.",
     "title": "Double authentification",
     "turn_off": "Désactiver la double authentification",
     "turn_off_text": "Votre mot de passe suffira pour vous connecter.",

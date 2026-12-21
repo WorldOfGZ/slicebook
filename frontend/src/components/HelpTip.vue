@@ -43,14 +43,14 @@ function onToggle(): void {
     </PopoverTrigger>
     <PopoverPortal>
       <PopoverContent
-        class="tip"
         side="top"
         :side-offset="4"
         :collision-padding="16"
         :aria-label="subject"
         @open-auto-focus.prevent
       >
-        {{ t(`help.${topic}`) }}
+        <!-- Styles need an element of this file: the library loads its own later, without them. -->
+        <div class="tip">{{ t(`help.${topic}`) }}</div>
       </PopoverContent>
     </PopoverPortal>
   </PopoverRoot>
@@ -59,6 +59,7 @@ function onToggle(): void {
 <style scoped>
 .trigger {
   position: relative;
+  flex: none;
   display: inline-grid;
   place-items: center;
   width: 1.25rem;

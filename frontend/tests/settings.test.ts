@@ -8,7 +8,7 @@ import PeoplePage from '@/views/settings/PeoplePage.vue';
 import ServerPage from '@/views/settings/ServerPage.vue';
 import SettingsView from '@/views/settings/SettingsView.vue';
 import TokensPage from '@/views/settings/TokensPage.vue';
-import TwoStepSection from '@/views/settings/TwoStepSection.vue';
+import TwoStepSetting from '@/views/settings/TwoStepSetting.vue';
 
 import { fail, open, OWNER, serve, signedIn } from './server';
 
@@ -20,9 +20,11 @@ const dialog = () => page.get('[role="dialog"]');
 type Place = Pick<DOMWrapper<Element>, 'findAll'>;
 type Form = Pick<DOMWrapper<Element>, 'findAll' | 'trigger'>;
 
-/** Click the button with this text, in the page or in an open window. */
+/** Click the button with this name, in the page or in an open window. */
 async function click(text: string, where: Place = page): Promise<void> {
-  const button = where.findAll('button').find((one) => one.text() === text);
+  const button = where
+    .findAll('button')
+    .find((one) => (one.attributes('aria-label') ?? one.text()) === text);
   if (!button) throw new Error(`no button "${text}"`);
   await button.trigger('click');
   await flushPromises();
@@ -48,30 +50,38 @@ describe('own account', () => {
   it('changes the name', async () => {
     serve({ 'PATCH /me': { ...OWNER, username: 'boss' } });
     const wrapper = await open(AccountPage);
-    await submit(wrapper.get('form'), 'boss');
+    await click('Change: Username');
+    expect(dialog().get('input').element.value).toBe('owner');
+    await submit(dialog().get('form'), 'boss');
+    expect(page.find('[role="dialog"]').exists()).toBe(false);
     expect(useSession().account?.username).toBe('boss');
-    expect(wrapper.text()).toContain('Saved.');
+    expect(wrapper.text()).toContain('boss');
   });
 
   it('changes the password, and says why it cannot', async () => {
     serve({ 'POST /me/password': fail(403, 'wrong_password') });
     const wrapper = await open(AccountPage);
-    const form = wrapper.get('form:has([autocomplete="current-password"])');
-    await submit(form, 'wrong', PASSWORD);
-    expect(form.get('[role="alert"]').text()).toBe('This is not your current password.');
+    await click('Change: Password');
+    await submit(dialog().get('form'), 'wrong', PASSWORD);
+    expect(dialog().get('[role="alert"]').text()).toBe('This is not your current password.');
     const requests = serve({ 'POST /me/password': undefined });
-    await submit(form, 'right');
+    await submit(dialog().get('form'), 'right');
     expect(requests[0]?.body).toEqual({ current_password: 'right', new_password: PASSWORD });
     expect(wrapper.text()).toContain('Password changed');
-    expect(form.get('input').element.value).toBe('');
+    await click('Change: Password');
+    expect(dialog().findAll('input').map((input) => input.element.value)).toEqual(['', '']);
   });
 
   it('signs the other browsers out', async () => {
     const requests = serve({ 'DELETE /me/other-sessions': undefined });
     const wrapper = await open(AccountPage);
-    await click('Sign out everywhere else');
+    await click('Sign out: Other browsers');
     expect(wrapper.text()).toContain('Your other browsers are signed out');
     expect(requests).toHaveLength(1);
+    serve({ 'DELETE /me/other-sessions': fail(503, 'unavailable') });
+    await click('Sign out: Other browsers');
+    expect(wrapper.get('[role="alert"]').text()).toContain('its database does not respond');
+    expect(wrapper.text()).not.toContain('Your other browsers are signed out');
   });
 
   it('saves the data as a file', async () => {
@@ -85,16 +95,17 @@ describe('own account', () => {
       saved.push(this.download);
     });
     await open(AccountPage);
-    await click('Download my data');
+    await click('Download: My data');
     expect(saved).toEqual(['slicebook-owner.json']);
   });
 
   it('deletes the account with the password', async () => {
     const requests = serve({ 'POST /me/delete': undefined });
     await open(AccountPage);
-    await click('Delete my account');
+    await click('Delete: My account');
     await click('Cancel', dialog());
-    await click('Delete my account');
+    expect(page.find('[role="dialog"]').exists()).toBe(false);
+    await click('Delete: My account');
     await submit(dialog().get('form'), PASSWORD);
     expect(requests[0]?.body).toEqual({ password: PASSWORD });
     expect(useSession().state).toBe('signed_out');
@@ -110,8 +121,8 @@ describe('two-step sign-in', () => {
       'POST /me/two-step': { recovery_codes: ['AAAA-BBBB-CCCC', 'DDDD-EEEE-FFFF'] },
       'GET /session': signedIn({ two_step: true, recovery_codes_left: 2 }),
     });
-    const wrapper = await open(TwoStepSection);
-    await click('Turn on two-step sign-in');
+    const wrapper = await open(TwoStepSetting);
+    await click('Turn on: Two-step sign-in');
     expect(dialog().get('svg[role="img"] path').attributes('d')).toMatch(/^M\d/);
     expect(dialog().get('a').attributes('href')).toContain('otpauth://');
     await submit(dialog().get('form'), '123456', PASSWORD);
@@ -127,8 +138,8 @@ describe('two-step sign-in', () => {
 
   it('is turned off with the password', async () => {
     serve({ 'POST /me/two-step/off': fail(403, 'wrong_password') });
-    const wrapper = await open(TwoStepSection, { two_step: true });
-    await click('Turn off two-step sign-in');
+    const wrapper = await open(TwoStepSetting, { two_step: true });
+    await click('Turn off: Two-step sign-in');
     await submit(dialog().get('form'), 'wrong');
     expect(dialog().get('[role="alert"]').text()).toContain('not your current password');
     serve({ 'POST /me/two-step/off': undefined, 'GET /session': signedIn() });
@@ -169,14 +180,18 @@ describe('API tokens', () => {
       'GET /me/tokens': [],
       'POST /me/tokens': { token: TOKENS[0], secret: 'sb_secret' },
     });
-    const wrapper = await open(TokensPage, { role: 'member' });
-    const [scope, lifetime] = wrapper.findAll('select');
+    await open(TokensPage, { role: 'member' });
+    await click('New token');
+    const [scope, lifetime] = dialog().findAll('select');
     expect(scope?.findAll('option')).toHaveLength(2);
     await scope?.setValue('write');
     await lifetime?.setValue('never');
-    await submit(wrapper.get('form'), 'script');
+    await submit(dialog().get('form'), 'script');
     expect(requests[1]?.body).toEqual({ name: 'script', scope: 'write', days: null });
-    expect(wrapper.get('textarea').element.value).toBe('sb_secret');
+    expect(dialog().get('textarea').element.value).toBe('sb_secret');
+    await click('I copied it', dialog());
+    await click('New token');
+    expect(dialog().find('textarea').exists()).toBe(false);
   });
 
   it('revokes one', async () => {
@@ -206,10 +221,12 @@ describe('people', () => {
       'DELETE /links/l1': undefined,
     });
     const wrapper = await open(PeoplePage);
-    await wrapper.get('select').setValue('viewer');
-    await submit(wrapper.get('form'));
+    await click('Invite someone');
+    await dialog().get('select').setValue('viewer');
+    await submit(dialog().get('form'));
     expect(requests.find(({ route }) => route === 'POST /links')?.body).toEqual({ role: 'viewer' });
-    expect(wrapper.get('textarea').element.value).toBe(`${window.location.origin}/join#s3cret`);
+    expect(dialog().get('textarea').element.value).toBe(`${window.location.origin}/join#s3cret`);
+    await click('I copied it', dialog());
     expect(wrapper.text()).toContain('Invitation: Viewer');
     expect(wrapper.text()).toContain('New password: guest');
     await click('Revoke', wrapper);
@@ -267,26 +284,57 @@ describe('people', () => {
 describe('server settings', () => {
   const settings = { trusted_proxies: ['172.18.0.1/32'], audit_days: 45 };
 
-  it('saves the proxies as a list', async () => {
-    const requests = serve({
-      'GET /settings': { settings, seen_address: '192.0.2.7' },
-      'PUT /settings': (body: unknown) => body,
+  /** A server that keeps what it is told. */
+  const server = () => {
+    let kept: unknown = settings;
+    return serve({
+      'GET /settings': () => ({ settings: kept, seen_address: '192.0.2.7' }),
+      'PUT /settings': (body: unknown) => (kept = body),
     });
+  };
+
+  it('saves the proxies as a list', async () => {
+    const requests = server();
     const wrapper = await open(ServerPage);
-    expect(wrapper.text()).toContain('sees you as 192.0.2.7');
-    expect(wrapper.findAll('option').map((option) => option.text())).toContain('45 days');
-    await submit(wrapper.get('form'), '10.0.0.1, 2001:db8::/32 ');
+    expect(wrapper.text()).toContain('172.18.0.1/32');
+    await click('Change: Trusted proxies');
+    expect(dialog().text()).toContain('sees you as 192.0.2.7');
+    await submit(dialog().get('form'), '10.0.0.1, 2001:db8::/32 ');
     expect(requests[1]?.body).toEqual({
       trusted_proxies: ['10.0.0.1', '2001:db8::/32'],
       audit_days: 45,
     });
-    expect(wrapper.text()).toContain('Saved.');
+    expect(page.find('[role="dialog"]').exists()).toBe(false);
+    expect(wrapper.text()).toContain('10.0.0.1, 2001:db8::/32');
   });
 
-  it('does not show a form it could not fill', async () => {
+  it('changes the life of the log and leaves the proxies alone', async () => {
+    const requests = server();
+    const wrapper = await open(ServerPage);
+    await click('Change: Life of the activity log');
+    expect(dialog().findAll('option').map((option) => option.text())).toContain('45 days');
+    await dialog().get('select').setValue('30');
+    await submit(dialog().get('form'));
+    expect(requests[1]?.body).toEqual({ ...settings, audit_days: 30 });
+    expect(wrapper.text()).toContain('30 days');
+  });
+
+  it('keeps what was typed when the server refuses it', async () => {
+    serve({
+      'GET /settings': { settings, seen_address: null },
+      'PUT /settings': fail(422, 'invalid_request'),
+    });
+    await open(ServerPage);
+    await click('Change: Trusted proxies');
+    await submit(dialog().get('form'), 'nonsense');
+    expect(dialog().get('[role="alert"]').text()).toContain('not valid');
+    expect(dialog().get('input').element.value).toBe('nonsense');
+  });
+
+  it('does not show settings it could not read', async () => {
     serve({ 'GET /settings': fail(503, 'unavailable') });
     const wrapper = await open(ServerPage);
-    expect(wrapper.find('form').exists()).toBe(false);
+    expect(wrapper.find('button').exists()).toBe(false);
     expect(wrapper.text()).toContain('its database does not respond');
   });
 });

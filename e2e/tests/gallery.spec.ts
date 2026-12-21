@@ -18,6 +18,16 @@ test('help opens on tap or hover and closes with the keyboard', async ({ page, i
   const tip = page.getByRole('dialog', { name: 'Project name' });
   await (isMobile ? button.tap() : button.hover());
   await expect(tip).toBeVisible();
+  // A small panel over the page, not bare text across it.
+  const panel = await tip.evaluate((node) => {
+    const [box, style] = [node.getBoundingClientRect(), getComputedStyle(node.firstElementChild ?? node)];
+    return {
+      opaque: !/^rgba\(.*, 0\)$|transparent/.test(style.backgroundColor),
+      narrow: box.width <= 300,
+      inside: box.left >= 0 && box.right <= document.documentElement.clientWidth,
+    };
+  });
+  expect(panel).toEqual({ opaque: true, narrow: true, inside: true });
   await page.keyboard.press('Escape');
   await expect(tip).toBeHidden();
 });

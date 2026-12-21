@@ -1,7 +1,7 @@
 <script setup lang="ts">
 withDefaults(
   defineProps<{
-    variant?: 'primary' | 'secondary' | 'quiet' | 'danger';
+    variant?: 'primary' | 'secondary' | 'quiet' | 'danger' | 'danger-quiet';
     type?: 'button' | 'submit';
     /** Work in progress: the button stays focusable but ignores clicks. */
     busy?: boolean;
@@ -31,7 +31,8 @@ const emit = defineEmits<{ click: [event: MouseEvent] }>();
   justify-content: center;
   gap: var(--space-2);
   min-height: var(--touch);
-  padding: var(--space-2) var(--space-6);
+  /* A row of a list sets --button-side to something smaller. */
+  padding: var(--space-2) var(--button-side, var(--space-6));
   border: 0;
   border-radius: var(--radius-pill);
   background: var(--surface-control);
@@ -62,8 +63,14 @@ const emit = defineEmits<{ click: [event: MouseEvent] }>();
   background: var(--danger-hover);
 }
 
-.quiet {
+.quiet,
+.danger-quiet {
   background: transparent;
+}
+
+/* It only opens the window that asks for confirmation. */
+.danger-quiet {
+  color: var(--danger);
 }
 
 .button:disabled,

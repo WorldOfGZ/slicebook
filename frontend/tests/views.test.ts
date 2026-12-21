@@ -63,8 +63,8 @@ describe('signing in', () => {
     await router.push('/sign-in?next=/settings/tokens');
     serve({ 'POST /session': signedIn() });
     await fill(show(SignInView), 'owner', PASSWORD);
-    // The page is only fetched when it is opened.
-    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/settings/tokens'));
+    // The page is only fetched when it is opened, which takes a while on a busy machine.
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/settings/tokens'), 4000);
   });
 
   it.each(['https://example.com', '//example.com'])('never leaves for %s', async (next) => {

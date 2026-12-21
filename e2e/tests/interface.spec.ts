@@ -4,8 +4,8 @@ import { expect, fitsEveryScreen, OWNER_STATE, test } from './fixtures';
 const PAGES = [
   ['/', 'Projects'],
   ['/settings', 'Two-step sign-in'],
-  ['/settings/tokens', 'New token'],
-  ['/settings/people', 'Invite someone'],
+  ['/settings/tokens', 'API tokens'],
+  ['/settings/people', 'Accounts'],
   ['/settings/server', 'Server'],
   ['/settings/activity', 'Activity'],
 ] as const;
@@ -33,7 +33,7 @@ test.describe('signed in', () => {
     for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme });
       await page.goto('/settings');
-      await page.getByRole('button', { name: 'Turn on two-step sign-in' }).click();
+      await page.getByRole('button', { name: 'Turn on: Two-step sign-in' }).click();
       await expect(page.getByRole('dialog')).toBeVisible();
       await checkAccessibility();
     }

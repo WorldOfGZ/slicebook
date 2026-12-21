@@ -46,13 +46,16 @@ test('install', async ({ page, checkAccessibility }) => {
 
   // Trust the address that the server sees, so that each test can have its own (see fixtures).
   await page.goto('/settings/server');
+  const change = page.getByRole('button', { name: 'Change: Trusted proxies' });
+  await change.click();
   const hint = await page.getByText('The server sees you as').innerText();
   const address = /sees you as ([\da-f.:]+):/.exec(hint)?.[1] ?? '';
   if (!address.startsWith('10.')) {
-    await page.getByRole('textbox', { name: 'Trusted proxies' }).fill(address);
+    await page.getByLabel('Addresses').fill(address);
     await page.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByText('Saved.')).toBeVisible();
-    await page.reload();
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await expect(page.getByText(address)).toBeVisible();
+    await change.click();
     await expect(page.getByText('The server sees you as 10.')).toBeVisible();
   }
   await page.context().storageState({ path: OWNER_STATE });

@@ -11,33 +11,47 @@ import UiButton from '@/components/UiButton.vue';
 import UiDialog from '@/components/UiDialog.vue';
 import UiField from '@/components/UiField.vue';
 import UiForm from '@/components/UiForm.vue';
-import UiNotice from '@/components/UiNotice.vue';
 import UiSection from '@/components/UiSection.vue';
+import UiSetting from '@/components/UiSetting.vue';
 import { useSession } from '@/stores/session';
 
-import TwoStepSection from './TwoStepSection.vue';
+import TwoStepSetting from './TwoStepSetting.vue';
 
 const { t } = useI18n();
 const session = useSession();
 
-const naming = useAction();
-const username = ref(session.account?.username ?? '');
-const renamed = ref(false);
-async function rename(): Promise<void> {
-  const body = { username: username.value };
-  renamed.value = await naming.run(async () => {
-    session.account = await unwrap(api.PATCH('/api/v1/me', { body }));
-  });
-}
-
-const password = useAction();
+/** The window in use. Its form always opens empty, or with the current name. */
+const opened = ref<'name' | 'password' | 'delete'>();
+const form = useAction();
+const username = ref('');
 const current = ref('');
 const wanted = ref('');
+
+function show(name?: typeof opened.value): void {
+  opened.value = name;
+  form.error.value = undefined;
+  username.value = session.account?.username ?? '';
+  current.value = wanted.value = '';
+}
+
+async function rename(): Promise<void> {
+  const body = { username: username.value };
+  const done = await form.run(async () => {
+    session.account = await unwrap(api.PATCH('/api/v1/me', { body }));
+  });
+  if (done) show();
+}
+
 const changed = ref(false);
 async function changePassword(): Promise<void> {
   const body = { current_password: current.value, new_password: wanted.value };
-  changed.value = await password.run(() => unwrap(api.POST('/api/v1/me/password', { body })));
-  if (changed.value) current.value = wanted.value = '';
+  changed.value = await form.run(() => unwrap(api.POST('/api/v1/me/password', { body })));
+  if (changed.value) show();
+}
+
+async function deleteAccount(): Promise<void> {
+  const body = { password: current.value };
+  if (await form.run(() => unwrap(api.POST('/api/v1/me/delete', { body })))) session.forget();
 }
 
 const browsers = useAction();
@@ -53,23 +67,61 @@ function save(): void {
     saveJson(`slicebook-${all.account.username}.json`, all);
   });
 }
-
-const deletion = useAction();
-const deleting = ref(false);
-const confirmation = ref('');
-async function deleteAccount(): Promise<void> {
-  const body = { password: confirmation.value };
-  if (await deletion.run(() => unwrap(api.POST('/api/v1/me/delete', { body })))) session.forget();
-}
 </script>
 
 <template>
-  <UiSection :title="t('account.username')" :text="t('account.username_text')">
+  <UiSection :title="t('account.signing_in')" rows>
+    <UiSetting :name="t('account.username')" :action="t('common.change')" @act="show('name')">
+      {{ session.account?.username }}
+    </UiSetting>
+    <UiSetting
+      :name="t('account.password')"
+      :action="t('common.change')"
+      :done="changed ? t('account.password_changed') : undefined"
+      @act="show('password')"
+    >
+      {{ t('account.password_text') }}
+    </UiSetting>
+    <TwoStepSetting />
+    <UiSetting
+      :name="t('account.browsers')"
+      :action="t('account.sign_out_elsewhere')"
+      :busy="browsers.busy.value"
+      :error="browsers.error.value"
+      :done="alone ? t('account.signed_out_elsewhere') : undefined"
+      @act="signOutElsewhere"
+    >
+      {{ t('account.browsers_text') }}
+    </UiSetting>
+  </UiSection>
+
+  <UiSection :title="t('account.display')" rows><PreferencesBar /></UiSection>
+
+  <UiSection :title="t('account.data')" rows>
+    <UiSetting
+      :name="t('account.export')"
+      :action="t('common.download')"
+      :busy="data.busy.value"
+      :error="data.error.value"
+      @act="save"
+    >
+      {{ t('account.export_text') }}
+    </UiSetting>
+    <UiSetting :name="t('account.own')" :action="t('common.delete')" danger @act="show('delete')">
+      {{ t('account.own_text') }}
+    </UiSetting>
+  </UiSection>
+
+  <UiDialog
+    :open="opened === 'name'"
+    :title="t('account.rename')"
+    :text="t('account.username_text')"
+    @update:open="show()"
+  >
     <UiForm
-      :submit="t('account.rename')"
-      variant="secondary"
-      :busy="naming.busy.value"
-      :error="naming.error.value"
+      :submit="t('common.save')"
+      :busy="form.busy.value"
+      :error="form.error.value"
       @submit="rename"
     >
       <UiField
@@ -85,15 +137,18 @@ async function deleteAccount(): Promise<void> {
         required
       />
     </UiForm>
-    <UiNotice v-if="renamed" kind="success" role="status">{{ t('common.saved') }}</UiNotice>
-  </UiSection>
+  </UiDialog>
 
-  <UiSection :title="t('account.password')" :text="t('account.password_text')">
+  <UiDialog
+    :open="opened === 'password'"
+    :title="t('account.change_password')"
+    :text="t('account.password_text')"
+    @update:open="show()"
+  >
     <UiForm
-      :submit="t('account.change_password')"
-      variant="secondary"
-      :busy="password.busy.value"
-      :error="password.error.value"
+      :submit="t('common.save')"
+      :busy="form.busy.value"
+      :error="form.error.value"
       @submit="changePassword"
     >
       <UiField
@@ -109,60 +164,31 @@ async function deleteAccount(): Promise<void> {
         :username="session.account?.username ?? ''"
       />
     </UiForm>
-    <UiNotice v-if="changed" kind="success" role="status">{{ t('account.password_changed') }}</UiNotice>
-  </UiSection>
+  </UiDialog>
 
-  <TwoStepSection />
-
-  <UiSection :title="t('account.browsers')" :text="t('account.browsers_text')">
-    <div class="row">
-      <UiButton :busy="browsers.busy.value" @click="signOutElsewhere">
-        {{ t('account.sign_out_elsewhere') }}
-      </UiButton>
-    </div>
-    <UiNotice v-if="alone" kind="success" role="status">{{ t('account.signed_out_elsewhere') }}</UiNotice>
-  </UiSection>
-
-  <UiSection :title="t('account.display')" :text="t('account.display_text')">
-    <PreferencesBar />
-  </UiSection>
-
-  <UiSection :title="t('account.data')" :text="t('account.data_text')">
-    <div class="row">
-      <UiButton :busy="data.busy.value" @click="save">{{ t('account.export') }}</UiButton>
-      <UiButton variant="danger" @click="deleting = true">{{ t('account.delete') }}</UiButton>
-    </div>
-    <UiDialog
-      v-model:open="deleting"
-      :title="t('account.delete_title')"
-      :text="t('account.delete_text')"
+  <UiDialog
+    :open="opened === 'delete'"
+    :title="t('account.delete_title')"
+    :text="t('account.delete_text')"
+    @update:open="show()"
+  >
+    <UiForm
+      :submit="t('account.delete')"
+      variant="danger"
+      :busy="form.busy.value"
+      :error="form.error.value"
+      @submit="deleteAccount"
     >
-      <UiForm
-        :submit="t('account.delete')"
-        variant="danger"
-        :busy="deletion.busy.value"
-        :error="deletion.error.value"
-        @submit="deleteAccount"
-      >
-        <UiField
-          v-model="confirmation"
-          :label="t('account.current_password')"
-          type="password"
-          autocomplete="current-password"
-          required
-        />
-        <template #actions>
-          <UiButton @click="deleting = false">{{ t('common.cancel') }}</UiButton>
-        </template>
-      </UiForm>
-    </UiDialog>
-  </UiSection>
+      <UiField
+        v-model="current"
+        :label="t('account.current_password')"
+        type="password"
+        autocomplete="current-password"
+        required
+      />
+      <template #actions>
+        <UiButton @click="show()">{{ t('common.cancel') }}</UiButton>
+      </template>
+    </UiForm>
+  </UiDialog>
 </template>
-
-<style scoped>
-.row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-</style>

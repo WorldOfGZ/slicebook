@@ -51,8 +51,14 @@ async function createLink(body: { role?: Role; user_id?: string }): Promise<stri
   return window.location.origin + path;
 }
 
+const inviting = ref(false);
 const role = ref<Role>('member');
 const address = ref('');
+function showInvitation(open: boolean): void {
+  inviting.value = open;
+  invitation.error.value = undefined;
+  address.value = '';
+}
 async function invite(): Promise<void> {
   await invitation.run(async () => {
     address.value = await createLink({ role: role.value });
@@ -101,6 +107,9 @@ const makePasswordLink = () =>
 
 <template>
   <UiSection :title="t('people.title')">
+    <template #action>
+      <UiButton variant="primary" @click="showInvitation(true)">{{ t('people.invite') }}</UiButton>
+    </template>
     <UiNotice v-if="list.error.value" kind="danger">{{ t(`errors.${list.error.value}`) }}</UiNotice>
     <UiRows :rows="people" empty="">
       <template #default="{ row }">
@@ -117,8 +126,20 @@ const makePasswordLink = () =>
     </UiRows>
   </UiSection>
 
-  <UiSection :title="t('people.invite')" :text="t('people.invite_text')">
+  <UiDialog
+    :open="inviting"
+    :title="t('people.invite')"
+    :text="t('people.invite_text')"
+    @update:open="showInvitation(false)"
+  >
+    <template v-if="address">
+      <UiSecret :label="t('people.link')" :value="address" />
+      <div>
+        <UiButton variant="primary" @click="showInvitation(false)">{{ t('people.copied') }}</UiButton>
+      </div>
+    </template>
     <UiForm
+      v-else
       :submit="t('people.create_link')"
       :busy="invitation.busy.value"
       :error="invitation.error.value"
@@ -127,8 +148,7 @@ const makePasswordLink = () =>
       <UiSelect v-model="role" :label="t('people.role')" :options="roles" />
       <p class="muted">{{ t(`roles.${role}_text`) }}</p>
     </UiForm>
-    <UiSecret v-if="address" :label="t('people.link')" :value="address" />
-  </UiSection>
+  </UiDialog>
 
   <UiSection v-if="links.length" :title="t('people.pending')" :text="t('people.pending_text')">
     <UiRows :rows="links" empty="">

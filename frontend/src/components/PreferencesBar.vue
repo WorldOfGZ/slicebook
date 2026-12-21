@@ -8,8 +8,9 @@ import { type Theme, THEMES, usePreferences } from '@/stores/preferences';
 
 import HelpTip from './HelpTip.vue';
 import UiSelect from './UiSelect.vue';
+import UiSetting from './UiSetting.vue';
 
-/** Compact: for the header of the pages seen before signing in. */
+/** Rows of the settings, or compact for the header of the pages seen before signing in. */
 const props = defineProps<{ compact?: boolean }>();
 
 const { t, locale } = useI18n();
@@ -42,22 +43,25 @@ const theme = computed({
 </script>
 
 <template>
-  <div class="preferences">
-    <UiSelect
-      v-model="language"
-      :label="t('preferences.language')"
-      :options="languages"
-      :icon="compact ? 'language' : undefined"
-    />
-    <UiSelect
-      v-model="theme"
-      :label="t('preferences.theme')"
-      :options="themes"
-      :icon="compact ? 'theme' : undefined"
-    >
-      <template v-if="!compact" #help><HelpTip topic="theme" :subject="t('preferences.theme')" /></template>
-    </UiSelect>
+  <div v-if="compact" class="preferences">
+    <UiSelect v-model="language" :label="t('preferences.language')" :options="languages" icon="language" />
+    <UiSelect v-model="theme" :label="t('preferences.theme')" :options="themes" icon="theme" />
   </div>
+  <template v-else>
+    <UiSetting :name="t('preferences.language')">
+      {{ t('preferences.text') }}
+      <template #actions>
+        <UiSelect v-model="language" :label="t('preferences.language')" :options="languages" bare />
+      </template>
+    </UiSetting>
+    <UiSetting :name="t('preferences.theme')">
+      <template #help><HelpTip topic="theme" :subject="t('preferences.theme')" /></template>
+      {{ t('preferences.text') }}
+      <template #actions>
+        <UiSelect v-model="theme" :label="t('preferences.theme')" :options="themes" bare />
+      </template>
+    </UiSetting>
+  </template>
 </template>
 
 <style scoped>

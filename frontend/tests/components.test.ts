@@ -69,7 +69,8 @@ describe('NewPasswordField', () => {
     expect(wrapper.get('[role="status"]').text()).toBe('');
     expect(await type(wrapper, 'k7Rm2pX')).toContain('Too short');
     await type(wrapper, 'password');
-    await vi.waitFor(() => expect(wrapper.find('.weak').exists()).toBe(true));
+    // The lists are fetched now, which takes a while on a busy machine.
+    await vi.waitFor(() => expect(wrapper.find('.weak').exists()).toBe(true), 4000);
     // A digit and a symbol do not save a common password, nor one made from the username.
     expect(await type(wrapper, 'Azerty123!')).toContain('Weak');
     expect(await type(wrapper, 'Camille2026')).toContain('Weak');

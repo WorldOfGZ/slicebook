@@ -1,26 +1,28 @@
 {
   "account": {
-    "browsers": "Browsers",
-    "browsers_text": "A browser stays signed in for 30 days after its last visit. If you lost a phone or used someone else's computer, sign it out from here.",
+    "browsers": "Other browsers",
+    "browsers_text": "Stay signed in for 30 days after their last visit",
     "change_password": "Change password",
     "current_password": "Your current password",
     "data": "Your data",
-    "data_text": "The file holds everything this instance knows about you: your account, your tokens and what the activity log says you did.",
     "delete": "Delete my account",
     "delete_text": "Your account, your tokens and your name in the activity log are deleted. This cannot be undone.",
     "delete_title": "Delete your account?",
     "display": "Display",
-    "display_text": "Kept in this browser only.",
-    "export": "Download my data",
+    "export": "My data",
+    "export_text": "Your account, your tokens and what the activity log says about you",
     "new_password": "New password",
+    "own": "My account",
+    "own_text": "Deleted for good",
     "password": "Password",
     "password_changed": "Password changed. Your other browsers are signed out.",
     "password_hint": "{min} characters or more, such as a few words.",
-    "password_text": "Changing it signs your other browsers out.",
+    "password_text": "Changing it signs your other browsers out",
     "rename": "Change username",
     "sign_out": "Sign out",
-    "sign_out_elsewhere": "Sign out everywhere else",
+    "sign_out_elsewhere": "Sign out",
     "signed_out_elsewhere": "Your other browsers are signed out.",
+    "signing_in": "Signing in",
     "strength": {
       "label": "Password strength:",
       "medium": "Medium",
@@ -72,16 +74,19 @@
     "unreachable": "Slicebook does not answer"
   },
   "common": {
+    "action_on": "{action}: {subject}",
     "back": "Back",
     "cancel": "Cancel",
+    "change": "Change",
     "close": "Close",
     "copied": "Copied",
     "copy": "Copy",
+    "delete": "Delete",
+    "download": "Download",
     "help": "Help: {subject}",
     "retry": "Try again",
     "revoke": "Revoke",
     "save": "Save",
-    "saved": "Saved.",
     "show": "Show"
   },
   "errors": {
@@ -108,7 +113,8 @@
   "help": {
     "audit_days": "The log holds the addresses people sign in from. Keep it only as long as it is useful to you.",
     "proxies": "Only needed if a proxy or tunnel stands in front of Slicebook. Without it, everybody seems to come from the address of the proxy.",
-    "theme": "Automatic follows the setting of your phone or computer."
+    "theme": "Automatic follows the setting of your phone or computer.",
+    "two_step": "After your password, a code from your phone. A stolen password is then not enough to get in."
   },
   "home": {
     "account": "Your account",
@@ -143,6 +149,7 @@
   },
   "people": {
     "change_role": "Change role",
+    "copied": "I copied it",
     "create_link": "Create link",
     "delete": "Delete account",
     "delete_text": "The account and its tokens are deleted. This cannot be undone. To keep the account but block it, disable it instead.",
@@ -169,6 +176,7 @@
   },
   "preferences": {
     "language": "Language",
+    "text": "In this browser only",
     "theme": "Theme",
     "theme_auto": "Auto",
     "theme_dark": "Dark",
@@ -184,8 +192,11 @@
     "viewer_text": "Only looks at the projects shared with them."
   },
   "server": {
-    "audit_days": "Keep the activity log for",
+    "addresses": "Addresses",
+    "audit_days": "Life of the activity log",
     "days": "{count} days",
+    "lifetime": "Delete entries after",
+    "no_proxy": "None",
     "proxies": "Trusted proxies",
     "proxies_hint": "Addresses or networks, separated by commas. The server sees you as {address}: if that is your proxy, add it here.",
     "text": "These settings apply at once, without a restart.",
@@ -217,6 +228,7 @@
     "title": "Sign in"
   },
   "tokens": {
+    "copied": "I copied it",
     "create": "Create token",
     "days_30": "30 days",
     "days_365": "1 year",
@@ -248,13 +260,14 @@
     "codes_saved": "I saved them",
     "codes_text": "Without your phone, each of these codes lets you in once. Keep them somewhere other than your phone: they are shown only now.",
     "codes_title": "Save your recovery codes",
+    "disable": "Turn off",
+    "enable": "Turn on",
     "off": "Off",
     "on": "On, {count} recovery codes left",
     "qr": "QR code for your authenticator application",
     "replace": "Change application",
     "same_device": "Open in an application on this device",
     "scan": "Scan this code with an authenticator application (Aegis, 2FAS, Google Authenticator...), then type the code it shows.",
-    "text": "After your password, a code from your phone. A stolen password is then not enough to get in.",
     "title": "Two-step sign-in",
     "turn_off": "Turn off two-step sign-in",
     "turn_off_text": "Your password alone will be enough to sign in.",

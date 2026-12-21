@@ -14,6 +14,7 @@ import UiRows from '@/components/UiRows.vue';
 import UiSecret from '@/components/UiSecret.vue';
 import UiSection from '@/components/UiSection.vue';
 import UiSelect from '@/components/UiSelect.vue';
+import UiSetting from '@/components/UiSetting.vue';
 import UiStatus from '@/components/UiStatus.vue';
 import UiSwitch from '@/components/UiSwitch.vue';
 
@@ -113,6 +114,17 @@ const dialog = ref(false);
         <UiField v-model="name" label="Folder" />
         <template #actions><UiButton variant="quiet">Cancel</UiButton></template>
       </UiForm>
+    </UiSection>
+
+    <UiSection title="Settings, one per line" rows>
+      <UiSetting name="Library folder" action="Change">/library</UiSetting>
+      <UiSetting name="Files" action="Scan" done="Scanned, nothing new.">Scanned yesterday</UiSetting>
+      <UiSetting name="Printer" action="Connect" error="network">Not connected</UiSetting>
+      <UiSetting name="Material">
+        For new projects
+        <template #actions><UiSelect v-model="material" label="Default material" :options="MATERIALS" bare /></template>
+      </UiSetting>
+      <UiSetting name="Old versions" action="Delete" danger>12 files</UiSetting>
     </UiSection>
 
     <section>

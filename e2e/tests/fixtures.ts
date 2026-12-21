@@ -105,6 +105,7 @@ export async function join(browser: Browser, page: Page, password: string): Prom
   const owner = await browser.newContext({ storageState: OWNER_STATE });
   const people = await owner.newPage();
   await people.goto('/settings/people');
+  await people.getByRole('button', { name: 'Invite someone' }).click();
   await people.getByRole('button', { name: 'Create link' }).click();
   const link = await readLink(people, /^Invitation link/);
   await owner.close();

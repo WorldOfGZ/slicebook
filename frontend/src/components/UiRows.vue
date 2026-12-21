@@ -38,7 +38,13 @@ li {
   min-width: 0;
 }
 
+.text :slotted(.muted) {
+  font-size: var(--text-sm);
+}
+
 .actions {
+  --button-side: var(--space-4);
+
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);

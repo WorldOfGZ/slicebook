@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n';
 import { useAction } from '@/api/action';
 import { api, type Scope, type Token, unwrap } from '@/api/client';
 import UiButton from '@/components/UiButton.vue';
+import UiDialog from '@/components/UiDialog.vue';
 import UiField from '@/components/UiField.vue';
 import UiForm from '@/components/UiForm.vue';
 import UiNotice from '@/components/UiNotice.vue';
@@ -24,6 +25,7 @@ const list = useAction();
 const creation = useAction();
 
 const tokens = ref<Token[]>([]);
+const creating = ref(false);
 const name = ref('');
 const scope = ref<Scope>('read');
 const days = ref<(typeof DAYS)[number]>('90');
@@ -44,16 +46,22 @@ async function load(): Promise<void> {
 }
 void load();
 
+/** Open the window, or close it: the secret is then gone for good. */
+function show(open: boolean): void {
+  creating.value = open;
+  creation.error.value = undefined;
+  name.value = secret.value = '';
+}
+
 async function create(): Promise<void> {
   const body = {
     name: name.value,
     scope: scope.value,
     days: days.value === 'never' ? null : Number(days.value),
   };
-  const done = await creation.run(async () => {
+  await creation.run(async () => {
     secret.value = (await unwrap(api.POST('/api/v1/me/tokens', { body }))).secret;
   });
-  if (done) name.value = '';
   await load();
 }
 
@@ -77,6 +85,9 @@ function describe(token: Token): string {
 
 <template>
   <UiSection :title="t('tokens.title')" :text="t('tokens.text')">
+    <template #action>
+      <UiButton variant="primary" @click="show(true)">{{ t('tokens.new') }}</UiButton>
+    </template>
     <UiNotice v-if="list.error.value" kind="danger">{{ t(`errors.${list.error.value}`) }}</UiNotice>
     <UiRows :rows="tokens" :empty="t('tokens.empty')">
       <template #default="{ row }">
@@ -91,9 +102,15 @@ function describe(token: Token): string {
     </UiRows>
   </UiSection>
 
-  <UiSection :title="t('tokens.new')">
-    <UiSecret v-if="secret" :label="t('tokens.secret')" :value="secret" />
+  <UiDialog :open="creating" :title="t('tokens.new')" @update:open="show(false)">
+    <template v-if="secret">
+      <UiSecret :label="t('tokens.secret')" :value="secret" />
+      <div>
+        <UiButton variant="primary" @click="show(false)">{{ t('tokens.copied') }}</UiButton>
+      </div>
+    </template>
     <UiForm
+      v-else
       :submit="t('tokens.create')"
       :busy="creation.busy.value"
       :error="creation.error.value"
@@ -103,5 +120,5 @@ function describe(token: Token): string {
       <UiSelect v-model="scope" :label="t('tokens.scope')" :options="scopes" />
       <UiSelect v-model="days" :label="t('tokens.lifetime')" :options="lifetimes" />
     </UiForm>
-  </UiSection>
+  </UiDialog>
 </template>

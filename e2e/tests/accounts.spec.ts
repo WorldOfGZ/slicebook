@@ -25,13 +25,19 @@ test('an invited person gets an account with fewer rights', async ({ page, brows
 
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await signIn(page, username, PASSWORD);
-  await expect(page.getByRole('textbox', { name: 'Username' })).toHaveValue(username);
+  await expect(page.getByRole('main').getByText(username)).toBeVisible();
+
+  // A form opens in a window, and its result shows on the line of the setting.
+  await page.getByRole('button', { name: 'Change: Username' }).click();
+  await page.getByRole('textbox', { name: 'Username' }).fill(`${username}-2`);
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('main').getByText(`${username}-2`)).toBeVisible();
 });
 
 test('two-step sign-in asks for a code, or a recovery code', async ({ page, browser }) => {
   const username = await join(browser, page, PASSWORD);
   await page.getByRole('link', { name: 'Turn on two-step sign-in' }).click();
-  await page.getByRole('button', { name: 'Turn on two-step sign-in' }).click();
+  await page.getByRole('button', { name: 'Turn on: Two-step sign-in' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('img', { name: /^QR code/ })).toBeVisible();
   const secret = await dialog.getByLabel('Or type this key in the application').inputValue();
@@ -82,9 +88,11 @@ test('a forgotten password is replaced with a link', async ({ page, browser }) =
 test('a token opens the API, within its rights', async ({ page, browser, playwright, baseURL }) => {
   await join(browser, page, PASSWORD);
   await page.goto('/settings/tokens');
+  await page.getByRole('button', { name: 'New token' }).click();
   await page.getByLabel('Name').fill('script');
   await page.getByRole('button', { name: 'Create token' }).click();
   const secret = await page.getByLabel('Your token, shown only now').inputValue();
+  await page.getByRole('button', { name: 'I copied it' }).click();
   const script = await playwright.request.newContext({
     baseURL,
     extraHTTPHeaders: { Authorization: `Bearer ${secret}` },

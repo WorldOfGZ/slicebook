@@ -3,11 +3,12 @@ import { useId } from 'vue';
 
 import UiIcon, { type IconName } from './UiIcon.vue';
 
-/** With an icon, it takes one line of a header: the label is only read aloud. */
+/** With an icon, or bare next to a visible name, the label is only read aloud. */
 defineProps<{
   label: string;
   options: readonly { value: T; label: string }[];
   icon?: IconName;
+  bare?: boolean;
 }>();
 const value = defineModel<T>({ required: true });
 const id = useId();
@@ -16,7 +17,7 @@ const id = useId();
 <template>
   <div class="select" :class="{ inline: icon }">
     <UiIcon v-if="icon" :name="icon" />
-    <div class="label" :class="{ 'visually-hidden': icon }">
+    <div class="label" :class="{ 'visually-hidden': icon || bare }">
       <label :for="id">{{ label }}</label>
       <slot name="help" />
     </div>

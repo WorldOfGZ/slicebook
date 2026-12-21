@@ -41,6 +41,13 @@ Everything else is grey. The yellow is the application's own: it does not follow
 - Every screen is checked from a small phone (320 px) to a wide monitor (2560 px), upright and
   sideways.
 
+## Settings
+
+- One line per setting: its name, its value, and the button that changes it. The page tells the
+  state of things at a glance.
+- A form opens in a window, one at a time. A short choice such as the language stays on its line.
+- What needs an explanation gets a help button, not a paragraph.
+
 ## Type and shape
 
 - One family, Archivo, served by the application (licence in `/licenses/archivo.txt`). Titles of

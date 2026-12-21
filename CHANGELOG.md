@@ -16,12 +16,13 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - Pages seen before signing in show a printed object next to the form, and fit phones, tablets and
   wide screens.
 - Passwords need 8 characters, and an indicator says whether a new one is weak, medium or strong.
+- Settings take one line each, and their forms open in a window.
 - API tokens with rights and an end date, and an activity log that deletes itself.
 - Commands in the container: `setup-code` and `new-password`.
 
 ### Fixes
 
-- None.
+- Help texts open in a small panel, instead of running across the page.
 
 ### Breaking changes
 

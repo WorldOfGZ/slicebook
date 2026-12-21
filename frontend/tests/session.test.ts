@@ -93,6 +93,15 @@ describe('App', () => {
     expect(wrapper.find('nav').exists()).toBe(false);
   });
 
+  it('signs out from any page', async () => {
+    const requests = serve({ 'GET /session': signedIn(), 'DELETE /session': undefined });
+    const wrapper = await start('/');
+    expect(wrapper.get('header button').text()).toBe('Sign out');
+    await wrapper.get('header button').trigger('click');
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/sign-in'));
+    expect(requests.at(-1)?.route).toBe('DELETE /session');
+  });
+
   it('offers a way back on an unknown address', async () => {
     serve({ 'GET /session': { state: 'signed_out' } });
     const wrapper = await start('/nowhere/at/all');

@@ -43,6 +43,10 @@ watch(() => route.path, showCurrent, { flush: 'post' });
 </template>
 
 <style scoped>
+h1 {
+  margin-bottom: var(--space-4);
+}
+
 .settings,
 .sections {
   display: grid;
