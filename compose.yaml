@@ -1,0 +1,31 @@
+# Slicebook. Everything except the lines below is configured in the web interface.
+services:
+  slicebook:
+    image: ghcr.io/worldofgz/slicebook:latest
+    container_name: slicebook
+    ports:
+      - "8020:8020"
+    volumes:
+      # Database and keys. A local disk, never a network share.
+      - ./data:/data
+      # Your 3D files, readable without Slicebook. May be on a NAS.
+      - ./library:/library
+    environment:
+      TZ: Europe/Paris
+      # Owner of the files on the host: `id -u` and `id -g`.
+      PUID: 1000
+      PGID: 1000
+    restart: unless-stopped
+    # Hardening: nothing writable outside the volumes, no privilege kept after startup.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true

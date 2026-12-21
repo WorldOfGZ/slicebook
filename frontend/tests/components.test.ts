@@ -1,0 +1,139 @@
+import { DOMWrapper, flushPromises, mount } from '@vue/test-utils';
+import { describe, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
+
+import HelpTip from '@/components/HelpTip.vue';
+import UiButton from '@/components/UiButton.vue';
+import UiDialog from '@/components/UiDialog.vue';
+import UiEmpty from '@/components/UiEmpty.vue';
+import UiField from '@/components/UiField.vue';
+import UiSwitch from '@/components/UiSwitch.vue';
+
+const page = new DOMWrapper(document.body);
+
+describe('UiButton', () => {
+  it('does not submit forms unless asked to', () => {
+    expect(mount(UiButton).attributes('type')).toBe('button');
+  });
+
+  it('ignores clicks while busy but keeps the focus', async () => {
+    const wrapper = mount(UiButton, { props: { busy: true } });
+    await wrapper.trigger('click');
+    expect(wrapper.emitted('click')).toBeUndefined();
+    expect(wrapper.attributes('aria-disabled')).toBe('true');
+    expect(wrapper.attributes('disabled')).toBeUndefined();
+    await wrapper.setProps({ busy: false });
+    await wrapper.trigger('click');
+    expect(wrapper.emitted('click')).toHaveLength(1);
+  });
+});
+
+describe('UiField', () => {
+  it('ties the label, the hint and the error to the input', () => {
+    const wrapper = mount(UiField, {
+      props: { label: 'Name', hint: 'Shown to all', error: 'Required' },
+      attrs: { type: 'text', autocomplete: 'off' },
+    });
+    const input = wrapper.get('input');
+    expect(wrapper.get('label').attributes('for')).toBe(input.attributes('id'));
+    const described = input.attributes('aria-describedby')?.split(' ') ?? [];
+    expect(described.map((id) => wrapper.get(`[id="${id}"]`).text())).toEqual([
+      'Required',
+      'Shown to all',
+    ]);
+    expect(input.attributes('aria-invalid')).toBe('true');
+    expect(input.attributes('autocomplete')).toBe('off');
+  });
+
+  it('updates its value', async () => {
+    const wrapper = mount(UiField, { props: { label: 'Name' } });
+    await wrapper.get('input').setValue('Bracket');
+    expect(wrapper.emitted('update:modelValue')).toEqual([['Bracket']]);
+    expect(wrapper.get('input').attributes('aria-describedby')).toBeUndefined();
+  });
+});
+
+describe('UiSwitch', () => {
+  it('toggles and exposes its state', async () => {
+    const wrapper = mount(UiSwitch, { props: { label: 'Journal' } });
+    const control = wrapper.get('[role="switch"]');
+    expect(control.attributes('aria-checked')).toBe('false');
+    await control.trigger('click');
+    expect(control.attributes('aria-checked')).toBe('true');
+  });
+});
+
+describe('UiEmpty', () => {
+  it('leaves out the actions when there are none', () => {
+    const props = { title: 'No file', text: 'Add one.' };
+    expect(mount(UiEmpty, { props }).find('.actions').exists()).toBe(false);
+    expect(mount(UiEmpty, { props, slots: { default: 'Add' } }).get('.actions').text()).toBe('Add');
+  });
+});
+
+describe('UiDialog', () => {
+  it('is named, described, and closes', async () => {
+    const wrapper = mount(UiDialog, {
+      props: { open: true, title: 'Delete?', text: 'For good.' },
+      slots: { actions: 'Buttons' },
+      attachTo: document.body,
+    });
+    await nextTick();
+    const dialog = page.get('[role="dialog"]');
+    const textOf = (id?: string) => page.get(`[id="${id}"]`).text();
+    expect(textOf(dialog.attributes('aria-labelledby'))).toBe('Delete?');
+    expect(textOf(dialog.attributes('aria-describedby'))).toBe('For good.');
+    await page.get('[aria-label="Close"]').trigger('click');
+    expect(wrapper.emitted('update:open')).toEqual([[false]]);
+  });
+});
+
+describe('HelpTip', () => {
+  const text = 'Automatic follows the setting';
+  const mountTip = () =>
+    mount(HelpTip, { props: { topic: 'theme', subject: 'Theme' }, attachTo: document.body });
+  // The panel is loaded on first use, hence the waiting.
+  const shown = () => vi.waitFor(() => expect(page.text()).toContain(text));
+  const hidden = () => vi.waitFor(() => expect(page.text()).not.toContain(text));
+  // jsdom has no pointer events of its own kind: a mouse event with the type is enough here.
+  const pointer = (name: string, pointerType: string) =>
+    Object.assign(new MouseEvent(name), { pointerType });
+
+  it('opens on hover with a mouse and closes on leaving', async () => {
+    const button = mountTip().get('button');
+    expect(button.attributes('aria-label')).toBe('Help: Theme');
+    button.element.dispatchEvent(pointer('pointerenter', 'mouse'));
+    await shown();
+    button.element.dispatchEvent(pointer('pointerleave', 'mouse'));
+    await hidden();
+  });
+
+  it('opens on tap, not on the hover a touch screen simulates', async () => {
+    const button = mountTip().get('button');
+    button.element.dispatchEvent(pointer('pointerenter', 'touch'));
+    await flushPromises();
+    await hidden();
+    await button.trigger('click');
+    await shown();
+    await button.trigger('click');
+    await hidden();
+  });
+
+  it('stays open after a click when the mouse leaves', async () => {
+    const button = mountTip().get('button');
+    button.element.dispatchEvent(pointer('pointerenter', 'mouse'));
+    await shown();
+    await button.trigger('click');
+    button.element.dispatchEvent(pointer('pointerleave', 'mouse'));
+    await flushPromises();
+    await shown();
+  });
+
+  it('closes with Escape, even while the mouse is still over it', async () => {
+    const button = mountTip().get('button');
+    button.element.dispatchEvent(pointer('pointerenter', 'mouse'));
+    await shown();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await hidden();
+  });
+});

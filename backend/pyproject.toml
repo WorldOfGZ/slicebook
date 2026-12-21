@@ -1,0 +1,18 @@
+[project]
+name = "slicebook"
+dynamic = ["version"]
+description = "Self-hosted manager for 3D printing projects, files and their versions"
+requires-python = ">=3.15"
+license = "AGPL-3.0-or-later"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra --cov=slicebook --cov-report=term-missing:skip-covered"
+filterwarnings = ["error"]
+
+[tool.coverage.run]
+branch = true
+
+[tool.coverage.report]
+fail_under = 90

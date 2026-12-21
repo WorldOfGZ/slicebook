@@ -1,0 +1,28 @@
+import { config, enableAutoUnmount } from '@vue/test-utils';
+import { afterEach, beforeEach } from 'vitest';
+import { createI18n } from 'vue-i18n';
+
+import en from '@/locales/en.json';
+
+const i18n = createI18n({
+  legacy: false,
+  locale: 'en',
+  messages: { en },
+  // A missing key is a failing test, not a warning.
+  missing: (_locale, key) => {
+    throw new Error(`missing translation: ${key}`);
+  },
+});
+
+beforeEach(() => {
+  config.global.plugins = [i18n];
+});
+
+afterEach(() => {
+  localStorage.clear();
+  delete document.documentElement.dataset.theme;
+  document.body.replaceChildren();
+});
+
+// Registered last, so it runs first: components go before the page they are attached to.
+enableAutoUnmount(afterEach);

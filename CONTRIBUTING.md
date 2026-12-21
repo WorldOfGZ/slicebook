@@ -1,0 +1,47 @@
+# Contributing
+
+## Setup
+
+You need Python 3.15, Node 24 or later, and Docker for the image.
+
+```bash
+python -m venv .venv
+. .venv/bin/activate            # Windows: .venv\Scripts\activate
+pip install -r backend/requirements-dev.txt
+(cd frontend && npm install)
+(cd e2e && npm install && npx playwright install chromium)
+```
+
+## Run
+
+Two terminals, with the virtual environment active in the first:
+
+```bash
+cd backend && python -m slicebook.serve     # API on http://localhost:8020
+cd frontend && npm run dev                  # interface on http://localhost:5180
+```
+
+Data goes to `data/` and `library/` at the root, both ignored by git. All the components are shown
+on <http://localhost:5180/dev/ui>.
+
+## Check
+
+The commands are listed in [CLAUDE.md](CLAUDE.md#commands), and CI runs the same ones. End-to-end
+tests drive a container:
+
+```bash
+docker build -t slicebook:e2e --build-arg DEV_UI=1 .
+docker run --rm -d --name slicebook-e2e -p 8021:8020 slicebook:e2e
+(cd e2e && npm test)
+docker stop slicebook-e2e
+```
+
+## Rules
+
+- One subject per pull request, from a `feature/`, `fix/`, `docs/`, `refactor/`, `test/`, `ci/` or
+  `chore/` branch. Conventional commits.
+- A feature or a fix comes with its tests and a line in `CHANGELOG.md`.
+- Code, comments and documentation are in English, with plain ASCII punctuation.
+- Texts of the interface live in `frontend/src/locales/`. Adding a language means adding a file.
+- Anything that stores or sends personal data updates [docs/PRIVACY.md](docs/PRIVACY.md).
+- If an AI tool wrote a meaningful part of the change, say so in the pull request.

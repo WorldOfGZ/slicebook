@@ -1,0 +1,22 @@
+target-version = "py315"
+line-length = 100
+src = ["backend"]
+
+[lint]
+# E/W pycodestyle, F pyflakes, I isort, UP pyupgrade, B bugbear, SIM simplify,
+# PL pylint, S bandit, RUF ruff, T20 no print().
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "PL", "S", "RUF", "T20"]
+
+[lint.isort]
+known-first-party = ["slicebook"]
+
+[lint.flake8-bugbear]
+# FastAPI relies on function calls in argument defaults.
+extend-immutable-calls = ["fastapi.Depends", "fastapi.File", "fastapi.Form", "fastapi.Query"]
+
+[lint.per-file-ignores]
+"backend/tests/*" = ["PLR2004", "S101"]
+"scripts/*" = ["T201"]
+
+[format]
+docstring-code-format = true

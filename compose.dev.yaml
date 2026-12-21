@@ -1,0 +1,9 @@
+# Build and run the image from this repository:
+#   docker compose -f compose.yaml -f compose.dev.yaml up --build
+services:
+  slicebook:
+    image: slicebook:dev
+    build:
+      context: .
+      args:
+        DEV_UI: "1"

@@ -1,0 +1,61 @@
+name: End to end
+
+# Builds the image and tests it as a user would run it.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          tags: slicebook:e2e
+          build-args: DEV_UI=1
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Start, permissions and stop
+        run: sh docker/check.sh slicebook:e2e
+      - name: Runs on an old x86-64 CPU
+        run: sh docker/check-cpu.sh slicebook:e2e
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - run: npm ci
+        working-directory: e2e
+      - run: npx playwright install --with-deps chromium
+        working-directory: e2e
+      - name: Browser tests, on a phone and a computer
+        working-directory: e2e
+        run: |
+          docker run -d --name slicebook-e2e -p 8021:8020 slicebook:e2e
+          for _ in $(seq 60); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' slicebook-e2e)" = healthy ] && break
+            sleep 1
+          done
+          npx tsc --noEmit
+          npx playwright test
+      - if: failure()
+        run: docker logs slicebook-e2e
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: e2e/playwright-report/
+          retention-days: 7

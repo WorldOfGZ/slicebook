@@ -1,0 +1,44 @@
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /backend
+    schedule: { interval: weekly, day: monday }
+    labels: [dependencies, python]
+    commit-message: { prefix: chore, include: scope }
+    groups:
+      python:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directories: [/frontend, /e2e]
+    schedule: { interval: weekly, day: monday }
+    labels: [dependencies, javascript]
+    commit-message: { prefix: chore, include: scope }
+    groups:
+      javascript:
+        update-types: [minor, patch]
+    ignore:
+      # typescript-eslint accepts TypeScript below 6.1 only: docs/dev/dependency-pins.md
+      - dependency-name: typescript
+        versions: [">=6.1"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    labels: [dependencies, github-actions]
+    commit-message: { prefix: chore, include: scope }
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    labels: [dependencies, docker]
+    commit-message: { prefix: chore, include: scope }
+    ignore:
+      # A new Python or Node line is a deliberate upgrade: CI and the docs move with it.
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]

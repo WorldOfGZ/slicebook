@@ -1,0 +1,41 @@
+# Visual direction
+
+Slicebook looks like a workbench: the printed object stands on a grey stage, in the colour of its
+filament, and the interface stays quiet around it. Chosen by the maintainer in December 2026.
+
+The values are in `frontend/src/styles/tokens.css`, the components in `/dev/ui`. Something this
+page does not settle is a question for the maintainer: show options.
+
+## The object comes first
+
+- An object is shown as a matte render on the page itself, with its shadow: no card, no frame.
+- Same angle and same light everywhere, so that a library looks consistent whatever it contains.
+- In a list, objects are at the same scale by default, with a scale bar. The reader can switch to
+  fitted sizes.
+- Black filament is drawn dark grey, so that it stays visible on the dark theme.
+
+## Colour has a meaning
+
+| Colour | Meaning | Never |
+| --- | --- | --- |
+| Yellow, `--action` | The main action of a screen, one at a time, and the current item | A text colour, or a warning |
+| Red, `--change` | What changed between two versions | An error, a decoration |
+| `--danger`, `--warning`, `--success` | States, always with words | Alone |
+| Filament colours | The object and its swatch | The interface |
+
+Everything else is grey. The yellow is the application's own: it does not follow the filament.
+
+## Comparing two versions
+
+- The object turns pale grey, because red would be lost on a red filament.
+- Matter that was added is solid red. Matter that was removed is a transparent red ghost.
+- Volumes, sizes and settings that changed are listed next to it: the picture is never the only
+  source.
+
+## Type and shape
+
+- One family, Archivo, served by the application (licence in `/licenses/archivo.txt`). Titles of
+  screens are wide and tight; the rest is plain.
+- Buttons are pills without outline. Fields keep an outline, which shows where to write.
+- Surfaces differ by their grey. No shadow except under an object, no gradient, no glass effect.
+- Sentences start with a capital and nothing is written all in capitals. No emoji.

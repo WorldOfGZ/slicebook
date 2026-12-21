@@ -1,0 +1,37 @@
+{
+  "common": {
+    "close": "Close",
+    "help": "Help: {subject}",
+    "retry": "Try again"
+  },
+  "errors": {
+    "internal": "Something went wrong on the server. Try again, then check the container logs.",
+    "invalid_request": "Some information is missing or not valid.",
+    "method_not_allowed": "This action is not available here.",
+    "network": "The server does not answer. Check that the container is running.",
+    "not_found": "This item does not exist or has been deleted.",
+    "unavailable": "The server is running but its database does not respond. Check the data volume."
+  },
+  "help": {
+    "theme": "Automatic follows the setting of your phone or computer."
+  },
+  "home": {
+    "checking": "Checking the server",
+    "ready": "Server running",
+    "text": "The installation works. Creating the first account comes with the next milestone.",
+    "title": "Slicebook is installed",
+    "unavailable": "Server unavailable"
+  },
+  "not_found": {
+    "back": "Back to the home page",
+    "text": "The address may be incomplete, or the item may have been deleted.",
+    "title": "Page not found"
+  },
+  "preferences": {
+    "language": "Language",
+    "theme": "Theme",
+    "theme_dark": "Dark",
+    "theme_light": "Light",
+    "theme_system": "Automatic"
+  }
+}

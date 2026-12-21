@@ -1,0 +1,141 @@
+name: Release
+
+# Publishes the image and the GitHub release when a version tag is pushed.
+#
+# Docker Hub is optional: it is used when the repository variable DOCKERHUB_IMAGE is set
+# (for example "slicebook/slicebook"), with the secrets DOCKERHUB_USERNAME and DOCKERHUB_TOKEN.
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+env:
+  GHCR_IMAGE: ghcr.io/worldofgz/slicebook
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      value: ${{ steps.version.outputs.value }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The tag matches the VERSION file
+        id: version
+        run: |
+          version=$(tr -d '[:space:]' < VERSION)
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match VERSION ($version)."
+            exit 1
+          fi
+          echo "value=$version" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: version
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-latest }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: true
+          platforms: linux/${{ matrix.arch }}
+          tags: ${{ env.GHCR_IMAGE }}:build-${{ matrix.arch }}
+          build-args: APP_VERSION=${{ needs.version.outputs.value }}
+          labels: |
+            org.opencontainers.image.title=Slicebook
+            org.opencontainers.image.description=Self-hosted manager for 3D printing projects, files and their versions
+            org.opencontainers.image.source=https://github.com/WorldOfGZ/slicebook
+            org.opencontainers.image.licenses=AGPL-3.0-or-later
+            org.opencontainers.image.version=${{ needs.version.outputs.value }}
+      - name: Start, permissions and stop
+        run: sh docker/check.sh "$GHCR_IMAGE:build-${{ matrix.arch }}"
+      - name: Runs on an old x86-64 CPU
+        if: matrix.arch == 'amd64'
+        run: sh docker/check-cpu.sh "$GHCR_IMAGE:build-amd64"
+
+  publish:
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+    env:
+      VERSION: ${{ needs.version.outputs.value }}
+      DOCKERHUB_IMAGE: ${{ vars.DOCKERHUB_IMAGE }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - if: env.DOCKERHUB_IMAGE != ''
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Publish the multi-architecture tags
+        run: |
+          for image in $GHCR_IMAGE $DOCKERHUB_IMAGE; do
+            docker buildx imagetools create \
+              -t "$image:latest" -t "$image:$VERSION" -t "$image:${VERSION%.*}" -t "$image:${VERSION%%.*}" \
+              "$GHCR_IMAGE:build-amd64" "$GHCR_IMAGE:build-arm64"
+          done
+      - name: Write the release notes
+        run: |
+          {
+            python3 scripts/changelog_release.py --extract
+            printf '\n\n## Image\n\n    docker pull %s:%s\n' "$GHCR_IMAGE" "$VERSION"
+          } > release_notes.md
+      - uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
+        with:
+          body_path: release_notes.md
+
+  cleanup:
+    # Files the changelog section of the new version, in a pull request.
+    needs: [version, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      VERSION: ${{ needs.version.outputs.value }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - run: |
+          branch="chore/changelog-v$VERSION"
+          title="chore: file the changelog of v$VERSION"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          python3 scripts/changelog_release.py --finalize "$VERSION"
+          git commit -am "$title"
+          git push origin "$branch"
+          gh pr create --base main --head "$branch" --title "$title" \
+            --body "Moves the [Unreleased] entries under v$VERSION. Opened by the release workflow."

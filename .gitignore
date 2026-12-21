@@ -1,0 +1,38 @@
+# Local working documents, never versioned
+/specification.md
+
+# Runtime data
+/data/
+/library/
+*.db
+*.db-shm
+*.db-wal
+
+# Secrets
+.env
+*.env
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# Node
+node_modules/
+dist/
+frontend/coverage/
+*.tsbuildinfo
+e2e/test-results/
+e2e/playwright-report/
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

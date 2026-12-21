@@ -1,0 +1,155 @@
+<script setup lang="ts">
+import { ref } from 'vue';
+
+import HelpTip from '@/components/HelpTip.vue';
+import UiButton from '@/components/UiButton.vue';
+import UiDialog from '@/components/UiDialog.vue';
+import UiEmpty from '@/components/UiEmpty.vue';
+import UiField from '@/components/UiField.vue';
+import UiSelect from '@/components/UiSelect.vue';
+import UiStatus from '@/components/UiStatus.vue';
+import UiSwitch from '@/components/UiSwitch.vue';
+
+const COLOURS = [
+  'surface-page', 'surface-raised', 'surface-hover', 'text', 'text-muted', 'line',
+  'line-control', 'action', 'success', 'warning', 'danger', 'change', 'change-removed',
+];
+const SIZES = ['xs', 'sm', 'md', 'lg', 'xl', 'display'];
+const MATERIALS = [
+  { value: 'pla', label: 'PLA' },
+  { value: 'petg', label: 'PETG' },
+];
+
+const name = ref('Support camera');
+const material = ref('pla');
+const journal = ref(true);
+const dialog = ref(false);
+</script>
+
+<template>
+  <div class="gallery">
+    <h1>Components</h1>
+
+    <section>
+      <h2>Colours</h2>
+      <ul class="swatches">
+        <li v-for="colour in COLOURS" :key="colour">
+          <span :style="{ background: `var(--${colour})` }" />
+          <code>{{ colour }}</code>
+        </li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Type</h2>
+      <p v-for="size in SIZES" :key="size" :style="{ fontSize: `var(--text-${size})` }">
+        {{ size }}: v003_support-camera.stl, 0.2 mm, 14 h 32
+      </p>
+    </section>
+
+    <section>
+      <h2>Buttons</h2>
+      <div class="row">
+        <UiButton variant="primary">Add a version</UiButton>
+        <UiButton>Download</UiButton>
+        <UiButton variant="quiet">Cancel</UiButton>
+        <UiButton variant="danger">Delete</UiButton>
+        <UiButton variant="primary" busy>Uploading</UiButton>
+      </div>
+    </section>
+
+    <section>
+      <h2>Fields</h2>
+      <div class="form">
+        <UiField v-model="name" label="Project name" hint="Used for the folder in the library.">
+          <template #help><HelpTip topic="theme" subject="Project name" /></template>
+        </UiField>
+        <UiField label="Short name" error="This name is already used." model-value="support" />
+        <UiSelect v-model="material" label="Material" :options="MATERIALS" />
+        <UiSwitch v-model="journal" label="Keep a print journal" />
+        <UiSwitch label="Not available" disabled />
+      </div>
+    </section>
+
+    <section>
+      <h2>States</h2>
+      <div class="row">
+        <UiStatus>Idea</UiStatus>
+        <UiStatus kind="success">Succeeded</UiStatus>
+        <UiStatus kind="warning">Partial</UiStatus>
+        <UiStatus kind="danger">Failed</UiStatus>
+      </div>
+    </section>
+
+    <section>
+      <h2>Empty list</h2>
+      <UiEmpty title="No file yet" text="Add a mesh or a source file to start its history.">
+        <UiButton variant="primary">Add a file</UiButton>
+      </UiEmpty>
+    </section>
+
+    <section>
+      <h2>Dialog</h2>
+      <div class="row">
+        <UiButton @click="dialog = true">Open</UiButton>
+      </div>
+      <UiDialog
+        v-model:open="dialog"
+        title="Delete this version?"
+        text="Version 3 and its file are removed from the library. This cannot be undone."
+      >
+        <template #actions>
+          <UiButton @click="dialog = false">Keep it</UiButton>
+          <UiButton variant="danger" @click="dialog = false">Delete</UiButton>
+        </template>
+      </UiDialog>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+.gallery,
+.gallery section {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.gallery {
+  gap: var(--space-12);
+  max-width: 60rem;
+  margin-inline: auto;
+}
+
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.swatches span {
+  display: block;
+  height: 3rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.swatches code {
+  font: var(--text-xs) var(--font-mono);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.form {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 24rem;
+}
+</style>

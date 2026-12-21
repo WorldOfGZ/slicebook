@@ -1,0 +1,16 @@
+{
+  "name": "slicebook-e2e",
+  "private": true,
+  "description": "Slicebook - end-to-end tests against the built image",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "typescript": "~6.0.3"
+  }
+}

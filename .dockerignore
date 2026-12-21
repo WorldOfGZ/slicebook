@@ -1,0 +1,16 @@
+# Everything is excluded, then only what the image needs is let in: a private
+# file added to the repository later cannot end up in the build context.
+*
+!VERSION
+!LICENSE
+!backend/requirements.txt
+!backend/slicebook/
+!backend/migrations/
+!frontend/
+!docker/entrypoint.sh
+**/node_modules
+**/dist
+**/coverage
+**/__pycache__
+**/*.py[cod]
+**/.DS_Store

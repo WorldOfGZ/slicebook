@@ -1,0 +1,50 @@
+import { expect, test } from './fixtures';
+
+test.beforeEach(({ page }) => page.goto('/dev/ui').then(() => undefined));
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`components are accessible in ${colorScheme}`, async ({ page, checkAccessibility }) => {
+    await page.emulateMedia({ colorScheme });
+    await expect(page.getByRole('heading', { name: 'Components' })).toBeVisible();
+    await checkAccessibility();
+    await page.getByRole('button', { name: 'Open' }).click();
+    await expect(page.getByRole('dialog', { name: 'Delete this version?' })).toBeVisible();
+    await checkAccessibility();
+  });
+}
+
+test('help opens on tap or hover and closes with the keyboard', async ({ page, isMobile }) => {
+  const button = page.getByRole('button', { name: 'Help: Project name' });
+  const tip = page.getByRole('dialog', { name: 'Project name' });
+  await (isMobile ? button.tap() : button.hover());
+  await expect(tip).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(tip).toBeHidden();
+});
+
+test('the dialog keeps the focus and gives it back', async ({ page }) => {
+  const opener = page.getByRole('button', { name: 'Open' });
+  await opener.click();
+  const dialog = page.getByRole('dialog', { name: 'Delete this version?' });
+  await expect(dialog).toBeVisible();
+  for (let press = 0; press < 6; press += 1) await page.keyboard.press('Tab');
+  expect(await dialog.evaluate((node) => node.contains(document.activeElement))).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(opener).toBeFocused();
+});
+
+test('nothing overflows on a narrow phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const overflow = () =>
+    page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(await overflow()).toBe(0);
+});
+
+test('the font comes from the application', async ({ page }) => {
+  // The browser asks for the font after the first text is laid out, so wait for it.
+  await page.waitForFunction(() =>
+    [...document.fonts].some((f) => f.family.includes('Archivo') && f.status === 'loaded'),
+  );
+  expect((await page.request.get('/licenses/archivo.txt')).ok()).toBe(true);
+});

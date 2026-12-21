@@ -1,0 +1,20 @@
+# Architecture decisions
+
+One file per decision: the context, the choice, what follows from it, and what was set aside. A
+decision that changes gets a new file that replaces the old one; the old one stays, marked
+*Superseded*.
+
+| ADR | Decision |
+| --- | --- |
+| [0001](0001-fastapi-backend.md) | FastAPI backend in Python |
+| [0002](0002-vue-frontend.md) | Vue 3 frontend with TypeScript and Vite |
+| [0003](0003-local-sqlite.md) | SQLite on a local disk |
+| [0004](0004-readable-library.md) | File library readable without the application |
+| [0005](0005-built-in-integrations.md) | Built-in integrations, switched on in the interface |
+| [0006](0006-api-first.md) | The interface only uses the public API |
+| [0007](0007-sessions-and-tokens.md) | Session cookie for the interface, scoped tokens for scripts |
+| [0008](0008-public-routes-under-s.md) | Public pages confined to `/s/` |
+| [0009](0009-settings-in-the-interface.md) | Settings live in the database, no `.env` |
+| [0010](0010-immutable-versions.md) | File versions are immutable and numbered |
+| [0011](0011-privacy-by-design.md) | Privacy by Design |
+| [0012](0012-optional-print-journal.md) | The print journal is optional and never automatic |
