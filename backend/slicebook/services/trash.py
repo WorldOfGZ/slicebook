@@ -19,6 +19,7 @@ from slicebook.models import (
     FileVersion,
     Note,
     Photo,
+    Print,
     Project,
     ProjectFile,
     ProjectLink,
@@ -46,6 +47,7 @@ def content_of(
     notes: Sequence[Note] = (),
     photos: Sequence[Photo] = (),
     links: Sequence[ProjectLink] = (),
+    prints: Sequence[Print] = (),
 ) -> Content:
     """Describe rows that are about to go."""
     return {
@@ -56,6 +58,7 @@ def content_of(
         "notes": [_dump(note) for note in notes],
         "photos": [_dump(photo) for photo in photos],
         "links": [_dump(link) for link in links],
+        "prints": [_dump(entry) for entry in prints],
     }
 
 
@@ -82,7 +85,7 @@ def _load[T: Base](model: type[T], data: Content, **changed: object) -> T:
             value = uuid.UUID(value)
         elif value is not None and isinstance(kind, UtcDateTime):
             value = datetime.fromisoformat(value)
-        elif isinstance(kind, Enum) and kind.enum_class:
+        elif value is not None and isinstance(kind, Enum) and kind.enum_class:
             value = kind.enum_class(value)
         values[attribute.key] = value
     return model(**{**values, **changed})
@@ -141,6 +144,7 @@ def put_project(db: Session, project: Project, actor: User) -> None:
         notes=project.notes,
         photos=project.photos,
         links=project.links,
+        prints=project.prints,
     )
     content["project"] = _dump(project)
     content["members"] = [_dump(member) for member in project.members]
@@ -199,6 +203,8 @@ def _detach(project: Project, content: Content) -> None:
         project.photos.remove(changes.child(project.photos, uuid.UUID(photo["id"])))
     for link in content["links"]:
         project.links.remove(changes.child(project.links, uuid.UUID(link["id"])))
+    for entry in content["prints"]:
+        project.prints.remove(changes.child(project.prints, uuid.UUID(entry["id"])))
 
 
 def _move_in(entry: TrashEntry, folder: str) -> None:
@@ -332,9 +338,11 @@ def _merge(db: Session, project: Project, content: Content) -> None:
         filename = photo.get("place", photo["filename"])
         project.photos.append(_load(Photo, photo, filename=filename))
     project.links.extend(_load(ProjectLink, link) for link in content["links"])
+    # Entries written before the journal existed have none.
+    project.prints.extend(_load(Print, entry) for entry in content.get("prints", []))
     db.flush()
     # Read again in the right order: an old version comes back before the recent ones.
-    db.expire(project, ["files", "notes", "photos", "links"])
+    db.expire(project, ["files", "notes", "photos", "links", "prints"])
     for file in files.values():
         db.expire(file, ["versions"])
 

@@ -26,6 +26,7 @@ All of it is in `/data`, in the database unless stated otherwise. Files, notes a
 | Files, notes, links | What Slicebook is for. Kept as they were sent: a 3MF may name its author. | Until they are deleted, then in the trash |
 | What a sliced file says: time, filament, printer, and **which kinds of personal data it holds** (account, author, dates, folders). The data itself is not copied. | Show it, and warn before sharing | Until the version is deleted |
 | Pictures and sizes of objects, in `/data/pictures` | Show the library | Until the version is erased |
+| Prints: date, result, cause, printer, time, filament, remarks, photos, and who wrote them down | Print again what went well. **Nothing is written by itself**, and administrators can switch the journal off. | Until they are deleted, then in the trash |
 | Photos | Show the result. Only the picture is kept, see below. A small copy is in `/data/previews`. | Until they are deleted, then in the trash |
 | Trash: what was deleted, by whom and when. Its files are in `/library/.trash`. | Undo a mistake | 30 days, adjustable in Settings > Server, or until someone erases it |
 | Files being sent, in `/data/uploads` | Survive a lost connection | Until they are complete, one day at most |

@@ -57,6 +57,9 @@ class SessionState(BaseModel):
     csrf_token: str | None = Field(
         default=None, description="Send it back in X-CSRF-Token with every change"
     )
+    journal: Literal["off", "unused", "used"] = Field(
+        default="off", description="Whether prints can be written down, and whether any was"
+    )
 
 
 class SetupRequest(BaseModel):

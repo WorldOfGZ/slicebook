@@ -1,0 +1,76 @@
+<script setup lang="ts">
+import { useI18n } from 'vue-i18n';
+
+import type { ProjectSummary } from '@/api/client';
+
+import ProjectPicture from './ProjectPicture.vue';
+
+/** Projects as the objects they make. */
+defineProps<{ projects: ProjectSummary[]; shareOf?: (project: ProjectSummary) => number }>();
+const { t } = useI18n();
+
+function describe({ files, version, status }: ProjectSummary): string {
+  const content = version ? t('library.version', { number: version }) : t('library.files', files);
+  return `${content}, ${t(`status.${status}`)}`;
+}
+</script>
+
+<template>
+  <ul>
+    <li v-for="project in projects" :key="project.id">
+      <RouterLink :to="`/projects/${project.id}`">
+        <ProjectPicture
+          :project-id="project.id"
+          :object="project.object"
+          :photo-id="project.cover"
+          :share="shareOf?.(project)"
+        />
+        <strong>{{ project.title }}</strong>
+        <span class="muted">{{ describe(project) }}</span>
+      </RouterLink>
+    </li>
+  </ul>
+</template>
+
+<style scoped>
+ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(9.5rem, 100%), 1fr));
+  gap: var(--space-8) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+a {
+  display: grid;
+  border-radius: var(--radius-md);
+  text-decoration: none;
+}
+
+strong {
+  margin-top: var(--space-3);
+  font-weight: var(--weight-title);
+  line-height: 1.3;
+}
+
+a:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.muted {
+  font-size: var(--text-sm);
+}
+
+@media (width >= 40rem) {
+  ul {
+    grid-template-columns: repeat(auto-fill, minmax(var(--tile, 16rem), 1fr));
+    gap: var(--space-12) var(--space-10);
+  }
+
+  strong {
+    font-size: var(--text-lg);
+  }
+}
+</style>

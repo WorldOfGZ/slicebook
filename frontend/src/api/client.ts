@@ -12,6 +12,8 @@ export type Member = Schemas['Member'];
 export type Note = Schemas['Note'];
 export type ObjectPicture = Schemas['ObjectPicture'];
 export type Photo = Schemas['Photo'];
+export type Print = Schemas['Print'];
+export type PrintInProject = Schemas['PrintInProject'];
 export type Project = Schemas['ProjectView'];
 export type Plate = Schemas['Plate'];
 export type ProjectFile = Schemas['File'];
@@ -19,6 +21,7 @@ export type ProjectLink = Schemas['ProjectLink'];
 export type ProjectRole = Schemas['ProjectRole'];
 export type ProjectStatus = Schemas['ProjectStatus'];
 export type ProjectSummary = Schemas['ProjectSummary'];
+export type RecentFile = Schemas['RecentFile'];
 export type Role = Schemas['Role'];
 export type Scope = Schemas['Scope'];
 export type SessionState = Schemas['SessionState'];
@@ -29,6 +32,10 @@ export type Version = Schemas['Version'];
 
 export const PROJECT_STATUSES: ProjectStatus[] = ['idea', 'active', 'done', 'archived'];
 export const PROJECT_ROLES: ProjectRole[] = ['viewer', 'editor', 'owner'];
+export const PRINT_RESULTS: Print['result'][] = ['success', 'partial', 'failed'];
+export const PRINT_CAUSES: NonNullable<Print['cause']>[] = [
+  'adhesion', 'supports', 'clog', 'shift', 'filament', 'power', 'model', 'other',
+];
 export const FILE_ROLES: FileRole[] = ['source', 'mesh', 'sliced', 'other'];
 
 /** Codes the server returns, plus "network" when it does not answer at all. */

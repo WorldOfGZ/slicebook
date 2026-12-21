@@ -288,7 +288,7 @@ describe('people', () => {
 });
 
 describe('server settings', () => {
-  const settings = { trusted_proxies: ['172.18.0.1/32'], audit_days: 45, trash_days: 14, max_upload_mb: 500 };
+  const settings = { trusted_proxies: ['172.18.0.1/32'], audit_days: 45, trash_days: 14, print_journal: true, max_upload_mb: 500 };
 
   /** A server that keeps what it is told. */
   const server = () => {
@@ -310,6 +310,7 @@ describe('server settings', () => {
       trusted_proxies: ['10.0.0.1', '2001:db8::/32'],
       audit_days: 45,
       trash_days: 14,
+      print_journal: true,
       max_upload_mb: 500,
     });
     expect(page.find('[role="dialog"]').exists()).toBe(false);

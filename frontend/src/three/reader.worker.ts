@@ -11,7 +11,7 @@ function buffersOf(result: object): ArrayBuffer[] {
 // Reading a large file takes seconds, during which the page must still answer.
 self.addEventListener('message', async (event: MessageEvent<{ id: number; question: Question }>) => {
   const { id, question } = event.data;
-  let last = 0;
+  let last = -Infinity;
   let known = 0;
   const tell = (share: number) => {
     known = share;
@@ -20,6 +20,8 @@ self.addEventListener('message', async (event: MessageEvent<{ id: number; questi
     last = performance.now();
     self.postMessage({ id, share });
   };
+  // At once: without this answer, the page knows that a phone has stopped this worker.
+  tell(0);
   // While a file comes from the server, only this says so.
   const pulse = setInterval(() => tell(known), 1000);
   try {

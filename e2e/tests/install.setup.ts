@@ -42,7 +42,7 @@ test('install', async ({ page, checkAccessibility }) => {
   } else {
     await signIn(page, OWNER.username, OWNER.password);
   }
-  await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible();
 
   // Trust the address that the server sees, so that each test can have its own (see fixtures).
   await page.goto('/settings/server');

@@ -46,6 +46,13 @@ Everything else is grey. The yellow is the application's own: it does not follow
 - What is not done often is behind three dots, next to what it is about. Deleting asks, and says
   that the trash keeps it.
 
+## Home
+
+- Projects in progress first, then the last files. Prints come last, and only for those who write
+  them down: nothing in the interface mentions them otherwise, except one button next to an object.
+- Writing a print down starts with the result. Everything the file already says is folded, with a
+  summary in sight.
+
 ## Before signing in
 
 - Installation, sign-in and one-time links show one printed object next to the form: above it on a

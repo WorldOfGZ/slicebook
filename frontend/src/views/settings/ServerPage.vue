@@ -12,10 +12,14 @@ import UiNotice from '@/components/UiNotice.vue';
 import UiSection from '@/components/UiSection.vue';
 import UiSelect from '@/components/UiSelect.vue';
 import UiSetting from '@/components/UiSetting.vue';
+import UiSwitch from '@/components/UiSwitch.vue';
+import { useSession } from '@/stores/session';
 
 const { t } = useI18n();
 const loading = useAction();
 const saving = useAction();
+const switching = useAction();
+const session = useSession();
 const settings = ref<InstanceSettings>();
 const seenAddress = ref('');
 
@@ -52,11 +56,23 @@ const choices = (usual: number[], current = 30) =>
 const lifetimes = computed(() => choices([30, 90, 365], settings.value?.audit_days));
 const trashLives = computed(() => choices([7, 30, 90], settings.value?.trash_days));
 
+/** A switch applies at once, without a window. */
+async function switchJournal(on: boolean): Promise<void> {
+  const known = settings.value;
+  if (!known) return;
+  const body = { ...known, print_journal: on };
+  await switching.run(async () => {
+    settings.value = await unwrap(api.PUT('/api/v1/settings', { body }));
+    await session.load();
+  });
+}
+
 async function save(): Promise<void> {
   const body = {
     trusted_proxies: proxies.value.split(/[\s,;]+/).filter(Boolean),
     audit_days: Number(auditDays.value),
     trash_days: Number(trashDays.value),
+    print_journal: settings.value?.print_journal ?? true,
     max_upload_mb: Number(maxUpload.value),
   };
   const done = await saving.run(() => unwrap(api.PUT('/api/v1/settings', { body })));
@@ -82,6 +98,18 @@ async function save(): Promise<void> {
       <UiSetting :name="t('server.trash_days')" :action="t('common.change')" @act="edit('trash_days')">
         <template #help><HelpTip topic="trash_days" :subject="t('server.trash_days')" /></template>
         {{ t('server.days', { count: settings.trash_days }) }}
+      </UiSetting>
+      <UiSetting :name="t('server.journal')" :error="switching.error.value">
+        <template #help><HelpTip topic="journal" :subject="t('server.journal')" /></template>
+        {{ t(settings.print_journal ? 'server.journal_on' : 'server.journal_off') }}
+        <template #actions>
+          <UiSwitch
+            :model-value="settings.print_journal"
+            :label="t('server.journal_switch')"
+            :disabled="switching.busy.value"
+            @update:model-value="switchJournal"
+          />
+        </template>
       </UiSetting>
       <UiSetting :name="t('server.max_upload')" :action="t('common.change')" @act="edit('max_upload')">
         <template #help><HelpTip topic="max_upload" :subject="t('server.max_upload')" /></template>

@@ -14,7 +14,7 @@ from slicebook.schemas.accounts import (
     SetupRequest,
     SignIn,
 )
-from slicebook.services import accounts, links, sessions, setup
+from slicebook.services import accounts, instance, links, prints, sessions, setup
 
 # Open to strangers. The second one checks secrets, so its use is limited.
 public = APIRouter(tags=["session"])
@@ -22,10 +22,18 @@ guarded = APIRouter(tags=["session"], dependencies=[Depends(limit_guesses)])
 private = APIRouter(tags=["session"])
 
 
-def _signed_in(request: Request, response: Response, user: User, secret: str) -> SessionState:
+def _signed_in(
+    request: Request, response: Response, db: Db, user: User, secret: str
+) -> SessionState:
     set_cookie(request, response, secret)
+    journal = "off"
+    if instance.read(db).print_journal:
+        journal = "used" if prints.any_visible(db, user) else "unused"
     return SessionState(
-        state="signed_in", account=Account.of(user), csrf_token=sessions.csrf_token(secret)
+        state="signed_in",
+        account=Account.of(user),
+        csrf_token=sessions.csrf_token(secret),
+        journal=journal,
     )
 
 
@@ -35,7 +43,7 @@ def get_session_state(request: Request, response: Response, db: Db, cookie: Cook
     session = sessions.find(db, cookie) if cookie else None
     if cookie and session:
         # Also renews the cookie, so that a browser in regular use stays signed in.
-        return _signed_in(request, response, session.user, cookie)
+        return _signed_in(request, response, db, session.user, cookie)
     if cookie:
         response.delete_cookie(COOKIE)
     return SessionState(state="signed_out" if accounts.any_account(db) else "setup")
@@ -45,14 +53,14 @@ def get_session_state(request: Request, response: Response, db: Db, cookie: Cook
 def set_up(request: Request, response: Response, db: Db, body: SetupRequest) -> SessionState:
     """Create the first account, with the code from the container logs."""
     user, secret = setup.complete(db, body.code, body.username, body.password)
-    return _signed_in(request, response, user, secret)
+    return _signed_in(request, response, db, user, secret)
 
 
 @guarded.post("/session", operation_id="signIn")
 def sign_in(request: Request, response: Response, db: Db, body: SignIn) -> SessionState:
     """Sign in. Answers code_required when the account also needs a two-step code."""
     user, secret = sessions.sign_in(db, body.username, body.password, body.code)
-    return _signed_in(request, response, user, secret)
+    return _signed_in(request, response, db, user, secret)
 
 
 @private.delete("/session", operation_id="signOut", status_code=status.HTTP_204_NO_CONTENT)
@@ -74,7 +82,7 @@ def read_link(db: Db, body: LinkSecret) -> LinkInfo:
 def join(request: Request, response: Response, db: Db, body: Join) -> SessionState:
     """Create an account with an invitation, and sign in."""
     user, secret = links.join(db, body.secret, body.username, body.password)
-    return _signed_in(request, response, user, secret)
+    return _signed_in(request, response, db, user, secret)
 
 
 @guarded.post(

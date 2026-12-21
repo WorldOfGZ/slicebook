@@ -1,0 +1,135 @@
+"""The print journal, and what the home page shows."""
+
+import uuid
+from collections.abc import Sequence
+from datetime import datetime
+from typing import Annotated
+
+from fastapi import APIRouter, Query, status
+from pydantic import AwareDatetime
+
+from slicebook.api.access import CallerDep, Db, EditorDep
+from slicebook.api.v1.files import picture_of
+from slicebook.models import Print as Entry
+from slicebook.models import Project, Result
+from slicebook.models.base import utc_now
+from slicebook.schemas.projects import NewPrint, Print, PrintInProject, RecentFile, Source
+from slicebook.services import accounts, prints
+
+in_project = APIRouter(prefix="/projects/{project_id}/prints", tags=["prints"])
+router = APIRouter(tags=["prints"])
+
+
+def describe_prints(db: Db, project: Project, entries: Sequence[Entry]) -> list[Print]:
+    """Prints with what is left of the versions they come from."""
+    authors = accounts.names(db, {entry.created_by for entry in entries})
+    versions = {
+        version.id: Source(file_id=file.id, number=version.number)
+        for file in project.files
+        for version in file.versions
+    }
+    return [
+        Print(
+            id=entry.id,
+            printed_at=entry.printed_at,
+            result=entry.result,
+            cause=entry.cause,
+            version=versions.get(entry.version_id) if entry.version_id else None,
+            file_name=entry.file_name,
+            number=entry.number,
+            plate=entry.plate,
+            printer=entry.printer,
+            seconds=entry.seconds,
+            grams=entry.grams,
+            notes=entry.notes,
+            author=authors.get(entry.created_by),
+            photos=[photo.id for photo in project.photos if photo.print_id == entry.id],
+        )
+        for entry in entries
+    ]
+
+
+def _written(body: NewPrint, now: datetime) -> prints.Written:
+    return prints.Written(
+        printed_at=body.printed_at or now,
+        result=body.result,
+        # A print that went well has nothing to explain.
+        cause=None if body.result == Result.SUCCESS else body.cause,
+        plate=body.plate,
+        printer=body.printer,
+        seconds=body.seconds,
+        grams=body.grams,
+        notes=body.notes,
+    )
+
+
+def _printed(body: NewPrint) -> prints.Printed:
+    return (body.version.file_id, body.version.number) if body.version else None
+
+
+@in_project.post("", operation_id="addPrint", status_code=status.HTTP_201_CREATED)
+def add_print(db: Db, access: EditorDep, body: NewPrint) -> Print:
+    """Write a print down. Its photos follow, with its identifier."""
+    entry = prints.add(
+        db, access.project.id, access.user, _printed(body), _written(body, utc_now())
+    )
+    return describe_prints(db, access.project, [entry])[0]
+
+
+@in_project.put("/{print_id}", operation_id="updatePrint")
+def update_print(db: Db, access: EditorDep, print_id: uuid.UUID, body: NewPrint) -> Print:
+    """Correct a print."""
+    entry = prints.change(
+        db, access.project.id, print_id, _printed(body), _written(body, utc_now())
+    )
+    return describe_prints(db, access.project, [entry])[0]
+
+
+@in_project.delete(
+    "/{print_id}", operation_id="deletePrint", status_code=status.HTTP_204_NO_CONTENT
+)
+def delete_print(db: Db, access: EditorDep, print_id: uuid.UUID) -> None:
+    """Move a print to the trash, with its photos."""
+    prints.delete(db, access.project.id, access.user, print_id)
+
+
+@router.get("/prints", operation_id="listPrints")
+def list_prints(
+    db: Db,
+    caller: CallerDep,
+    before: Annotated[AwareDatetime | None, Query(description="Date of the last one read")] = None,
+    result: Annotated[Result | None, Query(description="Only this result")] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> list[PrintInProject]:
+    """The prints of every project the caller can see, the last ones first."""
+    return [
+        PrintInProject(
+            project_id=project.id,
+            project=project.title,
+            print=describe_prints(db, project, [entry])[0],
+        )
+        for entry, project in prints.recent(
+            db, caller.user, before=before, result=result, limit=limit
+        )
+    ]
+
+
+@router.get("/recent-files", operation_id="listRecentFiles")
+def list_recent_files(
+    db: Db, caller: CallerDep, limit: Annotated[int, Query(ge=1, le=50)] = 8
+) -> list[RecentFile]:
+    """The files that changed last, in every project the caller can see."""
+    return [
+        RecentFile(
+            project_id=project.id,
+            project=project.title,
+            file_id=file.id,
+            name=file.name,
+            role=file.role,
+            number=version.number,
+            comment=version.comment,
+            created_at=version.created_at,
+            object=picture_of(version),
+        )
+        for version, file, project in prints.recent_versions(db, caller.user, limit)
+    ]

@@ -20,6 +20,7 @@ class TrashKind(StrEnum):
     NOTE = "note"
     PHOTO = "photo"
     LINK = "link"
+    PRINT = "print"
 
 
 class TrashEntry(Base):

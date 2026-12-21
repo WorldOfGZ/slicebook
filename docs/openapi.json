@@ -4479,6 +4479,496 @@
         }
       }
     },
+    "/api/v1/projects/{project_id}/prints": {
+      "post": {
+        "tags": [
+          "prints"
+        ],
+        "summary": "Add Print",
+        "description": "Write a print down. Its photos follow, with its identifier.",
+        "operationId": "addPrint",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPrint"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Print"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/prints/{print_id}": {
+      "put": {
+        "tags": [
+          "prints"
+        ],
+        "summary": "Update Print",
+        "description": "Correct a print.",
+        "operationId": "updatePrint",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "print_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Print Id"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPrint"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Print"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "prints"
+        ],
+        "summary": "Delete Print",
+        "description": "Move a print to the trash, with its photos.",
+        "operationId": "deletePrint",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "print_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Print Id"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/prints": {
+      "get": {
+        "tags": [
+          "prints"
+        ],
+        "summary": "List Prints",
+        "description": "The prints of every project the caller can see, the last ones first.",
+        "operationId": "listPrints",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Date of the last one read",
+              "title": "Before"
+            },
+            "description": "Date of the last one read"
+          },
+          {
+            "name": "result",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Result"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this result",
+              "title": "Result"
+            },
+            "description": "Only this result"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PrintInProject"
+                  },
+                  "title": "Response Listprints"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/recent-files": {
+      "get": {
+        "tags": [
+          "prints"
+        ],
+        "summary": "List Recent Files",
+        "description": "The files that changed last, in every project the caller can see.",
+        "operationId": "listRecentFiles",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 8,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecentFile"
+                  },
+                  "title": "Response Listrecentfiles"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/trash": {
       "get": {
         "tags": [
@@ -5791,6 +6281,21 @@
         "title": "AuditAction",
         "description": "Every recorded action. The interface translates it: ``activity.actions.<action>``."
       },
+      "Cause": {
+        "type": "string",
+        "enum": [
+          "adhesion",
+          "supports",
+          "clog",
+          "shift",
+          "filament",
+          "power",
+          "model",
+          "other"
+        ],
+        "title": "Cause",
+        "description": "Why a print failed, as far as one can tell."
+      },
       "Details": {
         "properties": {
           "slicer": {
@@ -5874,6 +6379,7 @@
           "forbidden",
           "internal",
           "invalid_request",
+          "journal_off",
           "last_admin",
           "last_owner",
           "library_unavailable",
@@ -6133,6 +6639,12 @@
             "title": "Trash Days",
             "description": "Life of what is deleted",
             "default": 30
+          },
+          "print_journal": {
+            "type": "boolean",
+            "title": "Print Journal",
+            "description": "Whether prints can be written down",
+            "default": true
           },
           "max_upload_mb": {
             "type": "integer",
@@ -6430,6 +6942,19 @@
             "maxLength": 200,
             "title": "Caption",
             "default": ""
+          },
+          "print_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Print Id",
+            "description": "The print it shows"
           }
         },
         "type": "object",
@@ -6438,6 +6963,104 @@
         ],
         "title": "NewPhoto",
         "description": "Turn a complete upload into a photo."
+      },
+      "NewPrint": {
+        "properties": {
+          "result": {
+            "$ref": "#/components/schemas/Result"
+          },
+          "cause": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Cause"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "printed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printed At",
+            "description": "Now, when absent"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Source"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What was printed"
+          },
+          "plate": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate"
+          },
+          "printer": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Printer",
+            "default": ""
+          },
+          "seconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds"
+          },
+          "grams": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grams"
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 5000,
+            "title": "Notes",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "result"
+        ],
+        "title": "NewPrint",
+        "description": "Write a print down. Only the result is needed."
       },
       "NewProject": {
         "properties": {
@@ -6764,6 +7387,19 @@
           "height": {
             "type": "integer",
             "title": "Height"
+          },
+          "print_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Print Id",
+            "description": "The print it shows"
           }
         },
         "type": "object",
@@ -6771,7 +7407,8 @@
           "id",
           "caption",
           "width",
-          "height"
+          "height",
+          "print_id"
         ],
         "title": "Photo",
         "description": "A photo, without its metadata."
@@ -6900,6 +7537,170 @@
         ],
         "title": "Plate",
         "description": "One print. The numbers are missing when the file is not sliced."
+      },
+      "Print": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "printed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Printed At"
+          },
+          "result": {
+            "$ref": "#/components/schemas/Result"
+          },
+          "cause": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Cause"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Source"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when none was given, or when it is gone"
+          },
+          "file_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Name",
+            "description": "Stays when the version is gone, like the number"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "plate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate"
+          },
+          "printer": {
+            "type": "string",
+            "title": "Printer"
+          },
+          "seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds"
+          },
+          "grams": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grams"
+          },
+          "notes": {
+            "type": "string",
+            "title": "Notes"
+          },
+          "author": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author"
+          },
+          "photos": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Photos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "printed_at",
+          "result",
+          "cause",
+          "version",
+          "file_name",
+          "number",
+          "plate",
+          "printer",
+          "seconds",
+          "grams",
+          "notes",
+          "author",
+          "photos"
+        ],
+        "title": "Print",
+        "description": "A print that someone wrote down."
+      },
+      "PrintInProject": {
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Project Id"
+          },
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "print": {
+            "$ref": "#/components/schemas/Print"
+          }
+        },
+        "type": "object",
+        "required": [
+          "project_id",
+          "project",
+          "print"
+        ],
+        "title": "PrintInProject",
+        "description": "A print, and where it was written down."
       },
       "ProjectLink": {
         "properties": {
@@ -7133,6 +7934,14 @@
             "type": "array",
             "title": "Links"
           },
+          "prints": {
+            "items": {
+              "$ref": "#/components/schemas/Print"
+            },
+            "type": "array",
+            "title": "Prints",
+            "description": "Empty when the journal is switched off"
+          },
           "members": {
             "items": {
               "$ref": "#/components/schemas/Member"
@@ -7155,10 +7964,73 @@
           "notes",
           "photos",
           "links",
+          "prints",
           "members"
         ],
         "title": "ProjectView",
         "description": "A project with everything it contains."
+      },
+      "RecentFile": {
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Project Id"
+          },
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "file_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "File Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "role": {
+            "$ref": "#/components/schemas/FileRole"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "comment": {
+            "type": "string",
+            "title": "Comment"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "object": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ObjectPicture"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "project_id",
+          "project",
+          "file_id",
+          "name",
+          "role",
+          "number",
+          "comment",
+          "created_at",
+          "object"
+        ],
+        "title": "RecentFile",
+        "description": "The last version of a file that changed lately."
       },
       "RecoveryCodes": {
         "properties": {
@@ -7191,6 +8063,16 @@
         ],
         "title": "Restored",
         "description": "Where something went back."
+      },
+      "Result": {
+        "type": "string",
+        "enum": [
+          "success",
+          "partial",
+          "failed"
+        ],
+        "title": "Result",
+        "description": "How a print went."
       },
       "Role": {
         "type": "string",
@@ -7244,6 +8126,17 @@
             ],
             "title": "Csrf Token",
             "description": "Send it back in X-CSRF-Token with every change"
+          },
+          "journal": {
+            "type": "string",
+            "enum": [
+              "off",
+              "unused",
+              "used"
+            ],
+            "title": "Journal",
+            "description": "Whether prints can be written down, and whether any was",
+            "default": "off"
           }
         },
         "type": "object",
@@ -7620,7 +8513,8 @@
           "version",
           "note",
           "photo",
-          "link"
+          "link",
+          "print"
         ],
         "title": "TrashKind",
         "description": "What an entry was."

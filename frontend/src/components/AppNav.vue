@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { useSession } from '@/stores/session';
@@ -12,17 +13,22 @@ import UiIcon from './UiIcon.vue';
  */
 const { t } = useI18n();
 const session = useSession();
-const PAGES = [
-  { to: '/projects', name: 'projects', icon: 'projects' },
-  { to: '/settings', name: 'settings', icon: 'settings' },
-] as const;
+const pages = computed(() => [
+  { to: '/', name: 'home', icon: 'home' as const },
+  { to: '/projects', name: 'projects', icon: 'projects' as const },
+  // Only for those who write prints down.
+  ...(session.journal === 'used'
+    ? [{ to: '/prints', name: 'prints', icon: 'prints' as const }]
+    : []),
+  { to: '/settings', name: 'settings', icon: 'settings' as const },
+]);
 </script>
 
 <template>
   <header>
     <RouterLink to="/" class="wordmark">slicebook</RouterLink>
     <nav :aria-label="t('nav.main')">
-      <RouterLink v-for="page in PAGES" :key="page.to" :to="page.to">
+      <RouterLink v-for="page in pages" :key="page.to" :to="page.to">
         <UiIcon :name="page.icon" />{{ t(`nav.${page.name}`) }}
       </RouterLink>
     </nav>

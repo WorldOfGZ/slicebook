@@ -120,6 +120,9 @@ def test_the_browser_gives_the_picture_of_an_object(
     shown = admin.send("GET", "/projects").json()[0]["object"]
     assert (shown["file_id"], shown["plate"], shown["picture"]) == (file["id"], None, drawn)
     assert sliced["id"] != file["id"]
+    # A new version has no picture yet: the one before stands in for it.
+    add_version(admin, project, content=CUBE + b" ")
+    assert admin.send("GET", "/projects").json()[0]["object"] == shown
 
     guest = invite("guest", "viewer")
     member = {"username": "guest", "role": "editor"}

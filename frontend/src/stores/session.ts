@@ -8,11 +8,14 @@ import { type Account, api, connection, type SessionState, unwrap } from '@/api/
 export const useSession = defineStore('session', () => {
   const state = ref<SessionState['state']>();
   const account = ref<Account>();
+  /** Whether prints can be written down here, and whether any was. */
+  const journal = ref<SessionState['journal']>('off');
   const { busy, error, run } = useAction();
 
-  function apply(next: SessionState): void {
+  function apply(next: Pick<SessionState, 'state'> & Partial<SessionState>): void {
     state.value = next.state;
     account.value = next.account ?? undefined;
+    journal.value = next.journal ?? 'off';
     connection.csrfToken = next.csrf_token ?? undefined;
   }
 
@@ -33,6 +36,7 @@ export const useSession = defineStore('session', () => {
   return {
     state,
     account,
+    journal,
     isAdmin: computed(() => account.value?.role === 'admin'),
     busy,
     error,

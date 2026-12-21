@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, useTemplateRef } from 'vue';
+import { computed, ref, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { useAction } from '@/api/action';
@@ -23,6 +23,8 @@ const { t } = useI18n();
 const sending = useAction();
 const change = useAction();
 const progress = ref(0);
+/** Those of a print are shown with it. */
+const photos = computed(() => props.project.photos.filter(({ print_id }) => !print_id));
 const picker = useTemplateRef<HTMLInputElement>('picker');
 
 const address = (photo: Photo, kind: 'preview' | 'content') =>
@@ -76,7 +78,7 @@ const remove = () => act((path) => unwrap(api.DELETE(PHOTO, { params: { path } }
 </script>
 
 <template>
-  <UiSection v-if="editable || project.photos.length" :title="t('photos.title')">
+  <UiSection v-if="editable || photos.length" :title="t('photos.title')">
     <template v-if="editable" #action>
       <div class="add">
         <HelpTip topic="photos" :subject="t('photos.title')" />
@@ -95,9 +97,9 @@ const remove = () => act((path) => unwrap(api.DELETE(PHOTO, { params: { path } }
     </template>
     <UiProgress v-if="sending.busy.value" :label="t('files.sending')" :value="progress" />
     <UiNotice v-if="sending.error.value" kind="danger">{{ t(`errors.${sending.error.value}`) }}</UiNotice>
-    <p v-if="!project.photos.length" class="muted">{{ t('photos.empty') }}</p>
+    <p v-if="!photos.length" class="muted">{{ t('photos.empty') }}</p>
     <ul v-else>
-      <li v-for="photo in project.photos" :key="photo.id">
+      <li v-for="photo in photos" :key="photo.id">
         <button type="button" @click="show(photo)">
           <img :src="address(photo, 'preview')" :alt="photo.caption || t('photos.untitled')" loading="lazy" />
         </button>

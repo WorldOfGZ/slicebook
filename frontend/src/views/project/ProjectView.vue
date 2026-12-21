@@ -14,6 +14,7 @@ import UiIcon from '@/components/UiIcon.vue';
 import UiMenu from '@/components/UiMenu.vue';
 import UiSegments from '@/components/UiSegments.vue';
 import { useSizes } from '@/i18n/format';
+import { useSession } from '@/stores/session';
 
 import FilePanel from './FilePanel.vue';
 import { before, contentOf, pictureOf, sourceOf } from './files';
@@ -21,6 +22,7 @@ import LinksSection from './LinksSection.vue';
 import MembersDialog from './MembersDialog.vue';
 import NotesSection from './NotesSection.vue';
 import PhotosSection from './PhotosSection.vue';
+import PrintsSection from './PrintsSection.vue';
 import ProjectDialog from './ProjectDialog.vue';
 import UploadDialog from './UploadDialog.vue';
 import VersionBand from './VersionBand.vue';
@@ -50,7 +52,7 @@ const canEdit = computed(() => !!project.value && project.value.role !== 'viewer
 const isOwner = computed(() => project.value?.role === 'owner');
 
 /** The file and the version shown: the first file and its current version, until one is chosen. */
-const fileId = ref<string>();
+const fileId = ref<string | undefined>(route.query.file?.toString());
 const number = ref<number>();
 const file = computed(
   () => project.value?.files.find((one) => one.id === fileId.value) ?? project.value?.files[0],
@@ -166,6 +168,20 @@ watch(project, (now) => {
   if (reading) again = window.setTimeout(load, 1500);
 });
 onBeforeUnmount(() => clearTimeout(again));
+
+/** Writing a print down, also straight from the home page. */
+const session = useSession();
+const canWrite = computed(() => canEdit.value && session.journal !== 'off');
+const printing = ref(false);
+watch(
+  () => [route.query.print, !!project.value],
+  ([asked, ready]) => {
+    if (asked !== 'new' || !ready) return;
+    printing.value = canWrite.value;
+    void router.replace({ query: { ...route.query, print: undefined } });
+  },
+  { immediate: true },
+);
 
 const editing = ref(false);
 const sharing = ref(false);
@@ -305,12 +321,23 @@ onBeforeUnmount(() => {
         >
           {{ t('common.download') }}
         </UiButton>
+        <UiButton v-if="file && canWrite" @click="printing = true">{{ t('prints.add') }}</UiButton>
         <p v-if="!file" class="muted">{{ t(canEdit ? 'files.empty' : 'files.empty_viewer') }}</p>
       </div>
     </div>
 
     <div class="sections">
-      <div><NotesSection :project="project" :editable="canEdit" @changed="load" /></div>
+      <div>
+        <PrintsSection
+          v-if="session.journal !== 'off'"
+          v-model:adding="printing"
+          :project="project"
+          :chosen="chosen"
+          :editable="canWrite"
+          @changed="load"
+        />
+        <NotesSection :project="project" :editable="canEdit" @changed="load" />
+      </div>
       <div>
         <PhotosSection :project="project" :editable="canEdit" @changed="load" />
         <LinksSection :project="project" :editable="canEdit" @changed="load" />

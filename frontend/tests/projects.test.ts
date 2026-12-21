@@ -65,8 +65,9 @@ const PROJECT: Project = {
   updated_at: '2026-12-21T18:00:00Z',
   files: [ARM, PLATE],
   notes: [NOTE],
-  photos: [{ id: 'ph1', caption: 'Front', width: 800, height: 600 }],
+  photos: [{ id: 'ph1', caption: 'Front', width: 800, height: 600, print_id: null }],
   links: [{ id: 'l1', title: 'Screw', url: 'https://example.com/screw' }],
+  prints: [],
   members: [
     { user_id: 'owner-id', username: 'owner', role: 'owner' },
     { user_id: 'bob-id', username: 'bob', role: 'viewer' },

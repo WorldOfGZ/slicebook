@@ -4,7 +4,9 @@ type Reply = { id: number; result?: unknown; error?: string; share?: number };
 type Tell = (share: number) => void;
 
 /** Without any news for this long, in ms, the work has stopped. Phones do that without a word. */
-const SILENCE = 15_000;
+const SILENCE = 10_000;
+/** The first answer comes at once, unless the worker is gone. */
+const GONE = 3_000;
 
 /** One question to the worker, which starts the first time an object is shown. */
 interface Asked {
@@ -12,6 +14,7 @@ interface Asked {
   reject: (error: Error) => void;
   tell: Tell;
 }
+class Stopped extends Error {}
 let worker: Worker | undefined;
 let last = 0;
 const waiting = new Map<number, Asked>();
@@ -38,10 +41,12 @@ function stop(reason: string): void {
   worker = undefined;
   const lost = [...waiting.values()];
   waiting.clear();
-  for (const { reject } of lost) reject(new Error(reason));
+  for (const { reject } of lost) reject(new Stopped(reason));
 }
 
 function ask<T>(question: Question, tell: Tell = () => undefined): Promise<T> {
+  // A new worker also has to download and read its own code.
+  let patience = worker ? GONE : SILENCE;
   worker ??= start();
   last += 1;
   const id = last;
@@ -52,10 +57,15 @@ function ask<T>(question: Question, tell: Tell = () => undefined): Promise<T> {
     timer = window.setTimeout(() => {
       if (document.hidden) watch();
       else stop('no news from the worker');
-    }, SILENCE);
+    }, patience);
+  };
+  const news = (share: number) => {
+    patience = SILENCE;
+    watch();
+    tell(share);
   };
   const answer = new Promise<T>((resolve, reject) => {
-    waiting.set(id, { resolve, reject, tell: (share) => (watch(), tell(share)) });
+    waiting.set(id, { resolve, reject, tell: news });
     worker?.postMessage({ id, question });
     watch();
     document.addEventListener('visibilitychange', watch);
@@ -66,15 +76,16 @@ function ask<T>(question: Question, tell: Tell = () => undefined): Promise<T> {
   });
 }
 
-export const load = (source: Source) =>
-  ask<Loaded>({ kind: 'load', source });
-
-/** Compare two versions. Tried twice: the first worker may have been stopped by the phone. */
-export async function compare(source: Source, previous: Source, tell: Tell): Promise<Compared> {
-  const question: Question = { kind: 'compare', source, previous };
+/** Ask twice: a phone may have stopped the first worker while the page was away. */
+async function insist<T>(question: Question, tell?: Tell): Promise<T> {
   try {
-    return await ask<Compared>(question, tell);
-  } catch {
-    return ask<Compared>(question, tell);
+    return await ask<T>(question, tell);
+  } catch (cause) {
+    if (!(cause instanceof Stopped)) throw cause;
+    return ask<T>(question, tell);
   }
 }
+
+export const load = (source: Source) => insist<Loaded>({ kind: 'load', source });
+export const compare = (source: Source, previous: Source, tell: Tell) =>
+  insist<Compared>({ kind: 'compare', source, previous }, tell);

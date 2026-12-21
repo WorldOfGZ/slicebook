@@ -25,8 +25,14 @@ Image.MAX_IMAGE_PIXELS = None
 _ONE_BY_ONE = uuid.UUID(int=1)
 
 
-def add(
-    db: Session, project_id: uuid.UUID, user: User, upload_id: uuid.UUID, caption: str
+def add(  # noqa: PLR0913 - a photo and what it shows
+    db: Session,
+    project_id: uuid.UUID,
+    user: User,
+    upload_id: uuid.UUID,
+    *,
+    caption: str,
+    print_id: uuid.UUID | None = None,
 ) -> Photo:
     """Turn a complete upload into a photo of the project."""
     with locks.held(upload_id):
@@ -38,6 +44,8 @@ def add(
         picture = _clean(source)
         encoded = _encode(picture)
         with changes.to(db, project_id) as project:
+            if print_id is not None:
+                changes.child(project.prints, print_id)
             photo = Photo(
                 id=upload_id,
                 caption=caption,
@@ -48,6 +56,7 @@ def add(
                 ),
                 width=picture.width,
                 height=picture.height,
+                print_id=print_id,
                 created_by=user.id,
             )
             library.write(encoded, project.folder, library.PHOTOS, photo.filename)

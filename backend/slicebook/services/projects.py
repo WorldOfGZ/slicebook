@@ -4,7 +4,7 @@ import uuid
 from dataclasses import dataclass
 
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, load_only
 
 from slicebook.core.errors import AppError, ErrorCode
 from slicebook.models import (
@@ -33,7 +33,7 @@ class Overview:
     # Only when there is a single file: the version of several files has no meaning.
     version: int | None
     cover: uuid.UUID | None
-    # The current version of its first object that has a picture, with the plate if it is sliced.
+    # The last version with a picture of its first object, with the plate if it is sliced.
     object: tuple[FileVersion, int | None] | None
 
 
@@ -90,20 +90,19 @@ def list_visible(db: Session, user: User) -> list[Overview]:
 
 
 def _objects(db: Session) -> dict[uuid.UUID, tuple[FileVersion, int | None]]:
-    """What stands for each project: an object rather than a plate, then the first file."""
-    current = (
-        select(FileVersion.file_id, func.max(FileVersion.number).label("number"))
-        .group_by(FileVersion.file_id)
-        .subquery()
-    )
+    """What stands for each project: an object rather than a plate, then the first file.
+
+    A version has no picture until someone looks at it: the one before stands in for it.
+    """
     rows = db.execute(
         select(ProjectFile.project_id, FileVersion)
-        .join(current, current.c.file_id == ProjectFile.id)
-        .join(
-            FileVersion,
-            (FileVersion.file_id == current.c.file_id) & (FileVersion.number == current.c.number),
+        .join(FileVersion, FileVersion.file_id == ProjectFile.id)
+        .order_by(ProjectFile.id, FileVersion.number.desc())
+        .options(
+            load_only(
+                FileVersion.file_id, FileVersion.number, FileVersion.picture, FileVersion.details
+            )
         )
-        .order_by(ProjectFile.id)
     )
     drawn: dict[uuid.UUID, tuple[FileVersion, int | None]] = {}
     sliced: dict[uuid.UUID, tuple[FileVersion, int | None]] = {}

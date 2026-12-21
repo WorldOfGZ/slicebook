@@ -4,10 +4,18 @@ import uuid
 from datetime import datetime
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints
 
 from slicebook.metadata.details import Details
-from slicebook.models import Analysis, FileRole, ProjectRole, ProjectStatus, TrashKind
+from slicebook.models import (
+    Analysis,
+    Cause,
+    FileRole,
+    ProjectRole,
+    ProjectStatus,
+    Result,
+    TrashKind,
+)
 from slicebook.schemas.accounts import Username
 from slicebook.schemas.shapes import Color, Picture, Shape
 
@@ -168,6 +176,7 @@ class NewPhoto(BaseModel):
 
     upload_id: uuid.UUID
     caption: Caption = ""
+    print_id: uuid.UUID | None = Field(default=None, description="The print it shows")
 
 
 class Photo(BaseModel):
@@ -179,6 +188,7 @@ class Photo(BaseModel):
     caption: str
     width: int
     height: int
+    print_id: uuid.UUID | None = Field(description="The print it shows")
 
 
 class PhotoUpdate(BaseModel):
@@ -229,6 +239,61 @@ class ProjectLink(BaseModel):
     url: str
 
 
+class NewPrint(BaseModel):
+    """Write a print down. Only the result is needed."""
+
+    result: Result
+    cause: Cause | None = None
+    printed_at: AwareDatetime | None = Field(default=None, description="Now, when absent")
+    version: Source | None = Field(default=None, description="What was printed")
+    plate: int | None = Field(default=None, ge=1, le=1000)
+    printer: Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)] = ""
+    seconds: int | None = Field(default=None, ge=1, le=10_000_000)
+    grams: float | None = Field(default=None, gt=0, le=100_000)
+    notes: Description = ""
+
+
+class Print(BaseModel):
+    """A print that someone wrote down."""
+
+    id: uuid.UUID
+    printed_at: datetime
+    result: Result
+    cause: Cause | None
+    version: Source | None = Field(description="Null when none was given, or when it is gone")
+    file_name: str | None = Field(description="Stays when the version is gone, like the number")
+    number: int | None
+    plate: int | None
+    printer: str
+    seconds: int | None
+    grams: float | None
+    notes: str
+    author: str | None
+    photos: list[uuid.UUID]
+
+
+class PrintInProject(BaseModel):
+    """A print, and where it was written down."""
+
+    project_id: uuid.UUID
+    project: str
+    print: Print
+
+
+class RecentFile(BaseModel):
+    """The last version of a file that changed lately."""
+
+    project_id: uuid.UUID
+    project: str
+    file_id: uuid.UUID
+    name: str
+    role: FileRole
+    number: int
+    comment: str
+    created_at: datetime
+    object: ObjectPicture | None
+
+
 class ProjectView(BaseModel):
     """A project with everything it contains."""
 
@@ -244,6 +309,7 @@ class ProjectView(BaseModel):
     notes: list[Note]
     photos: list[Photo]
     links: list[ProjectLink]
+    prints: list[Print] = Field(description="Empty when the journal is switched off")
     members: list[Member]
 
 

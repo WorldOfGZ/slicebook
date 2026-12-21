@@ -78,7 +78,7 @@ test('a forgotten password is replaced with a link', async ({ page, browser }) =
   await page.getByRole('button', { name: 'Save password' }).click();
   await expect(page.getByText('Your new password is saved')).toBeVisible();
   await signIn(page, username, 'another password for the tests');
-  await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible();
 
   // A link works once.
   await page.goto(link);

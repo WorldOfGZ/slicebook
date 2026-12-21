@@ -21,6 +21,7 @@ class ErrorCode(StrEnum):
     FORBIDDEN = "forbidden"
     INTERNAL = "internal"
     INVALID_REQUEST = "invalid_request"
+    JOURNAL_OFF = "journal_off"
     LAST_ADMIN = "last_admin"
     LAST_OWNER = "last_owner"
     LIBRARY_UNAVAILABLE = "library_unavailable"

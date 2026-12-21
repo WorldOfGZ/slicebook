@@ -4,15 +4,15 @@ import { useI18n } from 'vue-i18n';
 
 import { useAction } from '@/api/action';
 import { api, PROJECT_STATUSES, type ProjectStatus, type ProjectSummary, unwrap } from '@/api/client';
-import ProjectPicture from '@/components/ProjectPicture.vue';
+import ProjectTiles from '@/components/ProjectTiles.vue';
 import UiButton from '@/components/UiButton.vue';
-import UiEmpty from '@/components/UiEmpty.vue';
 import UiNotice from '@/components/UiNotice.vue';
 import UiSegments from '@/components/UiSegments.vue';
 import UiSelect from '@/components/UiSelect.vue';
 import { useMeasures } from '@/i18n/format';
 import { useSession } from '@/stores/session';
 
+import EmptyLibrary from './EmptyLibrary.vue';
 import ProjectDialog from './project/ProjectDialog.vue';
 
 const { t } = useI18n();
@@ -72,11 +72,6 @@ const measure = () => (tile.value = list.value?.querySelector('li')?.clientWidth
 watch([shown, scale], () => nextTick(measure), { flush: 'post' });
 onMounted(() => window.addEventListener('resize', measure));
 onBeforeUnmount(() => window.removeEventListener('resize', measure));
-
-function describe({ files, version, status }: ProjectSummary): string {
-  const content = version ? t('library.version', { number: version }) : t('library.files', files);
-  return `${content}, ${t(`status.${status}`)}`;
-}
 </script>
 
 <template>
@@ -102,32 +97,11 @@ function describe({ files, version, status }: ProjectSummary): string {
   </header>
 
   <UiNotice v-if="error" kind="danger">{{ t(`errors.${error}`) }}</UiNotice>
-  <UiEmpty
-    v-if="projects?.length === 0"
-    :title="t('library.empty')"
-    :text="t(canCreate ? 'library.empty_text' : 'library.empty_viewer')"
-  >
-    <UiButton v-if="canCreate" variant="primary" @click="creating = true">
-      {{ t('library.new') }}
-    </UiButton>
-    <RouterLink v-if="!session.account?.two_step" to="/settings">{{ t('two_step.turn_on') }}</RouterLink>
-    <RouterLink v-if="session.isAdmin" to="/settings/people">{{ t('people.invite') }}</RouterLink>
-  </UiEmpty>
+  <EmptyLibrary v-if="projects?.length === 0" @create="creating = true" />
   <p v-else-if="shown?.length === 0" class="muted">{{ t('library.none') }}</p>
-  <ul v-else ref="list">
-    <li v-for="project in shown" :key="project.id">
-      <RouterLink :to="`/projects/${project.id}`">
-        <ProjectPicture
-          :project-id="project.id"
-          :object="project.object"
-          :photo-id="project.cover"
-          :share="shareOf(project)"
-        />
-        <strong>{{ project.title }}</strong>
-        <span class="muted">{{ describe(project) }}</span>
-      </RouterLink>
-    </li>
-  </ul>
+  <div v-else-if="shown" ref="list">
+    <ProjectTiles :projects="shown" :share-of="shareOf" />
+  </div>
 
   <RouterLink v-if="canCreate && projects" to="/trash" class="trash">{{ t('trash.title') }}</RouterLink>
 
@@ -154,6 +128,7 @@ h1 {
 .scale {
   display: flex;
   flex: 1 1 100%;
+  flex-wrap: wrap;
   order: 1;
   align-items: center;
   justify-content: space-between;
@@ -181,36 +156,6 @@ h1 {
   content: '';
 }
 
-ul {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(9.5rem, 100%), 1fr));
-  gap: var(--space-8) var(--space-4);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-li a {
-  display: grid;
-  border-radius: var(--radius-md);
-  text-decoration: none;
-}
-
-li strong {
-  margin-top: var(--space-3);
-  font-weight: var(--weight-title);
-  line-height: 1.3;
-}
-
-li a:hover strong {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
-
-li .muted {
-  font-size: var(--text-sm);
-}
-
 .trash {
   align-self: start;
   display: inline-flex;
@@ -228,15 +173,6 @@ li .muted {
   .scale {
     flex: none;
     order: 0;
-  }
-
-  ul {
-    grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
-    gap: var(--space-12) var(--space-10);
-  }
-
-  li strong {
-    font-size: var(--text-lg);
   }
 }
 </style>

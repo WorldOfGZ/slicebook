@@ -1,14 +1,15 @@
 """Projects, what they contain, and who may work on them."""
 
 import uuid
+from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
-from sqlalchemy import JSON, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Float, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from slicebook.models.account import User, text_enum
-from slicebook.models.base import Base
+from slicebook.models.base import Base, UtcDateTime
 
 _FOLDER = String(120)
 
@@ -48,6 +49,27 @@ class Analysis(StrEnum):
     FAILED = "failed"
 
 
+class Result(StrEnum):
+    """How a print went."""
+
+    SUCCESS = "success"
+    PARTIAL = "partial"
+    FAILED = "failed"
+
+
+class Cause(StrEnum):
+    """Why a print failed, as far as one can tell."""
+
+    ADHESION = "adhesion"
+    SUPPORTS = "supports"
+    CLOG = "clog"
+    SHIFT = "shift"
+    FILAMENT = "filament"
+    POWER = "power"
+    MODEL = "model"
+    OTHER = "other"
+
+
 class Project(Base):
     """What someone wants to print, with everything needed to print it again."""
 
@@ -73,6 +95,9 @@ class Project(Base):
     photos: Mapped[list[Photo]] = relationship(cascade="all, delete-orphan", order_by="Photo.id")
     links: Mapped[list[ProjectLink]] = relationship(
         cascade="all, delete-orphan", order_by="ProjectLink.id"
+    )
+    prints: Mapped[list[Print]] = relationship(
+        cascade="all, delete-orphan", order_by="Print.printed_at, Print.id"
     )
 
 
@@ -157,6 +182,28 @@ class Photo(Base):
     filename: Mapped[str] = mapped_column(String(140))
     width: Mapped[int]
     height: Mapped[int]
+    # The print it shows. Not a foreign key: one can be in the trash without the other.
+    print_id: Mapped[uuid.UUID | None] = mapped_column(default=None)
+
+
+class Print(Base):
+    """A print that someone wrote down because it was worth it (docs/adr/0012)."""
+
+    __tablename__ = "prints"
+
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    printed_at: Mapped[datetime] = mapped_column(UtcDateTime)
+    result: Mapped[Result] = mapped_column(text_enum(Result))
+    cause: Mapped[Cause | None] = mapped_column(text_enum(Cause), default=None)
+    # What was printed. The version may be in the trash, or erased: its name and number stay.
+    version_id: Mapped[uuid.UUID | None] = mapped_column(default=None)
+    file_name: Mapped[str | None] = mapped_column(_FOLDER, default=None)
+    number: Mapped[int | None] = mapped_column(default=None)
+    plate: Mapped[int | None] = mapped_column(default=None)
+    printer: Mapped[str] = mapped_column(String(100), default="")
+    seconds: Mapped[int | None] = mapped_column(default=None)
+    grams: Mapped[float | None] = mapped_column(Float, default=None)
+    notes: Mapped[str] = mapped_column(Text, default="")
 
 
 class ProjectLink(Base):

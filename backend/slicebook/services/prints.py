@@ -1,0 +1,151 @@
+"""The print journal: optional, and only what people write down (docs/adr/0012)."""
+
+import uuid
+from collections.abc import Sequence
+from dataclasses import asdict, dataclass
+from datetime import datetime
+
+from sqlalchemy import Select, select
+from sqlalchemy.orm import Session
+
+from slicebook.core.errors import AppError, ErrorCode
+from slicebook.models import (
+    Cause,
+    FileVersion,
+    Print,
+    Project,
+    ProjectFile,
+    ProjectMember,
+    Result,
+    Role,
+    TrashKind,
+    User,
+)
+from slicebook.services import changes, instance, trash
+
+
+@dataclass(frozen=True)
+class Written:
+    """What someone says about a print."""
+
+    printed_at: datetime
+    result: Result
+    cause: Cause | None
+    plate: int | None
+    printer: str
+    seconds: int | None
+    grams: float | None
+    notes: str
+
+
+type Printed = tuple[uuid.UUID, int] | None
+
+
+def check_on(db: Session) -> None:
+    """Refuse when the journal is switched off."""
+    if not instance.read(db).print_journal:
+        raise AppError(ErrorCode.JOURNAL_OFF, "The print journal is switched off", 409)
+
+
+def add(
+    db: Session, project_id: uuid.UUID, user: User, printed: Printed, written: Written
+) -> Print:
+    """Write a print down."""
+    check_on(db)
+    with changes.to(db, project_id) as project:
+        entry = Print(created_by=user.id, **asdict(written))
+        _tie(entry, project, printed)
+        project.prints.append(entry)
+    return entry
+
+
+def change(
+    db: Session, project_id: uuid.UUID, print_id: uuid.UUID, printed: Printed, written: Written
+) -> Print:
+    """Correct what was written."""
+    check_on(db)
+    with changes.to(db, project_id) as project:
+        entry = changes.child(project.prints, print_id)
+        for name, value in asdict(written).items():
+            setattr(entry, name, value)
+        # A version that is gone cannot be chosen again: the print keeps what it knows.
+        if printed is not None or _exists(project, entry.version_id):
+            _tie(entry, project, printed)
+    return entry
+
+
+def _tie(entry: Print, project: Project, printed: Printed) -> None:
+    if printed is None:
+        entry.version_id = entry.file_name = entry.number = None
+        return
+    file_id, number = printed
+    file = changes.child(project.files, file_id)
+    version = next((one for one in file.versions if one.number == number), None)
+    if version is None:
+        raise AppError(ErrorCode.NOT_FOUND, "Unknown version", 404)
+    entry.version_id, entry.file_name, entry.number = version.id, file.name, number
+
+
+def _exists(project: Project, version_id: uuid.UUID | None) -> bool:
+    return version_id is None or any(
+        version.id == version_id for file in project.files for version in file.versions
+    )
+
+
+def delete(db: Session, project_id: uuid.UUID, actor: User, print_id: uuid.UUID) -> None:
+    """Move a print to the trash, with its photos."""
+    with changes.to(db, project_id) as project:
+        entry = changes.child(project.prints, print_id)
+        shown = [photo for photo in project.photos if photo.print_id == entry.id]
+        title = entry.printed_at.date().isoformat()
+        if entry.file_name:
+            title = f"{entry.file_name}, v{entry.number}, {title}"
+        content = trash.content_of(prints=[entry], photos=shown)
+        trash.put(db, project, actor, kind=TrashKind.PRINT, title=title, content=content)
+
+
+def _visible[*Columns](query: Select[*Columns], user: User) -> Select[*Columns]:
+    if user.role == Role.ADMIN:
+        return query
+    return query.join(ProjectMember, ProjectMember.project_id == Project.id).where(
+        ProjectMember.user_id == user.id
+    )
+
+
+def recent(
+    db: Session, user: User, *, before: datetime | None, result: Result | None, limit: int
+) -> Sequence[tuple[Print, Project]]:
+    """The prints of every project the account can see, the last ones first."""
+    if not instance.read(db).print_journal:
+        return []
+    query = _visible(select(Print, Project).join(Project), user)
+    if before:
+        query = query.where(Print.printed_at < before)
+    if result:
+        query = query.where(Print.result == result)
+    query = query.order_by(Print.printed_at.desc(), Print.id.desc()).limit(limit)
+    return [(entry, project) for entry, project in db.execute(query)]
+
+
+def any_visible(db: Session, user: User) -> bool:
+    """Whether the account has a use for the journal."""
+    query = _visible(select(Print.id).join(Project), user)
+    return db.scalar(query.limit(1)) is not None
+
+
+def recent_versions(
+    db: Session, user: User, limit: int
+) -> Sequence[tuple[FileVersion, ProjectFile, Project]]:
+    """The last version of the files that changed last, one line for each file."""
+    query = _visible(
+        select(FileVersion, ProjectFile, Project)
+        .join(ProjectFile, FileVersion.file_id == ProjectFile.id)
+        .join(Project, ProjectFile.project_id == Project.id),
+        user,
+    )
+    found: dict[uuid.UUID, tuple[FileVersion, ProjectFile, Project]] = {}
+    for version, file, project in db.execute(query.order_by(FileVersion.id.desc())):
+        found.setdefault(file.id, (version, file, project))
+        if len(found) == limit:
+            break
+    return list(found.values())

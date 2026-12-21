@@ -829,6 +829,90 @@ export interface paths {
         patch: operations["updatePhoto"];
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/prints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Print
+         * @description Write a print down. Its photos follow, with its identifier.
+         */
+        post: operations["addPrint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/prints/{print_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Print
+         * @description Correct a print.
+         */
+        put: operations["updatePrint"];
+        post?: never;
+        /**
+         * Delete Print
+         * @description Move a print to the trash, with its photos.
+         */
+        delete: operations["deletePrint"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/prints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Prints
+         * @description The prints of every project the caller can see, the last ones first.
+         */
+        get: operations["listPrints"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recent-files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Recent Files
+         * @description The files that changed last, in every project the caller can see.
+         */
+        get: operations["listRecentFiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/trash": {
         parameters: {
             query?: never;
@@ -1165,6 +1249,12 @@ export interface components {
          */
         AuditAction: "access_given" | "access_removed" | "account_created" | "account_deleted" | "account_disabled" | "account_enabled" | "instance_set_up" | "item_deleted" | "item_erased" | "item_restored" | "link_created" | "link_revoked" | "password_changed" | "password_reset" | "project_deleted" | "recovery_code_used" | "role_changed" | "settings_changed" | "signed_in" | "sign_in_failed" | "token_created" | "token_revoked" | "two_step_off" | "two_step_on";
         /**
+         * Cause
+         * @description Why a print failed, as far as one can tell.
+         * @enum {string}
+         */
+        Cause: "adhesion" | "supports" | "clog" | "shift" | "filament" | "power" | "model" | "other";
+        /**
          * Details
          * @description Everything that was read from a file.
          */
@@ -1200,7 +1290,7 @@ export interface components {
          * @description Every code the API can return.
          * @enum {string}
          */
-        ErrorCode: "already_set_up" | "changed_meanwhile" | "code_required" | "csrf_failed" | "disk_full" | "file_damaged" | "file_missing" | "forbidden" | "internal" | "invalid_request" | "last_admin" | "last_owner" | "library_unavailable" | "link_unknown" | "method_not_allowed" | "name_taken" | "not_found" | "signed_out" | "too_large" | "too_many_attempts" | "unavailable" | "unknown_account" | "unreadable_photo" | "username_taken" | "wrong_code" | "wrong_content" | "wrong_credentials" | "wrong_extension" | "wrong_password" | "wrong_setup_code";
+        ErrorCode: "already_set_up" | "changed_meanwhile" | "code_required" | "csrf_failed" | "disk_full" | "file_damaged" | "file_missing" | "forbidden" | "internal" | "invalid_request" | "journal_off" | "last_admin" | "last_owner" | "library_unavailable" | "link_unknown" | "method_not_allowed" | "name_taken" | "not_found" | "signed_out" | "too_large" | "too_many_attempts" | "unavailable" | "unknown_account" | "unreadable_photo" | "username_taken" | "wrong_code" | "wrong_content" | "wrong_credentials" | "wrong_extension" | "wrong_password" | "wrong_setup_code";
         /**
          * FieldError
          * @description One invalid field. The rejected value is never repeated back.
@@ -1318,6 +1408,12 @@ export interface components {
              * @default 30
              */
             trash_days: number;
+            /**
+             * Print Journal
+             * @description Whether prints can be written down
+             * @default true
+             */
+            print_journal: boolean;
             /**
              * Max Upload Mb
              * @description Largest file accepted
@@ -1471,6 +1567,42 @@ export interface components {
              * @default
              */
             caption: string;
+            /**
+             * Print Id
+             * @description The print it shows
+             */
+            print_id?: string | null;
+        };
+        /**
+         * NewPrint
+         * @description Write a print down. Only the result is needed.
+         */
+        NewPrint: {
+            result: components["schemas"]["Result"];
+            cause?: components["schemas"]["Cause"] | null;
+            /**
+             * Printed At
+             * @description Now, when absent
+             */
+            printed_at?: string | null;
+            /** @description What was printed */
+            version?: components["schemas"]["Source"] | null;
+            /** Plate */
+            plate?: number | null;
+            /**
+             * Printer
+             * @default
+             */
+            printer: string;
+            /** Seconds */
+            seconds?: number | null;
+            /** Grams */
+            grams?: number | null;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
         };
         /**
          * NewProject
@@ -1653,6 +1785,11 @@ export interface components {
             width: number;
             /** Height */
             height: number;
+            /**
+             * Print Id
+             * @description The print it shows
+             */
+            print_id: string | null;
         };
         /**
          * PhotoUpdate
@@ -1718,6 +1855,61 @@ export interface components {
              * @default false
              */
             picture: boolean;
+        };
+        /**
+         * Print
+         * @description A print that someone wrote down.
+         */
+        Print: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Printed At
+             * Format: date-time
+             */
+            printed_at: string;
+            result: components["schemas"]["Result"];
+            cause: components["schemas"]["Cause"] | null;
+            /** @description Null when none was given, or when it is gone */
+            version: components["schemas"]["Source"] | null;
+            /**
+             * File Name
+             * @description Stays when the version is gone, like the number
+             */
+            file_name: string | null;
+            /** Number */
+            number: number | null;
+            /** Plate */
+            plate: number | null;
+            /** Printer */
+            printer: string;
+            /** Seconds */
+            seconds: number | null;
+            /** Grams */
+            grams: number | null;
+            /** Notes */
+            notes: string;
+            /** Author */
+            author: string | null;
+            /** Photos */
+            photos: string[];
+        };
+        /**
+         * PrintInProject
+         * @description A print, and where it was written down.
+         */
+        PrintInProject: {
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Project */
+            project: string;
+            print: components["schemas"]["Print"];
         };
         /**
          * ProjectLink
@@ -1832,8 +2024,44 @@ export interface components {
             photos: components["schemas"]["Photo"][];
             /** Links */
             links: components["schemas"]["ProjectLink"][];
+            /**
+             * Prints
+             * @description Empty when the journal is switched off
+             */
+            prints: components["schemas"]["Print"][];
             /** Members */
             members: components["schemas"]["Member"][];
+        };
+        /**
+         * RecentFile
+         * @description The last version of a file that changed lately.
+         */
+        RecentFile: {
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Project */
+            project: string;
+            /**
+             * File Id
+             * Format: uuid
+             */
+            file_id: string;
+            /** Name */
+            name: string;
+            role: components["schemas"]["FileRole"];
+            /** Number */
+            number: number;
+            /** Comment */
+            comment: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            object: components["schemas"]["ObjectPicture"] | null;
         };
         /**
          * RecoveryCodes
@@ -1854,6 +2082,12 @@ export interface components {
              */
             project_id: string;
         };
+        /**
+         * Result
+         * @description How a print went.
+         * @enum {string}
+         */
+        Result: "success" | "partial" | "failed";
         /**
          * Role
          * @description What an account may do in general. Rights on a project come on top of it.
@@ -1882,6 +2116,13 @@ export interface components {
              * @description Send it back in X-CSRF-Token with every change
              */
             csrf_token?: string | null;
+            /**
+             * Journal
+             * @description Whether prints can be written down, and whether any was
+             * @default off
+             * @enum {string}
+             */
+            journal: "off" | "unused" | "used";
         };
         /**
          * SettingsView
@@ -2060,7 +2301,7 @@ export interface components {
          * @description What an entry was.
          * @enum {string}
          */
-        TrashKind: "project" | "file" | "version" | "note" | "photo" | "link";
+        TrashKind: "project" | "file" | "version" | "note" | "photo" | "link" | "print";
         /**
          * TwoStepActivation
          * @description Prove that the application has the secret.
@@ -5169,6 +5410,308 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Photo"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    addPrint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPrint"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Print"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    updatePrint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                print_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPrint"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Print"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    deletePrint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                print_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listPrints: {
+        parameters: {
+            query?: {
+                /** @description Date of the last one read */
+                before?: string | null;
+                /** @description Only this result */
+                result?: components["schemas"]["Result"] | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrintInProject"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listRecentFiles: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecentFile"][];
                 };
             };
             /** @description Unauthorized */

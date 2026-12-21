@@ -19,6 +19,7 @@ class InstanceSettings(BaseModel):
     )
     audit_days: int = Field(default=90, ge=1, le=3650, description="Life of the audit log")
     trash_days: int = Field(default=30, ge=1, le=365, description="Life of what is deleted")
+    print_journal: bool = Field(default=True, description="Whether prints can be written down")
     max_upload_mb: int = Field(default=500, ge=1, le=100_000, description="Largest file accepted")
 
 

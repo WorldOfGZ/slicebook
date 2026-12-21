@@ -163,6 +163,24 @@ def _describe(project: Project) -> dict[str, Any]:
             for note in project.notes
         ],
         "photos": [{"caption": photo.caption, "file": photo.filename} for photo in project.photos],
+        "prints": [
+            {
+                "printed_at": _date(entry.printed_at),
+                "result": entry.result,
+                "cause": entry.cause,
+                "file": entry.file_name,
+                "number": entry.number,
+                "plate": entry.plate,
+                "printer": entry.printer,
+                "seconds": entry.seconds,
+                "grams": entry.grams,
+                "notes": entry.notes,
+                "photos": [
+                    photo.filename for photo in project.photos if photo.print_id == entry.id
+                ],
+            }
+            for entry in project.prints
+        ],
         "links": [{"title": link.title, "url": link.url} for link in project.links],
     }
 

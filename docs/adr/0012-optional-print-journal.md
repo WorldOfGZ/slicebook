@@ -17,6 +17,10 @@ file leaves no trace. The journal can be switched off.
 
 ## Consequences
 
+- A print keeps the name and the number of its version, even when the version is erased.
+- Only the result is asked. The file gives the time, the weight and the printer, which people correct
+  when it went otherwise.
+- Switching the journal off hides what was written, and does not delete it.
 - Projects and files come first on the home page. Prints only appear for those who use them.
 - Statistics describe what was written down, and the interface says so.
 - There is no list of unmatched jobs to sort.

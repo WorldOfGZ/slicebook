@@ -10,13 +10,14 @@ from fastapi.responses import FileResponse
 from slicebook.api.access import Db, EditorDep, ViewerDep
 from slicebook.core.http import MAX_PIECE
 from slicebook.metadata.details import Details
-from slicebook.models import ProjectFile, Upload
+from slicebook.models import FileVersion, ProjectFile, Upload
 from slicebook.schemas.projects import (
     File,
     FileColor,
     FileUpdate,
     NewUpload,
     NewVersion,
+    ObjectPicture,
     Source,
     Sources,
     UploadState,
@@ -70,6 +71,22 @@ def describe_files(db: Db, found: Sequence[ProjectFile]) -> list[File]:
         )
         for file in found
     ]
+
+
+def describe_picture(version: FileVersion, plate: int | None) -> ObjectPicture:
+    """Where the picture of a version is."""
+    drawn = Picture.model_validate(version.picture) if version.picture and not plate else None
+    return ObjectPicture(file_id=version.file_id, number=version.number, plate=plate, picture=drawn)
+
+
+def picture_of(version: FileVersion) -> ObjectPicture | None:
+    """The object of a version, or else its first plate that has a picture."""
+    if version.picture:
+        return describe_picture(version, None)
+    for plate in (version.details or {}).get("plates", []):
+        if plate["picture"]:
+            return describe_picture(version, plate["number"])
+    return None
 
 
 def _state(upload: Upload) -> UploadState:

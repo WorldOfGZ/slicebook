@@ -42,7 +42,7 @@ describe('first account', () => {
       password: PASSWORD,
     });
     expect(useSession().account?.username).toBe('owner');
-    expect(router.currentRoute.value.path).toBe('/projects');
+    expect(router.currentRoute.value.path).toBe('/');
   });
 
   it('says where the code is, and when it is wrong', async () => {
@@ -70,7 +70,7 @@ describe('signing in', () => {
     await router.push({ path: '/sign-in', query: { next } });
     serve({ 'POST /session': signedIn() });
     await fill(show(SignInView), 'owner', PASSWORD);
-    expect(router.currentRoute.value.path).toBe('/projects');
+    expect(router.currentRoute.value.path).toBe('/');
   });
 
   it('asks for the two-step code only when it is needed', async () => {

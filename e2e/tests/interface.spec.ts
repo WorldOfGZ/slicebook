@@ -2,7 +2,9 @@ import { expect, fitsEveryScreen, OWNER_STATE, test } from './fixtures';
 
 /** The pages, with the title that tells they are ready. */
 const PAGES = [
-  ['/', 'Projects'],
+  ['/', 'Home'],
+  ['/projects', 'Projects'],
+  ['/prints', 'Prints'],
   ['/settings', 'Two-step sign-in'],
   ['/settings/tokens', 'API tokens'],
   ['/settings/people', 'Accounts'],

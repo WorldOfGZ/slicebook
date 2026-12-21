@@ -20,6 +20,7 @@ def _settings(**changes: object) -> dict[str, object]:
         "trusted_proxies": [],
         "audit_days": 90,
         "trash_days": 30,
+        "print_journal": True,
         "max_upload_mb": 500,
         **changes,
     }

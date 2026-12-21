@@ -57,7 +57,7 @@ const PLATE: ProjectFile = {
 const project = (...files: ProjectFile[]): Project => ({
   id: 'p1', title: 'Camera mount', description: '', status: 'active', role: 'owner',
   folder: 'camera-mount', created_at: '2026-12-21T18:00:00Z', updated_at: '2026-12-21T18:00:00Z',
-  files, notes: [], photos: [], links: [],
+  files, notes: [], photos: [], links: [], prints: [],
   members: [{ user_id: 'owner-id', username: 'owner', role: 'owner' }],
 });
 

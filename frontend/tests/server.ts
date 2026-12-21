@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { vi } from 'vitest';
 import type { Component } from 'vue';
 
-import type { Account } from '@/api/client';
+import type { Account, SessionState } from '@/api/client';
 import { router } from '@/router';
 import { useSession } from '@/stores/session';
 
@@ -54,10 +54,14 @@ export const signedIn = (account: Partial<Account> = {}) => ({
 });
 
 /** Mount a page as a signed-in person sees it. */
-export async function open(page: Component, account: Partial<Account> = {}) {
+export async function open(
+  page: Component,
+  account: Partial<Account> = {},
+  journal: SessionState['journal'] = 'off',
+) {
   const pinia = createPinia();
   setActivePinia(pinia);
-  useSession().apply(signedIn(account));
+  useSession().apply({ ...signedIn(account), journal });
   const wrapper = mount(page, { global: { plugins: [pinia, router] }, attachTo: document.body });
   await flushPromises();
   return wrapper;

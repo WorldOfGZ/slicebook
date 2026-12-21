@@ -23,7 +23,14 @@ def add_photo(db: Db, access: EditorDep, body: NewPhoto) -> Photo:
     Its position, its dates and everything else the camera wrote are removed first. The original
     is not kept.
     """
-    photo = photos.add(db, access.project.id, access.user, body.upload_id, body.caption)
+    photo = photos.add(
+        db,
+        access.project.id,
+        access.user,
+        body.upload_id,
+        caption=body.caption,
+        print_id=body.print_id,
+    )
     return Photo.model_validate(photo)
 
 

@@ -20,6 +20,9 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - API tokens with rights and an end date, and an activity log that deletes itself.
 - Projects: files with numbered versions, comments, restoration, notes in Markdown, photos, links and
   people with three roles. Everything is also readable in the `library` folder.
+- Home page: projects in progress, last files, and last prints for those who write them down.
+- Optional print journal: result, cause, photos, and what the file already says. Nothing is written by
+  itself, and administrators can switch it off.
 - Objects in three dimensions (STL, OBJ, 3MF with the colours of Bambu Studio and OrcaSlicer), in the
   colour of their filament, and at the same scale in the library.
 - Comparison of two versions: added and removed matter, volumes, sizes, time and weight.

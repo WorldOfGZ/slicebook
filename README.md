@@ -4,8 +4,8 @@ A self-hosted manager for your 3D printing projects. It keeps the files that mat
 version of them, and what you need to print them again months later.
 
 > **Early development.** Accounts and projects work: files and their versions in three dimensions,
-> comparison of two versions, time and weight of sliced files, notes, photos. Sharing and printers
-> come later. There is no release yet.
+> comparison of two versions, time and weight of sliced files, notes, photos, and an optional print
+> journal. Sharing and printers come later. There is no release yet.
 
 ## What it will do
 
