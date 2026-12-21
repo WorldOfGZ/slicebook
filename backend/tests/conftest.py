@@ -89,6 +89,10 @@ class Browser:
             self.http.headers["X-CSRF-Token"] = data["csrf_token"]
         return response
 
+    def send_raw(self, path: str, headers: dict[str, str] | None = None) -> httpx2.Response:
+        """Download something that is not JSON."""
+        return self.http.get(f"/api/v1{path}", headers=headers)
+
     def sign_in(
         self, username: str, password: str = PASSWORD, code: str | None = None
     ) -> httpx2.Response:

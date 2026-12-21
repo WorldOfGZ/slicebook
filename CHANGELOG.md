@@ -18,6 +18,12 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - Passwords need 8 characters, and an indicator says whether a new one is weak, medium or strong.
 - Settings take one line each, and their forms open in a window.
 - API tokens with rights and an end date, and an activity log that deletes itself.
+- Projects: files with numbered versions, comments, restoration, notes in Markdown, photos, links and
+  people with three roles. Everything is also readable in the `library` folder.
+- Trash: what is deleted can come back for 30 days, an adjustable duration, or be erased at once.
+- Large files are sent in pieces that adapt to the proxy, and go on after a lost connection.
+- Photos lose their position and every other trace of the camera before they leave the browser.
+- An API token can be limited to one project.
 - Commands in the container: `setup-code` and `new-password`.
 
 ### Fixes

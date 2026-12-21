@@ -21,7 +21,11 @@ Slicebook is meant to be reachable from the internet, but does not require it.
 - Sign-ins and changes to accounts and settings are written to a log that administrators can read.
 - Nothing is loaded from another site, and the content security policy forbids it.
 - The container runs as an ordinary user, without any privilege and with a read-only system.
-- Uploaded files will be treated as untrusted: name, type, size and content.
+- A project is only visible to its people and to administrators. For anyone else it does not exist.
+  A token can be limited to one project.
+- Uploaded files are not trusted: names are rewritten, every path is checked, sizes are limited, and
+  recognisable formats must match their extension. Files are always downloaded, never opened as a
+  page of the site. Notes cannot contain HTML, scripts or pictures from elsewhere.
 
 If Slicebook is reachable from the internet, put HTTPS in front of it. If a proxy provides it, add
 its address in Settings > Server: without it, every visitor seems to come from the proxy, and they

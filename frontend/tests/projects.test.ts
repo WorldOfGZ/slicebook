@@ -1,0 +1,563 @@
+// The files of the pretend browser cannot be sent, those of Node can.
+// @ts-expect-error - the types of Node are not loaded, so that the interface never uses them
+import { Blob as SendableBlob } from 'node:buffer';
+
+import { DOMWrapper, flushPromises } from '@vue/test-utils';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { ApiFailure, type Project, type ProjectFile } from '@/api/client';
+import { sendFile } from '@/api/upload';
+import { render } from '@/markdown';
+import { redraw } from '@/photo';
+import { router } from '@/router';
+import LibraryView from '@/views/LibraryView.vue';
+import TrashView from '@/views/TrashView.vue';
+import ProjectView from '@/views/project/ProjectView.vue';
+
+import { fail, open, serve } from './server';
+
+const Blob = SendableBlob as typeof globalThis.Blob;
+const file = (name: string) => Object.assign(new Blob(['solid']), { name }) as File;
+
+const page = new DOMWrapper(document.body);
+const dialog = () => page.get('[role="dialog"]');
+
+const version = (number: number, more = {}) => ({
+  number,
+  size: 1_200_000,
+  sha256: `hash-${number}`,
+  comment: `Change ${number}`,
+  created_at: '2026-12-21T18:00:00Z',
+  author: 'owner',
+  ...more,
+});
+const ARM: ProjectFile = {
+  id: 'arm',
+  name: 'arm.stl',
+  role: 'mesh',
+  versions: [version(1), version(2)],
+};
+const PLATE: ProjectFile = { id: 'plate', name: 'plate.gcode', role: 'sliced', versions: [version(1)] };
+const NOTE = {
+  id: 'n1',
+  title: 'Assembly',
+  content: 'Glue it',
+  revision: 3,
+  updated_at: '2026-12-21T18:00:00Z',
+};
+const PROJECT: Project = {
+  id: 'p1',
+  title: 'Camera mount',
+  description: 'Print it flat',
+  status: 'active',
+  role: 'owner',
+  folder: 'camera-mount',
+  created_at: '2026-12-21T18:00:00Z',
+  updated_at: '2026-12-21T18:00:00Z',
+  files: [ARM, PLATE],
+  notes: [NOTE],
+  photos: [{ id: 'ph1', caption: 'Front', width: 800, height: 600 }],
+  links: [{ id: 'l1', title: 'Screw', url: 'https://example.com/screw' }],
+  members: [
+    { user_id: 'owner-id', username: 'owner', role: 'owner' },
+    { user_id: 'bob-id', username: 'bob', role: 'viewer' },
+  ],
+};
+const summary = (id: string, more = {}) => ({
+  id,
+  title: id,
+  status: 'active',
+  role: 'owner',
+  updated_at: '2026-12-21T18:00:00Z',
+  files: 0,
+  version: null,
+  cover: null,
+  ...more,
+});
+
+/** Reading a file takes a moment, and more on a busy machine. */
+const PATIENCE = { timeout: 4000 };
+
+type Place = Pick<DOMWrapper<Element>, 'findAll'>;
+
+async function click(text: string, where: Place = page, selector = 'button, [role="menuitem"]') {
+  const button = where
+    .findAll(selector)
+    .find((one) => (one.attributes('aria-label') ?? one.text()) === text);
+  if (!button) throw new Error(`no button "${text}"`);
+  await button.trigger('click');
+  await flushPromises();
+}
+
+/** Choose something behind three dots. */
+async function choose(menu: string, item: string): Promise<void> {
+  const trigger = page.findAll('button').find((one) => one.attributes('aria-label') === menu);
+  if (!trigger) throw new Error(`no menu "${menu}"`);
+  await trigger.trigger('keydown', { key: 'Enter' });
+  await flushPromises();
+  await click(item, page, '[role="menuitem"]');
+}
+
+async function submit(...values: string[]): Promise<void> {
+  const form = dialog().get('form');
+  const inputs = form.findAll('input:not([type="file"]), textarea');
+  for (const [index, value] of values.entries()) await inputs[index]?.setValue(value);
+  await form.trigger('submit');
+  await flushPromises();
+}
+
+/** Give files to a file input, which scripts cannot do in a browser. */
+async function pick(input: Pick<DOMWrapper<Element>, 'element' | 'trigger'>, ...files: File[]): Promise<void> {
+  Object.defineProperty(input.element, 'files', { value: files, configurable: true });
+  await input.trigger('change');
+  await flushPromises();
+}
+
+async function openProject(routes = {}, project: Partial<Project> = {}, account = {}) {
+  const requests = serve({ 'GET /projects/p1': { ...PROJECT, ...project }, ...routes });
+  await router.push('/projects/p1');
+  const wrapper = await open(ProjectView, account);
+  return { wrapper, requests };
+}
+
+describe('library', () => {
+  it('shows every project but the archived ones', async () => {
+    serve({
+      'GET /projects': [
+        summary('Mount', { files: 1, version: 3, cover: 'ph1' }),
+        summary('Drawer', { files: 2, status: 'done' }),
+        summary('Old', { status: 'archived' }),
+      ],
+    });
+    const wrapper = await open(LibraryView);
+    const cards = () => wrapper.findAll('li').map((card) => card.text());
+    expect(cards()).toEqual(['Mountv3, in progress', 'Drawer2 files, done']);
+    expect(wrapper.get('li img').attributes('src')).toBe('/api/v1/projects/Mount/photos/ph1/preview');
+    await wrapper.get('select').setValue('archived');
+    expect(cards()).toEqual(['Oldno file, archived']);
+    await wrapper.get('select').setValue('idea');
+    expect(wrapper.text()).toContain('No project here.');
+  });
+
+  it('starts with a project, then opens it', async () => {
+    const requests = serve({ 'GET /projects': [], 'POST /projects': PROJECT, 'GET /projects/p1': PROJECT });
+    const push = vi.spyOn(router, 'push');
+    await open(LibraryView);
+    expect(page.text()).toContain('Invite someone');
+    await click('New project');
+    await submit('Camera mount', 'Print it flat');
+    expect(requests.at(-1)?.body).toEqual({
+      title: 'Camera mount',
+      description: 'Print it flat',
+      status: 'active',
+    });
+    expect(push).toHaveBeenCalledWith('/projects/p1');
+  });
+
+  it('offers a viewer nothing to create', async () => {
+    serve({ 'GET /projects': [] });
+    const wrapper = await open(LibraryView, { role: 'viewer' });
+    expect(wrapper.text()).toContain('Projects shared with you will appear here.');
+    expect(wrapper.find('button').exists()).toBe(false);
+  });
+});
+
+describe('project', () => {
+  it('shows the current version of the first file, then any other', async () => {
+    const { wrapper } = await openProject();
+    expect(wrapper.get('h2').text()).toBe('arm.stl, v2');
+    expect(wrapper.text()).toContain('1.2 MB');
+    const download = () => wrapper.get('a[href*="/content"]').attributes('href');
+    expect(download()).toBe('/api/v1/projects/p1/files/arm/versions/2/content');
+    await wrapper.findAll('ol button')[0]?.trigger('click');
+    expect(wrapper.get('h2').text()).toBe('arm.stl, v1');
+    expect(download()).toContain('/arm/versions/1/');
+    const other = wrapper.findAll('button').find((one) => one.text().startsWith('plate.gcode'));
+    await other?.trigger('click');
+    expect(wrapper.get('h2').text()).toBe('plate.gcode, v1');
+  });
+
+  it('says when two versions are the same file', async () => {
+    const versions = [version(1), version(2, { sha256: 'hash-1' })];
+    const { wrapper } = await openProject({}, { files: [{ ...ARM, versions }] });
+    expect(wrapper.text()).toContain('same as v1');
+  });
+
+  it('explains a project that is not there', async () => {
+    const { wrapper } = await openProject({ 'GET /projects/p1': fail(404, 'not_found') });
+    expect(wrapper.text()).toContain('This project cannot be shown');
+  });
+
+  it('lets a viewer look, and nothing else', async () => {
+    const { wrapper } = await openProject({}, { role: 'viewer' });
+    const names = wrapper.findAll('button').map((one) => one.attributes('aria-label') ?? one.text());
+    expect(names).not.toContain('Add a version');
+    expect(names).not.toContain('New note');
+    expect(names).not.toContain('Actions on arm.stl');
+    await choose('Project actions', 'People');
+    expect(dialog().find('form').exists()).toBe(false);
+  });
+
+  it('is changed and deleted from its menu', async () => {
+    const changed = { ...PROJECT, title: 'Mount' };
+    const { wrapper, requests } = await openProject({
+      'PATCH /projects/p1': changed,
+      'DELETE /projects/p1': undefined,
+      'GET /projects': [],
+    });
+    await choose('Project actions', 'Change the project');
+    await submit('Mount');
+    expect(wrapper.get('h1').text()).toBe('Mount');
+    const replace = vi.spyOn(router, 'replace');
+    await choose('Project actions', 'Delete the project');
+    expect(dialog().text()).toContain('Delete Mount?');
+    await click('Delete the project', dialog());
+    expect(requests.map(({ route }) => route)).toContain('DELETE /projects/p1');
+    expect(replace).toHaveBeenCalledWith('/projects');
+  });
+
+  it('changes files and versions', async () => {
+    const { requests } = await openProject({
+      'PATCH /projects/p1/files/arm': ARM,
+      'PATCH /projects/p1/files/arm/versions/2': ARM,
+      'POST /projects/p1/files/arm/versions/1/restore': fail(409, 'file_damaged'),
+      'DELETE /projects/p1/files/arm/versions/1': undefined,
+      'DELETE /projects/p1/files/arm': undefined,
+    });
+    await choose('Actions on arm.stl', 'Change the comment');
+    await submit('Stronger');
+    expect(requests.at(-2)?.body).toEqual({ comment: 'Stronger' });
+    await choose('Actions on arm.stl', 'Change the file');
+    await submit('elbow.stl');
+    expect(requests.at(-2)?.body).toEqual({ name: 'elbow.stl', role: 'mesh' });
+
+    await page.findAll('ol button')[0]?.trigger('click');
+    await choose('Actions on arm.stl', 'Restore this version');
+    expect(page.text()).toContain('It was not restored.');
+    await choose('Actions on arm.stl', 'Delete this version');
+    await click('Delete', dialog());
+    expect(requests.at(-2)?.route).toBe('DELETE /projects/p1/files/arm/versions/1');
+    await choose('Actions on arm.stl', 'Delete the file');
+    expect(dialog().text()).toContain('with its 2 versions');
+    await click('Delete', dialog());
+    expect(requests.at(-2)?.route).toBe('DELETE /projects/p1/files/arm');
+  });
+});
+
+describe('sending files', () => {
+  const UPLOAD = { id: 'u1', size: 5, received: 0 };
+
+  it('adds a version of the file on screen', async () => {
+    const { requests } = await openProject({
+      'POST /projects/p1/uploads': UPLOAD,
+      'PUT /projects/p1/uploads/u1': { ...UPLOAD, received: 5 },
+      'POST /projects/p1/files': ARM,
+    });
+    await click('Add a version');
+    await pick(dialog().get('input[type="file"]'), file('arm final.stl'));
+    expect(dialog().text()).toContain('new version of arm.stl');
+    await submit('Stronger');
+    await vi.waitFor(() => expect(page.find('[role="dialog"]').exists()).toBe(false), PATIENCE);
+    expect(requests.find(({ route }) => route === 'POST /projects/p1/files')?.body).toEqual({
+      upload_id: 'u1',
+      name: 'arm final.stl',
+      file_id: 'arm',
+      comment: 'Stronger',
+    });
+  });
+
+  it('keeps only what did not arrive after a failure', async () => {
+    let sent = 0;
+    await openProject({
+      'POST /projects/p1/uploads': UPLOAD,
+      'PUT /projects/p1/uploads/u1': { ...UPLOAD, received: 5 },
+      'POST /projects/p1/files': () => ((sent += 1) === 1 ? ARM : fail(422, 'wrong_content')),
+    });
+    const files = [file('ARM.stl'), file('new.stl')];
+    const drop = Object.assign(new Event('drop', { cancelable: true }), {
+      dataTransfer: { types: ['Files'], files },
+    });
+    window.dispatchEvent(drop);
+    await flushPromises();
+    expect(drop.defaultPrevented).toBe(true);
+    expect(dialog().text()).toContain('new version of arm.stl');
+    expect(dialog().text()).toContain('new file');
+    await submit();
+    await vi.waitFor(() => expect(dialog().find('[role="alert"]').exists()).toBe(true), PATIENCE);
+    expect(dialog().text()).toContain('The content does not match the extension');
+    expect(dialog().findAll('li').map((one) => one.get('strong').text())).toEqual(['new.stl']);
+  });
+});
+
+describe('uploads', () => {
+  const MB = 1024 * 1024;
+  const start = { id: 'u1', size: 9 * MB, received: 0 };
+  beforeEach(() => void vi.useFakeTimers({ toFake: ['setTimeout'] }));
+  afterEach(() => void vi.useRealTimers());
+
+  /** Let the waits go by at once. */
+  async function hurry<T>(work: Promise<T>): Promise<T | unknown> {
+    let over = false;
+    const result = work.catch((cause: unknown) => cause).finally(() => (over = true));
+    while (!over) {
+      await vi.advanceTimersByTimeAsync(60_000);
+      await new Promise<void>((resolve) => {
+        const timer = setInterval(() => {
+          clearInterval(timer);
+          resolve();
+        });
+      });
+    }
+    return result;
+  }
+
+  it('cuts smaller pieces until a proxy lets them through', async () => {
+    const offsets: number[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const request = input as Request;
+      if (request.method === 'POST') return Response.json(start);
+      const size = (await request.arrayBuffer()).byteLength;
+      if (size > 4 * MB) return new Response('<html>413</html>', { status: 413 });
+      const offset = Number(new URL(request.url).searchParams.get('offset'));
+      offsets.push(offset);
+      return Response.json({ ...start, received: offset + size });
+    });
+    const progress = vi.fn();
+    expect(await sendFile('p1', new Blob([new Uint8Array(9 * MB)]), progress)).toBe('u1');
+    expect(offsets).toEqual([0, 4 * MB, 8 * MB]);
+    expect(progress).toHaveBeenLastCalledWith(1);
+  });
+
+  it('goes on after a lost connection, and gives up in the end', async () => {
+    let failures = 2;
+    serve({
+      'POST /projects/p1/uploads': start,
+      'PUT /projects/p1/uploads/u1': () => {
+        if (failures > 0) {
+          failures -= 1;
+          throw new TypeError('Failed to fetch');
+        }
+        return { ...start, received: 9 * MB };
+      },
+    });
+    const content = new Blob([new Uint8Array(9 * MB)]);
+    expect(await hurry(sendFile('p1', content))).toBe('u1');
+
+    failures = Infinity;
+    expect(await hurry(sendFile('p1', content))).toMatchObject({ code: 'network' });
+  });
+
+  it('tells the server when someone gives up', async () => {
+    const controller = new AbortController();
+    const requests = serve({
+      'POST /projects/p1/uploads': start,
+      'PUT /projects/p1/uploads/u1': () => {
+        controller.abort();
+        throw new TypeError('aborted');
+      },
+      'DELETE /projects/p1/uploads/u1': undefined,
+    });
+    const sending = sendFile('p1', new Blob([new Uint8Array(9)]), undefined, controller.signal);
+    await expect(sending).rejects.toBeInstanceOf(ApiFailure);
+    expect(requests.at(-1)?.route).toBe('DELETE /projects/p1/uploads/u1');
+  });
+});
+
+describe('photos', () => {
+  /** A browser that can draw, which the pretend one cannot. */
+  function drawing(width: number, height: number) {
+    const picture = { width, height, close: vi.fn() };
+    vi.stubGlobal('createImageBitmap', vi.fn().mockResolvedValue(picture));
+    const context = { fillRect: vi.fn(), drawImage: vi.fn(), fillStyle: '' };
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as never);
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done) =>
+      done(new Blob(['drawn'], { type: 'image/jpeg' })),
+    );
+    return context;
+  }
+
+  it('are drawn again before they leave the browser', async () => {
+    const context = drawing(5120, 2560);
+    const drawn = await redraw(new Blob(['with a position']));
+    expect(await drawn.text()).toBe('drawn');
+    expect(context.drawImage).toHaveBeenCalledWith(expect.anything(), 0, 0, 2560, 1280);
+    vi.stubGlobal('createImageBitmap', vi.fn().mockRejectedValue(new Error('unknown')));
+    await expect(redraw(new Blob(['?']))).rejects.toMatchObject({ code: 'unreadable_photo' });
+  });
+
+  it('are added, described and deleted', async () => {
+    drawing(800, 600);
+    const { wrapper, requests } = await openProject({
+      'POST /projects/p1/uploads': { id: 'u1', size: 5, received: 0 },
+      'PUT /projects/p1/uploads/u1': { id: 'u1', size: 5, received: 5 },
+      'POST /projects/p1/photos': PROJECT.photos[0],
+      'PATCH /projects/p1/photos/ph1': PROJECT.photos[0],
+      'DELETE /projects/p1/photos/ph1': undefined,
+    });
+    await pick(wrapper.get('input[accept="image/*"]'), file('IMG_2026.jpg'));
+    const added = () => requests.find(({ route }) => route === 'POST /projects/p1/photos')?.body;
+    await vi.waitFor(() => expect(added()).toEqual({ upload_id: 'u1', caption: '' }), PATIENCE);
+    await flushPromises();
+    const photo = () => wrapper.get('img[alt="Front"]').trigger('click');
+    await photo();
+    await submit('Back');
+    expect(requests.at(-2)?.body).toEqual({ caption: 'Back' });
+    await photo();
+    await click('Delete the photo', dialog());
+    expect(requests.at(-2)?.route).toBe('DELETE /projects/p1/photos/ph1');
+  });
+});
+
+describe('notes', () => {
+  it('come back after the window was closed by mistake', async () => {
+    const { requests } = await openProject({
+      'POST /projects/p1/notes': NOTE,
+      'PUT /projects/p1/notes/n1': fail(409, 'changed_meanwhile'),
+      'DELETE /projects/p1/notes/n1': undefined,
+    });
+    await click('New note');
+    await dialog().get('textarea').setValue('# Settings');
+    await click('Preview', dialog());
+    await vi.waitFor(() => expect(dialog().get('h4').text()).toBe('Settings'), PATIENCE);
+    await click('Close', dialog());
+    await click('New note');
+    expect(dialog().get('textarea').element.value).toBe('# Settings');
+    await submit('Print');
+    expect(requests.at(-2)?.body).toEqual({ title: 'Print', content: '# Settings' });
+
+    await choose('Actions on the note Assembly', 'Change');
+    await submit('Assembly', 'Screw it');
+    expect(requests.at(-1)?.body).toMatchObject({ content: 'Screw it', revision: 3 });
+    expect(dialog().text()).toContain('Someone changed this note in the meantime.');
+    await click('Close', dialog());
+
+    await choose('Actions on the note Assembly', 'Delete');
+    await click('Delete', dialog());
+    expect(requests.at(-2)?.route).toBe('DELETE /projects/p1/notes/n1');
+  });
+
+  it('cannot run anything, nor load a picture from elsewhere', () => {
+    const place = document.createElement('div');
+    place.append(
+      render(
+        [
+          '# Title <img src=x onerror=alert(1)>',
+          '[bad](javascript:alert(1)) [good](https://example.com)',
+          '![spy](https://example.com/a.png)',
+        ].join('\n\n'),
+      ),
+    );
+    expect(place.querySelector('img, script, h1')).toBeNull();
+    expect(place.querySelector('h4')?.textContent).toContain('Title <img');
+    const links = [...place.querySelectorAll('a')];
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      'https://example.com',
+      'https://example.com/a.png',
+    ]);
+    for (const link of links) {
+      expect(link.rel).toBe('noopener noreferrer');
+      expect(link.target).toBe('_blank');
+    }
+  });
+});
+
+describe('links', () => {
+  it('are added, corrected and deleted', async () => {
+    const { requests } = await openProject({
+      'POST /projects/p1/links': PROJECT.links[0],
+      'PUT /projects/p1/links/l1': PROJECT.links[0],
+      'DELETE /projects/p1/links/l1': undefined,
+    });
+    await click('New link');
+    await submit('https://example.com', 'Model');
+    expect(requests.at(-2)?.body).toEqual({ title: 'Model', url: 'https://example.com' });
+    await click('Change: Screw');
+    await submit('https://example.com/screw', 'Long screw');
+    expect(requests.at(-2)?.route).toBe('PUT /projects/p1/links/l1');
+    await click('Change: Screw');
+    await click('Delete', dialog());
+    expect(requests.at(-2)?.route).toBe('DELETE /projects/p1/links/l1');
+  });
+});
+
+describe('people', () => {
+  it('are let in and taken out by an owner', async () => {
+    let known = false;
+    const { requests } = await openProject({
+      'PUT /projects/p1/members': () => (known ? PROJECT : fail(404, 'unknown_account')),
+      'DELETE /projects/p1/members/bob-id': undefined,
+    });
+    await choose('Project actions', 'People');
+    await submit('alice');
+    expect(dialog().text()).toContain('No account has this username.');
+    known = true;
+    await submit('alice');
+    expect(dialog().get('input').element.value).toBe('');
+    await dialog().findAll('li select')[1]?.setValue('editor');
+    await flushPromises();
+    expect(requests.at(-1)?.body).toEqual({ username: 'bob', role: 'editor' });
+    await click('Remove bob', dialog());
+    expect(requests.at(-2)?.route).toBe('DELETE /projects/p1/members/bob-id');
+  });
+
+  it('can leave by themselves', async () => {
+    await openProject(
+      { 'DELETE /projects/p1/members/bob-id': undefined, 'GET /projects': [] },
+      { role: 'viewer' },
+      { id: 'bob-id', username: 'bob', role: 'member' },
+    );
+    const replace = vi.spyOn(router, 'replace');
+    await choose('Project actions', 'People');
+    await click('Remove bob', dialog());
+    expect(replace).toHaveBeenCalledWith('/projects');
+  });
+});
+
+describe('trash', () => {
+  const item = (id: string, more = {}) => ({
+    id,
+    kind: 'file',
+    title: `${id}.stl`,
+    project: 'Lamp',
+    size: 1_200_000,
+    deleted_at: '2026-12-21T12:00:00Z',
+    deleted_by: 'owner',
+    erased_at: '2027-01-20T12:00:00Z',
+    ...more,
+  });
+
+  it('gives things back', async () => {
+    const lamp = item('Lamp', { kind: 'project', title: 'Lamp', project: null, size: 0 });
+    serve({
+      'GET /trash': [item('arm'), lamp],
+      'POST /trash/arm/restore': { project_id: 'p1' },
+      'GET /projects/p1': PROJECT,
+    });
+    const push = vi.spyOn(router, 'push');
+    const wrapper = await open(TrashView);
+    const [file, project] = wrapper.findAll('li').map((row) => row.text());
+    expect(file).toContain('File of Lamp, 1.2 MB');
+    expect(file).toContain('Deleted on Dec 21, 2026, erased on Jan 20, 2027');
+    expect(project).toContain('LampProjectDeleted');
+    await click('Restore: arm.stl');
+    expect(push).toHaveBeenCalledWith('/projects/p1');
+  });
+
+  it('erases one thing, or everything', async () => {
+    let left = [item('arm'), item('foot')];
+    const requests = serve({
+      'GET /trash': () => left,
+      'DELETE /trash/arm': () => void (left = left.slice(1)),
+      'DELETE /trash': () => void (left = []),
+    });
+    await open(TrashView);
+    await click('Erase: arm.stl');
+    expect(dialog().text()).toContain('Erase arm.stl?');
+    await click('Erase', dialog());
+    expect(page.findAll('li')).toHaveLength(1);
+    await click('Empty the trash');
+    await click('Empty the trash', dialog());
+    expect(requests.at(-2)?.route).toBe('DELETE /trash');
+    expect(page.text()).toContain('The trash is empty');
+  });
+});

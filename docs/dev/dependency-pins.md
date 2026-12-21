@@ -11,7 +11,7 @@ Every dependency follows its latest release, except those below.
 
 ## Overrides in `frontend/package.json`
 
-- `minimatch` and `glob`: security floors. `js-beautify` (through `@vue/test-utils`) and
+- `minimatch`, `glob` and `parse5`: security floors. `js-beautify` (through `@vue/test-utils`) and
   `@intlify/eslint-plugin-vue-i18n` still accept releases with known advisories. Remove them when
   `npm audit` stays clean without them.
 - `openapi-typescript` > `typescript`: it declares TypeScript 5 but works with 6. Remove it when

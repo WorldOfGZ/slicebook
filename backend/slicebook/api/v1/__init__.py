@@ -5,7 +5,18 @@ from typing import Any
 from fastapi import APIRouter, Depends
 
 from slicebook.api.access import limit_requests, signed_in
-from slicebook.api.v1 import activity, health, me, session, settings, users
+from slicebook.api.v1 import (
+    activity,
+    files,
+    health,
+    me,
+    photos,
+    projects,
+    session,
+    settings,
+    trash,
+    users,
+)
 from slicebook.schemas.common import ApiError
 
 _REFUSED: dict[int | str, dict[str, Any]] = {code: {"model": ApiError} for code in (401, 403, 429)}
@@ -16,7 +27,17 @@ _public.include_router(session.public)
 _public.include_router(session.guarded, responses=_REFUSED)
 
 _private = APIRouter(dependencies=[Depends(signed_in)], responses=_REFUSED)
-for part in (session.private, me.router, users.router, settings.router, activity.router):
+for part in (
+    session.private,
+    me.router,
+    projects.router,
+    files.router,
+    photos.router,
+    trash.router,
+    users.router,
+    settings.router,
+    activity.router,
+):
     _private.include_router(part)
 
 router = APIRouter(prefix="/api/v1")

@@ -83,6 +83,11 @@ class ApiToken(Base):
     name: Mapped[str] = mapped_column(String(100))
     fingerprint: Mapped[str] = mapped_column(String(64), unique=True)
     scope: Mapped[Scope] = mapped_column(text_enum(Scope))
+    # When set, the token reaches this project and nothing else. It goes away with the project:
+    # an empty column would give it more rights, not fewer.
+    project_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), default=None
+    )
     expires_at: Mapped[datetime | None] = mapped_column(UtcDateTime, default=None)
     last_used_at: Mapped[datetime | None] = mapped_column(UtcDateTime, default=None)
 

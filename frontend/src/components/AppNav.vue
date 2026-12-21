@@ -13,7 +13,7 @@ import UiIcon from './UiIcon.vue';
 const { t } = useI18n();
 const session = useSession();
 const PAGES = [
-  { to: '/', name: 'home', icon: 'home' },
+  { to: '/projects', name: 'projects', icon: 'projects' },
   { to: '/settings', name: 'settings', icon: 'settings' },
 ] as const;
 </script>
@@ -58,6 +58,8 @@ nav {
   grid-auto-columns: minmax(0, 1fr);
   grid-auto-flow: column;
   padding-bottom: env(safe-area-inset-bottom);
+  /* The versions of a file have the same grey, and pass right above. */
+  border-top: 1px solid var(--line);
   background: var(--surface-raised);
 }
 
@@ -91,6 +93,7 @@ nav a.router-link-active .icon {
     position: static;
     display: flex;
     gap: var(--space-6);
+    border: 0;
     background: none;
   }
 

@@ -3,12 +3,15 @@ import { ref } from 'vue';
 
 import HelpTip from '@/components/HelpTip.vue';
 import NewPasswordField from '@/components/NewPasswordField.vue';
+import ProjectPicture from '@/components/ProjectPicture.vue';
 import UiButton from '@/components/UiButton.vue';
 import UiDialog from '@/components/UiDialog.vue';
 import UiEmpty from '@/components/UiEmpty.vue';
 import UiField from '@/components/UiField.vue';
 import UiForm from '@/components/UiForm.vue';
+import UiMenu from '@/components/UiMenu.vue';
 import UiNotice from '@/components/UiNotice.vue';
+import UiProgress from '@/components/UiProgress.vue';
 import UiQrCode from '@/components/UiQrCode.vue';
 import UiRows from '@/components/UiRows.vue';
 import UiSecret from '@/components/UiSecret.vue';
@@ -17,6 +20,7 @@ import UiSelect from '@/components/UiSelect.vue';
 import UiSetting from '@/components/UiSetting.vue';
 import UiStatus from '@/components/UiStatus.vue';
 import UiSwitch from '@/components/UiSwitch.vue';
+import UiTextArea from '@/components/UiTextArea.vue';
 
 const COLOURS = [
   'surface-page', 'surface-raised', 'surface-hover', 'text', 'text-muted', 'line',
@@ -38,6 +42,7 @@ const name = ref('Support camera');
 const material = ref('pla');
 const journal = ref(true);
 const password = ref('');
+const comment = ref('Stronger ribs');
 const dialog = ref(false);
 </script>
 
@@ -169,6 +174,22 @@ const dialog = ref(false);
         </template>
       </UiDialog>
     </section>
+
+    <section>
+      <h2>Projects</h2>
+      <ProjectPicture class="picture" project-id="" :photo-id="null" />
+      <UiProgress label="Sending" :value="0.6" />
+      <div class="form"><UiTextArea v-model="comment" label="Comment" hint="What changes in this version." /></div>
+      <div>
+        <UiMenu
+          label="Actions on this file"
+          :items="[
+            { label: 'Rename', act: () => undefined },
+            { label: 'Delete', danger: true, act: () => (dialog = true) },
+          ]"
+        />
+      </div>
+    </section>
   </div>
 </template>
 
@@ -203,6 +224,10 @@ const dialog = ref(false);
 
 .swatches code {
   font: var(--text-xs) var(--font-mono);
+}
+
+.picture {
+  max-width: 20rem;
 }
 
 .row {

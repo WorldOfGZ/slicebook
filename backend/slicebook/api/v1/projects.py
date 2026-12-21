@@ -1,0 +1,172 @@
+"""Projects, their members, their notes and their links."""
+
+import uuid
+from typing import Annotated
+
+from fastapi import APIRouter, Query, status
+
+from slicebook.api.access import CallerDep, Db, EditorDep, OwnerDep, ViewerDep
+from slicebook.api.v1.files import describe_files
+from slicebook.core.errors import AppError, ErrorCode
+from slicebook.models import Project, ProjectRole, ProjectStatus, User
+from slicebook.schemas.projects import (
+    Member,
+    NewMember,
+    NewNote,
+    NewProject,
+    NewProjectLink,
+    Note,
+    NoteUpdate,
+    Photo,
+    ProjectLink,
+    ProjectSummary,
+    ProjectUpdate,
+    ProjectView,
+)
+from slicebook.services import notes, projects, rights
+
+router = APIRouter(prefix="/projects", tags=["projects"])
+_CREATED = status.HTTP_201_CREATED
+_DONE = status.HTTP_204_NO_CONTENT
+
+
+def _describe(db: Db, project: Project, user: User) -> ProjectView:
+    """A project as the caller sees it, also after a change that moved their own rights."""
+    role = rights.role_in(project, user)
+    if role is None:
+        raise AppError(ErrorCode.NOT_FOUND, "Unknown project", 404)
+    return ProjectView(
+        id=project.id,
+        title=project.title,
+        description=project.description,
+        status=project.status,
+        role=role,
+        folder=project.folder,
+        created_at=project.created_at,
+        updated_at=project.updated_at,
+        files=describe_files(db, project.files),
+        notes=[Note.model_validate(note) for note in project.notes],
+        photos=[Photo.model_validate(photo) for photo in project.photos],
+        links=[ProjectLink.model_validate(link) for link in project.links],
+        members=[
+            Member(
+                user_id=member.user_id,
+                username=member.user.username,
+                role=rights.capped(member.role, member.user),
+            )
+            for member in project.members
+        ],
+    )
+
+
+@router.get("", operation_id="listProjects")
+def list_projects(
+    db: Db,
+    caller: CallerDep,
+    status: Annotated[ProjectStatus | None, Query(description="Only this status")] = None,
+) -> list[ProjectSummary]:
+    """The projects the caller can see, the last changed first."""
+    return [
+        ProjectSummary(
+            id=found.project.id,
+            title=found.project.title,
+            status=found.project.status,
+            role=found.role,
+            updated_at=found.project.updated_at,
+            files=found.files,
+            version=found.version,
+            cover=found.cover,
+        )
+        for found in projects.list_visible(db, caller.user)
+        if status is None or found.project.status == status
+    ]
+
+
+@router.post("", operation_id="createProject", status_code=_CREATED)
+def create_project(db: Db, caller: CallerDep, body: NewProject) -> ProjectView:
+    """Create a project, and its folder in the library."""
+    project = projects.create(db, caller.user, body.title, body.description, body.status)
+    return _describe(db, project, caller.user)
+
+
+@router.get("/{project_id}", operation_id="getProject")
+def get_project(db: Db, access: ViewerDep) -> ProjectView:
+    """A project with everything it contains."""
+    return _describe(db, access.project, access.user)
+
+
+@router.patch("/{project_id}", operation_id="updateProject")
+def update_project(db: Db, access: EditorDep, body: ProjectUpdate) -> ProjectView:
+    """Change a project. A new title renames its folder."""
+    project = projects.change(db, access.project.id, body.title, body.description, body.status)
+    return _describe(db, project, access.user)
+
+
+@router.delete("/{project_id}", operation_id="deleteProject", status_code=_DONE)
+def delete_project(db: Db, access: OwnerDep) -> None:
+    """Move a project to the trash, with all it contains."""
+    projects.delete(db, access.project.id, access.user)
+
+
+@router.put("/{project_id}/members", operation_id="setMember")
+def set_member(db: Db, access: OwnerDep, body: NewMember) -> ProjectView:
+    """Let someone in, or change what they may do."""
+    project = projects.give_access(db, access.project.id, access.user, body.username, body.role)
+    return _describe(db, project, access.user)
+
+
+@router.delete("/{project_id}/members/{user_id}", operation_id="removeMember", status_code=_DONE)
+def remove_member(db: Db, access: ViewerDep, user_id: uuid.UUID) -> None:
+    """Take someone out of a project. Anyone can leave by themselves."""
+    if user_id != access.user.id and not rights.allows(access.role, ProjectRole.OWNER):
+        raise AppError(ErrorCode.FORBIDDEN, "Only for a project owner", 403)
+    projects.remove_access(db, access.project.id, access.user, user_id)
+
+
+@router.post("/{project_id}/notes", operation_id="createNote", status_code=_CREATED)
+def create_note(db: Db, access: EditorDep, body: NewNote) -> Note:
+    """Write a note. The library also gets it, as a Markdown file."""
+    note = notes.add(db, access.project.id, access.user, body.title, body.content)
+    return Note.model_validate(note)
+
+
+@router.put("/{project_id}/notes/{note_id}", operation_id="updateNote")
+def update_note(db: Db, access: EditorDep, note_id: uuid.UUID, body: NoteUpdate) -> Note:
+    """Replace a note, unless it changed since it was read."""
+    note = notes.change(
+        db,
+        access.project.id,
+        note_id,
+        title=body.title,
+        content=body.content,
+        revision=body.revision,
+    )
+    return Note.model_validate(note)
+
+
+@router.delete("/{project_id}/notes/{note_id}", operation_id="deleteNote", status_code=_DONE)
+def delete_note(db: Db, access: EditorDep, note_id: uuid.UUID) -> None:
+    """Move a note to the trash."""
+    notes.delete(db, access.project.id, access.user, note_id)
+
+
+@router.post("/{project_id}/links", operation_id="createProjectLink", status_code=_CREATED)
+def create_project_link(db: Db, access: EditorDep, body: NewProjectLink) -> ProjectLink:
+    """Keep an address with a project. The server never visits it."""
+    link = notes.add_link(db, access.project.id, access.user, body.title, body.url)
+    return ProjectLink.model_validate(link)
+
+
+@router.put("/{project_id}/links/{link_id}", operation_id="updateProjectLink")
+def update_project_link(
+    db: Db, access: EditorDep, link_id: uuid.UUID, body: NewProjectLink
+) -> ProjectLink:
+    """Correct a link."""
+    link = notes.change_link(db, access.project.id, link_id, body.title, body.url)
+    return ProjectLink.model_validate(link)
+
+
+@router.delete("/{project_id}/links/{link_id}", operation_id="deleteProjectLink", status_code=_DONE)
+def delete_project_link(db: Db, access: EditorDep, link_id: uuid.UUID) -> None:
+    """Move a link to the trash."""
+    notes.delete_link(db, access.project.id, access.user, link_id)

@@ -169,25 +169,31 @@ describe('API tokens', () => {
   ];
 
   it('lists them with their rights and their end', async () => {
-    serve({ 'GET /me/tokens': TOKENS });
+    serve({
+      'GET /me/tokens': TOKENS.map((token) => ({ ...token, project_id: token.id === 't1' ? 'p1' : null })),
+      'GET /projects': [{ id: 'p1', title: 'Lamp' }],
+    });
     const text = (await open(TokensPage)).text();
-    expect(text).toContain('Read only, expired on Feb 1, 2026, last used on Jan 15, 2026');
+    expect(text).toContain('Read only, only Lamp, expired on Feb 1, 2026, last used on Jan 15, 2026');
     expect(text).toContain('Read and write, no end date, never used');
   });
 
   it('shows a new one once', async () => {
     const requests = serve({
       'GET /me/tokens': [],
+      'GET /projects': [{ id: 'p1', title: 'Lamp' }],
       'POST /me/tokens': { token: TOKENS[0], secret: 'sb_secret' },
     });
     await open(TokensPage, { role: 'member' });
     await click('New token');
-    const [scope, lifetime] = dialog().findAll('select');
+    const [scope, reach, lifetime] = dialog().findAll('select');
     expect(scope?.findAll('option')).toHaveLength(2);
     await scope?.setValue('write');
+    await reach?.setValue('p1');
     await lifetime?.setValue('never');
     await submit(dialog().get('form'), 'script');
-    expect(requests[1]?.body).toEqual({ name: 'script', scope: 'write', days: null });
+    const asked = requests.find(({ route }) => route === 'POST /me/tokens');
+    expect(asked?.body).toEqual({ name: 'script', scope: 'write', days: null, project_id: 'p1' });
     expect(dialog().get('textarea').element.value).toBe('sb_secret');
     await click('I copied it', dialog());
     await click('New token');
@@ -195,7 +201,7 @@ describe('API tokens', () => {
   });
 
   it('revokes one', async () => {
-    const requests = serve({ 'GET /me/tokens': TOKENS, 'DELETE /me/tokens/t1': undefined });
+    const requests = serve({ 'GET /me/tokens': TOKENS, 'GET /projects': [], 'DELETE /me/tokens/t1': undefined });
     const wrapper = await open(TokensPage);
     await wrapper.get('[aria-label="Revoke backup"]').trigger('click');
     await flushPromises();
@@ -282,7 +288,7 @@ describe('people', () => {
 });
 
 describe('server settings', () => {
-  const settings = { trusted_proxies: ['172.18.0.1/32'], audit_days: 45 };
+  const settings = { trusted_proxies: ['172.18.0.1/32'], audit_days: 45, trash_days: 14, max_upload_mb: 500 };
 
   /** A server that keeps what it is told. */
   const server = () => {
@@ -303,6 +309,8 @@ describe('server settings', () => {
     expect(requests[1]?.body).toEqual({
       trusted_proxies: ['10.0.0.1', '2001:db8::/32'],
       audit_days: 45,
+      trash_days: 14,
+      max_upload_mb: 500,
     });
     expect(page.find('[role="dialog"]').exists()).toBe(false);
     expect(wrapper.text()).toContain('10.0.0.1, 2001:db8::/32');
@@ -317,6 +325,27 @@ describe('server settings', () => {
     await submit(dialog().get('form'));
     expect(requests[1]?.body).toEqual({ ...settings, audit_days: 30 });
     expect(wrapper.text()).toContain('30 days');
+  });
+
+  it('changes the life of the trash', async () => {
+    const requests = server();
+    await open(ServerPage);
+    await click('Change: Life of the trash');
+    const lives = dialog().findAll('option').map((option) => option.text());
+    expect(lives).toEqual(['7 days', '14 days', '30 days', '90 days']);
+    await dialog().get('select').setValue('7');
+    await submit(dialog().get('form'));
+    expect(requests[1]?.body).toEqual({ ...settings, trash_days: 7 });
+  });
+
+  it('changes the largest file accepted', async () => {
+    const requests = server();
+    const wrapper = await open(ServerPage);
+    expect(wrapper.text()).toContain('500 MB');
+    await click('Change: Largest file accepted');
+    await submit(dialog().get('form'), '2000');
+    expect(requests[1]?.body).toEqual({ ...settings, max_upload_mb: 2000 });
+    expect(wrapper.text()).toContain('2000 MB');
   });
 
   it('keeps what was typed when the server refuses it', async () => {

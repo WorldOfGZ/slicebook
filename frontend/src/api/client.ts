@@ -5,13 +5,29 @@ import type { components, paths } from './schema';
 type Schemas = components['schemas'];
 export type Account = Schemas['Account'];
 export type Activity = Schemas['Activity'];
+export type FileRole = Schemas['FileRole'];
 export type InstanceSettings = Schemas['InstanceSettings'];
 export type Link = Schemas['Link'];
+export type Member = Schemas['Member'];
+export type Note = Schemas['Note'];
+export type Photo = Schemas['Photo'];
+export type Project = Schemas['ProjectView'];
+export type ProjectFile = Schemas['File'];
+export type ProjectLink = Schemas['ProjectLink'];
+export type ProjectRole = Schemas['ProjectRole'];
+export type ProjectStatus = Schemas['ProjectStatus'];
+export type ProjectSummary = Schemas['ProjectSummary'];
 export type Role = Schemas['Role'];
 export type Scope = Schemas['Scope'];
 export type SessionState = Schemas['SessionState'];
 export type Token = Schemas['Token'];
+export type TrashItem = Schemas['TrashItem'];
 export type TwoStepSecret = Schemas['TwoStepSecret'];
+export type Version = Schemas['Version'];
+
+export const PROJECT_STATUSES: ProjectStatus[] = ['idea', 'active', 'done', 'archived'];
+export const PROJECT_ROLES: ProjectRole[] = ['viewer', 'editor', 'owner'];
+export const FILE_ROLES: FileRole[] = ['source', 'mesh', 'sliced', 'other'];
 
 /** Codes the server returns, plus "network" when it does not answer at all. */
 export type ErrorCode = Schemas['ErrorCode'] | 'network';
@@ -60,5 +76,6 @@ export async function unwrap<T>(request: Promise<Reply<T>>): Promise<T> {
   const { code, message } = (reply.error ?? {}) as Partial<Schemas['ApiError']>;
   if (code === 'signed_out') connection.onSignedOut?.();
   // A proxy in front of the server may answer with a page of its own.
-  throw new ApiFailure(code ?? 'network', message ?? 'Unexpected answer');
+  const unexplained = reply.response.status === 413 ? 'too_large' : 'network';
+  throw new ApiFailure(code ?? unexplained, message ?? 'Unexpected answer');
 }

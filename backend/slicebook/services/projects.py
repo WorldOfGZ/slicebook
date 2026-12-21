@@ -1,0 +1,204 @@
+"""Projects, and who may do what in them."""
+
+import uuid
+from dataclasses import dataclass
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from slicebook.core.errors import AppError, ErrorCode
+from slicebook.models import (
+    AuditAction,
+    FileVersion,
+    Photo,
+    Project,
+    ProjectFile,
+    ProjectMember,
+    ProjectRole,
+    ProjectStatus,
+    Role,
+    User,
+)
+from slicebook.services import audit, changes, rights, trash
+from slicebook.storage import library, locks
+
+
+@dataclass(frozen=True)
+class Overview:
+    """What a list of projects shows."""
+
+    project: Project
+    role: ProjectRole
+    files: int
+    # Only when there is a single file: the version of several files has no meaning.
+    version: int | None
+    cover: uuid.UUID | None
+
+
+def find(db: Session, user: User, project_id: uuid.UUID) -> tuple[Project, ProjectRole]:
+    """A project and the role of the account in it. A stranger does not learn that it exists."""
+    project = db.get(Project, project_id)
+    role = rights.role_in(project, user) if project else None
+    if project is None or role is None:
+        raise AppError(ErrorCode.NOT_FOUND, "Unknown project", 404)
+    return project, role
+
+
+def list_visible(db: Session, user: User) -> list[Overview]:
+    """The projects an account can see, the last changed first."""
+    query = select(Project).order_by(Project.updated_at.desc(), Project.id.desc())
+    if user.role != Role.ADMIN:
+        query = query.join(ProjectMember).where(ProjectMember.user_id == user.id)
+    own = {
+        member.project_id: member
+        for member in db.scalars(select(ProjectMember).where(ProjectMember.user_id == user.id))
+    }
+    counts = db.execute(
+        select(
+            ProjectFile.project_id,
+            func.count(ProjectFile.id.distinct()),
+            func.max(FileVersion.number),
+        )
+        .outerjoin(FileVersion)
+        .group_by(ProjectFile.project_id)
+    )
+    files = {project_id: (count, version) for project_id, count, version in counts}
+    first = select(Photo.project_id, func.min(Photo.id)).group_by(Photo.project_id)
+    covers = {project_id: photo_id for project_id, photo_id in db.execute(first)}
+    found = []
+    for project in db.scalars(query):
+        role = (
+            ProjectRole.OWNER
+            if user.role == Role.ADMIN
+            else rights.capped(own[project.id].role, user)
+        )
+        count, version = files.get(project.id, (0, None))
+        found.append(
+            Overview(project, role, count, version if count == 1 else None, covers.get(project.id))
+        )
+    return found
+
+
+def create(db: Session, user: User, title: str, description: str, status: ProjectStatus) -> Project:
+    """Create a project and its folder."""
+    if user.role == Role.VIEWER:
+        raise AppError(ErrorCode.FORBIDDEN, "This account can only view projects", 403)
+    with locks.held(locks.LIBRARY):
+        if db.scalar(select(Project.id).limit(1)) is not None:
+            library.check_present()
+        project = Project(
+            title=title,
+            description=description,
+            status=status,
+            folder=changes.free_folder(db, title),
+            created_by=user.id,
+            members=[ProjectMember(user_id=user.id, role=ProjectRole.OWNER, created_by=user.id)],
+        )
+        library.create_folder(project.folder)
+        db.add(project)
+        db.commit()
+    changes.write_copies(db, project)
+    return project
+
+
+def change(
+    db: Session,
+    project_id: uuid.UUID,
+    title: str | None,
+    description: str | None,
+    status: ProjectStatus | None,
+) -> Project:
+    """Change what is said about a project. A new title renames its folder."""
+    with changes.to(db, project_id) as project:
+        if title is not None and title != project.title:
+            _rename(db, project, title)
+        if description is not None:
+            project.description = description
+        if status is not None:
+            project.status = status
+    return project
+
+
+def _rename(db: Session, project: Project, title: str) -> None:
+    if changes.folder_name(title) == changes.folder_name(project.title):
+        project.title = title
+        return
+    with locks.held(locks.LIBRARY):
+        before, folder = (project.title, project.folder), changes.free_folder(db, title)
+        project.moving_from = project.folder
+        project.title, project.folder = title, folder
+        # Written down first: if the server stops now, the next start finishes the job.
+        db.commit()
+        try:
+            library.move((before[1],), (folder,))
+        except AppError:
+            project.title, project.folder = before
+            project.moving_from = None
+            db.commit()
+            raise
+        project.moving_from = None
+
+
+def delete(db: Session, project_id: uuid.UUID, actor: User) -> None:
+    """Move a project to the trash. What the application did not put in its folder stays."""
+    with changes.alone(db, project_id) as project:
+        trash.put_project(db, project, actor)
+
+
+def give_access(
+    db: Session, project_id: uuid.UUID, actor: User, username: str, role: ProjectRole
+) -> Project:
+    """Let someone in, or change what they may do."""
+    user = db.scalar(select(User).where(User.username == username))
+    if user is None:
+        raise AppError(ErrorCode.UNKNOWN_ACCOUNT, "No account has this username", 404)
+    with changes.to(db, project_id) as project:
+        member = _member(project, user.id)
+        if member is None:
+            project.members.append(
+                ProjectMember(user_id=user.id, user=user, role=role, created_by=actor.id)
+            )
+        else:
+            if role != ProjectRole.OWNER:
+                _keep_an_owner(project, member)
+            member.role = role
+        audit.record(
+            db, AuditAction.ACCESS_GIVEN, actor, target=user, detail=f"{project.title}: {role}"
+        )
+    return project
+
+
+def remove_access(db: Session, project_id: uuid.UUID, actor: User, user_id: uuid.UUID) -> None:
+    """Take someone out of a project."""
+    with changes.to(db, project_id) as project:
+        member = _member(project, user_id)
+        if member is None:
+            raise AppError(ErrorCode.NOT_FOUND, "This account is not in the project", 404)
+        _keep_an_owner(project, member)
+        audit.record(
+            db, AuditAction.ACCESS_REMOVED, actor, target=member.user, detail=project.title
+        )
+        project.members.remove(member)
+
+
+def memberships(db: Session, user: User) -> list[tuple[Project, ProjectMember]]:
+    """The projects someone was let into, for the export of an account."""
+    query = (
+        select(Project, ProjectMember)
+        .join(ProjectMember, ProjectMember.project_id == Project.id)
+        .where(ProjectMember.user_id == user.id)
+        .order_by(Project.id)
+    )
+    return [(project, member) for project, member in db.execute(query)]
+
+
+def _member(project: Project, user_id: uuid.UUID) -> ProjectMember | None:
+    return next((member for member in project.members if member.user_id == user_id), None)
+
+
+def _keep_an_owner(project: Project, leaving: ProjectMember) -> None:
+    others = (member for member in project.members if member is not leaving)
+    if leaving.role == ProjectRole.OWNER and all(
+        member.role != ProjectRole.OWNER for member in others
+    ):
+        raise AppError(ErrorCode.LAST_OWNER, "The project must keep an owner", 409)

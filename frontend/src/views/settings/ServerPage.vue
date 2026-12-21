@@ -29,28 +29,35 @@ async function load(): Promise<void> {
 void load();
 
 /** The setting whose window is open, and what is typed there. */
-const editing = ref<'proxies' | 'audit_days'>();
+const editing = ref<'proxies' | 'audit_days' | 'trash_days' | 'max_upload'>();
 const proxies = ref('');
 const auditDays = ref('');
+const trashDays = ref('');
+const maxUpload = ref('');
 
 function edit(name?: typeof editing.value): void {
   editing.value = name;
   saving.error.value = undefined;
   proxies.value = settings.value?.trusted_proxies.join(', ') ?? '';
   auditDays.value = String(settings.value?.audit_days);
+  trashDays.value = String(settings.value?.trash_days);
+  maxUpload.value = String(settings.value?.max_upload_mb);
 }
 
 // A value set through the API stays in the list, even if it is not one of ours.
-const lifetimes = computed(() =>
-  [...new Set([30, 90, 365, settings.value?.audit_days ?? 90])]
+const choices = (usual: number[], current = 30) =>
+  [...new Set([...usual, current])]
     .sort((a, b) => a - b)
-    .map((days) => ({ value: String(days), label: t('server.days', { count: days }) })),
-);
+    .map((days) => ({ value: String(days), label: t('server.days', { count: days }) }));
+const lifetimes = computed(() => choices([30, 90, 365], settings.value?.audit_days));
+const trashLives = computed(() => choices([7, 30, 90], settings.value?.trash_days));
 
 async function save(): Promise<void> {
   const body = {
     trusted_proxies: proxies.value.split(/[\s,;]+/).filter(Boolean),
     audit_days: Number(auditDays.value),
+    trash_days: Number(trashDays.value),
+    max_upload_mb: Number(maxUpload.value),
   };
   const done = await saving.run(() => unwrap(api.PUT('/api/v1/settings', { body })));
   if (!done) return;
@@ -71,6 +78,14 @@ async function save(): Promise<void> {
       <UiSetting :name="t('server.audit_days')" :action="t('common.change')" @act="edit('audit_days')">
         <template #help><HelpTip topic="audit_days" :subject="t('server.audit_days')" /></template>
         {{ t('server.days', { count: settings.audit_days }) }}
+      </UiSetting>
+      <UiSetting :name="t('server.trash_days')" :action="t('common.change')" @act="edit('trash_days')">
+        <template #help><HelpTip topic="trash_days" :subject="t('server.trash_days')" /></template>
+        {{ t('server.days', { count: settings.trash_days }) }}
+      </UiSetting>
+      <UiSetting :name="t('server.max_upload')" :action="t('common.change')" @act="edit('max_upload')">
+        <template #help><HelpTip topic="max_upload" :subject="t('server.max_upload')" /></template>
+        {{ t('server.megabytes', { count: settings.max_upload_mb }) }}
       </UiSetting>
     </template>
   </UiSection>
@@ -94,6 +109,22 @@ async function save(): Promise<void> {
         :hint="t('server.proxies_hint', { address: seenAddress })"
         autocomplete="off"
         spellcheck="false"
+      />
+      <UiField
+        v-else-if="editing === 'max_upload'"
+        v-model="maxUpload"
+        :label="t('server.max_upload_mb')"
+        type="number"
+        inputmode="numeric"
+        min="1"
+        max="100000"
+        required
+      />
+      <UiSelect
+        v-else-if="editing === 'trash_days'"
+        v-model="trashDays"
+        :label="t('server.lifetime')"
+        :options="trashLives"
       />
       <UiSelect v-else v-model="auditDays" :label="t('server.lifetime')" :options="lifetimes" />
     </UiForm>

@@ -19,3 +19,5 @@ decision that changes gets a new file that replaces the old one; the old one sta
 | [0011](0011-privacy-by-design.md) | Privacy by Design |
 | [0012](0012-optional-print-journal.md) | The print journal is optional and never automatic |
 | [0013](0013-accounts-without-email.md) | Accounts without an e-mail address |
+| [0014](0014-uploads-in-pieces.md) | Files arrive in pieces, and join the library whole |
+| [0015](0015-trash.md) | Deleted items wait in a trash |

@@ -1,0 +1,147 @@
+"""Uploads, files and versions."""
+
+import uuid
+from collections.abc import Sequence
+from typing import Annotated
+
+from fastapi import APIRouter, Body, Query, status
+from fastapi.responses import FileResponse
+
+from slicebook.api.access import Db, EditorDep, ViewerDep
+from slicebook.core.http import MAX_PIECE
+from slicebook.models import ProjectFile, Upload
+from slicebook.schemas.projects import (
+    File,
+    FileUpdate,
+    NewUpload,
+    NewVersion,
+    UploadState,
+    Version,
+    VersionUpdate,
+)
+from slicebook.services import accounts, files, uploads
+
+router = APIRouter(prefix="/projects/{project_id}", tags=["files"])
+_CREATED = status.HTTP_201_CREATED
+_DONE = status.HTTP_204_NO_CONTENT
+_BYTES = "application/octet-stream"
+_VERSION = "/files/{file_id}/versions/{number}"
+
+
+def describe_files(db: Db, found: Sequence[ProjectFile]) -> list[File]:
+    """Files with their versions and the names of who sent them."""
+    senders = {version.created_by for file in found for version in file.versions}
+    authors = accounts.names(db, senders)
+    return [
+        File(
+            id=file.id,
+            name=file.name,
+            role=file.role,
+            versions=[
+                Version(
+                    number=version.number,
+                    size=version.size,
+                    sha256=version.sha256,
+                    comment=version.comment,
+                    created_at=version.created_at,
+                    author=authors.get(version.created_by),
+                )
+                for version in file.versions
+            ],
+        )
+        for file in found
+    ]
+
+
+def _state(upload: Upload) -> UploadState:
+    return UploadState(id=upload.id, size=upload.size, received=uploads.received(upload))
+
+
+@router.post("/uploads", operation_id="startUpload", status_code=_CREATED)
+def start_upload(db: Db, access: EditorDep, body: NewUpload) -> UploadState:
+    """Announce a file or a photo. It is refused now if it is too large or if the disk is full."""
+    return _state(uploads.start(db, access.project.id, access.user, body.size))
+
+
+@router.get("/uploads/{upload_id}", operation_id="getUpload")
+def get_upload(db: Db, access: EditorDep, upload_id: uuid.UUID) -> UploadState:
+    """How far an upload is, to go on after a lost connection."""
+    return _state(uploads.find(db, access.project.id, access.user, upload_id))
+
+
+@router.put(
+    "/uploads/{upload_id}",
+    operation_id="sendPiece",
+    max_body_size=MAX_PIECE,
+    description=f"Send the next piece, up to {MAX_PIECE // 1024 // 1024} MiB. A piece that does "
+    "not start where the last one ended is ignored: go on from `received`. If something in "
+    "between answers 413, send smaller pieces.",
+)
+def send_piece(
+    db: Db,
+    access: EditorDep,
+    upload_id: uuid.UUID,
+    offset: Annotated[int, Query(ge=0, description="Where this piece starts in the file")],
+    body: Annotated[bytes, Body(media_type=_BYTES)],
+) -> UploadState:
+    """Send the next piece."""
+    upload = uploads.find(db, access.project.id, access.user, upload_id)
+    uploads.append(upload, offset, body)
+    return _state(upload)
+
+
+@router.delete("/uploads/{upload_id}", operation_id="cancelUpload", status_code=_DONE)
+def cancel_upload(db: Db, access: EditorDep, upload_id: uuid.UUID) -> None:
+    """Give up on an upload. Otherwise it is forgotten after a day."""
+    uploads.cancel(db, uploads.find(db, access.project.id, access.user, upload_id))
+
+
+@router.post("/files", operation_id="addVersion", status_code=_CREATED)
+def add_version(db: Db, access: EditorDep, body: NewVersion) -> File:
+    """Turn a complete upload into a version. Asking twice adds it once."""
+    label = files.Label(body.name, body.comment, file_id=body.file_id)
+    file = files.add_version(db, access.project.id, access.user, body.upload_id, label)
+    return describe_files(db, [file])[0]
+
+
+@router.patch("/files/{file_id}", operation_id="updateFile")
+def update_file(db: Db, access: EditorDep, file_id: uuid.UUID, body: FileUpdate) -> File:
+    """Rename a file, or correct its role."""
+    file = files.change(db, access.project.id, file_id, body.name, body.role)
+    return describe_files(db, [file])[0]
+
+
+@router.delete("/files/{file_id}", operation_id="deleteFile", status_code=_DONE)
+def delete_file(db: Db, access: EditorDep, file_id: uuid.UUID) -> None:
+    """Move a file to the trash, with all its versions."""
+    files.delete(db, access.project.id, access.user, file_id)
+
+
+@router.get(f"{_VERSION}/content", operation_id="downloadVersion", response_class=FileResponse)
+def download_version(access: ViewerDep, file_id: uuid.UUID, number: int) -> FileResponse:
+    """The file itself, as it was sent."""
+    path, name = files.content(access.project, file_id, number)
+    # Always a download: a file from someone else is never opened as a page of this site.
+    return FileResponse(path, filename=name, media_type=_BYTES)
+
+
+@router.patch(_VERSION, operation_id="updateVersion")
+def update_version(
+    db: Db, access: EditorDep, file_id: uuid.UUID, number: int, body: VersionUpdate
+) -> File:
+    """Say what a version is about."""
+    file = files.comment(db, access.project.id, file_id, number, body.comment)
+    return describe_files(db, [file])[0]
+
+
+@router.post(f"{_VERSION}/restore", operation_id="restoreVersion", status_code=_CREATED)
+def restore_version(db: Db, access: EditorDep, file_id: uuid.UUID, number: int) -> File:
+    """Make an old version the current one again. A new version gets its content."""
+    file = files.restore(db, access.project.id, access.user, file_id, number)
+    return describe_files(db, [file])[0]
+
+
+@router.delete(_VERSION, operation_id="deleteVersion", status_code=_DONE)
+def delete_version(db: Db, access: EditorDep, file_id: uuid.UUID, number: int) -> None:
+    """Move one version to the trash. The file goes with its last one."""
+    files.delete_version(db, access.project.id, access.user, file_id, number)

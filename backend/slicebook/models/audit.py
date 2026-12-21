@@ -1,4 +1,4 @@
-"""Audit log: who did what to the accounts and to the instance."""
+"""Audit log: who did what to the accounts and to the instance, and what was deleted."""
 
 import uuid
 from enum import StrEnum
@@ -13,15 +13,21 @@ from slicebook.models.base import Base
 class AuditAction(StrEnum):
     """Every recorded action. The interface translates it: ``activity.actions.<action>``."""
 
+    ACCESS_GIVEN = "access_given"
+    ACCESS_REMOVED = "access_removed"
     ACCOUNT_CREATED = "account_created"
     ACCOUNT_DELETED = "account_deleted"
     ACCOUNT_DISABLED = "account_disabled"
     ACCOUNT_ENABLED = "account_enabled"
     INSTANCE_SET_UP = "instance_set_up"
+    ITEM_DELETED = "item_deleted"
+    ITEM_ERASED = "item_erased"
+    ITEM_RESTORED = "item_restored"
     LINK_CREATED = "link_created"
     LINK_REVOKED = "link_revoked"
     PASSWORD_CHANGED = "password_changed"  # noqa: S105 - the name of an action
     PASSWORD_RESET = "password_reset"  # noqa: S105
+    PROJECT_DELETED = "project_deleted"
     RECOVERY_CODE_USED = "recovery_code_used"
     ROLE_CHANGED = "role_changed"
     SETTINGS_CHANGED = "settings_changed"
@@ -46,7 +52,7 @@ class AuditEntry(Base):
     target_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), default=None
     )
-    # A new role, the name of a token, the settings changed.
+    # A new role, the name of a token, the settings changed, what was deleted.
     detail: Mapped[str | None] = mapped_column(String(200), default=None)
     address: Mapped[str | None] = mapped_column(String(45), default=None)
 

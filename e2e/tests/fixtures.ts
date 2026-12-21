@@ -11,7 +11,7 @@ export const OWNER_STATE = 'test-results/owner.json';
  * Every test fails if its page reports an error (a content security policy violation shows up
  * there) or contacts another site.
  */
-export const test = base.extend<{ watch: void; checkAccessibility: () => Promise<void> }>({
+export const test = base.extend<{ watch: void; checkAccessibility: (...ignored: string[]) => Promise<void> }>({
   // Each test comes from its own address, given by a pretend proxy: the limit on attempts per
   // address then applies to a test, not to all of them together.
   extraHTTPHeaders: async ({}, use) => {
@@ -38,8 +38,8 @@ export const test = base.extend<{ watch: void; checkAccessibility: () => Promise
     { auto: true },
   ],
   checkAccessibility: async ({ page }, use) => {
-    await use(async () => {
-      const { violations } = await new AxeBuilder({ page }).analyze();
+    await use(async (...ignored) => {
+      const { violations } = await new AxeBuilder({ page }).disableRules(ignored).analyze();
       const summary = violations.map(({ id, nodes }) => `${id}: ${nodes[0]?.html}`);
       expect(summary).toEqual([]);
     });

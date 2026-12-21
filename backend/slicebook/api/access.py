@@ -4,6 +4,7 @@ Every route of the API sits behind ``signed_in`` unless it is in the public rout
 (slicebook/api/v1/__init__.py). A test checks that no other route answers a stranger.
 """
 
+import uuid
 from dataclasses import dataclass
 from hmac import compare_digest
 from typing import Annotated
@@ -16,8 +17,8 @@ from slicebook.core import crypto, limits
 from slicebook.core.database import get_session
 from slicebook.core.errors import AppError, ErrorCode
 from slicebook.core.http import client_address
-from slicebook.models import ApiToken, Role, Scope, User, WebSession
-from slicebook.services import sessions, tokens
+from slicebook.models import ApiToken, Project, ProjectRole, Role, Scope, User, WebSession
+from slicebook.services import projects, rights, sessions, tokens
 
 COOKIE = "slicebook_session"
 CSRF_HEADER = "X-CSRF-Token"
@@ -65,6 +66,8 @@ def signed_in(request: Request, db: Db, bearer: Bearer, cookie: Cookie) -> Calle
             raise AppError(ErrorCode.SIGNED_OUT, "Unknown, expired or revoked token", 401)
         if changes and token.scope == Scope.READ:
             raise AppError(ErrorCode.FORBIDDEN, "This token can only read", 403)
+        if token.project_id and not _in_project(request, token.project_id):
+            raise AppError(ErrorCode.FORBIDDEN, "This token is limited to one project", 403)
         return Caller(token.user, token=token)
     session = sessions.find(db, cookie) if cookie else None
     if cookie is None or session is None:
@@ -75,6 +78,14 @@ def signed_in(request: Request, db: Db, bearer: Bearer, cookie: Cookie) -> Calle
         if not compare_digest(sent.encode(), sessions.csrf_token(cookie).encode()):
             raise AppError(ErrorCode.CSRF_FAILED, f"Missing or wrong {CSRF_HEADER} header", 403)
     return Caller(session.user, session=session)
+
+
+def _in_project(request: Request, project_id: uuid.UUID) -> bool:
+    """Whether the address of the request is inside a project."""
+    try:
+        return uuid.UUID(request.path_params.get("project_id", "")) == project_id
+    except ValueError:
+        return False
 
 
 CallerDep = Annotated[Caller, Depends(signed_in)]
@@ -97,6 +108,33 @@ def an_admin(caller: CallerDep) -> Caller:
 
 BrowserDep = Annotated[Caller, Depends(in_a_browser)]
 AdminDep = Annotated[Caller, Depends(an_admin)]
+
+
+@dataclass(frozen=True)
+class ProjectAccess:
+    """The project of a request, and what the caller may do in it."""
+
+    project: Project
+    role: ProjectRole
+    user: User
+
+
+class _Needs:
+    """Let people in a project if they have a role, or more."""
+
+    def __init__(self, role: ProjectRole) -> None:
+        self._role = role
+
+    def __call__(self, db: Db, caller: CallerDep, project_id: uuid.UUID) -> ProjectAccess:
+        project, role = projects.find(db, caller.user, project_id)
+        if not rights.allows(role, self._role):
+            raise AppError(ErrorCode.FORBIDDEN, f"Only for a project {self._role}", 403)
+        return ProjectAccess(project, role, caller.user)
+
+
+ViewerDep = Annotated[ProjectAccess, Depends(_Needs(ProjectRole.VIEWER))]
+EditorDep = Annotated[ProjectAccess, Depends(_Needs(ProjectRole.EDITOR))]
+OwnerDep = Annotated[ProjectAccess, Depends(_Needs(ProjectRole.OWNER))]
 
 
 def set_cookie(request: Request, response: Response, secret: str) -> None:

@@ -226,6 +226,7 @@ def test_the_export_holds_everything_but_secrets(admin: Browser) -> None:
     data = export.json()
     assert data["account"]["username"] == "owner"
     assert [token["name"] for token in data["tokens"]] == ["script"]
+    assert data["projects"] == []
     assert [entry["action"] for entry in data["activity"]] == ["instance_set_up", "token_created"]
     assert secret not in export.text
     assert "argon2" not in export.text

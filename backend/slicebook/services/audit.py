@@ -11,6 +11,9 @@ from slicebook.core.http import client_address
 from slicebook.models import AuditAction, AuditEntry, User
 from slicebook.models.base import utc_now
 
+# Length of the column: the names of a project and of a file together can be longer.
+_DETAIL = 200
+
 
 def record(
     db: Session,
@@ -26,7 +29,7 @@ def record(
             action=action,
             actor_id=actor.id if actor else None,
             target_id=target.id if target else None,
-            detail=detail,
+            detail=detail[:_DETAIL] if detail else None,
             address=client_address.get(),
         )
     )

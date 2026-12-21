@@ -16,7 +16,13 @@ PROXY = "172.18.0.1"
 
 
 def _settings(**changes: object) -> dict[str, object]:
-    return {"trusted_proxies": [], "audit_days": 90, **changes}
+    return {
+        "trusted_proxies": [],
+        "audit_days": 90,
+        "trash_days": 30,
+        "max_upload_mb": 500,
+        **changes,
+    }
 
 
 def test_settings_have_defaults_and_apply_at_once(

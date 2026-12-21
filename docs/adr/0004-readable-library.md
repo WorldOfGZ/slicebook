@@ -31,6 +31,10 @@ library/
 
 ## Consequences
 
+- The database is right and the copies follow it: a note edited in the library is overwritten by
+  the next change. No name of a person is written there.
+- What the application did not write stays: a file of someone else is neither overwritten nor
+  deleted with its project.
 - Names must be valid everywhere a share may be read: case, reserved names and length are checked.
 - Renaming a project moves a folder. The database and the disk cannot change in one transaction,
   so the move is recorded first and finished or undone at the next startup if it was interrupted.

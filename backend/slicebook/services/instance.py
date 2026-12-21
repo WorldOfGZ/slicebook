@@ -1,4 +1,4 @@
-"""Settings of the instance, edited by administrators, and the daily clean-up."""
+"""Settings of the instance, edited by administrators."""
 
 from collections.abc import Sequence
 
@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from slicebook.core.http import trust_proxies
 from slicebook.models import AuditAction, Setting, User
-from slicebook.services import audit, links, sessions
+from slicebook.services import audit
 
 
 class InstanceSettings(BaseModel):
@@ -18,6 +18,8 @@ class InstanceSettings(BaseModel):
         default=[], max_length=50, description="Proxies believed about the address of clients"
     )
     audit_days: int = Field(default=90, ge=1, le=3650, description="Life of the audit log")
+    trash_days: int = Field(default=30, ge=1, le=365, description="Life of what is deleted")
+    max_upload_mb: int = Field(default=500, ge=1, le=100_000, description="Largest file accepted")
 
 
 def _rows(db: Session) -> Sequence[Setting]:
@@ -48,11 +50,3 @@ def write(db: Session, actor: User, settings: InstanceSettings) -> None:
 def apply(settings: InstanceSettings) -> None:
     """Hand the settings to the parts of the application that keep them in memory."""
     trust_proxies(settings.trusted_proxies)
-
-
-def clean_up(db: Session) -> None:
-    """Delete what has outlived its use. Runs at startup, then every day."""
-    audit.purge(db, read(db).audit_days)
-    sessions.purge(db)
-    links.purge(db)
-    db.commit()

@@ -17,6 +17,12 @@ const i18n = createI18n({
 // The pretend browser does not scroll.
 window.scrollTo = vi.fn();
 Element.prototype.scrollIntoView = vi.fn();
+// Menus follow their button.
+window.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
 
 beforeEach(() => {
   config.global.plugins = [i18n];

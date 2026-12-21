@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from slicebook.models import AuditAction, LinkPurpose, Role, Scope, User
+from slicebook.models import AuditAction, LinkPurpose, ProjectRole, Role, Scope, User
 
 Username = Annotated[
     str,
@@ -125,6 +125,9 @@ class TokenRequest(BaseModel):
     days: Annotated[int, Field(ge=1, le=3650)] | None = Field(
         default=90, description="Lifetime in days; null for a token that does not expire"
     )
+    project_id: uuid.UUID | None = Field(
+        default=None, description="Limit the token to one project; it reaches nothing else"
+    )
 
 
 class Token(BaseModel):
@@ -135,6 +138,7 @@ class Token(BaseModel):
     id: uuid.UUID
     name: str
     scope: Scope
+    project_id: uuid.UUID | None
     created_at: datetime
     expires_at: datetime | None
     last_used_at: datetime | None = Field(description="To the nearest day")
@@ -216,9 +220,18 @@ class Activity(BaseModel):
     address: str | None
 
 
+class Membership(BaseModel):
+    """A project an account was let into."""
+
+    title: str
+    role: ProjectRole
+    since: datetime
+
+
 class AccountExport(BaseModel):
     """Everything the instance knows about an account."""
 
     account: Account
     tokens: list[Token]
+    projects: list[Membership]
     activity: list[Activity]

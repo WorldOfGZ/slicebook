@@ -15,6 +15,8 @@ several meshes.
 
 ## Consequences
 
+- The comment can be corrected: it is about the version, not part of it. The number of a deleted
+  version is never given again.
 - A reference to a version (a print, a share link, an origin) stays true forever.
 - Space grows with each version. Deleting one is possible, explicit, and recorded.
 - Cleaning personal data from a file never touches the version: it produces a copy (ADR 0011).

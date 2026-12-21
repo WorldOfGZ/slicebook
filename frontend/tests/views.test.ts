@@ -7,13 +7,12 @@ import ShareApp from '../share/ShareApp.vue';
 import shareEn from '../share/locales/en.json';
 import { router } from '@/router';
 import { useSession } from '@/stores/session';
-import HomeView from '@/views/HomeView.vue';
 import JoinView from '@/views/JoinView.vue';
 import NewPasswordView from '@/views/NewPasswordView.vue';
 import SetupView from '@/views/SetupView.vue';
 import SignInView from '@/views/SignInView.vue';
 
-import { fail, open, serve, signedIn } from './server';
+import { fail, serve, signedIn } from './server';
 
 const PASSWORD = 'correct horse battery';
 
@@ -43,7 +42,7 @@ describe('first account', () => {
       password: PASSWORD,
     });
     expect(useSession().account?.username).toBe('owner');
-    expect(router.currentRoute.value.path).toBe('/');
+    expect(router.currentRoute.value.path).toBe('/projects');
   });
 
   it('says where the code is, and when it is wrong', async () => {
@@ -71,7 +70,7 @@ describe('signing in', () => {
     await router.push({ path: '/sign-in', query: { next } });
     serve({ 'POST /session': signedIn() });
     await fill(show(SignInView), 'owner', PASSWORD);
-    expect(router.currentRoute.value.path).toBe('/');
+    expect(router.currentRoute.value.path).toBe('/projects');
   });
 
   it('asks for the two-step code only when it is needed', async () => {
@@ -144,16 +143,6 @@ describe('one-time links', () => {
     const wrapper = await openLink('/join#s3cret', JoinView);
     expect(wrapper.text()).toContain('This link does not work');
     expect(wrapper.find('form').exists()).toBe(false);
-  });
-});
-
-describe('home', () => {
-  it('suggests what is left to do', async () => {
-    const owner = await open(HomeView);
-    expect(owner.text()).toContain('Turn on two-step sign-in');
-    expect(owner.text()).toContain('Invite someone');
-    const member = await open(HomeView, { role: 'member', two_step: true });
-    expect(member.findAll('a').map((link) => link.text())).toEqual(['Your account']);
   });
 });
 

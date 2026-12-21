@@ -7,7 +7,7 @@ import {
 } from 'vue-router';
 
 import { useSession } from '@/stores/session';
-import HomeView from '@/views/HomeView.vue';
+import LibraryView from '@/views/LibraryView.vue';
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -17,7 +17,15 @@ declare module 'vue-router' {
 }
 
 const routes: RouteRecordRaw[] = [
-  { path: '/', component: HomeView },
+  { path: '/', redirect: '/projects' },
+  {
+    path: '/projects',
+    children: [
+      { path: '', component: LibraryView },
+      { path: ':id', component: () => import('@/views/project/ProjectView.vue') },
+    ],
+  },
+  { path: '/trash', component: () => import('@/views/TrashView.vue') },
   { path: '/setup', component: () => import('@/views/SetupView.vue'), meta: { access: 'setup' } },
   {
     path: '/sign-in',
@@ -79,7 +87,7 @@ export async function redirect(to: RouteLocationNormalized): Promise<RouteLocati
   if (session.state === 'setup') return access === 'setup' || '/setup';
   if (session.state === 'signed_out') {
     if (access === 'signed_out') return true;
-    return { path: '/sign-in', query: to.fullPath === '/' ? {} : { next: to.fullPath } };
+    return { path: '/sign-in', query: to.fullPath === '/projects' ? {} : { next: to.fullPath } };
   }
   if (access === 'setup' || access === 'signed_out') return '/';
   return access !== 'admin' || session.isAdmin || '/settings';

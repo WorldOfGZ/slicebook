@@ -49,6 +49,11 @@ SECURITY_HEADERS = {
 }
 HSTS = "max-age=31536000"
 
+# Refused beyond, before anyone has to be signed in: a body is read in memory. Files come in
+# pieces (services/uploads.py), which have a limit of their own.
+MAX_BODY = 2 * 1024 * 1024
+MAX_PIECE = 16 * 1024 * 1024
+
 
 def loggable_path(path: str) -> str:
     """Return ``path`` with any share token removed."""

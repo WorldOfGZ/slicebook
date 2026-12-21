@@ -25,7 +25,8 @@ export function serve(routes: Record<string, Answer>) {
     const { pathname } = new URL(request.url);
     const route = `${request.method} ${pathname.replace('/api/v1', '')}`;
     const text = await request.text();
-    const body: unknown = text ? JSON.parse(text) : undefined;
+    const json = request.headers.get('content-type')?.includes('json');
+    const body: unknown = json ? JSON.parse(text) : undefined;
     requests.push({ route, body, headers: request.headers });
     if (!(route in routes)) throw new Error(`unexpected request: ${route}`);
     const answer = routes[route];

@@ -41,6 +41,16 @@ class Settings(BaseSettings):
         return self.data_dir / "setup-code"
 
     @property
+    def uploads_dir(self) -> Path:
+        """Files being sent. Emptied every day."""
+        return self.data_dir / "uploads"
+
+    @property
+    def previews_dir(self) -> Path:
+        """Small copies of the photos. Made again when they are missing."""
+        return self.data_dir / "previews"
+
+    @property
     def database_url(self) -> str:
         return f"sqlite:///{self.database_path.as_posix()}"
 

@@ -17,7 +17,7 @@ beforeEach(() => {
 
 describe('API client', () => {
   it('proves every change, once signed in', async () => {
-    const requests = serve({ 'GET /me': {}, 'DELETE /session': undefined });
+    const requests = serve({ 'GET /me': {}, 'GET /projects': [], 'DELETE /session': undefined });
     useSession().apply(signedIn());
     await unwrap(api.GET('/api/v1/me'));
     await unwrap(api.DELETE('/api/v1/session'));
@@ -42,7 +42,7 @@ describe('who sees which page', () => {
     ['setup', '/setup', true],
     ['setup', '/sign-in', '/setup'],
     ['signed_out', '/setup', { path: '/sign-in', query: { next: '/setup' } }],
-    ['signed_out', '/', { path: '/sign-in', query: {} }],
+    ['signed_out', '/projects', { path: '/sign-in', query: {} }],
     ['signed_out', '/settings/people', { path: '/sign-in', query: { next: '/settings/people' } }],
     ['signed_out', '/sign-in', true],
     ['signed_out', '/join', true],
@@ -84,8 +84,8 @@ describe('App', () => {
   });
 
   it('goes back to signing in when the session ends', async () => {
-    serve({ 'GET /session': signedIn() });
-    const wrapper = await start('/');
+    serve({ 'GET /session': signedIn(), 'GET /projects': [] });
+    const wrapper = await start('/projects');
     expect(wrapper.get('nav').text()).toContain('Settings');
     useSession().forget();
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/sign-in'));
@@ -95,7 +95,7 @@ describe('App', () => {
 
   it('signs out from any page', async () => {
     const requests = serve({ 'GET /session': signedIn(), 'DELETE /session': undefined });
-    const wrapper = await start('/');
+    const wrapper = await start('/projects');
     expect(wrapper.get('header button').text()).toBe('Sign out');
     await wrapper.get('header button').trigger('click');
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/sign-in'));

@@ -1,0 +1,352 @@
+"""Sending files, and what becomes of them in the library."""
+
+import errno
+import uuid
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import Any
+
+import pytest
+from conftest import Browser
+from library import (
+    CUBE,
+    TALLER,
+    add_version,
+    folder,
+    manifest,
+    new_project,
+    reload,
+    send_piece,
+    sha256,
+    upload,
+)
+
+from slicebook.core import http
+from slicebook.core.config import get_settings
+from slicebook.storage import library
+
+
+def _path(project: dict[str, Any], file: dict[str, Any], rest: str = "") -> str:
+    return f"/projects/{project['id']}/files/{file['id']}{rest}"
+
+
+def test_a_version_is_in_the_library_with_its_name_and_its_hash(admin: Browser) -> None:
+    """What the library is for: the file is there, whole, whatever happens to the application."""
+    project = new_project(admin)
+    answer = add_version(admin, project, comment="First try")
+    assert answer.status_code == 201, answer.text
+    file = answer.json()
+    (version,) = file["versions"]
+    assert (file["name"], file["role"]) == ("bracket.stl", "mesh")
+    assert (version["number"], version["size"]) == (1, len(CUBE))
+    assert (version["comment"], version["author"]) == ("First try", "owner")
+
+    stored = folder(project) / "bracket.stl" / "v001_bracket.stl"
+    assert stored.read_bytes() == CUBE
+    assert version["sha256"] == sha256(CUBE)
+    assert manifest(project)["files"][0]["versions"][0] == {
+        "number": 1,
+        "file": "v001_bracket.stl",
+        "size": len(CUBE),
+        "sha256": sha256(CUBE),
+        "comment": "First try",
+        "created_at": version["created_at"][:19] + "+00:00",
+    }
+    assert not list(get_settings().uploads_dir.iterdir())
+    assert not list((get_settings().library_dir / ".incoming").iterdir())
+
+
+def test_the_same_name_adds_a_version(admin: Browser) -> None:
+    """Whatever the case: they would be one file on a Windows share."""
+    project = new_project(admin)
+    file = add_version(admin, project).json()
+    again = add_version(admin, project, "Bracket.STL", TALLER).json()
+    assert again["id"] == file["id"]
+    assert [version["number"] for version in again["versions"]] == [1, 2]
+    names = sorted(path.name for path in (folder(project) / "bracket.stl").iterdir())
+    assert names == ["v001_bracket.stl", "v002_bracket.stl"]
+
+
+def test_a_version_of_a_chosen_file_may_have_another_name(admin: Browser) -> None:
+    """Slicers and CAD programs add their own words to names."""
+    project = new_project(admin)
+    file = add_version(admin, project).json()
+    sent = add_version(admin, project, "bracket final.stl", TALLER, file_id=file["id"]).json()
+    assert (sent["id"], len(sent["versions"])) == (file["id"], 2)
+    wrong = add_version(admin, project, "bracket.gcode", b"G28\n", file_id=file["id"])
+    assert (wrong.status_code, wrong.json()["code"]) == (409, "wrong_extension")
+    unknown = add_version(admin, project, file_id=str(uuid.uuid7()))
+    assert unknown.status_code == 404
+
+
+def test_the_content_must_match_the_extension(admin: Browser) -> None:
+    """A page renamed to .stl, or a file that was cut short."""
+    project = new_project(admin)
+    answer = add_version(admin, project, "part.stl", b"<html>nothing to print</html>")
+    assert (answer.status_code, answer.json()["code"]) == (422, "wrong_content")
+    assert reload(admin, project)["files"] == []
+
+
+def test_pieces_arrive_in_order(admin: Browser) -> None:
+    """A piece sent twice, or too early, changes nothing: the answer says where to go on."""
+    project = new_project(admin)
+    base = f"/projects/{project['id']}/uploads"
+    state = admin.send("POST", base, {"size": 10}).json()
+    assert state["received"] == 0
+    path = f"{base}/{state['id']}"
+    assert send_piece(admin, path, 0, b"01234").json()["received"] == 5
+    assert send_piece(admin, path, 0, b"01234").json()["received"] == 5
+    assert send_piece(admin, path, 8, b"89").json()["received"] == 5
+    assert admin.send("GET", path).json()["received"] == 5
+    early = {"upload_id": state["id"], "name": "notes.txt"}
+    assert admin.send("POST", f"/projects/{project['id']}/files", early).status_code == 422
+    assert send_piece(admin, path, 5, b"567890").status_code == 422
+    assert send_piece(admin, path, 5, b"56789").json()["received"] == 10
+    file = admin.send("POST", f"/projects/{project['id']}/files", early).json()
+    assert (file["role"], file["versions"][0]["size"]) == ("other", 10)
+
+
+def test_asking_twice_adds_the_version_once(admin: Browser) -> None:
+    """The answer can be lost while a large file is copied to a slow share."""
+    project = new_project(admin)
+    body = {"upload_id": upload(admin, project, CUBE), "name": "bracket.stl"}
+    path = f"/projects/{project['id']}/files"
+    first, second = admin.send("POST", path, body), admin.send("POST", path, body)
+    assert first.json() == second.json()
+    elsewhere = new_project(admin, "Other")
+    answer = admin.send("POST", f"/projects/{elsewhere['id']}/files", body)
+    assert answer.status_code == 404
+
+
+def test_versions_sent_together_get_their_own_numbers(admin: Browser) -> None:
+    """Two people, or two windows."""
+    project = new_project(admin)
+    uploads = [upload(admin, project, CUBE + bytes([48 + count])) for count in range(6)]
+    path = f"/projects/{project['id']}/files"
+
+    def send(upload_id: str) -> int:
+        body = {"upload_id": upload_id, "name": "bracket.stl"}
+        return admin.send("POST", path, body).status_code
+
+    with ThreadPoolExecutor(6) as threads:
+        assert list(threads.map(send, uploads)) == [201] * 6
+    (file,) = reload(admin, project)["files"]
+    assert [version["number"] for version in file["versions"]] == [1, 2, 3, 4, 5, 6]
+    for version in file["versions"]:
+        stored = folder(project) / file["name"] / f"v{version['number']:03}_bracket.stl"
+        assert sha256(stored.read_bytes()) == version["sha256"]
+
+
+def test_an_upload_belongs_to_who_started_it(
+    admin: Browser, invite: Callable[..., Browser]
+) -> None:
+    """Even when both may change the project."""
+    project = new_project(admin)
+    friend = invite("friend")
+    member = {"username": "friend", "role": "editor"}
+    admin.send("PUT", f"/projects/{project['id']}/members", member)
+    path = f"/projects/{project['id']}/uploads/{upload(admin, project, CUBE)}"
+    assert friend.send("GET", path).status_code == 404
+    assert friend.send("DELETE", path).status_code == 404
+    assert admin.send("DELETE", path).status_code == 204
+    assert admin.send("GET", path).status_code == 404
+    assert not list(get_settings().uploads_dir.iterdir())
+
+
+def test_the_limit_is_the_one_of_the_settings(admin: Browser) -> None:
+    """Refused when it is announced, not after an hour of sending."""
+    project = new_project(admin)
+    settings = admin.send("GET", "/settings").json()["settings"]
+    assert settings["max_upload_mb"] == 500
+    admin.send("PUT", "/settings", {**settings, "max_upload_mb": 1})
+    path = f"/projects/{project['id']}/uploads"
+    answer = admin.send("POST", path, {"size": 1024 * 1024 + 1})
+    assert (answer.status_code, answer.json()["code"]) == (413, "too_large")
+    assert admin.send("POST", path, {"size": 1024 * 1024}).status_code == 201
+    assert admin.send("POST", path, {"size": 0}).status_code == 422
+
+
+def test_no_request_fills_the_memory(admin: Browser) -> None:
+    """The answer is the one of a proxy with a limit, so the sender cuts smaller pieces."""
+    project = new_project(admin)
+    size = 2 * http.MAX_PIECE
+    state = admin.send("POST", f"/projects/{project['id']}/uploads", {"size": size}).json()
+    path = f"/projects/{project['id']}/uploads/{state['id']}"
+    assert send_piece(admin, path, 0, b"0" * (http.MAX_PIECE + 1)).status_code == 413
+    sent = send_piece(admin, path, 0, b"0" * http.MAX_PIECE)
+    assert sent.json()["received"] == http.MAX_PIECE
+    # Everything else is far smaller, and a stranger can try it too.
+    huge = b'{"title": "' + b"0" * http.MAX_BODY + b'"}'
+    headers = {"Content-Type": "application/json"}
+    assert admin.http.post("/api/v1/session", content=huge, headers=headers).status_code == 413
+
+
+def test_downloading_gives_the_file_back(admin: Browser) -> None:
+    """As it was sent, and never opened as a page of this site."""
+    project = new_project(admin)
+    file = add_version(admin, project).json()
+    answer = admin.send_raw(_path(project, file, "/versions/1/content"))
+    assert answer.content == CUBE
+    assert answer.headers["Content-Disposition"] == 'attachment; filename="v001_bracket.stl"'
+    assert answer.headers["Content-Type"] == "application/octet-stream"
+    assert answer.headers["Cache-Control"] == "no-store"
+    assert admin.send("GET", _path(project, file, "/versions/2/content")).status_code == 404
+
+    (folder(project) / "bracket.stl" / "v001_bracket.stl").unlink()
+    gone = admin.send("GET", _path(project, file, "/versions/1/content"))
+    assert (gone.status_code, gone.json()["code"]) == (404, "file_missing")
+
+
+def test_restoring_adds_a_version(admin: Browser) -> None:
+    """History is never rewritten."""
+    project = new_project(admin)
+    file = add_version(admin, project, comment="Good one").json()
+    add_version(admin, project, content=TALLER)
+    restored = admin.send("POST", _path(project, file, "/versions/1/restore")).json()
+    assert [version["sha256"] for version in restored["versions"]] == [
+        sha256(CUBE),
+        sha256(TALLER),
+        sha256(CUBE),
+    ]
+    assert restored["versions"][-1]["comment"] == "Good one"
+
+    (folder(project) / "bracket.stl" / "v002_bracket.stl").write_bytes(b"damaged")
+    answer = admin.send("POST", _path(project, file, "/versions/2/restore"))
+    assert (answer.status_code, answer.json()["code"]) == (409, "file_damaged")
+
+
+def test_a_comment_can_be_written_later(admin: Browser) -> None:
+    """The content stays, but nobody has to find the right words at once."""
+    project = new_project(admin)
+    file = add_version(admin, project).json()
+    body = {"comment": "Taller by 2 mm"}
+    changed = admin.send("PATCH", _path(project, file, "/versions/1"), body).json()
+    assert changed["versions"][0]["comment"] == "Taller by 2 mm"
+    assert manifest(project)["files"][0]["versions"][0]["comment"] == "Taller by 2 mm"
+
+
+def test_renaming_a_file_moves_its_folder(admin: Browser) -> None:
+    """Old versions keep the name they were sent with, new ones take the new name."""
+    project = new_project(admin)
+    file = add_version(admin, project).json()
+    add_version(admin, project, "arm.stl")
+    taken = admin.send("PATCH", _path(project, file), {"name": "ARM.stl"})
+    assert (taken.status_code, taken.json()["code"]) == (409, "name_taken")
+    wrong = admin.send("PATCH", _path(project, file), {"name": "bracket.obj"})
+    assert wrong.json()["code"] == "wrong_extension"
+
+    body = {"name": "Wall bracket.stl", "role": "other"}
+    renamed = admin.send("PATCH", _path(project, file), body).json()
+    assert (renamed["name"], renamed["role"]) == ("Wall bracket.stl", "other")
+    add_version(admin, project, content=TALLER, file_id=file["id"])
+    names = sorted(path.name for path in (folder(project) / "Wall bracket.stl").iterdir())
+    assert names == ["v001_bracket.stl", "v002_Wall bracket.stl"]
+    assert not (folder(project) / "bracket.stl").exists()
+    download = admin.send_raw(_path(project, file, "/versions/1/content"))
+    assert download.content == CUBE
+
+    # Only the case changes: one name for some systems, but still a change.
+    assert admin.send("PATCH", _path(project, file), {"name": "wall bracket.stl"}).is_success
+    assert {path.name for path in folder(project).iterdir()} >= {"wall bracket.stl", "arm.stl"}
+
+
+def test_deleting_versions(admin: Browser) -> None:
+    """The number is never given again, and the file goes with its last version."""
+    project = new_project(admin)
+    file = add_version(admin, project).json()
+    add_version(admin, project, content=TALLER)
+    assert admin.send("DELETE", _path(project, file, "/versions/2")).status_code == 204
+    assert not (folder(project) / "bracket.stl" / "v002_bracket.stl").exists()
+    again = add_version(admin, project, content=TALLER).json()
+    assert [version["number"] for version in again["versions"]] == [1, 3]
+
+    admin.send("DELETE", _path(project, file, "/versions/3"))
+    admin.send("DELETE", _path(project, file, "/versions/1"))
+    assert reload(admin, project)["files"] == []
+    assert not (folder(project) / "bracket.stl").exists()
+    details = [entry["detail"] for entry in admin.send("GET", "/activity").json()]
+    assert details[:3] == [
+        "Desk lamp: bracket.stl",
+        "Desk lamp: bracket.stl, v3",
+        "Desk lamp: bracket.stl, v2",
+    ]
+
+
+def test_deleting_a_file_leaves_what_is_not_ours(admin: Browser) -> None:
+    """People also use the library with their own tools."""
+    project = new_project(admin)
+    file = add_version(admin, project).json()
+    own = folder(project) / "bracket.stl" / "my drawing.pdf"
+    own.write_bytes(b"%PDF")
+    assert admin.send("DELETE", _path(project, file)).status_code == 204
+    assert [path.name for path in own.parent.iterdir()] == ["my drawing.pdf"]
+
+
+def test_a_file_put_there_by_hand_is_not_overwritten(admin: Browser) -> None:
+    """The number is skipped instead."""
+    project = new_project(admin)
+    own = folder(project) / "bracket.stl" / "v001_bracket.stl"
+    own.parent.mkdir()
+    own.write_bytes(b"mine")
+    file = add_version(admin, project).json()
+    assert file["versions"][0]["number"] == 2
+    assert own.read_bytes() == b"mine"
+
+
+@pytest.mark.parametrize(
+    ("code", "expected"),
+    [(errno.ENOSPC, (507, "disk_full")), (errno.EIO, (503, "library_unavailable"))],
+)
+def test_a_failing_disk_loses_nothing(
+    admin: Browser, monkeypatch: pytest.MonkeyPatch, code: int, expected: tuple[int, str]
+) -> None:
+    """The upload is still there, and can be finished once the disk is back."""
+    project = new_project(admin)
+    body = {"upload_id": upload(admin, project, CUBE), "name": "bracket.stl"}
+    path = f"/projects/{project['id']}/files"
+
+    def fail(_self: Path, _target: Path) -> Path:
+        raise OSError(code, "failure")
+
+    with monkeypatch.context() as broken:
+        broken.setattr(Path, "rename", fail)
+        answer = admin.send("POST", path, body)
+    assert (answer.status_code, answer.json()["code"]) == expected
+    assert reload(admin, project)["files"] == []
+    assert admin.send("POST", path, body).status_code == 201
+
+
+def test_an_unmounted_library_is_noticed(admin: Browser) -> None:
+    """Its folder is then empty. Writing there would hide the files once it is back."""
+    project = new_project(admin)
+    file = add_version(admin, project).json()
+    root = get_settings().library_dir
+    away = root.rename(root.with_name("away"))
+    root.mkdir()
+    upload_id = upload(admin, project, CUBE)
+    answers = [
+        admin.send(
+            "POST", f"/projects/{project['id']}/files", {"upload_id": upload_id, "name": "a.stl"}
+        ),
+        admin.send("POST", "/projects", {"title": "Vase"}),
+        admin.send("DELETE", _path(project, file)),
+    ]
+    assert [answer.json()["code"] for answer in answers] == ["library_unavailable"] * 3
+    assert not list(root.iterdir())
+
+    # What only concerns the database still works, and reaches the library later.
+    changed = admin.send("PATCH", f"/projects/{project['id']}", {"description": "Later"})
+    assert changed.status_code == 200
+    root.rmdir()
+    away.rename(root)
+    assert manifest(project)["description"] == ""
+    admin.send("PATCH", f"/projects/{project['id']}", {"status": "done"})
+    assert manifest(project)["description"] == "Later"
+
+
+def test_no_path_leaves_the_library() -> None:
+    """The last line of defence, whatever the callers do."""
+    for parts in (("..", "data"), ("a", "..", "..", "b"), ("/etc",), ("",)):
+        with pytest.raises(Exception, match="leaves the library"):
+            library.locate(*parts)

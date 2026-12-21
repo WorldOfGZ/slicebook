@@ -32,6 +32,16 @@ Everything else is grey. The yellow is the application's own: it does not follow
 - Volumes, sizes and settings that changed are listed next to it: the picture is never the only
   source.
 
+## Projects
+
+- The title and the main action stand at the left of the object, the file on screen at its right, its
+  versions side by side below. A yellow bar marks the version shown.
+- On a phone: title, object, file, versions, buttons, and the details after them.
+- A project without a picture shows the empty plate its object will stand on. Chosen by the
+  maintainer in December 2026.
+- What is not done often is behind three dots, next to what it is about. Deleting asks, and says
+  that the trash keeps it.
+
 ## Before signing in
 
 - Installation, sign-in and one-time links show one printed object next to the form: above it on a

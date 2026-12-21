@@ -5,14 +5,18 @@ withDefaults(
     type?: 'button' | 'submit';
     /** Work in progress: the button stays focusable but ignores clicks. */
     busy?: boolean;
+    /** A download, or another page: the button is then a link. */
+    href?: string;
   }>(),
-  { variant: 'secondary', type: 'button' },
+  { variant: 'secondary', type: 'button', href: undefined },
 );
 const emit = defineEmits<{ click: [event: MouseEvent] }>();
 </script>
 
 <template>
+  <a v-if="href" class="button" :class="variant" :href="href"><slot /></a>
   <button
+    v-else
     class="button"
     :class="variant"
     :type="type"
@@ -37,6 +41,7 @@ const emit = defineEmits<{ click: [event: MouseEvent] }>();
   border-radius: var(--radius-pill);
   background: var(--surface-control);
   font-weight: var(--weight-strong);
+  text-decoration: none;
   cursor: pointer;
   transition: background-color var(--duration);
 }

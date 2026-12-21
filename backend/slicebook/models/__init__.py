@@ -11,7 +11,21 @@ from slicebook.models.account import (
 )
 from slicebook.models.audit import AuditAction, AuditEntry
 from slicebook.models.base import Base
+from slicebook.models.project import (
+    FileRole,
+    FileVersion,
+    Note,
+    Photo,
+    Project,
+    ProjectFile,
+    ProjectLink,
+    ProjectMember,
+    ProjectRole,
+    ProjectStatus,
+    Upload,
+)
 from slicebook.models.setting import Setting
+from slicebook.models.trash import TrashEntry, TrashKind
 
 __all__ = [
     "AccountLink",
@@ -19,10 +33,23 @@ __all__ = [
     "AuditAction",
     "AuditEntry",
     "Base",
+    "FileRole",
+    "FileVersion",
     "LinkPurpose",
+    "Note",
+    "Photo",
+    "Project",
+    "ProjectFile",
+    "ProjectLink",
+    "ProjectMember",
+    "ProjectRole",
+    "ProjectStatus",
     "Role",
     "Scope",
     "Setting",
+    "TrashEntry",
+    "TrashKind",
+    "Upload",
     "User",
     "WebSession",
 ]

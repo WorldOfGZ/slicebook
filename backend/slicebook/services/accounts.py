@@ -2,6 +2,7 @@
 
 import uuid
 from collections.abc import Sequence
+from collections.abc import Set as AbstractSet
 
 from sqlalchemy import delete as sql_delete
 from sqlalchemy import func, select
@@ -29,6 +30,12 @@ def get(db: Session, user_id: uuid.UUID) -> User:
     if user is None:
         raise AppError(ErrorCode.NOT_FOUND, "Unknown account", 404)
     return user
+
+
+def names(db: Session, user_ids: AbstractSet[uuid.UUID | None]) -> dict[uuid.UUID | None, str]:
+    """The current usernames of some accounts. A deleted one is not in the answer."""
+    query = select(User.id, User.username).where(User.id.in_(user_ids - {None}))
+    return {user_id: username for user_id, username in db.execute(query)}
 
 
 def add(

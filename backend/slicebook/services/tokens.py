@@ -11,7 +11,7 @@ from slicebook.core import crypto
 from slicebook.core.errors import AppError, ErrorCode
 from slicebook.models import ApiToken, AuditAction, Scope, User
 from slicebook.models.base import utc_now
-from slicebook.services import audit
+from slicebook.services import audit, projects
 
 # Recognisable in a file or a log, by people and by secret scanners.
 PREFIX = "sb_"
@@ -26,15 +26,24 @@ def list_own(db: Session, user: User) -> Sequence[ApiToken]:
     ).all()
 
 
-def create(
-    db: Session, user: User, name: str, scope: Scope, days: int | None
+def create(  # noqa: PLR0913 - the choices of the form
+    db: Session,
+    user: User,
+    *,
+    name: str,
+    scope: Scope,
+    days: int | None,
+    project_id: uuid.UUID | None = None,
 ) -> tuple[ApiToken, str]:
     """Create a token. Returns it with its secret, which cannot be read again."""
+    if project_id:
+        projects.find(db, user, project_id)
     secret = PREFIX + crypto.new_secret()
     token = ApiToken(
         user_id=user.id,
         name=name,
         scope=scope,
+        project_id=project_id,
         fingerprint=_fingerprint(secret),
         expires_at=utc_now() + timedelta(days=days) if days else None,
     )

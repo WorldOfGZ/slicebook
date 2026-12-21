@@ -3,7 +3,7 @@ import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { useAction } from '@/api/action';
-import { api, type Scope, type Token, unwrap } from '@/api/client';
+import { api, type ProjectSummary, type Scope, type Token, unwrap } from '@/api/client';
 import UiButton from '@/components/UiButton.vue';
 import UiDialog from '@/components/UiDialog.vue';
 import UiField from '@/components/UiField.vue';
@@ -30,6 +30,9 @@ const name = ref('');
 const scope = ref<Scope>('read');
 const days = ref<(typeof DAYS)[number]>('90');
 const secret = ref('');
+/** The only project it reaches, or 'all'. */
+const project = ref('all');
+const projects = ref<ProjectSummary[]>([]);
 
 const scopes = computed(() =>
   (['read', 'write', ...(session.isAdmin ? ['admin'] : [])] as Scope[]).map((value) => ({
@@ -39,9 +42,15 @@ const scopes = computed(() =>
 );
 const lifetimes = computed(() => DAYS.map((value) => ({ value, label: t(`tokens.days_${value}`) })));
 
+const reaches = computed(() => [
+  { value: 'all', label: t('tokens.reach_all') },
+  ...projects.value.map(({ id, title }) => ({ value: id, label: title })),
+]);
+
 async function load(): Promise<void> {
   await list.run(async () => {
     tokens.value = await unwrap(api.GET('/api/v1/me/tokens'));
+    projects.value = await unwrap(api.GET('/api/v1/projects'));
   });
 }
 void load();
@@ -51,6 +60,7 @@ function show(open: boolean): void {
   creating.value = open;
   creation.error.value = undefined;
   name.value = secret.value = '';
+  project.value = 'all';
 }
 
 async function create(): Promise<void> {
@@ -58,6 +68,7 @@ async function create(): Promise<void> {
     name: name.value,
     scope: scope.value,
     days: days.value === 'never' ? null : Number(days.value),
+    project_id: project.value === 'all' ? null : project.value,
   };
   await creation.run(async () => {
     secret.value = (await unwrap(api.POST('/api/v1/me/tokens', { body }))).secret;
@@ -79,7 +90,9 @@ function describe(token: Token): string {
   const use = token.last_used_at
     ? t('tokens.used', { date: day(token.last_used_at) })
     : t('tokens.unused');
-  return [t(`tokens.scope_${token.scope}`), life, use].join(', ');
+  const limit = projects.value.find(({ id }) => id === token.project_id);
+  const only = limit ? [t('tokens.only', { title: limit.title })] : [];
+  return [t(`tokens.scope_${token.scope}`), ...only, life, use].join(', ');
 }
 </script>
 
@@ -118,6 +131,7 @@ function describe(token: Token): string {
     >
       <UiField v-model="name" :label="t('tokens.name')" :hint="t('tokens.name_hint')" maxlength="100" required />
       <UiSelect v-model="scope" :label="t('tokens.scope')" :options="scopes" />
+      <UiSelect v-if="projects.length" v-model="project" :label="t('tokens.reach')" :options="reaches" />
       <UiSelect v-model="days" :label="t('tokens.lifetime')" :options="lifetimes" />
     </UiForm>
   </UiDialog>

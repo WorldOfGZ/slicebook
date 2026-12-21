@@ -3,8 +3,8 @@
 A self-hosted manager for your 3D printing projects. It keeps the files that matter, every
 version of them, and what you need to print them again months later.
 
-> **Early development.** Accounts work: installation, sign-in, invitations, API tokens. Projects and
-> files come next. There is no release yet.
+> **Early development.** Accounts and projects work: files and their versions, notes, photos, links.
+> The 3D viewer and the reading of sliced files come next. There is no release yet.
 
 ## What it will do
 
@@ -20,7 +20,8 @@ version of them, and what you need to print them again months later.
 ## Private by design
 
 No telemetry, no account elsewhere, no e-mail address to give, no font or script loaded from another
-site. Positions will be removed from photos, and account identifiers from the files you share. See
+site. Positions are removed from photos before they are sent, and account identifiers will be from the
+files you share. See
 [docs/PRIVACY.md](docs/PRIVACY.md).
 
 ## Try the current state
@@ -50,7 +51,7 @@ docker exec slicebook python -m slicebook new-password <username>
 ```
 
 To back up an instance, stop it and copy the whole `data` folder: the database is of little use
-without `secret.key`.
+without `secret.key`. Your files are in the `library` folder.
 
 ## Contributing
 
@@ -62,4 +63,4 @@ behind the project.
 [AGPL-3.0](LICENSE). The interface uses the [Archivo](https://github.com/Omnibus-Type/Archivo)
 font, under the SIL Open Font License, and the word lists of
 [zxcvbn-ts](https://github.com/zxcvbn-ts/zxcvbn), whose notices are in
-`frontend/public/licenses/zxcvbn.txt`.
+`frontend/public/licenses/`, with those of markdown-it and DOMPurify.

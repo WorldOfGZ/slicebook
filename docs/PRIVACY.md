@@ -9,7 +9,8 @@ in the code today**, and grows with it.
 
 ## Stored by the server
 
-All of it is in `/data`, in the database unless stated otherwise.
+All of it is in `/data`, in the database unless stated otherwise. Files, notes and photos are in
+`/library`.
 
 | Data | Why | Kept |
 | --- | --- | --- |
@@ -19,18 +20,33 @@ All of it is in `/data`, in the database unless stated otherwise.
 | Sessions: a fingerprint, the date of opening and of last use | Recognise a signed-in browser. Neither its address nor its name is stored. | 30 days after the last use, or until signed out |
 | API tokens: a fingerprint, a name, the rights, the dates of creation, expiry and last use (to the day) | Let a script in, and show which ones still serve | Until revoked, or the account is deleted |
 | One-time links: a fingerprint, their purpose | Invite someone, or replace a forgotten password | Until used or revoked, 7 days at most for an invitation and 1 day for a password |
-| Activity log: action, account, date, **address of the client** | Notice an intrusion. Only administrators see it. | 90 days, adjustable in Settings > Server |
+| Activity log: action, account, date, **address of the client**, titles of deleted projects and files | Notice an intrusion or a mistake. Only administrators see it. | 90 days, adjustable in Settings > Server |
+| People of a project, and their role | Decide who sees it. Its people and the administrators read these names. | Until they are taken out, or the account is deleted |
+| Who sent a version | Tell a team who to ask. Shown with the username of the moment; an identifier without a name is left when the account is deleted. | Until the version is deleted |
+| Files, notes, links | What Slicebook is for. Kept as they were sent: a 3MF may name its author. | Until they are deleted, then in the trash |
+| Photos | Show the result. Only the picture is kept, see below. A small copy is in `/data/previews`. | Until they are deleted, then in the trash |
+| Trash: what was deleted, by whom and when. Its files are in `/library/.trash`. | Undo a mistake | 30 days, adjustable in Settings > Server, or until someone erases it |
+| Files being sent, in `/data/uploads` | Survive a lost connection | Until they are complete, one day at most |
 | Setup code, in `/data/setup-code` | Prove who owns a new instance | Until the first account is created |
 
 A username typed wrongly at sign-in is not recorded: people sometimes type their password there.
 
 Addresses are also held in memory for a few minutes, to limit attempts and requests.
 
+### Photos
+
+The browser draws each photo again before sending it, so its position, its date and the model of the
+phone never leave the device. The server does it once more, for the photos that come through the API,
+and writes the picture alone, under a neutral name. The original is not kept.
+
+`_slicebook.json` and the notes written in the library contain the name of nobody.
+
 ### Export and deletion
 
 In Settings > Account, each person can download everything the instance knows about them, and
 delete their account. Deletion removes the account, its sessions, tokens and links. Entries of the
 activity log lose the name, the address and the details, and only say that something happened.
+Projects stay, in the hands of the administrators: whoever does not want that deletes them first.
 
 ## Stored in the browser
 
@@ -45,7 +61,7 @@ The cookie is only set by signing in. The public pages under `/s/` store nothing
 ## Logs
 
 Each request is logged to the container output: method, path, status, duration. Client addresses,
-query strings, usernames and browser names are not. A share link appears as `/s/[token]`. The secret
+query strings, usernames, file names and browser names are not. A share link appears as `/s/[token]`. The secret
 of a one-time link comes after a `#`, which browsers never send: it appears in no log, not even
 those of a proxy. How long logs are kept depends on your container runtime.
 

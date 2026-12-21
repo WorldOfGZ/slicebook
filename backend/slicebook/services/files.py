@@ -1,0 +1,228 @@
+"""Files and their versions. A version is only ever added or deleted (docs/adr/0010)."""
+
+import uuid
+from dataclasses import dataclass, replace
+from pathlib import Path
+
+from sqlalchemy.orm import Session
+
+from slicebook.core.errors import AppError, ErrorCode
+from slicebook.models import (
+    FileRole,
+    FileVersion,
+    Project,
+    ProjectFile,
+    TrashKind,
+    Upload,
+    User,
+)
+from slicebook.services import changes, trash, uploads
+from slicebook.storage import kinds, library, locks, names, staging
+
+_FALLBACK = "file"
+
+
+@dataclass(frozen=True)
+class Label:
+    """What comes with the content of a version."""
+
+    name: str
+    comment: str
+    # The file that gets the version, when it is already known.
+    file_id: uuid.UUID | None = None
+
+
+def add_version(
+    db: Session,
+    project_id: uuid.UUID,
+    user: User,
+    upload_id: uuid.UUID,
+    label: Label,
+) -> ProjectFile:
+    """Turn a complete upload into a version.
+
+    Without ``label.file_id``, a file of the same name gets the version, or a new file is created.
+    """
+    # Copying can take longer than a connection holds: asking again must not add it twice. The
+    # version takes the identifier of the upload, which tells that it is done.
+    with locks.held(upload_id):
+        done = db.get(FileVersion, upload_id)
+        if done is not None:
+            return changes.child(_project(db, project_id).files, done.file_id)
+        _upload, source = uploads.complete(db, project_id, user, upload_id)
+        label = replace(label, name=names.clean(label.name, _FALLBACK))
+        # Refused before the copy, and checked again once alone on the project.
+        _target(_project(db, project_id), label)
+        kinds.check(source, label.name)
+        with library.parcel(source, upload_id) as sent:
+            file = _add(db, project_id, user, sent, label)
+        staging.delete(upload_id)
+    return file
+
+
+def restore(
+    db: Session, project_id: uuid.UUID, user: User, file_id: uuid.UUID, number: int
+) -> ProjectFile:
+    """Make an old version the current one again: a new version gets its content."""
+    project = _project(db, project_id)
+    file, version = _version(project, file_id, number)
+    source = library.existing(project.folder, file.name, version.filename)
+    with library.parcel(source, uuid.uuid7()) as sent:
+        if sent.sha256 != version.sha256:
+            raise AppError(ErrorCode.FILE_DAMAGED, "The file changed since it was sent", 409)
+        return _add(db, project_id, user, sent, Label(file.name, version.comment, file_id=file_id))
+
+
+def _add(
+    db: Session,
+    project_id: uuid.UUID,
+    user: User,
+    sent: library.Parcel,
+    label: Label,
+) -> ProjectFile:
+    with changes.to(db, project_id) as project:
+        file = _target(project, label)
+        if file is None:
+            file = ProjectFile(
+                name=label.name,
+                role=kinds.role_of(label.name),
+                last_number=0,
+                created_by=user.id,
+            )
+            project.files.append(file)
+        number = file.last_number + 1
+        while library.exists(project.folder, file.name, _filename(number, file.name)):
+            # Left by a sudden stop, or put there by hand: it stays, and the number is skipped.
+            number += 1
+        library.place(sent, project.folder, file.name, _filename(number, file.name))
+        file.last_number = number
+        file.versions.append(
+            FileVersion(
+                id=sent.key,
+                number=number,
+                filename=_filename(number, file.name),
+                size=sent.size,
+                sha256=sent.sha256,
+                comment=label.comment,
+                created_by=user.id,
+            )
+        )
+        upload = db.get(Upload, sent.key)
+        if upload is not None:
+            db.delete(upload)
+    return file
+
+
+def _filename(number: int, name: str) -> str:
+    return f"v{number:03}_{name}"
+
+
+def _target(project: Project, label: Label) -> ProjectFile | None:
+    """The file that gets the version, if it exists already."""
+    if label.file_id is None:
+        return _named(project, label.name)
+    file = changes.child(project.files, label.file_id)
+    _same_extension(file.name, label.name)
+    return file
+
+
+def _named(project: Project, name: str) -> ProjectFile | None:
+    wanted = names.key(name)
+    return next((file for file in project.files if names.key(file.name) == wanted), None)
+
+
+def _same_extension(old: str, new: str) -> None:
+    if names.split(old)[1].lower() != names.split(new)[1].lower():
+        raise AppError(ErrorCode.WRONG_EXTENSION, "The extension of a file cannot change", 409)
+
+
+def change(
+    db: Session,
+    project_id: uuid.UUID,
+    file_id: uuid.UUID,
+    name: str | None,
+    role: FileRole | None,
+) -> ProjectFile:
+    """Rename a file, or correct its role. The versions keep the name they were sent with."""
+    with changes.to(db, project_id) as project:
+        file = changes.child(project.files, file_id)
+        if name is not None:
+            _rename(db, project, file, names.clean(name, _FALLBACK))
+        if role is not None:
+            file.role = role
+    return file
+
+
+def _rename(db: Session, project: Project, file: ProjectFile, name: str) -> None:
+    before = file.name
+    if name == before:
+        return
+    _same_extension(before, name)
+    same = names.key(name) == names.key(before)
+    if not same and (_named(project, name) or library.exists(project.folder, name)):
+        raise AppError(ErrorCode.NAME_TAKEN, "Another file has this name", 409)
+    file.moving_from, file.name = before, name
+    # Written down first: if the server stops now, the next start finishes the job.
+    db.commit()
+    try:
+        library.move((project.folder, before), (project.folder, name))
+    except AppError:
+        file.moving_from, file.name = None, before
+        db.commit()
+        raise
+    file.moving_from = None
+
+
+def delete(db: Session, project_id: uuid.UUID, actor: User, file_id: uuid.UUID) -> None:
+    """Move a file to the trash with all its versions."""
+    with changes.to(db, project_id) as project:
+        _delete(db, project, actor, changes.child(project.files, file_id))
+
+
+def delete_version(
+    db: Session, project_id: uuid.UUID, actor: User, file_id: uuid.UUID, number: int
+) -> None:
+    """Move one version to the trash. Its number is never used again."""
+    with changes.to(db, project_id) as project:
+        file, version = _version(project, file_id, number)
+        if len(file.versions) == 1:
+            _delete(db, project, actor, file)
+            return
+        title, content = f"{file.name}, v{number}", trash.content_of(files=[(file, [version])])
+        trash.put(db, project, actor, kind=TrashKind.VERSION, title=title, content=content)
+
+
+def _delete(db: Session, project: Project, actor: User, file: ProjectFile) -> None:
+    title, content = file.name, trash.content_of(files=[(file, file.versions)])
+    trash.put(db, project, actor, kind=TrashKind.FILE, title=title, content=content)
+
+
+def comment(
+    db: Session, project_id: uuid.UUID, file_id: uuid.UUID, number: int, text: str
+) -> ProjectFile:
+    """Say what a version is about, even afterwards. Its content never changes."""
+    with changes.to(db, project_id) as project:
+        file, version = _version(project, file_id, number)
+        version.comment = text
+    return file
+
+
+def content(project: Project, file_id: uuid.UUID, number: int) -> tuple[Path, str]:
+    """Where a version is on the disk, and the name to give to who downloads it."""
+    file, version = _version(project, file_id, number)
+    return library.existing(project.folder, file.name, version.filename), version.filename
+
+
+def _version(project: Project, file_id: uuid.UUID, number: int) -> tuple[ProjectFile, FileVersion]:
+    file = changes.child(project.files, file_id)
+    for version in file.versions:
+        if version.number == number:
+            return file, version
+    raise AppError(ErrorCode.NOT_FOUND, "Unknown version", 404)
+
+
+def _project(db: Session, project_id: uuid.UUID) -> Project:
+    project = db.get(Project, project_id)
+    if project is None:
+        raise AppError(ErrorCode.NOT_FOUND, "Unknown project", 404)
+    return project

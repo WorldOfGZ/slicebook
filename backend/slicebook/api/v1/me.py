@@ -10,6 +10,7 @@ from slicebook.schemas.accounts import (
     Account,
     AccountChange,
     AccountExport,
+    Membership,
     NewToken,
     PasswordChange,
     PasswordConfirmation,
@@ -19,7 +20,7 @@ from slicebook.schemas.accounts import (
     TwoStepActivation,
     TwoStepSecret,
 )
-from slicebook.services import accounts, audit, passwords, sessions, tokens, two_step
+from slicebook.services import accounts, audit, passwords, projects, sessions, tokens, two_step
 
 router = APIRouter(prefix="/me", tags=["me"])
 _DONE = status.HTTP_204_NO_CONTENT
@@ -80,6 +81,10 @@ def export_me(db: Db, caller: BrowserDep) -> AccountExport:
     return AccountExport(
         account=Account.of(caller.user),
         tokens=[Token.model_validate(token) for token in tokens.list_own(db, caller.user)],
+        projects=[
+            Membership(title=project.title, role=member.role, since=member.created_at)
+            for project, member in projects.memberships(db, caller.user)
+        ],
         activity=[describe(entry) for entry in audit.of_account(db, caller.user)],
     )
 
@@ -101,7 +106,14 @@ def list_tokens(db: Db, caller: BrowserDep) -> list[Token]:
 @router.post("/tokens", operation_id="createToken", status_code=status.HTTP_201_CREATED)
 def create_token(db: Db, caller: BrowserDep, body: TokenRequest) -> NewToken:
     """Create a personal token. It can never do more than its owner."""
-    token, secret = tokens.create(db, caller.user, body.name, body.scope, body.days)
+    token, secret = tokens.create(
+        db,
+        caller.user,
+        name=body.name,
+        scope=body.scope,
+        days=body.days,
+        project_id=body.project_id,
+    )
     return NewToken(token=Token.model_validate(token), secret=secret)
 
 

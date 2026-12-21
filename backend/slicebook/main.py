@@ -12,9 +12,15 @@ from slicebook.api.errors import install_error_handlers
 from slicebook.api.web import install_frontends
 from slicebook.core.config import get_settings
 from slicebook.core.database import get_engine, open_database, upgrade_database
-from slicebook.core.http import ClientMiddleware, RequestLogMiddleware, SecurityHeadersMiddleware
+from slicebook.core.http import (
+    MAX_BODY,
+    ClientMiddleware,
+    RequestLogMiddleware,
+    SecurityHeadersMiddleware,
+)
 from slicebook.core.logging import configure_logging, get_logger
-from slicebook.services import instance, setup
+from slicebook.services import instance, setup, upkeep
+from slicebook.storage import library
 
 logger = get_logger(__name__)
 
@@ -23,7 +29,7 @@ _DAY = 24 * 60 * 60
 
 def _clean_up() -> None:
     with open_database() as db:
-        instance.clean_up(db)
+        upkeep.run(db)
 
 
 async def _clean_up_daily() -> None:
@@ -39,9 +45,10 @@ async def _clean_up_daily() -> None:
 async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
     configure_logging()
     upgrade_database()
+    library.forget_parcels()
     with open_database() as db:
         instance.apply(instance.read(db))
-        instance.clean_up(db)
+        upkeep.run(db)
         setup.announce(db)
     daily = asyncio.create_task(_clean_up_daily())
     logger.info("started", version=__version__)
@@ -60,6 +67,7 @@ def create_app() -> FastAPI:
         # The API version, not the application's: this description is readable by anyone.
         version="v1",
         lifespan=_lifespan,
+        max_body_size=MAX_BODY,
         openapi_url="/api/v1/openapi.json",
         # The bundled documentation pages load their scripts from a CDN.
         docs_url=None,
