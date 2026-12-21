@@ -52,11 +52,11 @@ def test_the_setup_code_survives_a_restart(client: TestClient) -> None:
         assert _setup_code() == before
 
 
-@pytest.mark.parametrize("password", ["short", "x" * 11, "x" * 257])
+@pytest.mark.parametrize("password", ["short", "x" * 7, "x" * 257])
 def test_a_password_has_a_length_and_no_other_rule(
     browser: Callable[..., Browser], password: str
 ) -> None:
-    """Twelve characters at least, and a limit so that hashing stays cheap."""
+    """Eight characters at least, and a limit so that hashing stays cheap."""
     assert _set_up(browser(), _setup_code(), password) == "invalid_request"
 
 

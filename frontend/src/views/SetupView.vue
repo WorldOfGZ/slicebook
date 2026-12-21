@@ -6,6 +6,7 @@ import { useRouter } from 'vue-router';
 import { useAction } from '@/api/action';
 import { api, unwrap } from '@/api/client';
 import AccountFields from '@/components/AccountFields.vue';
+import EntryLayout from '@/components/EntryLayout.vue';
 import UiField from '@/components/UiField.vue';
 import UiForm from '@/components/UiForm.vue';
 import UiSecret from '@/components/UiSecret.vue';
@@ -31,7 +32,7 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <section class="page">
+  <EntryLayout>
     <h1>{{ t('setup.title') }}</h1>
     <p>{{ t('setup.text') }}</p>
     <UiForm :submit="t('setup.submit')" :busy="busy" :error="error" @submit="submit">
@@ -51,7 +52,7 @@ async function submit(): Promise<void> {
       </details>
       <AccountFields v-model:username="username" v-model:password="password" />
     </UiForm>
-  </section>
+  </EntryLayout>
 </template>
 
 <style scoped>

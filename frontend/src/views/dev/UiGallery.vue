@@ -2,6 +2,7 @@
 import { ref } from 'vue';
 
 import HelpTip from '@/components/HelpTip.vue';
+import NewPasswordField from '@/components/NewPasswordField.vue';
 import UiButton from '@/components/UiButton.vue';
 import UiDialog from '@/components/UiDialog.vue';
 import UiEmpty from '@/components/UiEmpty.vue';
@@ -35,6 +36,7 @@ const LINK = 'https://slicebook.example/join#7Qm2vX9cR4tLw8Kp';
 const name = ref('Support camera');
 const material = ref('pla');
 const journal = ref(true);
+const password = ref('');
 const dialog = ref(false);
 </script>
 
@@ -77,6 +79,7 @@ const dialog = ref(false);
           <template #help><HelpTip topic="theme" subject="Project name" /></template>
         </UiField>
         <UiField label="Password" type="password" model-value="correct horse battery" />
+        <NewPasswordField v-model="password" label="New password" username="owner" />
         <UiField label="Short name" error="This name is already used." model-value="support" />
         <UiSelect v-model="material" label="Material" :options="MATERIALS" />
         <UiSwitch v-model="journal" label="Keep a print journal" />

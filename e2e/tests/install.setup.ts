@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 
-import { expect, OWNER, OWNER_STATE, signIn, test } from './fixtures';
+import { expect, fitsEveryScreen, OWNER, OWNER_STATE, signIn, test } from './fixtures';
 
 const CONTAINER = process.env.CONTAINER ?? 'slicebook-e2e';
 
@@ -17,6 +17,7 @@ test('install', async ({ page, checkAccessibility }) => {
       await page.emulateMedia({ colorScheme });
       await checkAccessibility();
     }
+    await fitsEveryScreen(page);
     await page.getByText('Where is the setup code?').click();
     const command = await page.getByLabel('Command that shows the code').inputValue();
     expect(command).toBe('docker exec slicebook python -m slicebook setup-code');
@@ -24,7 +25,13 @@ test('install', async ({ page, checkAccessibility }) => {
     const code = page.getByLabel('Setup code');
     await code.fill('AAAA-BBBB-CCCC');
     await page.getByLabel('Username').fill(OWNER.username);
-    await page.getByLabel('Password', { exact: true }).fill(OWNER.password);
+    // The lists of common passwords load under the content security policy, and are used.
+    const password = page.getByLabel('Password', { exact: true });
+    await password.fill('Azerty123!');
+    await expect(page.getByRole('status').filter({ hasText: 'Weak' })).toBeVisible();
+    await password.fill(OWNER.password);
+    await expect(page.getByRole('status').filter({ hasText: 'Strong' })).toBeVisible();
+    await checkAccessibility();
     await page.getByRole('button', { name: 'Create my account' }).click();
     await expect(page.getByRole('alert')).toContainText('This is not the setup code');
 

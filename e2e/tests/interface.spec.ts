@@ -1,4 +1,4 @@
-import { expect, OWNER_STATE, test } from './fixtures';
+import { expect, fitsEveryScreen, OWNER_STATE, test } from './fixtures';
 
 /** The pages, with the title that tells they are ready. */
 const PAGES = [
@@ -63,6 +63,12 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await checkAccessibility();
   });
 }
+
+test('the sign-in page fits every screen', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  await fitsEveryScreen(page);
+});
 
 test.describe('in a French browser', () => {
   test.use({ locale: 'fr-FR' });

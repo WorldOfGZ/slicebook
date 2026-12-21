@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router';
 
 import { useAction } from '@/api/action';
 import { api, unwrap } from '@/api/client';
+import EntryLayout from '@/components/EntryLayout.vue';
 import UiButton from '@/components/UiButton.vue';
 import UiField from '@/components/UiField.vue';
 import UiForm from '@/components/UiForm.vue';
@@ -48,7 +49,7 @@ function back(): void {
 </script>
 
 <template>
-  <section class="page">
+  <EntryLayout>
     <h1>{{ t('sign_in.title') }}</h1>
     <UiNotice v-if="route.query.changed !== undefined" kind="success">
       {{ t('sign_in.password_changed') }}
@@ -87,5 +88,5 @@ function back(): void {
       </template>
     </UiForm>
     <p class="muted">{{ t('sign_in.forgotten') }}</p>
-  </section>
+  </EntryLayout>
 </template>

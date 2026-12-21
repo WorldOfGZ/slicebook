@@ -1,10 +1,17 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
 
+import { useSession } from '@/stores/session';
+
+import UiButton from './UiButton.vue';
 import UiIcon from './UiIcon.vue';
 
-/** Main navigation: at the top of a computer screen, under the thumb on a phone. */
+/**
+ * Main navigation: at the top of a computer screen, under the thumb on a phone. Signing out stays
+ * at the top, out of reach of a hurried thumb.
+ */
 const { t } = useI18n();
+const session = useSession();
 const PAGES = [
   { to: '/', name: 'home', icon: 'home' },
   { to: '/settings', name: 'settings', icon: 'settings' },
@@ -19,6 +26,9 @@ const PAGES = [
         <UiIcon :name="page.icon" />{{ t(`nav.${page.name}`) }}
       </RouterLink>
     </nav>
+    <UiButton variant="quiet" class="leave" @click="session.signOut">
+      {{ t('account.sign_out') }}
+    </UiButton>
   </header>
 </template>
 
@@ -32,6 +42,11 @@ header {
 
 a {
   text-decoration: none;
+}
+
+/* The text, not the button around it, lines up with the edge of the page. */
+.leave {
+  margin-inline: auto calc(var(--space-6) * -1);
 }
 
 nav {

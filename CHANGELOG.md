@@ -13,6 +13,9 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
   (`docs/DESIGN.md`).
 - Accounts: installation with a setup code, sign-in with an optional two-step code, three roles,
   invitations and forgotten passwords through one-time links, export and deletion of one's data.
+- Pages seen before signing in show a printed object next to the form, and fit phones, tablets and
+  wide screens.
+- Passwords need 8 characters, and an indicator says whether a new one is weak, medium or strong.
 - API tokens with rights and an end date, and an activity log that deletes itself.
 - Commands in the container: `setup-code` and `new-password`.
 

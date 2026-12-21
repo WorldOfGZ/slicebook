@@ -1,6 +1,6 @@
 # 0013 - Accounts without an e-mail address
 
-Proposed, 2026-12-21
+Accepted, 2026-12-21
 
 ## Context
 

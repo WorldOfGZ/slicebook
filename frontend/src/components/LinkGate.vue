@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n';
 import { useAction } from '@/api/action';
 import { api, unwrap } from '@/api/client';
 
-import UiEmpty from './UiEmpty.vue';
+import EntryLayout from './EntryLayout.vue';
 
 /** Checks a one-time link before showing its page, so that nobody fills a form for nothing. */
 const props = defineProps<{ secret: string; purpose: 'invite' | 'reset' }>();
@@ -21,12 +21,10 @@ void run(async () => {
 </script>
 
 <template>
-  <section v-if="valid" class="page"><slot :username="link?.username ?? ''" /></section>
-  <UiEmpty
-    v-else-if="!busy"
-    :title="t('link.title')"
-    :text="t(`errors.${error ?? 'link_unknown'}`)"
-  >
+  <EntryLayout v-if="valid"><slot :username="link?.username ?? ''" /></EntryLayout>
+  <EntryLayout v-else-if="!busy">
+    <h1>{{ t('link.title') }}</h1>
+    <p>{{ t(`errors.${error ?? 'link_unknown'}`) }}</p>
     <RouterLink to="/">{{ t('not_found.back') }}</RouterLink>
-  </UiEmpty>
+  </EntryLayout>
 </template>

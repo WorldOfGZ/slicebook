@@ -9,6 +9,9 @@ import { type Theme, THEMES, usePreferences } from '@/stores/preferences';
 import HelpTip from './HelpTip.vue';
 import UiSelect from './UiSelect.vue';
 
+/** Compact: for the header of the pages seen before signing in. */
+const props = defineProps<{ compact?: boolean }>();
+
 const { t, locale } = useI18n();
 const preferences = usePreferences();
 const locales = inject(localesKey);
@@ -17,7 +20,12 @@ const languages = computed(
   () => locales?.available.map((code) => ({ value: code, label: localeName(code) })) ?? [],
 );
 const themes = computed(() =>
-  THEMES.map((value) => ({ value, label: t(`preferences.theme_${value}`) })),
+  THEMES.map((value) => ({
+    value,
+    label: t(
+      props.compact && value === 'system' ? 'preferences.theme_auto' : `preferences.theme_${value}`,
+    ),
+  })),
 );
 
 const language = computed({
@@ -35,9 +43,19 @@ const theme = computed({
 
 <template>
   <div class="preferences">
-    <UiSelect v-model="language" :label="t('preferences.language')" :options="languages" />
-    <UiSelect v-model="theme" :label="t('preferences.theme')" :options="themes">
-      <template #help><HelpTip topic="theme" :subject="t('preferences.theme')" /></template>
+    <UiSelect
+      v-model="language"
+      :label="t('preferences.language')"
+      :options="languages"
+      :icon="compact ? 'language' : undefined"
+    />
+    <UiSelect
+      v-model="theme"
+      :label="t('preferences.theme')"
+      :options="themes"
+      :icon="compact ? 'theme' : undefined"
+    >
+      <template v-if="!compact" #help><HelpTip topic="theme" :subject="t('preferences.theme')" /></template>
     </UiSelect>
   </div>
 </template>

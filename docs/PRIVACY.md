@@ -14,7 +14,7 @@ All of it is in `/data`, in the database unless stated otherwise.
 | Data | Why | Kept |
 | --- | --- | --- |
 | Username | Sign in, and tell people apart. No e-mail address and no real name are asked for. | Until the account is deleted |
-| Password | Sign in. Only an Argon2id hash is stored. | Until it is changed |
+| Password | Sign in. Only an Argon2id hash is stored. Its strength is worked out in the browser, and neither sent nor stored. | Until it is changed |
 | Two-step secret and recovery codes | Check the second step. The secret is encrypted, the codes are stored as fingerprints. | Until two-step sign-in is turned off |
 | Sessions: a fingerprint, the date of opening and of last use | Recognise a signed-in browser. Neither its address nor its name is stored. | 30 days after the last use, or until signed out |
 | API tokens: a fingerprint, a name, the rights, the dates of creation, expiry and last use (to the day) | Let a script in, and show which ones still serve | Until revoked, or the account is deleted |

@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n';
 import { useAction } from '@/api/action';
 import { api, unwrap } from '@/api/client';
 import { saveJson } from '@/browser';
+import NewPasswordField from '@/components/NewPasswordField.vue';
 import PreferencesBar from '@/components/PreferencesBar.vue';
 import UiButton from '@/components/UiButton.vue';
 import UiDialog from '@/components/UiDialog.vue';
@@ -102,15 +103,10 @@ async function deleteAccount(): Promise<void> {
         autocomplete="current-password"
         required
       />
-      <UiField
+      <NewPasswordField
         v-model="wanted"
         :label="t('account.new_password')"
-        :hint="t('account.password_hint')"
-        type="password"
-        autocomplete="new-password"
-        minlength="12"
-        maxlength="256"
-        required
+        :username="session.account?.username ?? ''"
       />
     </UiForm>
     <UiNotice v-if="changed" kind="success" role="status">{{ t('account.password_changed') }}</UiNotice>
@@ -120,7 +116,6 @@ async function deleteAccount(): Promise<void> {
 
   <UiSection :title="t('account.browsers')" :text="t('account.browsers_text')">
     <div class="row">
-      <UiButton @click="session.signOut">{{ t('account.sign_out') }}</UiButton>
       <UiButton :busy="browsers.busy.value" @click="signOutElsewhere">
         {{ t('account.sign_out_elsewhere') }}
       </UiButton>

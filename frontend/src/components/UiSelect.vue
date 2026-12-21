@@ -1,14 +1,22 @@
 <script setup lang="ts" generic="T extends string">
 import { useId } from 'vue';
 
-defineProps<{ label: string; options: readonly { value: T; label: string }[] }>();
+import UiIcon, { type IconName } from './UiIcon.vue';
+
+/** With an icon, it takes one line of a header: the label is only read aloud. */
+defineProps<{
+  label: string;
+  options: readonly { value: T; label: string }[];
+  icon?: IconName;
+}>();
 const value = defineModel<T>({ required: true });
 const id = useId();
 </script>
 
 <template>
-  <div class="select">
-    <div class="label">
+  <div class="select" :class="{ inline: icon }">
+    <UiIcon v-if="icon" :name="icon" />
+    <div class="label" :class="{ 'visually-hidden': icon }">
       <label :for="id">{{ label }}</label>
       <slot name="help" />
     </div>
@@ -41,5 +49,23 @@ select {
   border: 1px solid var(--line-control);
   border-radius: var(--radius-sm);
   background: var(--surface-control);
+}
+
+.inline {
+  display: flex;
+  align-items: center;
+}
+
+.inline select {
+  padding-inline: var(--space-1);
+  border: 0;
+  background: none;
+  cursor: pointer;
+  field-sizing: content;
+}
+
+/* The list itself, which some browsers draw with the colours of the control */
+.inline option {
+  background: var(--surface-raised);
 }
 </style>

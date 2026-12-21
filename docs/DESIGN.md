@@ -32,6 +32,15 @@ Everything else is grey. The yellow is the application's own: it does not follow
 - Volumes, sizes and settings that changed are listed next to it: the picture is never the only
   source.
 
+## Before signing in
+
+- Installation, sign-in and one-time links show one printed object next to the form: above it on a
+  phone or a tablet held upright, beside it everywhere else. The form always keeps the focus.
+- That object is always the same demonstration one. Whoever opens the page has not proved who they
+  are: nothing of the instance may appear there.
+- Every screen is checked from a small phone (320 px) to a wide monitor (2560 px), upright and
+  sideways.
+
 ## Type and shape
 
 - One family, Archivo, served by the application (licence in `/licenses/archivo.txt`). Titles of

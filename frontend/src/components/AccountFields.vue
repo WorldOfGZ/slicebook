@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
 
+import NewPasswordField from './NewPasswordField.vue';
 import UiField from './UiField.vue';
 
 /** The name and password of a new account. The limits are those of the API. */
@@ -22,14 +23,5 @@ const { t } = useI18n();
     maxlength="64"
     required
   />
-  <UiField
-    v-model="password"
-    :label="t('account.password')"
-    :hint="t('account.password_hint')"
-    type="password"
-    autocomplete="new-password"
-    minlength="12"
-    maxlength="256"
-    required
-  />
+  <NewPasswordField v-model="password" :label="t('account.password')" :username="username" />
 </template>

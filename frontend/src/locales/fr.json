@@ -15,12 +15,19 @@
     "new_password": "Nouveau mot de passe",
     "password": "Mot de passe",
     "password_changed": "Mot de passe changé. Vos autres navigateurs sont déconnectés.",
-    "password_hint": "12 caractères ou plus. Quelques mots à la suite se retiennent facilement.",
+    "password_hint": "{min} caractères ou plus, par exemple quelques mots.",
     "password_text": "Le changer déconnecte vos autres navigateurs.",
     "rename": "Changer le nom",
     "sign_out": "Me déconnecter",
     "sign_out_elsewhere": "Déconnecter tous les autres",
     "signed_out_elsewhere": "Vos autres navigateurs sont déconnectés.",
+    "strength": {
+      "label": "Solidité du mot de passe :",
+      "medium": "Moyen",
+      "short": "Trop court",
+      "strong": "Fort",
+      "weak": "Faible"
+    },
     "username": "Nom d'utilisateur",
     "username_hint": "Lettres sans accent, chiffres et . _ - {'@'} +",
     "username_text": "Il sert à vous connecter, et les autres personnes le voient. Pas besoin de votre vrai nom."
@@ -163,6 +170,7 @@
   "preferences": {
     "language": "Langue",
     "theme": "Thème",
+    "theme_auto": "Auto",
     "theme_dark": "Sombre",
     "theme_light": "Clair",
     "theme_system": "Automatique"

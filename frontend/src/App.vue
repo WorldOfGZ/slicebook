@@ -37,7 +37,10 @@ watch(
 
 <template>
   <AppNav v-if="signedIn" />
-  <header v-else class="wordmark">slicebook</header>
+  <header v-else class="stranger">
+    <span class="wordmark">slicebook</span>
+    <PreferencesBar compact />
+  </header>
   <main>
     <UiNotice v-if="session.isAdmin && isPlainHttp()" kind="warning">
       {{ t('app.plain_http') }}
@@ -49,9 +52,6 @@ watch(
     </UiEmpty>
     <RouterView v-else />
   </main>
-  <footer v-if="!signedIn">
-    <PreferencesBar />
-  </footer>
 </template>
 
 <style>
@@ -59,25 +59,18 @@ watch(
   --gutter: max(var(--space-4), env(safe-area-inset-left));
 
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: auto 1fr;
   min-height: 100dvh;
   /* Windows and help open after the page, and must cover all of it, navigation included. */
   isolation: isolate;
 }
 
-#app > main,
-#app > footer {
-  padding: var(--space-6) var(--gutter);
-}
-
 #app > main {
-  display: grid;
-  align-content: start;
+  display: flex;
+  flex-direction: column;
   gap: var(--space-6);
-}
-
-#app > footer {
-  border-top: 1px solid var(--line);
+  min-width: 0;
+  padding: var(--space-6) var(--gutter);
 }
 
 .wordmark {
@@ -87,8 +80,13 @@ watch(
   letter-spacing: -0.02em;
 }
 
-#app > .wordmark {
-  padding: var(--space-4) var(--gutter) 0;
+.stranger {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+  padding: var(--space-2) var(--gutter) 0;
 }
 
 @media (width >= 64rem) {

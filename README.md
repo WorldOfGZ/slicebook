@@ -60,4 +60,6 @@ behind the project.
 ## Licence
 
 [AGPL-3.0](LICENSE). The interface uses the [Archivo](https://github.com/Omnibus-Type/Archivo)
-font, under the SIL Open Font License.
+font, under the SIL Open Font License, and the word lists of
+[zxcvbn-ts](https://github.com/zxcvbn-ts/zxcvbn), whose notices are in
+`frontend/public/licenses/zxcvbn.txt`.

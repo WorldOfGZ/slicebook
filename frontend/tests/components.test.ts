@@ -3,11 +3,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 
 import HelpTip from '@/components/HelpTip.vue';
+import NewPasswordField from '@/components/NewPasswordField.vue';
 import UiButton from '@/components/UiButton.vue';
 import UiDialog from '@/components/UiDialog.vue';
 import UiEmpty from '@/components/UiEmpty.vue';
 import UiField from '@/components/UiField.vue';
 import UiSwitch from '@/components/UiSwitch.vue';
+import * as strength from '@/strength';
 
 const page = new DOMWrapper(document.body);
 
@@ -50,6 +52,46 @@ describe('UiField', () => {
     await wrapper.get('input').setValue('Bracket');
     expect(wrapper.emitted('update:modelValue')).toEqual([['Bracket']]);
     expect(wrapper.get('input').attributes('aria-describedby')).toBeUndefined();
+  });
+});
+
+describe('NewPasswordField', () => {
+  const show = () => mount(NewPasswordField, {
+    props: { label: 'Password', username: 'camille', modelValue: '' },
+  });
+  async function type(wrapper: ReturnType<typeof show>, modelValue: string): Promise<string> {
+    await wrapper.setProps({ modelValue });
+    return wrapper.get('[role="status"]').text();
+  }
+
+  it('says how strong the password is, from real lists', async () => {
+    const wrapper = show();
+    expect(wrapper.get('[role="status"]').text()).toBe('');
+    expect(await type(wrapper, 'k7Rm2pX')).toContain('Too short');
+    await type(wrapper, 'password');
+    await vi.waitFor(() => expect(wrapper.find('.weak').exists()).toBe(true));
+    // A digit and a symbol do not save a common password, nor one made from the username.
+    expect(await type(wrapper, 'Azerty123!')).toContain('Weak');
+    expect(await type(wrapper, 'Camille2026')).toContain('Weak');
+    expect(await type(wrapper, 'k7Rm2pXw')).toContain('Medium');
+    expect(wrapper.findAll('.filled')).toHaveLength(2);
+    expect(await type(wrapper, 'correct horse battery')).toContain('Strong');
+    expect(wrapper.findAll('.filled')).toHaveLength(3);
+  });
+
+  it('knows the common words of French', async () => {
+    const estimate = await strength.loadEstimate('fr');
+    expect(estimate('maison bleue', [])).toBe('medium');
+    expect(estimate('cheval pile agrafe', [])).toBe('strong');
+  });
+
+  it('gives no advice when the lists cannot be fetched', async () => {
+    vi.spyOn(strength, 'loadEstimate').mockRejectedValue(new Error('offline'));
+    const wrapper = show();
+    await type(wrapper, 'password');
+    await flushPromises();
+    expect(wrapper.get('[role="status"]').text()).toBe('');
+    expect(wrapper.find('.filled').exists()).toBe(false);
   });
 });
 

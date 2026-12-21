@@ -7,7 +7,7 @@ import { useAction } from '@/api/action';
 import { api, unwrap } from '@/api/client';
 import { takeSecret } from '@/browser';
 import LinkGate from '@/components/LinkGate.vue';
-import UiField from '@/components/UiField.vue';
+import NewPasswordField from '@/components/NewPasswordField.vue';
 import UiForm from '@/components/UiForm.vue';
 import { useSession } from '@/stores/session';
 
@@ -35,16 +35,7 @@ async function submit(): Promise<void> {
     <UiForm :submit="t('new_password.submit')" :busy="busy" :error="error" @submit="submit">
       <!-- Lets password managers save the new password under the right name. -->
       <input class="visually-hidden" :value="username" :aria-label="t('account.username')" autocomplete="username" readonly tabindex="-1" />
-      <UiField
-        v-model="password"
-        :label="t('account.new_password')"
-        :hint="t('account.password_hint')"
-        type="password"
-        autocomplete="new-password"
-        minlength="12"
-        maxlength="256"
-        required
-      />
+      <NewPasswordField v-model="password" :label="t('account.new_password')" :username="username" />
     </UiForm>
   </LinkGate>
 </template>

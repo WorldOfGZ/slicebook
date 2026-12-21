@@ -37,6 +37,7 @@ const describedBy = computed(
         {{ t('common.show') }}
       </button>
     </div>
+    <slot name="below" />
     <p v-if="error" :id="`${id}-error`" class="error">{{ error }}</p>
     <p v-if="hint" :id="`${id}-hint`" class="hint">{{ hint }}</p>
   </div>

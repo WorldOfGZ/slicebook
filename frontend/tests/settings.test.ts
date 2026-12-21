@@ -66,14 +66,12 @@ describe('own account', () => {
     expect(form.get('input').element.value).toBe('');
   });
 
-  it('signs browsers out', async () => {
-    const requests = serve({ 'DELETE /me/other-sessions': undefined, 'DELETE /session': undefined });
+  it('signs the other browsers out', async () => {
+    const requests = serve({ 'DELETE /me/other-sessions': undefined });
     const wrapper = await open(AccountPage);
     await click('Sign out everywhere else');
     expect(wrapper.text()).toContain('Your other browsers are signed out');
-    await click('Sign out');
-    expect(requests).toHaveLength(2);
-    expect(useSession().state).toBe('signed_out');
+    expect(requests).toHaveLength(1);
   });
 
   it('saves the data as a file', async () => {

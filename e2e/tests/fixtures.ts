@@ -48,6 +48,43 @@ export const test = base.extend<{ watch: void; checkAccessibility: () => Promise
 
 export { expect };
 
+/** From a small phone to a wide screen, upright and sideways. */
+const SCREENS = [
+  [320, 640],
+  [390, 844],
+  [844, 390],
+  [820, 1180],
+  [1180, 820],
+  [1366, 650],
+  [1440, 900],
+  [2560, 1080],
+] as const;
+
+/** Check a page seen before signing in: nothing overflows, and the object leaves the form alone. */
+export async function fitsEveryScreen(page: Page): Promise<void> {
+  const before = page.viewportSize();
+  for (const [width, height] of SCREENS) {
+    await page.setViewportSize({ width, height });
+    const layout = await page.evaluate(() => {
+      const box = (query: string) => document.querySelector(query)?.getBoundingClientRect();
+      const [form, object] = [box('.form'), box('.object')];
+      if (!form || !object) return undefined;
+      const { scrollWidth, clientWidth, clientHeight } = document.documentElement;
+      return {
+        overflow: scrollWidth - clientWidth,
+        apart: object.bottom <= form.top || object.left >= form.right,
+        objectInSight: object.top >= 0 && object.bottom <= clientHeight,
+      };
+    });
+    expect(layout, `${width} x ${height}`).toEqual({
+      overflow: 0,
+      apart: true,
+      objectInSight: true,
+    });
+  }
+  if (before) await page.setViewportSize(before);
+}
+
 /** Fill the sign-in form and send it. */
 export async function signIn(page: Page, username: string, password: string): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();

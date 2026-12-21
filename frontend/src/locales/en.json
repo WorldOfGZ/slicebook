@@ -15,12 +15,19 @@
     "new_password": "New password",
     "password": "Password",
     "password_changed": "Password changed. Your other browsers are signed out.",
-    "password_hint": "12 characters or more. A few words in a row are easy to remember.",
+    "password_hint": "{min} characters or more, such as a few words.",
     "password_text": "Changing it signs your other browsers out.",
     "rename": "Change username",
     "sign_out": "Sign out",
     "sign_out_elsewhere": "Sign out everywhere else",
     "signed_out_elsewhere": "Your other browsers are signed out.",
+    "strength": {
+      "label": "Password strength:",
+      "medium": "Medium",
+      "short": "Too short",
+      "strong": "Strong",
+      "weak": "Weak"
+    },
     "username": "Username",
     "username_hint": "Letters without accents, digits and . _ - {'@'} +",
     "username_text": "You sign in with it, and other people see it. No need for your real name."
@@ -163,6 +170,7 @@
   "preferences": {
     "language": "Language",
     "theme": "Theme",
+    "theme_auto": "Auto",
     "theme_dark": "Dark",
     "theme_light": "Light",
     "theme_system": "Automatic"

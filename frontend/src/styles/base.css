@@ -73,18 +73,6 @@ svg {
   max-width: 100%;
 }
 
-/* A page with one thing to do: a title, a few words, a form. */
-.page {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-4);
-  max-width: 34rem;
-}
-
-.page > form {
-  width: 100%;
-}
-
 .muted {
   color: var(--text-muted);
 }

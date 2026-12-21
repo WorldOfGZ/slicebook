@@ -18,8 +18,9 @@ Username = Annotated[
         pattern=r"^[A-Za-z0-9._@+-]+$",
     ),
 ]
-# Length is what makes a password strong. No rule about digits or symbols.
-NewPassword = Annotated[str, StringConstraints(min_length=12, max_length=256)]
+# A short minimum is enough: attempts are limited and hashes are slow. The interface shows how
+# strong a password is, which helps more than a rule about digits or symbols.
+NewPassword = Annotated[str, StringConstraints(min_length=8, max_length=256)]
 # Bounded, so that a huge body costs nothing to hash or compare.
 Typed = Annotated[str, StringConstraints(min_length=1, max_length=256)]
 
