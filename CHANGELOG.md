@@ -7,6 +7,20 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 
 ### Features
 
+- None.
+
+### Fixes
+
+- None.
+
+### Breaking changes
+
+- None.
+
+## 0.1.0 (2026-12-22)
+
+### Features
+
 - Foundations: container image for amd64 and arm64, health check at `/api/v1/health`, interface in
   English and French with light and dark themes, public pages confined to `/s/`.
 - Visual direction: grey stage, one yellow for actions, Archivo served by the application
