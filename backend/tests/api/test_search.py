@@ -188,6 +188,7 @@ def test_imported_prints_take_nothing_from_the_spools(admin: Browser) -> None:
         assert entry["spools"] == [
             {
                 "id": "",
+                "source": None,
                 "name": "Prusament Orange",
                 "material": "PETG",
                 "color": "#f0b010",

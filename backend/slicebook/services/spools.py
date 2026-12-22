@@ -7,6 +7,9 @@ For each spool of a print, ``grams`` is what was used and ``counted`` what the o
 They differ while it could not be reached: it is told again later. Before each call, the new number
 is saved as told, and doubtful. If the answer never comes, nobody knows whether it was counted: it
 stays doubtful, is shown as such, and is never sent twice.
+
+Each spool also keeps the integration that knows it, its ``source``: the same number is another
+spool elsewhere. While another integration is switched on, it stays as it is.
 """
 
 import uuid
@@ -19,6 +22,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from slicebook.core.errors import AppError, ErrorCode
+from slicebook.integrations import catalogue
 from slicebook.integrations.contract import (
     Capability,
     CostProvider,
@@ -32,6 +36,8 @@ from slicebook.models import FileVersion, Print
 from slicebook.services import changes, integrations
 
 type Used = dict[str, Any]
+# The integration, and the number that it gives to the spool.
+type _Key = tuple[str, str]
 
 _one_by_one = Lock()
 
@@ -42,6 +48,15 @@ class Chosen:
 
     id: str
     grams: float
+
+
+@dataclass(frozen=True)
+class AtHand:
+    """What the integration that knows the spools says of them."""
+
+    source: str
+    # Empty when it does not answer.
+    spools: dict[str, Spool]
 
 
 def at_hand(db: Session) -> list[Spool]:
@@ -55,26 +70,41 @@ def at_hand(db: Session) -> list[Spool]:
         raise AppError(ErrorCode.INTEGRATION_FAILED, "The spools cannot be read", 503) from exc
 
 
-def known(db: Session, chosen: Sequence[Chosen]) -> dict[str, Spool]:
+def source(db: Session) -> str | None:
+    """The integration that knows the spools, when one is switched on."""
+    found = integrations.switched_on(db, FilamentSource)
+    return found[0] if found else None
+
+
+def source_name(used: Used) -> str | None:
+    """The name of the integration that knows a spool, for people. None after an import."""
+    manifest = catalogue.manifests().get(used["source"])
+    return manifest.name if manifest else None
+
+
+def known(db: Session, chosen: Sequence[Chosen]) -> AtHand | None:
     """What is known of the chosen spools. Writing a print down does not wait for an answer."""
-    if not chosen:
-        return {}
+    found = integrations.switched_on(db, FilamentSource)
+    if found is None:
+        return None
     try:
-        return {spool.id: spool for spool in at_hand(db)}
-    except AppError:
-        return {}
+        answer = integrations.ask(found, lambda one: one.spools()) if chosen else []
+    except IntegrationError:
+        answer = []
+    return AtHand(found[0], {spool.id: spool for spool in answer})
 
 
-def merge(old: Sequence[Used], chosen: Sequence[Chosen], known: dict[str, Spool]) -> list[Used]:
+def merge(old: Sequence[Used], chosen: Sequence[Chosen], known: AtHand) -> list[Used]:
     """The spools of a print, once changed. What was told about the others has to be taken back."""
-    # One that came with an import is unknown here: it can neither be chosen nor taken back.
-    merged: list[Used] = [used for used in old if not used["id"]]
-    before = {used["id"]: used for used in old if used["id"]}
+    # One that came with an import, or from another integration, is unknown to this one: it can
+    # neither be chosen nor taken back.
+    merged: list[Used] = [used for used in old if used["source"] != known.source]
+    before = {used["id"]: used for used in old if used["source"] == known.source}
     grams: dict[str, float] = {}
     for one in chosen:
         grams[one.id] = round(grams.get(one.id, 0) + one.grams, 2)
     for spool_id, weight in grams.items():
-        used = before.get(spool_id) or _describe(spool_id, known.get(spool_id))
+        used = before.get(spool_id) or _describe(known.source, spool_id, known.spools.get(spool_id))
         merged.append({**used, "grams": weight})
     merged += [
         {**used, "grams": 0}
@@ -84,8 +114,9 @@ def merge(old: Sequence[Used], chosen: Sequence[Chosen], known: dict[str, Spool]
     return merged
 
 
-def _describe(spool_id: str, spool: Spool | None) -> Used:
+def _describe(source: str, spool_id: str, spool: Spool | None) -> Used:
     return {
+        "source": source,
         "id": spool_id,
         "name": spool.name if spool else f"#{spool_id}",
         "material": spool.material if spool else None,
@@ -99,7 +130,7 @@ def _describe(spool_id: str, spool: Spool | None) -> Used:
 
 def imported(about: dict[str, Any]) -> Used:
     """A spool that an export describes. It was counted already, where it was written."""
-    return {**_describe("", None), **about, "counted": about["grams"]}
+    return {**_describe("", "", None), **about, "counted": about["grams"]}
 
 
 def cost(db: Session, entry: Print) -> dict[str, Any] | None:
@@ -145,8 +176,8 @@ def costs_shown(db: Session) -> bool:
     return Capability.COST_PROVIDER in integrations.features(db)
 
 
-def _late(used: Used) -> bool:
-    return used["grams"] != used["counted"] and not used["unsure"]
+def _late(used: Used, source: str) -> bool:
+    return used["source"] == source and used["grams"] != used["counted"] and not used["unsure"]
 
 
 def settle(db: Session) -> None:
@@ -159,7 +190,7 @@ def settle(db: Session) -> None:
             (entry.project_id, entry.id, used["id"])
             for entry in db.scalars(select(Print).order_by(Print.id))
             for used in entry.spools
-            if _late(used)
+            if _late(used, source[0])
         ]
         for project_id, print_id, spool_id in waiting:
             try:
@@ -182,30 +213,35 @@ def _tell(
 ) -> None:
     with changes.alone(db, project_id) as project:
         entry = changes.child(project.prints, print_id)
-        used = next((one for one in entry.spools if one["id"] == spool_id and _late(one)), None)
+        used = next(
+            (one for one in entry.spools if one["id"] == spool_id and _late(one, source[0])), None
+        )
         if used is None:
             return
         told, grams = used["counted"], used["grams"]
-        _save(db, entry, spool_id, counted=grams, unsure=True)
+        _save(db, entry, (source[0], spool_id), counted=grams, unsure=True)
     try:
         integrations.ask(source, lambda one: one.use(spool_id, grams - told))
     except IntegrationError as exc:
         if exc.done is False:
-            _finish(db, project_id, print_id, spool_id, counted=told)
+            _finish(db, project_id, print_id, (source[0], spool_id), counted=told)
         raise
-    _finish(db, project_id, print_id, spool_id, counted=grams)
+    _finish(db, project_id, print_id, (source[0], spool_id), counted=grams)
 
 
 def _finish(
-    db: Session, project_id: uuid.UUID, print_id: uuid.UUID, spool_id: str, counted: float
+    db: Session, project_id: uuid.UUID, print_id: uuid.UUID, spool: _Key, counted: float
 ) -> None:
     with changes.alone(db, project_id) as project:
         entry = changes.child(project.prints, print_id)
-        _save(db, entry, spool_id, counted=counted, unsure=False)
+        _save(db, entry, spool, counted=counted, unsure=False)
 
 
-def _save(db: Session, entry: Print, spool_id: str, **changed: object) -> None:
-    spools = [{**used, **changed} if used["id"] == spool_id else used for used in entry.spools]
+def _save(db: Session, entry: Print, spool: _Key, **changed: object) -> None:
+    spools = [
+        {**used, **changed} if (used["source"], used["id"]) == spool else used
+        for used in entry.spools
+    ]
     # One that was taken off the print is forgotten once the other side knows.
     entry.spools = [used for used in spools if used["grams"] or used["counted"] or used["unsure"]]
     db.commit()

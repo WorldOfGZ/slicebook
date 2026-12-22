@@ -2,16 +2,19 @@
 
 import time
 from collections.abc import Callable, Iterator
-from typing import Any
+from typing import Any, ClassVar
 
 import pytest
 from conftest import Browser
 from integrations.spoolman import FakeSpoolman, fake_spoolman
 from library import add_version, folder, manifest, new_project, reload
 from metadata.test_readers import _bambu
+from pydantic import BaseModel
 from sqlalchemy import select
 
 from slicebook.core.database import open_database
+from slicebook.integrations import catalogue
+from slicebook.integrations.contract import Capability, FilamentSource, Manifest, Spool
 from slicebook.integrations.spoolman.integration import Spoolman
 from slicebook.models import IntegrationConfig
 from slicebook.services import integrations, upkeep
@@ -214,6 +217,94 @@ def test_a_doubt_is_never_counted_twice(admin: Browser, spoolman: FakeSpoolman) 
     admin.send("POST", "/integrations/spoolman/check")
     assert spoolman.used == [("1", 12)]
     assert _print(admin, project)["spools"][0]["told"] == "unsure"
+
+
+class _Nothing(BaseModel):
+    """No settings."""
+
+
+class _Shelf(FilamentSource):
+    """Another manager of spools, that gives the same numbers to its own."""
+
+    settings_type = _Nothing
+    used: ClassVar[list[tuple[str, float]]] = []
+
+    def __init__(self, _settings: _Nothing) -> None:
+        """Nothing to remember."""
+
+    def spools(self) -> list[Spool]:
+        return [Spool("1", "Blue of the shelf", "PLA", "#0000ff", 500, 20, None)]
+
+    def use(self, spool_id: str, grams: float) -> None:
+        self.used.append((spool_id, grams))
+
+
+def _use_instead(monkeypatch: pytest.MonkeyPatch, enabled: bool = True) -> None:
+    """Switch the shelf on, and Spoolman off."""
+    load, known = catalogue.load, catalogue.manifests()
+    shelf = Manifest(
+        id="shelf", name="Shelf", capabilities=[Capability.FILAMENT_SOURCE], outgoing=False
+    )
+    monkeypatch.setattr(catalogue, "manifests", lambda: {**known, "shelf": shelf})
+    monkeypatch.setattr(catalogue, "load", lambda name: _Shelf if name == "shelf" else load(name))
+    monkeypatch.setattr(_Shelf, "used", [])
+    with open_database() as db:
+        for row in db.scalars(select(IntegrationConfig)):
+            row.enabled = False
+        db.add(IntegrationConfig(integration="shelf", settings={}, enabled=enabled))
+        db.commit()
+
+
+def test_another_manager_never_gets_the_spools_of_spoolman(
+    admin: Browser, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The same number is another spool there: what was written before stays as it is."""
+    with fake_spoolman() as spoolman:
+        _switch(admin, "spoolman", address=spoolman.address)
+        project = new_project(admin)
+        spoolman.mood = 401
+        late = _write(admin, project, spools=[{"id": "1", "grams": 12}])
+        assert (late["spools"][0]["source"], late["spools"][0]["told"]) == ("Spoolman", "later")
+        spoolman.mood = None
+        _use_instead(monkeypatch)
+        with open_database() as db:
+            upkeep.run(db)
+        assert _Shelf.used == []
+        # It cannot be chosen again, and what is added comes from the shelf.
+        assert _print(admin, project)["spools"][0]["id"] == ""
+        path = f"/projects/{project['id']}/prints/{late['id']}"
+        body = {"result": "success", "grams": 15, "spools": [{"id": "1", "grams": 3}]}
+        changed = admin.send("PUT", path, body).json()["spools"]
+        assert [(one["id"], one["source"], one["grams"], one["told"]) for one in changed] == [
+            ("", "Spoolman", 12, "later"),
+            ("1", "Shelf", 3, "yes"),
+        ]
+        assert _Shelf.used == [("1", 3)]
+        # Back to Spoolman: it learns what it had missed, and nothing else.
+        with open_database() as db:
+            for row in db.scalars(select(IntegrationConfig)):
+                row.enabled = row.integration == "spoolman"
+            db.commit()
+            upkeep.run(db)
+        assert spoolman.used == [("1", 12)]
+        assert _Shelf.used == [("1", 3)]
+
+
+def test_everything_works_without_any_integration(admin: Browser) -> None:
+    """No spools, no costs, no printer: prints only hold what people write."""
+    assert _features(admin) == []
+    project = new_project(admin)
+    # A window that was open before the integration was switched off still sends its spools.
+    entry = _write(admin, project, printer="My printer", spools=[{"id": "1", "grams": 12}])
+    assert (entry["printer"], entry["grams"], entry["spools"], entry["cost"]) == (
+        "My printer",
+        12,
+        [],
+        None,
+    )
+    assert admin.send("GET", "/printers").json() == []
+    assert admin.send("GET", "/offers").json() == []
+    assert admin.send("GET", "/spools").status_code == 503
 
 
 def test_a_mistake_of_ours_stays_inside(

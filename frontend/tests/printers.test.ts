@@ -68,7 +68,7 @@ describe('the home page', () => {
     return { wrapper, asked: (route: string) => requests.filter((one) => one.route === route).length };
   };
 
-  it('shows printers at work, and only them', async () => {
+  it('shows printers at work, then a quiet line for the others', async () => {
     const idle: Printer = { ...PRINTING, id: 'x', name: 'Sleepy', activity: 'idle', progress: null, left: null, job: null };
     const other: Printer = { ...PRINTING, id: 'y', name: 'Voron', activity: 'paused', left: null, job: null };
     const { wrapper } = await start(() => [PRINTING, idle, { ...idle, id: 'z', activity: 'away' }, other]);
@@ -80,6 +80,9 @@ describe('the home page', () => {
     // What it prints is nobody's business.
     expect(lines[1]).toContain('Voron prints something else');
     expect(lines[1]).toContain('Paused');
+    expect(wrapper.findAll('p.waiting span').map((one) => one.text())).toEqual([
+      'Sleepy at rest', 'Sleepy is off, or out of reach',
+    ]);
     expect(wrapper.get('a.line').attributes('href')).toBe('/projects/p1?file=f1');
   });
 
@@ -168,8 +171,10 @@ describe('the settings of printers', () => {
   it('adds one, and keeps the window when it does not answer', async () => {
     let list: PrinterSetup['printers'] = [];
     const away = { ...u1, problem: 'not_ready' as const };
+    const doing = (activity: string) => [{ id: 'u1', name: 'U1', activity, progress: null, left: null, job: null }];
     const requests = serve({
       'GET /printers/setup': () => ({ kinds, printers: list }), 'GET /session': signedIn(),
+      'GET /printers': () => doing(list[0]?.problem ? 'away' : 'idle'),
       'POST /printers': () => (list = [away])[0], 'PUT /printers/u1': () => (list = [u1])[0],
     });
     const wrapper = await open(PrintersPage);
@@ -188,6 +193,7 @@ describe('the settings of printers', () => {
     await submit();
     expect(page.find('[role="dialog"]').exists()).toBe(false);
     expect(wrapper.text()).toContain('Works');
+    expect(wrapper.text()).toContain('At rest. The home page will say how far it is as soon as it prints.');
   });
 
   it('forgets one, and its key', async () => {
@@ -196,9 +202,11 @@ describe('the settings of printers', () => {
     const known = { ...u1, fields: [address, { ...key, known: true }] };
     const requests = serve({
       'GET /printers/setup': { kinds, printers: [known] }, 'GET /session': signedIn(),
+      'GET /printers': [{ id: 'u1', name: 'U1', activity: 'printing', progress: 0.5, left: null, job: null }],
       'PUT /printers/u1': u1, 'DELETE /printers/u1': undefined,
     });
-    await open(PrintersPage);
+    const wrapper = await open(PrintersPage);
+    expect(wrapper.text()).toContain('Printing now, at the top of the home page.');
     await click('Set up: U1');
     await click('Forget what is saved');
     expect(requests.find(({ route }) => route === 'PUT /printers/u1')?.body).toEqual({ name: 'U1', settings: { key: '' } });

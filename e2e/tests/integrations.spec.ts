@@ -56,6 +56,7 @@ test('Spoolman and costs are switched on without a restart', async ({ page, chec
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
   await expect(page.getByText('Works')).toBeVisible();
+  await expect(page.getByText(/^\d+ spools? found/)).toBeVisible();
   await page.getByRole('switch', { name: 'Cost' }).click();
   await expect(page.getByRole('switch', { name: 'Cost' })).toBeChecked();
 

@@ -32,6 +32,7 @@ def describe_prints(db: Db, project: Project, entries: Sequence[Entry]) -> list[
     """Prints with what is left of the versions they come from."""
     authors = accounts.names(db, {entry.created_by for entry in entries})
     costs = spools.costs_shown(db)
+    source = spools.source(db)
     versions = {
         version.id: Source(file_id=file.id, number=version.number)
         for file in project.files
@@ -50,7 +51,7 @@ def describe_prints(db: Db, project: Project, entries: Sequence[Entry]) -> list[
             printer=entry.printer,
             seconds=entry.seconds,
             grams=entry.grams,
-            spools=[_used(spool) for spool in entry.spools if spool["grams"]],
+            spools=[_used(spool, source) for spool in entry.spools if spool["grams"]],
             cost=Cost.model_validate(entry.cost) if costs and entry.cost else None,
             notes=entry.notes,
             author=authors.get(entry.created_by),
@@ -60,11 +61,20 @@ def describe_prints(db: Db, project: Project, entries: Sequence[Entry]) -> list[
     ]
 
 
-def _used(spool: spools.Used) -> UsedSpool:
+def _used(spool: spools.Used, source: str | None) -> UsedSpool:
     told = "unsure" if spool["unsure"] else "yes"
     if spool["grams"] != spool["counted"]:
         told = "later"
-    return UsedSpool.model_validate({**spool, "told": told})
+    # The one that is switched on would take this number for one of its own spools.
+    other = source is not None and spool["source"] != source
+    return UsedSpool.model_validate(
+        {
+            **spool,
+            "id": "" if other else spool["id"],
+            "source": spools.source_name(spool),
+            "told": told,
+        }
+    )
 
 
 def _written(body: NewPrint, now: datetime) -> prints.Written:

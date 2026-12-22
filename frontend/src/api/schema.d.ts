@@ -2309,7 +2309,7 @@ export interface components {
             grams?: number | null;
             /**
              * Spools
-             * @description Absent: the spools stay as they are
+             * @description Absent, or when no integration knows spools: they stay as they are
              */
             spools?: components["schemas"]["ChosenSpool"][] | null;
             /**
@@ -3571,9 +3571,14 @@ export interface components {
         UsedSpool: {
             /**
              * Id
-             * @description Empty for a print that was imported
+             * @description Empty when it cannot be changed: imported, or known by another integration than the one that is switched on
              */
             id: string;
+            /**
+             * Source
+             * @description The name of the integration that knows it. Null when imported
+             */
+            source: string | null;
             /** Name */
             name: string;
             /** Material */

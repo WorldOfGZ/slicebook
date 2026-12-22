@@ -78,6 +78,7 @@ test('a printer is followed from the server, and proposes to write its prints do
   await checkAccessibility();
   await page.getByRole('dialog').getByRole('button', { name: 'Add a printer' }).click();
   await expect(page.getByText('Works', { exact: true })).toBeVisible();
+  await expect(page.getByText('At rest. The home page will say')).toBeVisible();
   await checkAccessibility();
 
   // Something that is in no project is not named.
@@ -94,6 +95,7 @@ test('a printer is followed from the server, and proposes to write its prints do
   const offers = page.getByRole('region', { name: 'To write down?' });
   await expect(offers).toContainText('Gearbox', { timeout: 40_000 });
   await expect(page.getByText('U1 prints')).toBeHidden();
+  await expect(page.getByText('U1 at rest')).toBeVisible();
   await checkAccessibility();
   for (const width of [320, 390, 1024, 2560]) {
     await page.setViewportSize({ width, height: 800 });

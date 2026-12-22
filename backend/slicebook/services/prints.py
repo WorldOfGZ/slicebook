@@ -10,7 +10,6 @@ from sqlalchemy import Select, select
 from sqlalchemy.orm import Session
 
 from slicebook.core.errors import AppError, ErrorCode
-from slicebook.integrations.contract import Spool
 from slicebook.models import (
     Cause,
     FileVersion,
@@ -91,11 +90,12 @@ def change(
     return entry
 
 
-def _fill(db: Session, entry: Print, written: Written, known: dict[str, Spool]) -> None:
+def _fill(db: Session, entry: Print, written: Written, known: spools.AtHand | None) -> None:
     for field in fields(written):
         if field.name != "spools":
             setattr(entry, field.name, getattr(written, field.name))
-    if written.spools is not None:
+    # Without an integration that knows the spools, those of a print stay as they are.
+    if written.spools is not None and known:
         entry.spools = spools.merge(entry.spools, written.spools, known)
     entry.cost = spools.cost(db, entry)
 

@@ -1,5 +1,6 @@
 """Database settings and migrations."""
 
+import json
 import uuid
 from datetime import UTC, datetime
 from itertools import pairwise
@@ -88,6 +89,25 @@ def test_migrations_keep_every_row(before: str, after: str) -> None:
     with get_engine().connect() as connection:
         assert _filled(connection) == old
         assert connection.exec_driver_sql("PRAGMA foreign_key_check").fetchall() == []
+
+
+def test_spools_say_who_knows_them() -> None:
+    """Those of before came from Spoolman, or from an import, which has no number."""
+    _start_from("0010")
+    old = [{"id": "7", "name": "Orange"}, {"id": "", "name": "Imported"}]
+    with get_engine().connect() as connection:
+        _fill(connection)
+        connection.execute(text("UPDATE prints SET spools = :spools"), {"spools": json.dumps(old)})
+        connection.commit()
+
+    def spools() -> list[dict[str, str]]:
+        with get_engine().connect() as connection:
+            return json.loads(connection.scalar(text("SELECT spools FROM prints")) or "")
+
+    command.upgrade(alembic_config(), "0011")
+    assert [used["source"] for used in spools()] == ["spoolman", ""]
+    command.downgrade(alembic_config(), "0010")
+    assert spools() == old
 
 
 def test_a_migration_that_fails_changes_nothing(monkeypatch: pytest.MonkeyPatch) -> None:

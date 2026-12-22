@@ -3,7 +3,7 @@ import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { useAction } from '@/api/action';
-import { api, type PrinterSettings, type PrinterSetup, unwrap } from '@/api/client';
+import { api, type Printer, type PrinterSettings, type PrinterSetup, unwrap } from '@/api/client';
 import SettingFields from '@/components/SettingFields.vue';
 import UiButton from '@/components/UiButton.vue';
 import UiDialog from '@/components/UiDialog.vue';
@@ -27,7 +27,15 @@ const setup = ref<PrinterSetup>();
 const load = () =>
   loading.run(async () => {
     setup.value = await unwrap(api.GET('/api/v1/printers/setup'));
+    if (setup.value.printers.length) now.value = await unwrap(api.GET('/api/v1/printers'));
   });
+/** What each one does, and where to see it: nothing else shows that a printer at rest was found. */
+const now = ref<Printer[]>([]);
+function doing({ id }: PrinterSettings): string | undefined {
+  const activity = now.value.find((one) => one.id === id)?.activity;
+  if (!activity || activity === 'away') return undefined;
+  return t(activity === 'idle' ? 'printers.rests' : 'printers.busy_now');
+}
 void load();
 
 /** The window: for a printer, or for a new one. */
@@ -94,7 +102,10 @@ async function remove(): Promise<void> {
       <template #default="{ row }">
         <strong>{{ row.name }}</strong>
         <UiStatus v-if="row.problem" kind="warning">{{ t(`integrations.problem_${row.problem}`) }}</UiStatus>
-        <UiStatus v-else-if="row.looked" kind="success">{{ t('integrations.works') }}</UiStatus>
+        <template v-else-if="row.looked">
+          <UiStatus kind="success">{{ t('integrations.works') }}</UiStatus>
+          <span v-if="doing(row)">{{ doing(row) }}</span>
+        </template>
       </template>
       <template #actions="{ row }">
         <UiButton

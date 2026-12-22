@@ -41,6 +41,8 @@ def configure_logging() -> None:
     # uvicorn's own access log would write client addresses and share tokens: the request log
     # in slicebook.core.http replaces it.
     logging.getLogger("uvicorn.access").disabled = True
+    # httpx2 would write every address that integrations ask, with the names of files on printers.
+    logging.getLogger("httpx2").disabled = True
     structlog.configure(
         processors=[*_SHARED, structlog.stdlib.ProcessorFormatter.wrap_for_formatter],
         logger_factory=structlog.stdlib.LoggerFactory(),

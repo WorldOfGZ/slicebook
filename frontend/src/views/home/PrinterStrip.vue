@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import type { Printer } from '@/api/client';
@@ -7,10 +8,14 @@ import UiProgress from '@/components/UiProgress.vue';
 import UiStatus from '@/components/UiStatus.vue';
 import { useMeasures } from '@/i18n/format';
 
-/** Printers at work. One that waits has nothing to say, and is not here. */
-defineProps<{ printers: Printer[] }>();
+/** Printers at work, then a quiet line for the others: it says that they are followed. */
+const props = defineProps<{ printers: Printer[] }>();
 const { t } = useI18n();
 const { duration } = useMeasures();
+
+const waits = ({ activity }: Printer) => activity === 'idle' || activity === 'away';
+const atWork = computed(() => props.printers.filter((one) => !waits(one)));
+const waiting = computed(() => props.printers.filter(waits));
 
 const addressOf = ({ job }: Printer) =>
   job && { path: `/projects/${job.project_id}`, query: { file: job.version.file_id } };
@@ -26,8 +31,8 @@ const progressOf = ({ progress, left }: Printer) =>
 </script>
 
 <template>
-  <ul :aria-label="t('printers.at_work')">
-    <li v-for="printer in printers" :key="printer.id">
+  <ul v-if="atWork.length" :aria-label="t('printers.at_work')">
+    <li v-for="printer in atWork" :key="printer.id">
       <component :is="printer.job ? 'RouterLink' : 'div'" :to="addressOf(printer)" class="line" :class="{ alone: !printer.job }">
         <ProjectPicture v-if="printer.job" :project-id="printer.job.project_id" :object="printer.job.object" />
         <span class="text">
@@ -40,6 +45,9 @@ const progressOf = ({ progress, left }: Printer) =>
       <UiProgress v-if="printer.progress !== null" :label="t('printers.progress_of', { name: printer.name })" :value="printer.progress" />
     </li>
   </ul>
+  <p v-if="waiting.length" class="muted waiting">
+    <span v-for="printer in waiting" :key="printer.id">{{ t(`printers.${printer.activity}`, { name: printer.name }) }}</span>
+  </p>
 </template>
 
 <style scoped>
@@ -88,5 +96,12 @@ strong {
 .muted {
   font-size: var(--text-sm);
   overflow-wrap: anywhere;
+}
+
+.waiting {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-6);
+  margin: 0;
 }
 </style>

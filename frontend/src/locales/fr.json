@@ -298,6 +298,7 @@
     "save_and_start": "Enregistrer et activer",
     "saved_but": "C'est enregistré, mais : {problem}",
     "settings": "Régler",
+    "spools": "{n} bobine lue. Vous la choisirez en notant une impression, dans la page d'un projet. | {n} bobines lues. Vous les choisirez en notant une impression, dans la page d'un projet.",
     "text": "Ce avec quoi Slicebook peut travailler. Rien n'est activé d'office, et chacune ne parle qu'à l'adresse que vous lui donnez.",
     "title": "Intégrations",
     "works": "Fonctionne"
@@ -441,12 +442,15 @@
   "printers": {
     "add": "Ajouter une imprimante",
     "at_work": "Imprimantes au travail",
+    "away": "{name} éteinte ou injoignable",
     "busy": "{name} imprime autre chose",
+    "busy_now": "Au travail en ce moment, en haut de l'accueil.",
     "by_name": "Reconnue à son nom, d'après {name}.",
     "decline": "Ne pas noter",
     "empty": "Aucune imprimante. Rien ne change sans elles : tout le reste de Slicebook fonctionne.",
     "ended_badly": "Arrêtée",
     "ended_well": "Terminée",
+    "idle": "{name} au repos",
     "kind": "Type",
     "left": "reste {time}",
     "name": "Nom",
@@ -457,6 +461,7 @@
     "progress": "{percent} %",
     "progress_of": "Avancement de {name}",
     "remove": "Oublier cette imprimante",
+    "rests": "Au repos. L'accueil dira où elle en est dès qu'elle imprimera.",
     "stopped": "Arrêtée, elle attend quelqu'un",
     "text": "Slicebook lit ce qu'elles font, et ne leur envoie jamais rien. L'accueil montre celles qui travaillent, et propose de noter les impressions qui viennent de vos projets.",
     "title": "Imprimantes"
@@ -658,8 +663,8 @@
     "short": "Il ne reste que {weight} sur cette bobine.",
     "spool": "Bobine {number}",
     "title": "Filament",
-    "told_later": "à décompter dès que Spoolman répondra",
-    "told_unsure": "à vérifier dans Spoolman",
+    "told_later": "à décompter dès que {name} répondra",
+    "told_unsure": "à vérifier dans {name}",
     "wanted": "Le fichier demande du {material}."
   },
   "status": {

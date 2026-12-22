@@ -2,6 +2,7 @@ import { DOMWrapper, flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createI18n } from 'vue-i18n';
+import { createMemoryHistory, createRouter } from 'vue-router';
 
 import shareEn from '../share/locales/en.json';
 import type { PublicFile, PublicView } from '../share/link';
@@ -324,6 +325,23 @@ describe('search', () => {
     await router.push('/projects');
     await flushPromises();
     expect(input.element.value).toBe('');
+  });
+
+  it('keeps what is typed before the first page is there', async () => {
+    serve({ 'GET /search': [] });
+    const early = createRouter({ history: createMemoryHistory(), routes: router.getRoutes() });
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const wrapper = mount(SearchBox, { global: { plugins: [pinia, early] }, attachTo: document.body });
+    const input = wrapper.get('input');
+    await input.setValue('arm');
+    await early.push('/projects');
+    await flushPromises();
+    expect(input.element.value).toBe('arm');
+    await early.push('/prints');
+    await flushPromises();
+    expect(input.element.value).toBe('');
+    wrapper.unmount();
   });
 
   it('says when nothing fits, and closes with Escape', async () => {

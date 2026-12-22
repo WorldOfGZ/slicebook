@@ -27,7 +27,22 @@ const saving = useAction();
 const list = ref<Integration[]>([]);
 void loading.run(async () => {
   list.value = await unwrap(api.GET('/api/v1/integrations'));
+  await count();
 });
+
+/** How many spools were found, to see at once that they are the right ones, and what they are for. */
+const spools = ref<number>();
+const knowsSpools = (one: Integration) =>
+  one.enabled && !one.state?.problem && one.capabilities.includes('filament_source');
+async function count(): Promise<void> {
+  spools.value = undefined;
+  if (session.journal === 'off' || !list.value.some(knowsSpools)) return;
+  try {
+    spools.value = (await unwrap(api.GET('/api/v1/spools'))).length;
+  } catch {
+    // Its state says why, the next time it is asked.
+  }
+}
 
 const text = (one: Integration, key: string) => textOf(one.texts, locale.value, key);
 
@@ -40,7 +55,7 @@ async function update(one: Integration, enabled: boolean, settings = {}): Promis
     }),
   );
   put(answer);
-  await session.load();
+  await Promise.all([session.load(), count()]);
   return answer;
 }
 function put(changed: Integration): void {
@@ -93,6 +108,7 @@ const again = (one: Integration) =>
         }),
       ),
     );
+    await count();
   });
 </script>
 
@@ -113,6 +129,7 @@ const again = (one: Integration) =>
           {{ t(`integrations.problem_${one.state.problem}`) }}
         </UiStatus>
         <UiStatus v-else-if="one.outgoing && one.state" kind="success">{{ t('integrations.works') }}</UiStatus>
+        <span v-if="spools !== undefined && knowsSpools(one)" class="summary">{{ t('integrations.spools', spools) }}</span>
       </template>
       <template #actions>
         <UiButton v-if="one.enabled && one.state?.problem" :busy="switching.busy.value" @click="again(one)">

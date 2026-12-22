@@ -46,8 +46,9 @@ const at = '2026-12-22T10:00:00Z';
 
 describe('integrations', () => {
   const start = async (routes: Record<string, unknown>, ...list: Integration[]) => {
-    const requests = serve({ 'GET /integrations': list, 'GET /session': signedIn(), ...routes });
-    await open(IntegrationsPage);
+    const session = { ...signedIn(), journal: 'unused' };
+    const requests = serve({ 'GET /integrations': list, 'GET /session': session, ...routes });
+    await open(IntegrationsPage, {}, 'unused');
     return { sent: (route: string) => requests.filter((one) => one.route === route).map(({ body }) => body) };
   };
   const flip = async (index = 0) => {
@@ -57,7 +58,8 @@ describe('integrations', () => {
 
   it('asks for what is needed before it switches one on', async () => {
     const on = { ...SPOOLMAN, enabled: true, state: { problem: null, at } };
-    const { sent } = await start({ 'PUT /integrations/spoolman': on }, COST, SPOOLMAN);
+    const spools = [spool('1', 'PETG', '#f0b010'), spool('2', 'PLA', '#111111')];
+    const { sent } = await start({ 'PUT /integrations/spoolman': on, 'GET /spools': spools }, COST, SPOOLMAN);
     expect(page.text()).toContain('What a print costs');
     await flip(1);
     expect(sent('PUT /integrations/spoolman')).toHaveLength(0);
@@ -69,12 +71,13 @@ describe('integrations', () => {
     ]);
     expect(page.find('[role="dialog"]').exists()).toBe(false);
     expect(page.text()).toContain('Works');
+    expect(page.text()).toContain('2 spools found. Pick them when you write a print down');
   });
 
   it('says why one does not work, and stays open to correct it', async () => {
     const broken: Integration = { ...SPOOLMAN, enabled: true, state: { problem: 'unreachable', at } };
     const { sent } = await start(
-      { 'PUT /integrations/spoolman': broken, 'POST /integrations/spoolman/check': { ...broken, state: { problem: null, at } } },
+      { 'PUT /integrations/spoolman': broken, 'POST /integrations/spoolman/check': { ...broken, state: { problem: null, at } }, 'GET /spools': fail(503, 'integration_failed') },
       SPOOLMAN,
     );
     await flip();
@@ -85,6 +88,8 @@ describe('integrations', () => {
     await click('Try again');
     expect(sent('POST /integrations/spoolman/check')).toHaveLength(1);
     expect(page.text()).toContain('Works');
+    // They could not be read all the same: nothing is said of them.
+    expect(page.text()).not.toContain('found');
   });
 
   it('switches one off at once, and tells when it cannot', async () => {
@@ -148,7 +153,7 @@ describe('filament', () => {
   });
 
   it('is read again from a print, with what no spool gave', () => {
-    const used = { id: '1', name: 'Orange', material: 'PETG', color: '#f0b010', grams: 30, told: 'yes' as const };
+    const used = { id: '1', source: 'Spoolman', name: 'Orange', material: 'PETG', color: '#f0b010', grams: 30, told: 'yes' as const };
     const print = { grams: 40.5, spools: [used, { ...used, id: '', grams: 4 }] } as Print;
     expect(written(print).map(({ spool: id, grams }) => [id, grams])).toEqual([['1', '30'], ['', '6.5']]);
     expect(written({ grams: null, spools: [] } as unknown as Print)).toEqual([blank()]);
@@ -199,7 +204,7 @@ describe('a print and its spools', () => {
   });
 
   it('keeps a spool that is not at hand any more', async () => {
-    const used = { id: '9', name: 'Gone', material: 'PLA', color: null, grams: 12, told: 'yes' as const };
+    const used = { id: '9', source: 'Spoolman', name: 'Gone', material: 'PLA', color: null, grams: 12, told: 'yes' as const };
     const old = { id: 'old', printed_at: at, result: 'success', cause: null, notes: '', printer: '', plate: null, seconds: null, grams: 12, spools: [used], version: null, file_name: null, number: null } as unknown as Print;
     const sent = await write({ 'GET /spools': [] }, old);
     expect(dialog().text()).toContain('Spool no. 9');

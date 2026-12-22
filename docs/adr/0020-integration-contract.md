@@ -35,7 +35,13 @@ when the other side does not answer.
 - An address on the home network is what most people need, so nothing is refused by its number: an
   administrator can make the server ask any machine it reaches.
 - Deleting a print gives nothing back to its spools: the filament was used.
-- Only one integration answers a given question. Two sources of spools would need a choice.
+- Every integration is optional, and so is each question: without an answer, the application does not show
+  what depends on it. The core never names one: Spoolman is only the first source of spools, and another
+  manager with an API is one more folder.
+- Each spool of a print keeps the integration that knows it, since the same number is another spool
+  elsewhere. After a change of manager, the prints of before stay as they are, and are never counted in the
+  new one.
+- Only one integration answers a given question. Two sources of spools at once would need a choice.
 
 ## Alternatives
 

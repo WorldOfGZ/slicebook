@@ -112,8 +112,11 @@ function onLeave(event: FocusEvent): void {
 
 // The page of results has its words in the address: "back" finds them again.
 watch(
-  () => route.fullPath,
-  () => {
+  [() => route.fullPath, () => route.matched.length > 0],
+  ([, there], [, before]) => {
+    // The bar is there before the first page: what was typed meanwhile stays.
+    const early = there && before === false && words.value;
+    if (early) return;
     close();
     words.value = route.path === '/search' ? (route.query.q?.toString() ?? '') : '';
     hits.value = undefined;

@@ -51,15 +51,12 @@ void run(async () => {
 });
 
 /**
- * Printers at work, and what they propose to write down. Asked again while the page is in sight. A
+ * Printers, and what they propose to write down. Asked again while the page is in sight. A
  * failure says nothing: the rest of the page matters more.
  */
 const PACE = 10_000;
 const printers = ref<Printer[]>([]);
 const offers = ref<Offer[]>([]);
-const atWork = computed(() =>
-  printers.value.filter(({ activity }) => activity !== 'idle' && activity !== 'away'),
-);
 async function look(): Promise<void> {
   if (document.hidden) return;
   try {
@@ -102,7 +99,7 @@ const addressOf = ({ project_id, file_id }: RecentFile) => ({
   <UiNotice v-if="error" kind="danger">{{ t(`errors.${error}`) }}</UiNotice>
   <EmptyLibrary v-if="projects?.length === 0" @create="creating = true" />
 
-  <PrinterStrip v-if="atWork.length" :printers="atWork" />
+  <PrinterStrip v-if="printers.length" :printers="printers" />
   <OfferList v-if="offers.length" :offers="offers" class="offers" @declined="forget" />
 
   <div v-if="projects?.length" class="columns">

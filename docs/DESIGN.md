@@ -64,7 +64,8 @@ Everything else is grey. The yellow is the application's own: it does not follow
 ## Home
 
 - Printers at work come above everything, for as long as they work, then the prints that they propose to
-  write down. A printer that waits is not shown.
+  write down. Those that wait, or do not answer, share one quiet line. Asked for by the maintainer in
+  December 2026.
 - Projects in progress first, then the last files. Prints come last, and only for those who write
   them down: nothing in the interface mentions them otherwise, except one button next to an object.
 - Writing a print down starts with the result. Everything the file already says is folded, with a

@@ -266,7 +266,13 @@ class ChosenSpool(BaseModel):
 class UsedSpool(BaseModel):
     """A spool that a print used, with what was known of it."""
 
-    id: str = Field(description="Empty for a print that was imported")
+    id: str = Field(
+        description="Empty when it cannot be changed: imported, or known by another integration "
+        "than the one that is switched on"
+    )
+    source: str | None = Field(
+        description="The name of the integration that knows it. Null when imported"
+    )
     name: str
     material: str | None
     color: str | None
@@ -296,7 +302,9 @@ class NewPrint(BaseModel):
     seconds: int | None = Field(default=None, ge=1, le=10_000_000)
     grams: float | None = Field(default=None, gt=0, le=100_000)
     spools: list[ChosenSpool] | None = Field(
-        default=None, max_length=32, description="Absent: the spools stay as they are"
+        default=None,
+        max_length=32,
+        description="Absent, or when no integration knows spools: they stay as they are",
     )
     offer: uuid.UUID | None = Field(
         default=None, description="The offer of a printer that this print answers"

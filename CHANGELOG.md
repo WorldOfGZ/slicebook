@@ -41,9 +41,9 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - A public address in the settings, for links that are made at home and opened elsewhere.
 - A small copy of the database is kept before an update that changes it, never more than 3.
 - Export of a project as a zip, and import of existing folders, whose `_v1` and `_v2` become versions.
-- Integrations, switched on in the settings without a restart. Spoolman: pick a spool when a print is
-  written down, and it learns what was used, once. Costs: filament, electricity, wear and margin, for
-  sliced files and for prints.
+- Integrations, all optional, switched on in the settings without a restart. Spoolman: pick a spool when
+  a print is written down, and it learns what was used, once. Costs: filament, electricity, wear and
+  margin, for sliced files and for prints.
 - Printers with Klipper, such as the Snapmaker U1, read through Moonraker and never commanded. The home
   page shows those at work, recognises the files of projects, and offers to write their prints down.
 - Commands in the container: `setup-code` and `new-password`.
@@ -67,6 +67,9 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - An object can take the whole screen, where every gesture is for it: turn, zoom, move.
 - Comparing two versions is faster, shows how far it is, and starts again when a phone stops it.
 - Help texts open in a small panel, instead of running across the page.
+- Words typed in the search bar while the page still loads are kept.
+- The container output no longer holds the addresses that integrations ask, nor the files of a printer.
+- A print remembers which manager its spools come from: another one can take over without a mix-up.
 
 ### Breaking changes
 
