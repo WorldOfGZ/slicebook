@@ -48,7 +48,9 @@ the logs of the update say it. Go back to the new version, or to your own [backu
 
 ```bash
 docker compose stop
+# What was not written into the database yet belongs to the new version
 rm -f data/slicebook.db-wal data/slicebook.db-shm
+# Unpack the copy over the database
 gunzip -c data/backups/slicebook-20261222-154024-0010.db.gz > data/slicebook.db
 ```
 

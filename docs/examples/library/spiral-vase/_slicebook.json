@@ -1,0 +1,51 @@
+{
+  "format": 1,
+  "title": "Spiral vase",
+  "description": "Nine lobes that turn. Two walls, no infill.",
+  "status": "done",
+  "tags": [
+    "gift"
+  ],
+  "files": [
+    {
+      "name": "vase.3mf",
+      "role": "mesh",
+      "color": null,
+      "versions": [
+        {
+          "number": 1,
+          "file": "v001_vase.3mf",
+          "comment": "",
+          "sources": [],
+          "created_at": "2026-08-22T17:00:00+00:00"
+        }
+      ]
+    }
+  ],
+  "notes": [],
+  "photos": [],
+  "prints": [
+    {
+      "printed_at": "2026-08-23T09:00:00+00:00",
+      "result": "success",
+      "cause": null,
+      "file": "vase.3mf",
+      "number": 1,
+      "plate": 1,
+      "printer": "Workshop printer",
+      "seconds": 15300,
+      "grams": 64.0,
+      "notes": "For Noor. The seam is at the back.",
+      "spools": [
+        {
+          "name": "Halden PLA Silk Red",
+          "material": "PLA",
+          "color": "#b3202c",
+          "grams": 64.0
+        }
+      ],
+      "photos": []
+    }
+  ],
+  "links": []
+}

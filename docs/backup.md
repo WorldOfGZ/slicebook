@@ -11,7 +11,9 @@ Two folders, next to `compose.yaml`, hold everything:
 Stop Slicebook, copy, start it again:
 
 ```bash
+# A few seconds without Slicebook, so that nothing changes during the copy
 docker compose stop
+# Both folders, in one file named after today
 tar czf slicebook-$(date +%F).tar.gz data library
 docker compose start
 ```

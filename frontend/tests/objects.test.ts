@@ -120,6 +120,24 @@ describe('an object', () => {
     expect(stage.snapshot).not.toHaveBeenCalled();
   });
 
+  it('is seen when it is compared before it is there', async () => {
+    let arrive = (): void => undefined;
+    const late = new Promise<void>((resolve) => (arrive = resolve));
+    vi.mocked(load).mockImplementation(async () => {
+      await late;
+      return { ...surface, shape: SHAPE };
+    });
+    serve({ 'GET /projects/p1': project(ARM) });
+    await router.push('/projects/p1');
+    const wrapper = await open(ProjectView);
+    await vi.waitFor(() => expect(load).toHaveBeenCalled(), PATIENCE);
+    await wrapper.get('input[value="compared"]').setValue();
+    arrive();
+    await vi.waitFor(() => expect(stage.set).toHaveBeenCalledTimes(2), PATIENCE);
+    // The camera goes to the object first, and stays there for the comparison.
+    expect(stage.set.mock.calls.map(([, options]) => (options as { keepView: boolean }).keepView)).toEqual([false, true]);
+  });
+
   it('takes the whole screen, and gives it back', async () => {
     const { wrapper } = await show([ARM]);
     await vi.waitFor(() => expect(wrapper.find('canvas').exists()).toBe(true), PATIENCE);

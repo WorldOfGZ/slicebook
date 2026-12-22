@@ -51,6 +51,9 @@ jobs:
           done
           npx tsc --noEmit
           npx playwright test
+      - name: The pictures of the documentation can still be taken
+        run: npm run screenshots
+        working-directory: e2e
       - if: failure()
         run: docker logs slicebook-e2e
       - if: failure()

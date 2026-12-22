@@ -1,0 +1,52 @@
+{
+  "format": 1,
+  "title": "Oven knob",
+  "description": "The original broke, and is not sold any more.",
+  "status": "done",
+  "tags": [
+    "repair",
+    "kitchen"
+  ],
+  "files": [
+    {
+      "name": "knob.stl",
+      "role": "mesh",
+      "color": "#3b3f45",
+      "versions": [
+        {
+          "number": 1,
+          "file": "v001_knob.stl",
+          "comment": "Measured with a caliper: 44 mm, 6 mm axis.",
+          "sources": [],
+          "created_at": "2026-09-14T08:50:00+00:00"
+        }
+      ]
+    }
+  ],
+  "notes": [],
+  "photos": [],
+  "prints": [
+    {
+      "printed_at": "2026-09-14T13:20:00+00:00",
+      "result": "success",
+      "cause": null,
+      "file": "knob.stl",
+      "number": 1,
+      "plate": 1,
+      "printer": "Workshop printer",
+      "seconds": 4020,
+      "grams": 14.6,
+      "notes": "Still fine after a month near the heat.",
+      "spools": [
+        {
+          "name": "Halden ASA Graphite",
+          "material": "ASA",
+          "color": "#3b3f45",
+          "grams": 14.6
+        }
+      ],
+      "photos": []
+    }
+  ],
+  "links": []
+}

@@ -3,13 +3,12 @@
 Slicebook is one container. It needs [Docker](https://docs.docker.com/get-docker/) with Docker Compose, on a
 64-bit machine: a PC, a server, a NAS or a Raspberry Pi. Nothing else, and no account anywhere.
 
-> **There is no release yet.** Until the first one, [build the image yourself](#build-the-image-yourself).
-
 ## Start it
 
 1. Make a folder, and get `compose.yaml`:
 
    ```bash
+   # A folder of its own, with the file that describes the container
    mkdir slicebook && cd slicebook
    curl -O https://raw.githubusercontent.com/WorldOfGZ/slicebook/main/compose.yaml
    ```
@@ -22,6 +21,7 @@ Slicebook is one container. It needs [Docker](https://docs.docker.com/get-docker
 3. Start:
 
    ```bash
+   # Download Slicebook and start it
    docker compose up -d
    ```
 
@@ -31,8 +31,11 @@ The first page asks for a **Setup code**. It proves that the server is yours, so
 you. This command shows it:
 
 ```bash
+# It stops working once the first account exists
 docker exec slicebook python -m slicebook setup-code
 ```
+
+![The first page: a setup code, a username and a password, next to a printed object](images/setup.webp)
 
 Choose a username and a password: this first account is the administrator. There is no e-mail address to give.
 Everything else is set in the interface, under **Settings**, and applies without a restart.
@@ -76,7 +79,7 @@ to people elsewhere, put it behind HTTPS: [Proxy and HTTPS](proxy.md).
 
 ## Build the image yourself
 
-This also is how to try what is not released yet:
+To try what is not in a release yet:
 
 ```bash
 git clone https://github.com/WorldOfGZ/slicebook && cd slicebook

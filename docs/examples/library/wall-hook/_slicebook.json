@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "title": "Wall hook",
+  "description": "Two screws, 5 kg.",
+  "status": "done",
+  "tags": [
+    "workshop"
+  ],
+  "files": [
+    {
+      "name": "hook.stl",
+      "role": "mesh",
+      "color": "#cf5a2b",
+      "versions": [
+        {
+          "number": 1,
+          "file": "v001_hook.stl",
+          "comment": "",
+          "sources": [],
+          "created_at": "2026-07-02T12:15:00+00:00"
+        }
+      ]
+    }
+  ],
+  "notes": [],
+  "photos": [],
+  "prints": [],
+  "links": []
+}

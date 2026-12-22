@@ -16,6 +16,8 @@ On the page of a project that you own, choose **Share**.
 | **Password (optional)** | Send it by another way than the link |
 | **Largest number of downloads** | The link then stops. It is a courtesy and not a protection: a visitor who sees the object already has it |
 
+![The link, shown once](images/link.webp)
+
 The link is shown once. If you lose it, create another one and withdraw the first.
 
 **Settings > Public links** lists yours, says how many times each one served, and withdraws them. A link stops at
@@ -24,6 +26,10 @@ once when it is withdrawn, when the project is deleted, or when who made it lose
 ## What visitors see
 
 The title, the description, the current files, and the notes, photos and links if you left them.
+
+![The public page of a project](images/visitor.webp)
+
+On a phone, they get the same page, with the object to turn with a finger.
 
 They never see accounts, dates, comments of versions, old versions, prints, printers nor costs.
 

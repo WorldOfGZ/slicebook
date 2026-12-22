@@ -1,6 +1,7 @@
 """Search, tags, export and import."""
 
 import io
+import json
 import time
 import zipfile
 from collections.abc import Callable
@@ -176,6 +177,26 @@ def test_an_export_comes_back_whole(admin: Browser) -> None:
     assert entry["version"] == {"file_id": copied["plate.gcode"], "number": 1}
     assert entry["photos"] == [after["photos"][0]["id"]]
     assert [note["title"] for note in after["notes"]] == ["Assembly"]
+
+
+def test_an_old_file_that_is_imported_is_not_the_last_one(admin: Browser) -> None:
+    """Files are listed in the order of the dates that they show."""
+    add_version(admin, new_project(admin, "New"), "new.stl")
+    for name, year in (("older", 2024), ("old", 2025)):
+        folder = _waiting() / name / f"{name}.stl"
+        folder.mkdir(parents=True)
+        (folder / f"v001_{name}.stl").write_bytes(CUBE)
+        version = {"number": 1, "file": f"v001_{name}.stl", "created_at": f"{year}-05-01T10:00:00Z"}
+        about = {
+            "format": 1,
+            "title": name,
+            "files": [{"name": f"{name}.stl", "versions": [version]}],
+        }
+        (folder.parent / "_slicebook.json").write_text(json.dumps(about), encoding="utf-8")
+    for name in ("old", "older"):
+        _import(admin, name, name)
+    recent = admin.send("GET", "/recent-files").json()
+    assert [one["name"] for one in recent] == ["new.stl", "old.stl", "older.stl"]
 
 
 def test_imported_prints_take_nothing_from_the_spools(admin: Browser) -> None:

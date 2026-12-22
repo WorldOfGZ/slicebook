@@ -99,6 +99,8 @@ Open Slicebook at its new address, then go to **Settings > Server**:
 | **Public address** | `https://prints.example.com`. Public links start with it, also when you make them at home |
 | **Trusted proxies** | The address of the proxy. The window says from which address the server sees you: if it is the one of the proxy, add it |
 
+![The settings of the server behind a proxy: the connection is encrypted, the public address is given](images/settings-server.webp)
+
 Without the last one, everyone seems to come from the proxy. The activity log is then of no use, and one visitor
 who types wrong passwords slows everyone down.
 

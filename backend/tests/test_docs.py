@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -19,6 +20,7 @@ from library import CUBE, TALLER, new_project, reload
 
 import slicebook.integrations
 from slicebook import serve
+from slicebook.core.config import get_settings
 from slicebook.integrations import catalogue
 
 DOCS = Path(__file__).resolve().parents[2] / "docs"
@@ -75,6 +77,37 @@ def test_the_script_sends_a_file(admin: Browser, address: str, tmp_path: Path) -
     assert said == ["arm.stl, version 1", "arm.stl, version 2"]
     (project,) = admin.send("GET", "/projects").json()
     assert project["title"] == "Desk lamp"
+
+
+# The projects of docs/examples
+
+
+def test_the_examples_can_be_imported(admin: Browser) -> None:
+    """Every file that they name is there, and the history comes with it."""
+    examples = DOCS / "examples" / "library"
+    shutil.copytree(examples, get_settings().library_dir / "_import")
+    waiting = admin.send("GET", "/imports").json()
+    assert len(waiting) == len(list(examples.iterdir()))
+    for one in waiting:
+        about = json.loads((examples / one["name"] / "_slicebook.json").read_text(encoding="utf-8"))
+        assert one["exported"] is True
+        assert {file["name"]: file["versions"] for file in one["files"]} == {
+            file["name"]: len(file["versions"]) for file in about["files"]
+        }
+        assert one["notes"] == len(about["notes"])
+    admin.send("POST", "/imports", {"name": "camera-mount", "title": "Camera mount"})
+    for _ in range(200):
+        (project, *_others) = admin.send("GET", "/projects").json() or [{"id": None}]
+        found = admin.send("GET", f"/projects/{project['id']}").json() if project["id"] else {}
+        sliced = [file for file in found.get("files", []) if file["name"] == "arm.gcode"]
+        if sliced and sliced[0]["versions"][0]["analysis"] == "done" and found["prints"]:
+            break
+        time.sleep(0.05)
+    else:
+        raise AssertionError("never imported")
+    (plate,) = sliced[0]["versions"][0]["details"]["plates"]
+    assert (plate["seconds"], plate["grams"], plate["picture"]) == (8280, 38.4, True)
+    assert {one["result"] for one in found["prints"]} == {"success", "partial"}
 
 
 # The integration of docs/dev/integrations.md

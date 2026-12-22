@@ -7,6 +7,8 @@ An account is a username and a password. Slicebook asks for no e-mail address, a
 In **Settings > People**, choose **Invite someone** and a role, then pass the link on yourself. It works once, for 7
 days.
 
+![The accounts of an instance, and their roles](images/settings-people.webp)
+
 | Role | May |
 | --- | --- |
 | **Viewer** | Look at the projects shared with them |

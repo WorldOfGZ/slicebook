@@ -24,6 +24,7 @@ nothing to a project that someone else can open.
 | [Library](library.md) | Your files on the disk, importing folders, exporting a project |
 | [Accounts](accounts.md) | People, roles, two-step sign-in, forgotten passwords |
 | [Integrations](integrations.md) | Spoolman, costs, Klipper printers |
+| [Examples](examples/README.md) | Eight projects to import, for a first look |
 
 ## Go further
 
@@ -37,3 +38,4 @@ nothing to a project that someone else can open.
 | [Visual direction](DESIGN.md) | How the interface looks, and why |
 | [Architecture decisions](adr/README.md) | The choices behind the project |
 | [Dependencies](dev/dependency-pins.md) | How they are locked and updated |
+| [Publish a version](dev/release.md) | For the maintainer |

@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "title": "Cable clip, 18 mm",
+  "description": "For the conduit in the garage. Ten per plate.",
+  "status": "done",
+  "tags": [
+    "workshop"
+  ],
+  "files": [
+    {
+      "name": "clip.stl",
+      "role": "mesh",
+      "color": "#2f6f8f",
+      "versions": [
+        {
+          "number": 1,
+          "file": "v001_clip.stl",
+          "comment": "",
+          "sources": [],
+          "created_at": "2026-06-18T18:22:00+00:00"
+        }
+      ]
+    }
+  ],
+  "notes": [],
+  "photos": [],
+  "prints": [],
+  "links": []
+}

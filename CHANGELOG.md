@@ -56,8 +56,8 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
   done first. GitHub is only asked after a yes, by the server, once a day.
 - What the version in use changed can be read in Settings > Server, without asking anyone.
 - Commands in the container: `setup-code` and `new-password`.
-- Documentation in `docs/`: install, update, back up, proxies, every part of the application, the API, and how to write
-  an integration.
+- Documentation in `docs/`, with pictures of the real application: install, update, back up, proxies, every part of
+  Slicebook, the API, and how to write an integration. Eight example projects can be imported for a first look.
 
 ### Fixes
 
@@ -97,6 +97,8 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - The list of folders to import no longer fails while one of them goes away.
 - A version that was just added no longer vanishes from the page until it is loaded again, when the picture of the one
   before was still on its way. It was always safe on the server.
+- An object that is compared before it is loaded no longer stays out of sight.
+- The last files of the home page follow the dates that they show, also after an import of old folders.
 - Comparing two versions tells the right volumes for objects made of several bodies that touch or overlap.
 - The application no longer sends `Strict-Transport-Security`, which could lock out other services of the same
   name. It is up to the proxy that holds the certificate.

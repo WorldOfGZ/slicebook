@@ -4,6 +4,8 @@ A project holds the files of an object, all their versions, your notes and your 
 
 ## Find a project
 
+![Eight projects, their objects drawn at the same scale](images/library.webp)
+
 **Projects** lists those that you can see. Objects are drawn at the same scale, so that a clip looks smaller than a
 lamp: **Fitted** makes them all as large as their frame. **Projects shown** filters by status.
 
@@ -24,6 +26,8 @@ must be there, in any order, with or without accents: `lamp arm` finds the arm o
 A file is refused when its content does not match its extension: it is often one that was cut short. The largest
 size accepted, 500 MB, can be changed in **Settings > Server**.
 
+![A G-code: its time, its weight, its cost, its plate, and the version that it was made from](images/sliced-file.webp)
+
 The three dots next to a file rename it, correct its role, or delete it. **Colour** is the one of the filament that
 the object is meant for.
 
@@ -36,6 +40,9 @@ name it was sent with.
 - **Restore this version** makes an old one the current one again. It becomes a new version, and nothing is lost.
 - **Compared with v1** shows on the object what was added, in red, and what was removed, as a red ghost. The volume,
   the size, the time and the weight are compared next to it.
+
+  ![A comparison: what was added is red, what was removed is a red ghost](images/comparison.webp)
+
 - A sliced file can say which versions are on its plates: **Say which**, on the line **Made from**. You then know what
   a G-code holds, long after.
 
@@ -55,6 +62,16 @@ The slicer gets an address that works for 5 minutes, for that file only.
 - **Photos** are drawn again by your browser before they leave it: the position, the date and the model of your phone
   stay on the device.
 - **Links** keep the page a model comes from. Slicebook never visits them.
+
+## On a phone
+
+The same pages, with the menu at the bottom. A tap on the object gives it the whole screen.
+
+<p>
+  <img src="images/phone-home.webp" width="260" alt="The home page on a phone">
+  <img src="images/phone-library.webp" width="260" alt="The projects on a phone">
+  <img src="images/phone-project.webp" width="260" alt="A project on a phone">
+</p>
 
 ## Work with others
 

@@ -226,5 +226,6 @@ def recent_versions(
     )
     if role:
         query = query.where(ProjectFile.role == role)
-    rows = db.execute(query.order_by(FileVersion.id.desc()).limit(limit))
-    return [(version, file, project) for version, file, project in rows]
+    # An imported file is as old as it says, and not as its import.
+    latest = query.order_by(FileVersion.created_at.desc(), FileVersion.id.desc())
+    return [(version, file, project) for version, file, project in db.execute(latest.limit(limit))]

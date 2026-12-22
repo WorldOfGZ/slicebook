@@ -66,9 +66,11 @@ function look(): Look {
 }
 const restyle = () => stage?.setLook(look());
 
-async function show(keepView = false): Promise<void> {
+async function show(same = false): Promise<void> {
   asked += 1;
   const turn = asked;
+  // Someone may ask for a comparison before the object is there: no angle was chosen yet.
+  const keepView = same && there.value;
   busy.value = true;
   gaveUp.value = false;
   share.value = 0;

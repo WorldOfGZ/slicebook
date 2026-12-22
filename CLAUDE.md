@@ -52,6 +52,8 @@ python scripts/validate_i18n.py && python scripts/check_docs.py
 docker build -t slicebook:e2e --build-arg DEV_UI=1 . && sh docker/check.sh slicebook:e2e
 ```
 
+After a visible change: `npm run screenshots` in `e2e/` takes the pictures of the documentation again.
+
 After a change to a route or a schema: `python scripts/export_openapi.py`, then
 `npm run api:types` in `frontend/`.
 

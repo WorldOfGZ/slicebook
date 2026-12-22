@@ -1,9 +1,6 @@
 name: Release
 
-# Publishes the image and the GitHub release when a version tag is pushed.
-#
-# Docker Hub is optional: it is used when the repository variable DOCKERHUB_IMAGE is set
-# (for example "slicebook/slicebook"), with the secrets DOCKERHUB_USERNAME and DOCKERHUB_TOKEN.
+# Publishes the image on ghcr.io and the GitHub release when a version tag is pushed.
 on:
   push:
     tags: ["v*.*.*"]
@@ -81,7 +78,6 @@ jobs:
       packages: write
     env:
       VERSION: ${{ needs.version.outputs.value }}
-      DOCKERHUB_IMAGE: ${{ vars.DOCKERHUB_IMAGE }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -92,18 +88,12 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - if: env.DOCKERHUB_IMAGE != ''
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
       - name: Publish the multi-architecture tags
         run: |
-          for image in $GHCR_IMAGE $DOCKERHUB_IMAGE; do
-            docker buildx imagetools create \
-              -t "$image:latest" -t "$image:$VERSION" -t "$image:${VERSION%.*}" -t "$image:${VERSION%%.*}" \
-              "$GHCR_IMAGE:build-amd64" "$GHCR_IMAGE:build-arm64"
-          done
+          docker buildx imagetools create \
+            -t "$GHCR_IMAGE:latest" -t "$GHCR_IMAGE:$VERSION" \
+            -t "$GHCR_IMAGE:${VERSION%.*}" -t "$GHCR_IMAGE:${VERSION%%.*}" \
+            "$GHCR_IMAGE:build-amd64" "$GHCR_IMAGE:build-arm64"
       - name: Write the release notes
         run: |
           {

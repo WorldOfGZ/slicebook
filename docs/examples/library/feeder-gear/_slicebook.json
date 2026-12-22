@@ -1,0 +1,48 @@
+{
+  "format": 1,
+  "title": "Feeder gear",
+  "description": "28 teeth, module 2. Replaces the one of the cat feeder.",
+  "status": "active",
+  "tags": [
+    "repair"
+  ],
+  "files": [
+    {
+      "name": "gear.stl",
+      "role": "mesh",
+      "color": "#e8e6e0",
+      "versions": [
+        {
+          "number": 1,
+          "file": "v001_gear.stl",
+          "comment": "Keyed bore of 8 mm.",
+          "sources": [],
+          "created_at": "2026-12-05T19:32:00+00:00"
+        }
+      ]
+    },
+    {
+      "name": "gear.gcode",
+      "role": "sliced",
+      "color": null,
+      "versions": [
+        {
+          "number": 1,
+          "file": "v001_gear.gcode",
+          "comment": "",
+          "sources": [
+            {
+              "name": "gear.stl",
+              "number": 1
+            }
+          ],
+          "created_at": "2026-12-05T19:50:00+00:00"
+        }
+      ]
+    }
+  ],
+  "notes": [],
+  "photos": [],
+  "prints": [],
+  "links": []
+}

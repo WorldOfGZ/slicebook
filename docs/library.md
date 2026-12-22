@@ -31,6 +31,8 @@ To bring in what you already have, without sending files one by one:
 2. As an administrator, open **Settings > Import**. Each folder is listed with what it would become.
 3. Choose **Import**, check the title, and start. It goes on without you.
 
+![Folders that wait to be imported, with what each one would become](images/import.webp)
+
 | In the folder | Becomes |
 | --- | --- |
 | `arm_v1.stl`, `arm_v2.stl` | One file, `arm.stl`, with two versions |

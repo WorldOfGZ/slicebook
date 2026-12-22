@@ -1,0 +1,3 @@
+- PETG, 0.2 mm layers, 4 walls, 25 % gyroid
+- Flat on its base, **no supports**
+- 5 mm brim, or the corners lift

@@ -1,0 +1,2 @@
+- Feet that stick
+- A hole for the antenna

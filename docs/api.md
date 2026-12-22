@@ -113,5 +113,5 @@ repeating them.
 
 ## Changes
 
-Until version 1.0, a route may still change. From then on, what exists in `/api/v1` keeps working, and new
-fields may appear: ignore those that you do not know.
+What exists in `/api/v1` keeps working from one version to the next. New fields may appear: ignore those that you do
+not know. If something had to go, it would be a breaking change in the [changelog](../CHANGELOG.md).

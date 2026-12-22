@@ -1,0 +1,120 @@
+"""A pretend Spoolman (7912) and a pretend printer (7125), for the pictures of the documentation.
+
+Run inside of the container that is photographed, so that nothing real is ever asked.
+"""
+
+import json
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlsplit
+
+# Name, material, colour, grams left, place, days since it was used.
+SPOOLS = [
+    ("Signal Yellow", "PETG", "F0B010", 640, "Shelf 1", 1),
+    ("Deep Blue", "PETG", "2F6F8F", 815, "Shelf 1", 40),
+    ("Graphite", "PETG", "3B3F45", 58, "Shelf 1", 3),
+    ("Graphite", "PETG", "3B3F45", 1000, "Shelf 2", None),
+    ("Silk Red", "PLA", "B3202C", 385, "Shelf 2", 120),
+    ("Matte White", "PLA", "E8E6E0", 720, "Shelf 2", 9),
+    ("Moss", "PLA", "6F8F5F", 910, "Shelf 2", 200),
+    ("Rust", "PLA", "CF5A2B", 270, "Dry box", 14),
+    ("Lilac", "PLA", "9A86B8", 540, "Dry box", 60),
+    ("Natural", "TPU", "D9D2C0", 95, "Dry box", 30),
+]
+# Made once the printer is known: a print that ended before is not proposed.
+ENDED_ALREADY = Path("/tmp/ended")  # noqa: S108 - in a container of its own
+PRICES = {"PETG": 24.0, "PLA": 21.0, "TPU": 32.0}
+LIBRARY = Path("/library")
+# What is printed now, and what ended a moment ago.
+NOW = ("arm_PETG_2h18m.gcode", LIBRARY / "camera-mount/arm.gcode/v001_arm.gcode")
+ENDED = ("gear_PETG_1h38m.gcode", LIBRARY / "feeder-gear/gear.gcode/v001_gear.gcode")
+
+
+def spool(number, about):
+    name, material, color, left, place, days = about
+    used = None if days is None else f"2026-12-{max(1, 22 - days):02d}T10:00:00"
+    filament = {
+        "name": name,
+        "vendor": {"name": "Halden"},
+        "material": material,
+        "price": PRICES[material],
+        "weight": 1000,
+        "color_hex": color,
+    }
+    return {
+        "id": number,
+        "filament": filament,
+        "remaining_weight": left,
+        "location": place,
+        "last_used": used,
+    }
+
+
+def spoolman(path, _query):
+    if path == "/api/v1/info":
+        return {"version": "0.27.1", "db_type": "sqlite"}
+    if path == "/api/v1/spool":
+        return [spool(number, about) for number, about in enumerate(SPOOLS, 1)]
+    return {}
+
+
+def about(file, seconds, grams, material, color):
+    return {
+        "size": file.stat().st_size,
+        "slicer": "OrcaSlicer",
+        "estimated_time": seconds,
+        "filament_total": 1000.0,
+        "filament_type": material,
+        "filament_colour": color,
+        "filament_weight": [grams],
+    }
+
+
+def printer(path, query):
+    known = {
+        NOW[0]: lambda: about(NOW[1], 8280, 38.4, "PETG", "#F0B010"),
+        ENDED[0]: lambda: about(ENDED[1], 5880, 22.4, "PETG", "#E8E6E0"),
+    }
+    if path == "/server/info":
+        return {"result": {"klippy_connected": True}}
+    if path == "/printer/objects/query":
+        stats = {"state": "printing", "filename": NOW[0]}
+        return {"result": {"status": {"print_stats": stats, "virtual_sdcard": {"progress": 0.62}}}}
+    if path == "/server/files/metadata":
+        return {"result": known[query["filename"][0]]()}
+    if path == "/server/history/list":
+        job = {
+            "job_id": "00002A",
+            "filename": ENDED[0],
+            "status": "completed",
+            "end_time": time.time() - 1200,
+            "print_duration": 5920,
+            "filament_used": 1000.0,
+            "metadata": known[ENDED[0]](),
+        }
+        return {"result": {"jobs": [job] if ENDED_ALREADY.exists() else []}}
+    name = unquote(path.removeprefix("/server/files/gcodes/"))
+    return {NOW[0]: NOW[1], ENDED[0]: ENDED[1]}[name].read_bytes()
+
+
+def serve(port, answer):
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            parts = urlsplit(self.path)
+            found = answer(parts.path, parse_qs(parts.query))
+            content = found if isinstance(found, bytes) else json.dumps(found).encode()
+            self.send_response(200)
+            self.send_header("content-length", str(len(content)))
+            self.end_headers()
+            self.wfile.write(content)
+
+        def log_message(self, *args):
+            pass
+
+    HTTPServer(("127.0.0.1", port), Handler).serve_forever()
+
+
+threading.Thread(target=serve, args=(7912, spoolman)).start()
+serve(7125, printer)

@@ -1,10 +1,17 @@
-# Slicebook
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/banner-dark.webp">
+  <img src="docs/images/banner.webp" alt="slicebook: your 3D printing projects, and every version of them. Three versions of a bracket stand side by side.">
+</picture>
+
+[![Release](https://img.shields.io/github/v/release/WorldOfGZ/slicebook?labelColor=2a2f32&color=f2b71c)](https://github.com/WorldOfGZ/slicebook/releases)
+[![CI](https://github.com/WorldOfGZ/slicebook/actions/workflows/ci.yml/badge.svg)](https://github.com/WorldOfGZ/slicebook/actions/workflows/ci.yml)
+[![Documentation](https://img.shields.io/badge/docs-read-blue?labelColor=2a2f32&color=f2b71c)](docs/README.md)
+[![Licence: AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0--or--later-blue?labelColor=2a2f32&color=f2b71c)](LICENSE)
+[![Sponsor](https://img.shields.io/badge/sponsor-WorldOfGZ-blue?logo=githubsponsors&labelColor=2a2f32&color=f2b71c)](https://github.com/sponsors/WorldOfGZ)
+[![Ko-fi](https://img.shields.io/badge/ko--fi-gloup-blue?logo=kofi&labelColor=2a2f32&color=f2b71c)](https://ko-fi.com/gloup)
 
 A self-hosted manager for your 3D printing projects. It keeps the files that matter, every version of them, and what
 you need to print them again months later.
-
-> **Early development.** Everything below works, and there is no release yet:
-> [build the image yourself](docs/install.md#build-the-image-yourself) to try it.
 
 ## What it does
 
@@ -17,7 +24,12 @@ you need to print them again months later.
 - **Write down a print** when it is worth it: result, spool, cost, photo. Nothing is recorded behind your back.
 - **Connect**, if you want to, Klipper printers and Spoolman. Bambu Lab comes next.
 
-It works on a phone, a tablet and a computer, in English and French.
+It works on a phone, a tablet and a computer, in English and French. [The documentation](docs/README.md) shows the rest.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/comparison-dark.webp">
+  <img src="docs/images/comparison.webp" alt="The page of a project, where version 3 of a bracket is compared with version 2: what was added is red, what was removed is a red ghost.">
+</picture>
 
 ## Private by design
 
@@ -27,14 +39,21 @@ lists every piece of data, why it is there, and for how long.
 
 ## Install
 
-Docker is the only requirement. With [compose.yaml](compose.yaml) in a folder of its own:
+Docker is the only requirement.
 
 ```bash
+# A folder of its own, with the file that describes the container
+mkdir slicebook && cd slicebook
+curl -O https://raw.githubusercontent.com/WorldOfGZ/slicebook/main/compose.yaml
+
+# Download Slicebook and start it
 docker compose up -d
+
+# Show the setup code: the first page asks for it, to make sure that the server is yours
 docker exec slicebook python -m slicebook setup-code
 ```
 
-Then open <http://localhost:8020> and give the code. [Install](docs/install.md) says the rest, and
+Then open <http://localhost:8020>, give the code, and create your account. [Install](docs/install.md) says the rest, and
 [Your first project](docs/first-project.md) goes from there to a link that you can send.
 
 Slicebook works on a home network as is, or behind the [proxy or tunnel](docs/proxy.md) of your choice. Everything else is
@@ -49,6 +68,12 @@ set in the interface.
 
 [CONTRIBUTING.md](CONTRIBUTING.md) explains the setup, [docs/dev/integrations.md](docs/dev/integrations.md) how to write an
 integration, and [docs/adr/](docs/adr/README.md) the choices behind the project.
+
+## Support the project
+
+If Slicebook is useful to you, you can support it on [GitHub Sponsors](https://github.com/sponsors/WorldOfGZ) or
+[Ko-fi](https://ko-fi.com/gloup). Talking about it, or [reporting what does not work](https://github.com/WorldOfGZ/slicebook/issues/new/choose), helps
+as much.
 
 ## Licence
 

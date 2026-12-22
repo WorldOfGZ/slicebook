@@ -9,6 +9,8 @@ On the page of a project, choose **Write a print down**. Only the result is aske
 **Failed**, then the cause when it went wrong. The file already says the printer, the time and the weight, and
 **Details** corrects them when it went otherwise. A photo and a few remarks are what helps most, months later.
 
+![The window that writes a print down: the result, a photo, remarks, and the spool with its weight already filled in](images/print.webp)
+
 Prints appear on the page of their project. Once there is one, **Prints** in the menu lists all of yours, and the
 home page shows the last ones.
 
@@ -28,6 +30,8 @@ The home page then shows the printers at work, with the project when the file co
 - Only its name fits: the page says "Recognised by its name".
 - It comes from no project: the printer is only shown as busy. Its name is neither shown nor kept.
 
+![The home page: a printer at work, a print to write down, projects in progress, last files and last prints](images/home.webp)
+
 When a print of a project ends, the home page offers to write it down, already filled in with what really happened.
 Without an answer, the offer goes away after 7 days.
 
@@ -36,6 +40,8 @@ Without an answer, the offer goes away after 7 days.
 With [Spoolman](integrations.md#spoolman), you choose the spools when you write a print down, and Spoolman learns how
 much was used. The **Filament** page shows your spools on their shelves: their colour, what is left, what runs out and
 whether another one waits.
+
+![The Filament page: spools on their shelves, with their colour and what is left](images/filament.webp)
 
 If Spoolman does not answer, the print is written down all the same, and Spoolman is told later. A spool is never
 counted twice.

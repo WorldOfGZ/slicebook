@@ -50,6 +50,8 @@ again on the same container.
 - What people see or do differently changes the page that explains it, in [docs/](docs/README.md). There, a button or a
   title of the interface is in bold and written the same way, and examples of code work: tests check both
   (`python scripts/check_docs.py`, `backend/tests/test_docs.py`).
+- A visible change makes the pictures of the documentation old. `npm run screenshots`, in `e2e/` and with Docker, takes
+  them all again from the [examples](docs/examples/README.md), and only writes those that changed.
 - Texts of the interface live in `frontend/src/locales/`. Adding a language means adding a file.
 - Anything that stores or sends personal data updates [docs/PRIVACY.md](docs/PRIVACY.md).
 - If an AI tool wrote a meaningful part of the change, say so in the pull request.

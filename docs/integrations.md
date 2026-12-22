@@ -6,6 +6,8 @@ that you give it. An administrator switches them on, without a restart.
 The server asks, not your browser. What it talks to does not have to be reachable from the Internet, even if
 Slicebook is.
 
+![The integrations, with Spoolman and Cost switched on](images/settings-integrations.webp)
+
 ## Spoolman
 
 [Spoolman](https://github.com/Donkie/Spoolman) knows your spools. With it, you choose a spool when you write a print
@@ -40,6 +42,8 @@ Klipper printers have their own page, **Settings > Printers**, since you can hav
 2. In **Address**, give the one of the printer on your network with the port of Moonraker, for example
    `http://192.168.1.20:7125`.
 3. **API key** is only needed if Moonraker asks for one.
+
+![A printer that works, in the settings](images/settings-printers.webp)
 
 - Access is refused? Moonraker only answers to the addresses that it trusts. Add the network of Slicebook to
   `trusted_clients` in `moonraker.conf`, or give an API key.

@@ -1,0 +1,161 @@
+{
+  "format": 1,
+  "title": "Camera mount",
+  "description": "Holds a camera or a small telescope on a rail. 1/4 inch screw with a 12 mm washer. Print it flat, without supports.",
+  "status": "active",
+  "tags": [
+    "camera",
+    "outdoor"
+  ],
+  "files": [
+    {
+      "name": "arm.stl",
+      "role": "mesh",
+      "color": "#f0b010",
+      "versions": [
+        {
+          "number": 1,
+          "file": "v001_arm.stl",
+          "comment": "First draft.",
+          "sources": [],
+          "created_at": "2026-10-04T09:12:00+00:00"
+        },
+        {
+          "number": 2,
+          "file": "v002_arm.stl",
+          "comment": "Taller wall, one rib in the middle, countersunk holes.",
+          "sources": [],
+          "created_at": "2026-10-11T16:40:00+00:00"
+        },
+        {
+          "number": 3,
+          "file": "v003_arm.stl",
+          "comment": "Two side ribs: the one in the middle hid the slot.",
+          "sources": [],
+          "created_at": "2026-11-02T10:25:00+00:00"
+        }
+      ]
+    },
+    {
+      "name": "arm.gcode",
+      "role": "sliced",
+      "color": null,
+      "versions": [
+        {
+          "number": 1,
+          "file": "v001_arm.gcode",
+          "comment": "Brim of 5 mm.",
+          "sources": [
+            {
+              "name": "arm.stl",
+              "number": 3
+            }
+          ],
+          "created_at": "2026-11-02T10:41:00+00:00"
+        }
+      ]
+    },
+    {
+      "name": "assembly.3mf",
+      "role": "mesh",
+      "color": null,
+      "versions": [
+        {
+          "number": 1,
+          "file": "v001_assembly.3mf",
+          "comment": "Both parts in place.",
+          "sources": [
+            {
+              "name": "arm.stl",
+              "number": 3
+            },
+            {
+              "name": "ball-joint.stl",
+              "number": 1
+            }
+          ],
+          "created_at": "2026-11-02T11:05:00+00:00"
+        }
+      ]
+    },
+    {
+      "name": "ball-joint.stl",
+      "role": "mesh",
+      "color": "#2f6f8f",
+      "versions": [
+        {
+          "number": 1,
+          "file": "v001_ball-joint.stl",
+          "comment": "",
+          "sources": [],
+          "created_at": "2026-10-12T14:02:00+00:00"
+        }
+      ]
+    }
+  ],
+  "notes": [
+    {
+      "title": "Assembly",
+      "file": "assembly.md"
+    },
+    {
+      "title": "Print settings",
+      "file": "print-settings.md"
+    }
+  ],
+  "photos": [],
+  "prints": [
+    {
+      "printed_at": "2026-10-12T18:30:00+00:00",
+      "result": "partial",
+      "cause": "adhesion",
+      "file": "arm.stl",
+      "number": 2,
+      "plate": 1,
+      "printer": "Workshop printer",
+      "seconds": 7560,
+      "grams": 34.1,
+      "notes": "Two corners lifted. Brim next time.",
+      "spools": [
+        {
+          "name": "Halden PETG Signal Yellow",
+          "material": "PETG",
+          "color": "#f0b010",
+          "grams": 34.1
+        }
+      ],
+      "photos": []
+    },
+    {
+      "printed_at": "2026-11-03T20:15:00+00:00",
+      "result": "success",
+      "cause": null,
+      "file": "arm.gcode",
+      "number": 1,
+      "plate": 1,
+      "printer": "Workshop printer",
+      "seconds": 8340,
+      "grams": 38.4,
+      "notes": "Solid, and the screw slides well.",
+      "spools": [
+        {
+          "name": "Halden PETG Signal Yellow",
+          "material": "PETG",
+          "color": "#f0b010",
+          "grams": 38.4
+        }
+      ],
+      "photos": []
+    }
+  ],
+  "links": [
+    {
+      "title": "1/4 inch screw, 20 mm",
+      "url": "https://example.com/screws/quarter-inch"
+    },
+    {
+      "title": "How strong is a printed bracket?",
+      "url": "https://example.com/articles/printed-brackets"
+    }
+  ]
+}

@@ -6,7 +6,7 @@ Use [a private report on GitHub](https://github.com/WorldOfGZ/slicebook/security
 not a public issue. Describe what an attacker can do and how to reproduce it. Leave out real
 tokens, share links and personal files.
 
-There is no release yet. Once there is, only the latest one receives fixes.
+Only the latest release receives fixes.
 
 ## Model
 

@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "title": "Drawer tray",
+  "description": "Five boxes for the second drawer. Measure the depth again first.",
+  "status": "idea",
+  "tags": [
+    "kitchen"
+  ],
+  "files": [
+    {
+      "name": "tray.stl",
+      "role": "mesh",
+      "color": "#6f8f5f",
+      "versions": [
+        {
+          "number": 1,
+          "file": "v001_tray.stl",
+          "comment": "126 x 84 mm.",
+          "sources": [],
+          "created_at": "2026-12-13T10:05:00+00:00"
+        }
+      ]
+    }
+  ],
+  "notes": [],
+  "photos": [],
+  "prints": [],
+  "links": []
+}
