@@ -15,7 +15,7 @@
     "own": "My account",
     "own_text": "Deleted for good",
     "password": "Password",
-    "password_changed": "Password changed. Your other browsers are signed out.",
+    "password_changed": "Password changed. Your other browsers are signed out. Your API tokens and public links still work: withdraw those that you are not sure of.",
     "password_hint": "{min} characters or more, such as a few words.",
     "password_text": "Changing it signs your other browsers out",
     "rename": "Change username",

@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 
-@pytest.mark.parametrize("path", ["/", "/projects", "/projects/42/files"])
+@pytest.mark.parametrize("path", ["/", "/projects", "/projects/42/files", "/%00"])
 def test_interface_routes_get_the_interface(web_client: TestClient, path: str) -> None:
     """The router runs in the browser, so every page address returns the same document."""
     response = web_client.get(path)

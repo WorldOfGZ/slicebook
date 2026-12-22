@@ -1,6 +1,7 @@
 """SQLite engine, sessions and schema migrations."""
 
 from collections.abc import Iterator
+from contextlib import suppress
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -30,7 +31,8 @@ def _set_pragmas(connection: Any, _record: object) -> None:
 
 def build_engine(url: str) -> Engine:
     """Create an engine whose every connection has the project's SQLite settings."""
-    engine = create_engine(url)
+    # Its errors go to the logs, where the names of people and files have nothing to do.
+    engine = create_engine(url, hide_parameters=True)
     event.listen(engine, "connect", _set_pragmas)
     return engine
 
@@ -66,7 +68,17 @@ def upgrade_database() -> None:
     revision = _revision(settings.database_path)
     if revision and revision != ScriptDirectory.from_config(alembic_config()).get_current_head():
         backups.make(settings.database_path, settings.backups_dir, revision)
+    _keep_private(settings.database_path)
     command.upgrade(alembic_config(), "head")
+
+
+def _keep_private(database: Path) -> None:
+    """Only for the application: it holds the accounts. SQLite gives its other files the same."""
+    # Some disks know nothing of permissions.
+    with suppress(OSError):
+        database.touch(mode=0o600)
+        for path in database.parent.glob(f"{database.name}*"):
+            path.chmod(0o600)
 
 
 def _revision(database: Path) -> str | None:

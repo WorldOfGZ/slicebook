@@ -9,6 +9,8 @@ import hmac
 import os
 import secrets
 from functools import lru_cache
+from pathlib import Path
+from threading import Lock
 
 from cryptography.fernet import Fernet, InvalidToken
 
@@ -25,9 +27,17 @@ __all__ = [
 ]
 
 
+_one_by_one = Lock()
+
+
 @lru_cache
 def _key() -> bytes:
-    path = get_settings().key_path
+    with _one_by_one:
+        # Two first requests at once: the second one must not read a file that is still empty.
+        return _made_or_read(get_settings().key_path)
+
+
+def _made_or_read(path: Path) -> bytes:
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
         descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)

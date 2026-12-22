@@ -22,7 +22,8 @@ plain HTTP, common on a home network, signing in still works and administrators 
 warning.
 
 A token cannot change passwords, tokens or two-step sign-in, whatever its scope: a stolen token must
-not open more doors.
+not open more doors. For the same reason, even one with the `admin` scope can only read the accounts and
+withdraw links: inviting people, changing their role or resetting a password takes a browser.
 
 ## Consequences
 

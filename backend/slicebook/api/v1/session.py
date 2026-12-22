@@ -94,6 +94,8 @@ def sign_out(response: Response, db: Db, caller: CallerDep) -> None:
     if caller.session:
         sessions.close(db, caller.session)
     response.delete_cookie(COOKIE)
+    # Pictures are kept for a while by the browser, which someone else may use next.
+    response.headers["Clear-Site-Data"] = '"cache"'
 
 
 @guarded.post("/links/read", operation_id="readLink")

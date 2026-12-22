@@ -14,7 +14,7 @@ router = APIRouter(tags=["shares"])
 _OF_PROJECT = "/projects/{project_id}/shares"
 
 
-def _describe(share: Entry, project: Project) -> Share:
+def _describe(db: Db, share: Entry, project: Project) -> Share:
     found = next(
         (
             (file.name, version.number)
@@ -37,7 +37,7 @@ def _describe(share: Entry, project: Project) -> Share:
         downloads=share.downloads,
         max_downloads=share.max_downloads,
         extras=share.extras,
-        works=shares.alive(share) and (share.version_id is None or found is not None),
+        works=shares.works(db, share, project) and (share.version_id is None or found is not None),
     )
 
 
@@ -45,7 +45,7 @@ def _describe(share: Entry, project: Project) -> Share:
 def list_shares(db: Db, caller: CallerDep) -> list[Share]:
     """Every link to the projects that the caller owns, to withdraw those that are not needed."""
     return [
-        _describe(share, db.get_one(Project, share.project_id))
+        _describe(db, share, db.get_one(Project, share.project_id))
         for share in shares.list_owned(db, caller.user)
     ]
 
@@ -54,7 +54,7 @@ def list_shares(db: Db, caller: CallerDep) -> list[Share]:
 def list_project_shares(db: Db, access: OwnerDep) -> list[Share]:
     """The links to one project."""
     found = shares.list_owned(db, access.user, access.project.id)
-    return [_describe(share, access.project) for share in found]
+    return [_describe(db, share, access.project) for share in found]
 
 
 @router.post(_OF_PROJECT, operation_id="createShare", status_code=status.HTTP_201_CREATED)
@@ -71,7 +71,7 @@ def create_share(db: Db, access: OwnerDep, body: NewShare) -> NewShareLink:
         max_downloads=body.max_downloads,
         extras=body.extras,
     )
-    return NewShareLink(share=_describe(share, access.project), path=path)
+    return NewShareLink(share=_describe(db, share, access.project), path=path)
 
 
 @router.delete(

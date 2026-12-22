@@ -31,7 +31,7 @@ from slicebook.models import (
     User,
 )
 from slicebook.models.base import utc_now
-from slicebook.services import audit, changes, isolated, passwords
+from slicebook.services import audit, changes, isolated, passwords, rights
 from slicebook.storage import disk, library, locks, names, pictures
 
 # A visitor types the password again after this.
@@ -121,11 +121,24 @@ def forget_account(db: Session, user: User) -> None:
     db.execute(delete(Share).where(Share.created_by == user.id))
 
 
-def alive(share: Share) -> bool:
+def works(db: Session, share: Share, project: Project) -> bool:
     """Whether a link still works."""
-    return (share.expires_at is None or share.expires_at > utc_now()) and (
-        share.max_downloads is None or share.downloads < share.max_downloads
+    return (
+        (share.expires_at is None or share.expires_at > utc_now())
+        and (share.max_downloads is None or share.downloads < share.max_downloads)
+        and _still_theirs(db, share, project)
     )
+
+
+def _still_theirs(db: Session, share: Share, project: Project) -> bool:
+    """Whether who made a link may still share the project.
+
+    Someone who is sent away would otherwise keep a way in. The link comes back with their rights.
+    """
+    maker = db.get(User, share.created_by) if share.created_by else None
+    if maker is None or not maker.active:
+        return False
+    return rights.allows(rights.role_in(project, maker), ProjectRole.OWNER)
 
 
 def cleaned(name: str) -> bool:
@@ -140,7 +153,7 @@ def find(db: Session, secret: str) -> tuple[Share, Project, list[Shown]]:
     """What a link shows, or the same refusal in every other case."""
     share = db.scalar(select(Share).where(Share.fingerprint == _fingerprint(secret)))
     project = db.get(Project, share.project_id) if share else None
-    if share is None or project is None or not alive(share):
+    if share is None or project is None or not works(db, share, project):
         raise _nowhere()
     if share.version_id is None:
         return share, project, [(file, file.versions[-1]) for file in project.files]
@@ -160,11 +173,9 @@ def check_key(share: Share, key: str | None) -> None:
     if share.password_hash is None:
         return
     until, _, proof = (key or "").partition(".")
-    if (
-        not until.isdigit()
-        or int(until) < time.time()
-        or not hmac.compare_digest(proof, _proof(share, until))
-    ):
+    # The proof first: the date is then one that we wrote.
+    right = hmac.compare_digest(proof.encode(), _proof(share, until).encode())
+    if not right or int(until) < time.time():
         raise AppError(ErrorCode.PASSWORD_REQUIRED, "This link has a password", 401)
 
 

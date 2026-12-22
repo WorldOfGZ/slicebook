@@ -79,6 +79,15 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - Words typed in the search bar while the page still loads are kept.
 - The container output no longer holds the addresses that integrations ask, nor the files of a printer.
 - A print remembers which manager its spools come from: another one can take over without a mix-up.
+- Files of public links lost most of what they say about people, but not all of it: names written in another
+  way in a 3MF, properties of an office document, photos used as textures, people and dates in the data of a
+  STEP. Copies made before are made again.
+- A public link stops working when who made it does not own the project any more, or is disabled.
+- A token, even of an administrator, cannot change accounts, invite people or reset a password any more.
+- A photo of a few hundred bytes could fill the memory and stop the server. Photos are now opened by a process
+  of its own, like sliced files.
+- A request with an endless header could fill the memory, without an account. It is cut after 64 KB.
+- The database can only be read by the application on the host, and its errors no longer write data to the logs.
 
 ### Breaking changes
 

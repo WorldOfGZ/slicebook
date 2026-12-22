@@ -63,6 +63,8 @@ def signed_in(request: Request, db: Db, bearer: Bearer, cookie: Cookie) -> Calle
     if bearer:
         token = tokens.find(db, bearer.credentials)
         if token is None:
+            # Counted for the address: a new one for each request would never reach its own limit.
+            limits.requests.take(limits.address_key(client_address.get()))
             raise AppError(ErrorCode.SIGNED_OUT, "Unknown, expired or revoked token", 401)
         if changes and token.scope == Scope.READ:
             raise AppError(ErrorCode.FORBIDDEN, "This token can only read", 403)
@@ -108,6 +110,14 @@ def an_admin(caller: CallerDep) -> Caller:
 
 BrowserDep = Annotated[Caller, Depends(in_a_browser)]
 AdminDep = Annotated[Caller, Depends(an_admin)]
+
+
+def an_admin_in_a_browser(caller: AdminDep) -> Caller:
+    """For what gives access to people. A link for a new password would outlive a stolen token."""
+    return in_a_browser(caller)
+
+
+AdminBrowserDep = Annotated[Caller, Depends(an_admin_in_a_browser)]
 
 
 @dataclass(frozen=True)

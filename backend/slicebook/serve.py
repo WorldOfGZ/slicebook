@@ -14,6 +14,8 @@ from slicebook.core.config import SERVER_PORT
 # Docker sends SIGKILL ten seconds after SIGTERM.
 _GRACE_SECONDS = 5
 _BACKLOG = 2048
+# Browsers send a few thousand bytes. Without a limit, a header that never ends fills the memory.
+_LARGEST_HEAD = 64 * 1024
 
 
 def listening_socket(port: int = SERVER_PORT) -> socket.socket:
@@ -36,9 +38,9 @@ class _Server(uvicorn.Server):
         self._captured_signals.clear()
 
 
-def main() -> None:
-    """Run the server until it is asked to stop."""
-    config = uvicorn.Config(
+def configuration() -> uvicorn.Config:
+    """How the server answers."""
+    return uvicorn.Config(
         "slicebook.main:create_app",
         factory=True,
         # Done by ClientMiddleware, with the proxies chosen in the interface.
@@ -46,9 +48,16 @@ def main() -> None:
         server_header=False,
         access_log=False,
         log_config=None,
+        # The other one, httptools, knows no limit.
+        http="h11",
+        h11_max_incomplete_event_size=_LARGEST_HEAD,
         timeout_graceful_shutdown=_GRACE_SECONDS,
     )
-    _Server(config).run(sockets=[listening_socket()])
+
+
+def main() -> None:
+    """Run the server until it is asked to stop."""
+    _Server(configuration()).run(sockets=[listening_socket()])
 
 
 if __name__ == "__main__":  # pragma: no cover

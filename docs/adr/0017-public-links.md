@@ -32,7 +32,9 @@ further than the person it was made for, and its address alone must not teach an
 - The number of downloads is a courtesy, not a protection: whoever sees an object on the page has
   already received it.
 - A link created from the address of a home network only works there. The window says so.
-- The links that someone created are withdrawn when their account is deleted.
+- The links that someone created are withdrawn when their account is deleted. They stop working while who
+  made them is disabled, or does not own the project any more, and come back with their rights.
+- When the cleaning removes something more, the copies made before are not given any more.
 
 ## Alternatives
 

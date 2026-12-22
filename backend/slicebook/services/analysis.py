@@ -4,7 +4,6 @@ Each file is read by a process of its own, with little memory and little time: a
 exhaust a parser only loses its details (metadata/__main__.py).
 """
 
-import json
 import tempfile
 import uuid
 from pathlib import Path
@@ -18,6 +17,7 @@ from slicebook.core.database import open_database
 from slicebook.core.errors import AppError
 from slicebook.core.logging import get_logger
 from slicebook.metadata.__main__ import EXTENSIONS
+from slicebook.metadata.details import Details
 from slicebook.models import Analysis, FileVersion, Project, ProjectFile
 from slicebook.services import changes, isolated
 from slicebook.storage import library, names, pictures
@@ -25,6 +25,8 @@ from slicebook.storage import library, names, pictures
 logger = get_logger(__name__)
 
 _SECONDS = 90
+# In bytes. The details of a file go with every page that shows it.
+_LONGEST = 1024 * 1024
 # One in the application. The tests start several.
 _readers: set[Reader] = set()
 
@@ -112,14 +114,20 @@ def _read(path: Path, extension: str, version_id: uuid.UUID) -> dict[str, Any] |
     with tempfile.TemporaryDirectory() as folder:
         try:
             printed = isolated.run("", str(path), extension, folder, seconds=_SECONDS)
-            details: dict[str, Any] = json.loads(printed)
+            if len(printed) > _LONGEST:
+                raise ValueError("too much to say")
+            details = Details.model_validate_json(printed)
         except isolated.Failed, ValueError:
             logger.warning("a file could not be read")
             return None
-        kept = pictures.prepare(version_id)
-        for picture in Path(folder).iterdir():
-            (kept / picture.name).write_bytes(picture.read_bytes())
-    return details
+        pictures.prepare(version_id)
+        # By their names, and not whatever is in the folder: the file may have taken the process.
+        for plate in details.plates:
+            drawn = Path(folder) / f"plate_{plate.number}.webp"
+            plate.picture = plate.picture and drawn.is_file() and not drawn.is_symlink()
+            if plate.picture:
+                pictures.plate(version_id, plate.number).write_bytes(drawn.read_bytes())
+    return details.model_dump(mode="json")
 
 
 def _save(

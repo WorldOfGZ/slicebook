@@ -4,7 +4,7 @@ import uuid
 
 from fastapi import APIRouter, status
 
-from slicebook.api.access import AdminDep, Db
+from slicebook.api.access import AdminBrowserDep, AdminDep, Db
 from slicebook.core.errors import AppError, ErrorCode
 from slicebook.models import AccountLink
 from slicebook.schemas.accounts import Account, AccountUpdate, Link, LinkRequest, NewLink
@@ -31,7 +31,9 @@ def list_users(db: Db, _caller: AdminDep) -> list[Account]:
 
 
 @router.patch("/users/{user_id}", operation_id="updateUser")
-def update_user(db: Db, caller: AdminDep, user_id: uuid.UUID, body: AccountUpdate) -> Account:
+def update_user(
+    db: Db, caller: AdminBrowserDep, user_id: uuid.UUID, body: AccountUpdate
+) -> Account:
     """Change a role, or disable an account: it keeps its data but cannot get in."""
     user = accounts.get(db, user_id)
     accounts.change(db, user, caller.user, body.role, body.active)
@@ -39,13 +41,13 @@ def update_user(db: Db, caller: AdminDep, user_id: uuid.UUID, body: AccountUpdat
 
 
 @router.delete("/users/{user_id}", operation_id="deleteUser", status_code=_DONE)
-def delete_user(db: Db, caller: AdminDep, user_id: uuid.UUID) -> None:
+def delete_user(db: Db, caller: AdminBrowserDep, user_id: uuid.UUID) -> None:
     """Delete an account."""
     accounts.delete(db, accounts.get(db, user_id), caller.user)
 
 
 @router.delete("/users/{user_id}/two-step", operation_id="turnUserTwoStepOff", status_code=_DONE)
-def turn_user_two_step_off(db: Db, caller: AdminDep, user_id: uuid.UUID) -> None:
+def turn_user_two_step_off(db: Db, caller: AdminBrowserDep, user_id: uuid.UUID) -> None:
     """Turn two-step sign-in off for someone who lost their phone and their recovery codes."""
     two_step.turn_off(db, accounts.get(db, user_id), caller.user)
 
@@ -57,7 +59,7 @@ def list_links(db: Db, _caller: AdminDep) -> list[Link]:
 
 
 @router.post("/links", operation_id="createLink", status_code=status.HTTP_201_CREATED)
-def create_link(db: Db, caller: AdminDep, body: LinkRequest) -> NewLink:
+def create_link(db: Db, caller: AdminBrowserDep, body: LinkRequest) -> NewLink:
     """Create an invitation (with a role) or a link for a new password (with an account)."""
     if body.role and not body.user_id:
         link, path = links.invite(db, caller.user, body.role)

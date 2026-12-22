@@ -10,7 +10,7 @@
 FROM --platform=$BUILDPLATFORM node:26-alpine AS frontend
 ARG DEV_UI=0
 WORKDIR /build/frontend
-COPY frontend/package.json frontend/package-lock.json ./
+COPY frontend/package.json frontend/package-lock.json frontend/.npmrc ./
 RUN --mount=type=cache,target=/root/.npm npm ci
 COPY frontend/ .
 RUN SLICEBOOK_DEV_UI=$DEV_UI npm run build

@@ -1,26 +1,20 @@
 """Photos. Only the picture is kept: no position, no date, no camera (docs/adr/0011)."""
 
-import io
+import tempfile
 import uuid
-from contextlib import suppress
 from pathlib import Path
 
-from PIL import Image, ImageCms, ImageOps
+from PIL import Image
 from sqlalchemy.orm import Session
 
 from slicebook.core.errors import AppError, ErrorCode
+from slicebook.metadata.pixels import QUALITY
 from slicebook.models import Photo, Project, TrashKind, Upload, User
-from slicebook.services import changes, trash, uploads
+from slicebook.services import changes, isolated, trash, uploads
 from slicebook.storage import disk, library, locks, names, previews, staging
 
-# Enough to look closely at a print. The original is never kept.
-_LARGEST = (2560, 2560)
 _PREVIEW = (800, 800)
-_LARGEST_DRAWING = 1600
-_QUALITY = 88
-# A small file can hide a picture that fills the memory. Checked here, before anything is decoded.
-_MAX_PIXELS = 50_000_000
-Image.MAX_IMAGE_PIXELS = None
+_SECONDS = 60
 # Decoding takes memory: one photo at a time, whoever sends them.
 _ONE_BY_ONE = uuid.UUID(int=1)
 
@@ -60,8 +54,7 @@ def _keep(  # noqa: PLR0913, PLR0917 - a photo and what it shows
     caption: str,
     print_id: uuid.UUID | None,
 ) -> Photo:
-    picture = _clean(source)
-    encoded = _encode(picture)
+    encoded, (width, height) = _again("photo", source)
     with changes.to(db, project_id) as project:
         if print_id is not None:
             changes.child(project.prints, print_id)
@@ -73,8 +66,8 @@ def _keep(  # noqa: PLR0913, PLR0917 - a photo and what it shows
                 "photo.jpg",
                 lambda name: library.exists(project.folder, library.PHOTOS, name),
             ),
-            width=picture.width,
-            height=picture.height,
+            width=width,
+            height=height,
             print_id=print_id,
             created_by=user.id,
         )
@@ -86,64 +79,29 @@ def _keep(  # noqa: PLR0913, PLR0917 - a photo and what it shows
     return photo
 
 
-def _clean(path: Path) -> Image.Image:
-    """The picture alone, upright, at a reasonable size, in the usual colours."""
-    with locks.held(_ONE_BY_ONE):
+def _again(kind: str, source: Path) -> tuple[bytes, tuple[int, int]]:
+    """A picture written again from its pixels alone (metadata/pixels.py), and its size."""
+    with locks.held(_ONE_BY_ONE), tempfile.TemporaryDirectory() as folder:
+        copy = Path(folder) / "copy"
         try:
-            with Image.open(path, formats=("JPEG", "PNG", "WEBP")) as sent:
-                # A JPEG can be decoded at a smaller size from the start.
-                sent.draft("RGB", _LARGEST)
-                if sent.width * sent.height > _MAX_PIXELS:
-                    raise _unreadable()
-                upright = ImageOps.exif_transpose(sent)
-                upright.thumbnail(_LARGEST)
-                return _flatten(upright)
-        except (OSError, SyntaxError, ValueError) as exc:
-            raise _unreadable() from exc
+            printed = isolated.run(".pixels", kind, str(source), str(copy), seconds=_SECONDS)
+        except isolated.Failed as exc:
+            raise AppError(
+                ErrorCode.UNREADABLE_PHOTO, "Not a JPEG, PNG or WebP photo", 422
+            ) from exc
+        width, height = map(int, printed.split())
+        return copy.read_bytes(), (width, height)
 
 
-def _flatten(picture: Image.Image) -> Image.Image:
-    """Copy the pixels on a new picture, which leaves everything else behind."""
-    profile = picture.info.get("icc_profile")
-    if profile and picture.mode == "RGB":
-        # Phones use wider colours, which look dull once the profile is gone.
-        with suppress(ImageCms.PyCMSError, OSError):
-            source = ImageCms.ImageCmsProfile(io.BytesIO(profile))
-            converted = ImageCms.profileToProfile(picture, source, ImageCms.createProfile("sRGB"))
-            picture = converted or picture
-    flat = Image.new("RGB", picture.size, "white")
-    if picture.has_transparency_data:
-        layer = picture.convert("RGBA")
-        flat.paste(layer, mask=layer)
-    else:
-        flat.paste(picture.convert("RGB"))
-    return flat
-
-
-def _encode(picture: Image.Image) -> bytes:
-    content = io.BytesIO()
-    picture.save(content, "JPEG", quality=_QUALITY, optimize=True, progressive=True)
-    return content.getvalue()
-
-
-def save_drawing(content: bytes, path: Path) -> tuple[int, int]:
+def save_drawing(sent: bytes, path: Path) -> tuple[int, int]:
     """Write the drawing of a browser again, transparent parts included. Returns its size."""
-    try:
-        with (
-            locks.held(_ONE_BY_ONE),
-            Image.open(io.BytesIO(content), formats=("WEBP", "PNG")) as sent,
-        ):
-            if max(sent.size) > _LARGEST_DRAWING:
-                raise _unreadable()
-            pixels = Image.new("RGBA", sent.size)
-            pixels.paste(sent.convert("RGBA"))
-    except (OSError, SyntaxError, ValueError) as exc:
-        raise _unreadable() from exc
     draft = path.with_suffix(".part")
     with disk.reported():
-        pixels.save(draft, "WEBP", quality=_QUALITY)
+        draft.write_bytes(sent)
+        content, size = _again("drawing", draft)
+        draft.write_bytes(content)
         draft.replace(path)
-    return pixels.size
+    return size
 
 
 def content(project: Project, photo_id: uuid.UUID) -> Path:
@@ -165,7 +123,8 @@ def preview(project: Project, photo_id: uuid.UUID) -> Path:
         picture.thumbnail(_PREVIEW)
         path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         draft = path.with_suffix(".part")
-        draft.write_bytes(_encode(picture))
+        # One that we wrote ourselves: nothing else is in it.
+        picture.save(draft, "JPEG", quality=QUALITY, optimize=True, progressive=True)
         draft.replace(path)
     return path
 
@@ -185,7 +144,3 @@ def delete(db: Session, project_id: uuid.UUID, actor: User, photo_id: uuid.UUID)
         title = photo.caption or photo.filename
         content = trash.content_of(photos=[photo])
         trash.put(db, project, actor, kind=TrashKind.PHOTO, title=title, content=content)
-
-
-def _unreadable() -> AppError:
-    return AppError(ErrorCode.UNREADABLE_PHOTO, "Not a JPEG, PNG or WebP photo", 422)

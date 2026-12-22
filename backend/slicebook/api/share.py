@@ -4,6 +4,7 @@ No cookie, no account, and one answer for every link that does not work. The add
 holds its secret: core/http.py keeps it out of the logs.
 """
 
+import re
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -31,6 +32,8 @@ from slicebook.storage import pictures
 router = APIRouter(prefix="/s/{secret}", tags=["public"], dependencies=[Depends(limit_requests)])
 KeyQuery = Annotated[str | None, Query(max_length=200, description="From unlock")]
 _NO_STORE = {"Cache-Control": "no-store"}
+# What follows the start of a file, which was counted.
+_REST = re.compile(r"bytes=[1-9][0-9]*-[0-9]*")
 
 
 def _describe(share: Entry, file: ProjectFile, version: FileVersion) -> PublicFile:
@@ -109,7 +112,7 @@ def get_shared_file(  # noqa: PLR0913, PLR0917 - a file and how it is asked for
     found, version = shares.pick(share, shown, file)
     path = shares.copy_of(project, found, version)
     # A browser that goes on with a download asks for the rest: it counts once.
-    if not view and request.headers.get("range", "bytes=0-").startswith("bytes=0-"):
+    if not view and not _REST.fullmatch(request.headers.get("range", "")):
         shares.count_download(db, share)
     headers = {**_NO_STORE, "Content-Disposition": disposition(found.name)}
     return FileResponse(path, media_type="application/octet-stream", headers=headers)

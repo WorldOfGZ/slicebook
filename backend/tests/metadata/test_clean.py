@@ -9,8 +9,10 @@ import zlib
 from pathlib import Path
 
 import pytest
-from library import CUBE, archive
+from library import CUBE, archive, picture
 from metadata.test_readers import MODEL, PARTS, SLICED, png
+from PIL import ExifTags, Image, ImageCms
+from PIL.PngImagePlugin import PngInfo
 
 from slicebook.metadata import clean
 from slicebook.metadata.__main__ import main
@@ -150,3 +152,78 @@ def test_binary_gcode_keeps_right_sums(tmp_path: Path) -> None:
     assert (details["layer_height"], details["plates"][0]["picture"]) == (0.3, True)
     with pytest.raises(ValueError, match="cut short"):
         _clean(tmp_path, ".bgcode", content[: -len(movements) - 50])
+
+
+def test_a_name_goes_however_it_is_written(tmp_path: Path) -> None:
+    """Other programs put other attributes, other quotes, a prefix, or cut the lines."""
+    ways = (
+        b'<metadata preserve="1" name="Designer">Somebody</metadata>',
+        b"<metadata name='Designer' type='xs:string'>Somebody</metadata>",
+        b'<m:metadata\n name = "p:Designer"\n>Somebody</m:metadata>',
+        b'<metadata name="Copyright"><![CDATA[Somebody <me@home>]]></metadata>',
+    )
+    for way in ways:
+        # Far from the start, and on both sides of a cut: a model is read in pieces.
+        for before in (0, clean._BLOCK - 90, clean._BLOCK - 40, clean._BLOCK - 5):
+            model = b"<model>" + b" " * before + way + b'<metadata name="Title">Arm</metadata>'
+            content = _clean(tmp_path, ".3mf", archive(**{"3D/3dmodel.model": model + b"</model>"}))
+            with zipfile.ZipFile(io.BytesIO(content)) as cleaned:
+                kept = cleaned.read("3D/3dmodel.model")
+            assert b"Somebody" not in kept, (way, before)
+            assert b"me@home" not in kept
+            assert kept.endswith(b'<metadata name="Title">Arm</metadata></model>')
+    with pytest.raises(ValueError, match="another way"):
+        _clean(tmp_path, ".3mf", archive(**{"3D/3dmodel.model": "<model/>".encode("utf-16")}))
+
+
+def test_what_programs_put_next_to_the_model_goes_too(tmp_path: Path) -> None:
+    """The properties of an office document, and the position of a photo used as a texture."""
+    core = b"<p><creator>Somebody</creator><modified>2026-12-21</modified></p>"
+    exif = Image.Exif()
+    exif[ExifTags.Base.Artist] = "Somebody"
+    colors = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+    photo = picture((32, 24), exif=exif, comment=b"Somebody", icc_profile=colors, progressive=True)
+    words = PngInfo()
+    words.add_text("Author", "Somebody")
+    drawn = io.BytesIO()
+    Image.new("RGB", (8, 8), "red").save(drawn, "PNG", pnginfo=words, exif=exif)
+    sent = {
+        "docProps/core.xml": core,
+        "package/services/metadata/core-properties/1f.psmdcp": core,
+        "3D/Textures/photo.jpg": photo + b"Somebody after the end",
+        "3D/Textures/drawn.png": drawn.getvalue(),
+        "Metadata/Slic3r_PE.config": b"; notes = Somebody\n; layer_height = 0.2\n",
+    }
+    content = _clean(tmp_path, ".3mf", archive(**sent))
+    with zipfile.ZipFile(io.BytesIO(content)) as cleaned:
+        entries = {name: cleaned.read(name) for name in cleaned.namelist()}
+    assert entries.keys() == sent.keys()
+    assert not [name for name, kept in entries.items() if b"Somebody" in kept or b"2026" in kept]
+    assert b"layer_height = 0.2" in entries["Metadata/Slic3r_PE.config"]
+    for name in ("3D/Textures/photo.jpg", "3D/Textures/drawn.png"):
+        before, after = (Image.open(io.BytesIO(one[name])) for one in (sent, entries))
+        assert before.tobytes() == after.tobytes(), "the same picture, to the last point"
+    assert Image.open(io.BytesIO(entries["3D/Textures/photo.jpg"])).info["icc_profile"] == colors
+
+
+def test_a_step_names_nobody_in_its_data(tmp_path: Path) -> None:
+    """Some programs write the author, the company and the time of the day there."""
+    data = (
+        b"ISO-10303-21;\nHEADER;\nENDSEC;\nDATA;\n#1=PRODUCT('arm','arm','',(#2));\n"
+        b"#3 = PERSON('jd;1','Somebody','O''Brien',\n  ('Middle'),$,$);\n"
+        b"#4=ORGANIZATION('','ACME; Ltd','');\n#5=CALENDAR_DATE(2026,21,12);\n"
+        b"#6=LOCAL_TIME(22,45,13.5,#7);\n#7=COORDINATED_UNIVERSAL_TIME_OFFSET(2,30,.AHEAD.);\n"
+        b"#8=CARTESIAN_POINT('',(1.5,2.,3.));\nENDSEC;\n"
+    )
+    cleaned = _clean(tmp_path, ".step", data)
+    assert cleaned == (
+        b"ISO-10303-21;\nHEADER;\nENDSEC;\nDATA;\n#1=PRODUCT('arm','arm','',(#2));\n"
+        b"#3 = PERSON('','','',\n  (''),$,$);\n"
+        b"#4=ORGANIZATION('','','');\n#5=CALENDAR_DATE(1970,1,1);\n"
+        b"#6=LOCAL_TIME(0,0,0.,#7);\n#7=COORDINATED_UNIVERSAL_TIME_OFFSET(0,0,.AHEAD.);\n"
+        b"#8=CARTESIAN_POINT('',(1.5,2.,3.));\nENDSEC;\n"
+    )
+    # In a file of several pieces, wherever it is cut.
+    for before in (clean._BLOCK - 20, clean._BLOCK - 60, clean._BLOCK - 150):
+        points = (b"#9=POINT();\n" * (before // 12))[:before] + b"\n"
+        assert b"Somebody" not in _clean(tmp_path, ".stp", points + data)

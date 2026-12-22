@@ -9,7 +9,6 @@ from library import folder, manifest, new_project, picture, reload, upload
 from PIL import ExifTags, Image, ImageCms
 
 from slicebook.core.config import get_settings
-from slicebook.services import photos
 
 
 def _add(browser: Browser, project: dict[str, Any], content: bytes, **fields: object) -> Any:
@@ -87,15 +86,21 @@ def test_a_large_photo_is_reduced(admin: Browser) -> None:
     assert (photo["width"], photo["height"]) == (2560, 1280)
 
 
-def test_what_is_not_a_photo_is_refused(admin: Browser, monkeypatch: pytest.MonkeyPatch) -> None:
+def _blank(width: int, height: int) -> bytes:
+    content = io.BytesIO()
+    Image.new("1", (width, height)).save(content, "PNG")
+    return content.getvalue()
+
+
+def test_what_is_not_a_photo_is_refused(admin: Browser) -> None:
     """A page, a drawing that could hold a script, a file cut short, a bomb."""
     project = new_project(admin)
-    monkeypatch.setattr(photos, "_MAX_PIXELS", 10_000)
     for wrong in (
         b"<html></html>",
         b"<svg xmlns='http://www.w3.org/2000/svg'/>",
         picture()[:200],
-        picture((200, 200), "PNG"),
+        # A few kilobytes that take 56 million points.
+        _blank(8000, 7000),
         picture(kind="GIF"),
     ):
         answer = _add(admin, project, wrong)

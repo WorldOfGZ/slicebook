@@ -10,6 +10,7 @@ from http import HTTPStatus
 from ipaddress import IPv4Address, IPv4Network, IPv6Address, IPv6Network, ip_address
 
 from starlette.datastructures import Headers, MutableHeaders
+from starlette.responses import PlainTextResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from slicebook.core.logging import get_logger
@@ -115,6 +116,13 @@ class ClientMiddleware:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "http":
             headers = Headers(scope=scope)
+            if "content-length" in headers and "transfer-encoding" in headers:
+                # A proxy in front may read another end than we do, and take the rest for another
+                # request. No browser sends both.
+                await PlainTextResponse(
+                    "Two lengths", status_code=400, headers={"Connection": "close"}
+                )(scope, receive, send)
+                return
             peer = scope["client"][0] if scope["client"] else ""
             client_address.set(real_address(peer, headers.get("x-forwarded-for", "")))
             # Believed from anyone: lying about it only changes the sender's own cookie, and a

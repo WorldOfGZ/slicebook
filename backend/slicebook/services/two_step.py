@@ -45,7 +45,7 @@ def _matching_step(secret: str, code: str, after: int) -> int | None:
     """The period of a valid code. One period of delay is accepted on both sides."""
     now = int(time.time()) // _PERIOD
     for step in (now - 1, now, now + 1):
-        if step > after and hmac.compare_digest(code_at(secret, step), code):
+        if step > after and hmac.compare_digest(code_at(secret, step).encode(), code.encode()):
             return step
     return None
 

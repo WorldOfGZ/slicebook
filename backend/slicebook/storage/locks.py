@@ -8,6 +8,8 @@ from weakref import WeakValueDictionary
 
 # For what touches the list of projects.
 LIBRARY = uuid.UUID(int=0)
+# For what decides who runs the instance.
+ACCOUNTS = uuid.UUID(int=2)
 
 _guard = Lock()
 _locks: WeakValueDictionary[uuid.UUID, Lock] = WeakValueDictionary()

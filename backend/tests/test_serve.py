@@ -3,6 +3,7 @@
 import http.client
 import socket
 import threading
+import time
 
 import pytest
 
@@ -22,6 +23,29 @@ def test_the_socket_falls_back_to_ipv4(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(socket, "has_dualstack_ipv6", lambda: False)
     with serve.listening_socket(port=0) as server:
         assert server.family == socket.AF_INET
+
+
+def test_a_header_without_an_end_is_cut() -> None:
+    """Anyone could otherwise fill the memory, without an account."""
+    server = serve._Server(serve.configuration())
+    with serve.listening_socket(port=0) as listening:
+        port = listening.getsockname()[1]
+        thread = threading.Thread(target=server.run, kwargs={"sockets": [listening]})
+        thread.start()
+        try:
+            while not server.started:
+                assert thread.is_alive()
+                time.sleep(0.05)
+            assert healthcheck.main(port) == 0
+            with socket.create_connection(("127.0.0.1", port), timeout=5) as client:
+                client.sendall(b"GET / HTTP/1.1\r\nHost: x\r\nX-A: ")
+                with pytest.raises(OSError):
+                    for _ in range(200):
+                        client.sendall(b"a" * 100_000)
+            assert healthcheck.main(port) == 0
+        finally:
+            server.should_exit = True
+            thread.join(10)
 
 
 @pytest.mark.parametrize(("status", "exit_code"), [(200, 0), (503, 1)])

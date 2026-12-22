@@ -94,3 +94,10 @@ def test_health_checks_only_show_in_the_log_when_they_fail(client: TestClient) -
         client.get("/api/v1/health")
         client.post("/api/v1/health")
     assert [log["status"] for log in logs if log["event"] == "request"] == [405]
+
+
+def test_a_request_with_two_lengths_is_refused(client: TestClient) -> None:
+    """A proxy and the server could disagree on where it ends, and on what comes next."""
+    both = {"Content-Length": "4", "Transfer-Encoding": "chunked"}
+    answer = client.post("/api/v1/session", content=b"{}  ", headers=both)
+    assert (answer.status_code, answer.headers["connection"]) == (400, "close")

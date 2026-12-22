@@ -6,6 +6,7 @@
 """
 
 import os
+from contextlib import suppress
 from pathlib import Path
 
 from fastapi import APIRouter, FastAPI
@@ -43,9 +44,10 @@ class _HashedAssets(StaticFiles):
 
 def _built_file(app_dir: Path, name: str) -> Path | None:
     """A file of the interface build (icon, manifest, font licence), never one outside it."""
-    candidate = (app_dir / name).resolve()
-    if candidate.is_relative_to(app_dir.resolve()) and candidate.is_file():
-        return candidate
+    with suppress(ValueError, OSError):  # Some names cannot be the one of a file.
+        candidate = (app_dir / name).resolve()
+        if candidate.is_relative_to(app_dir.resolve()) and candidate.is_file():
+            return candidate
     return None
 
 

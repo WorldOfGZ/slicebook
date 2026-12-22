@@ -40,6 +40,8 @@ export const test = base.extend<{ watch: void; checkAccessibility: (...ignored: 
   ],
   checkAccessibility: async ({ page }, use) => {
     await use(async (...ignored) => {
+      // A colour that is changing has the contrast of neither theme.
+      await page.evaluate(() => Promise.allSettled(document.getAnimations().map(({ finished }) => finished)));
       const { violations } = await new AxeBuilder({ page }).disableRules(ignored).analyze();
       const summary = violations.map(({ id, nodes }) => `${id}: ${nodes[0]?.html}`);
       expect(summary).toEqual([]);

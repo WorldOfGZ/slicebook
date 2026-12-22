@@ -1,8 +1,9 @@
 """Creating, changing and deleting accounts."""
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from collections.abc import Set as AbstractSet
+from contextlib import contextmanager
 
 from sqlalchemy import delete as sql_delete
 from sqlalchemy import func, select
@@ -12,6 +13,7 @@ from sqlalchemy.orm import Session
 from slicebook.core.errors import AppError, ErrorCode
 from slicebook.models import AccountLink, AuditAction, Role, User, WebSession
 from slicebook.services import audit, passwords, sessions, shares
+from slicebook.storage import locks
 
 
 def any_account(db: Session) -> bool:
@@ -81,32 +83,42 @@ def change_password(
 
 def change(db: Session, user: User, actor: User, role: Role | None, active: bool | None) -> None:
     """Change the role of an account, or disable it without deleting anything."""
-    if (role or user.role) != Role.ADMIN or active is False:
-        _keep_an_admin(db, user)
-    if role is not None and role != user.role:
-        user.role = role
-        _withdraw_links(db, user)
-        audit.record(db, AuditAction.ROLE_CHANGED, actor, target=user, detail=role)
-    if active is not None and active != user.active:
-        user.active = active
-        action = AuditAction.ACCOUNT_ENABLED if active else AuditAction.ACCOUNT_DISABLED
-        audit.record(db, action, actor, target=user)
-        if not active:
-            sessions.close_others(db, user, None)
+    with _alone(db):
+        if (role or user.role) != Role.ADMIN or active is False:
+            _keep_an_admin(db, user)
+        if role is not None and role != user.role:
+            user.role = role
             _withdraw_links(db, user)
-    db.commit()
+            audit.record(db, AuditAction.ROLE_CHANGED, actor, target=user, detail=role)
+        if active is not None and active != user.active:
+            user.active = active
+            action = AuditAction.ACCOUNT_ENABLED if active else AuditAction.ACCOUNT_DISABLED
+            audit.record(db, action, actor, target=user)
+            if not active:
+                sessions.close_others(db, user, None)
+                _withdraw_links(db, user)
+        db.commit()
 
 
 def delete(db: Session, user: User, actor: User) -> None:
     """Delete an account with its sessions, tokens and links, and its traces in the log."""
-    _keep_an_admin(db, user)
-    audit.forget_account(db, user)
-    audit.record(db, AuditAction.ACCOUNT_DELETED, None if actor is user else actor)
-    _withdraw_links(db, user)
-    shares.forget_account(db, user)
-    db.flush()
-    db.delete(user)
-    db.commit()
+    with _alone(db):
+        _keep_an_admin(db, user)
+        audit.forget_account(db, user)
+        audit.record(db, AuditAction.ACCOUNT_DELETED, None if actor is user else actor)
+        _withdraw_links(db, user)
+        shares.forget_account(db, user)
+        db.flush()
+        db.delete(user)
+        db.commit()
+
+
+@contextmanager
+def _alone(db: Session) -> Iterator[None]:
+    """Two administrators who send each other away at once would leave nobody."""
+    with locks.held(locks.ACCOUNTS):
+        db.expire_all()
+        yield
 
 
 def _withdraw_links(db: Session, user: User) -> None:

@@ -7,6 +7,9 @@ from pathlib import Path
 from slicebook.core.config import get_settings
 from slicebook.storage import disk
 
+# The number changes when metadata/clean.py removes more: a copy made before is not given any more.
+_PUBLIC = "public-2"
+
 
 def folder(version_id: uuid.UUID) -> Path:
     """Where the pictures of a version are, or would be."""
@@ -36,7 +39,7 @@ def lights(version_id: uuid.UUID) -> list[int]:
 
 def public(version_id: uuid.UUID) -> Path:
     """The copy without personal data that public links give (services/shares.py)."""
-    return folder(version_id) / "public"
+    return folder(version_id) / _PUBLIC
 
 
 def prepare(version_id: uuid.UUID) -> Path:
@@ -53,6 +56,6 @@ def forget(version_id: uuid.UUID) -> None:
 
 
 def all_public() -> list[Path]:
-    """Every copy made for public links."""
+    """Every copy made for public links, those that an older version made included."""
     root = get_settings().pictures_dir
-    return list(root.glob("*/public")) if root.is_dir() else []
+    return list(root.glob("*/public*")) if root.is_dir() else []

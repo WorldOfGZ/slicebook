@@ -15,7 +15,7 @@
     "own": "Mon compte",
     "own_text": "Suppression définitive",
     "password": "Mot de passe",
-    "password_changed": "Mot de passe changé. Vos autres navigateurs sont déconnectés.",
+    "password_changed": "Mot de passe changé. Vos autres navigateurs sont déconnectés. Vos jetons d'API et vos liens publics marchent toujours : retirez ceux dont vous n'êtes plus sûr.",
     "password_hint": "{min} caractères ou plus, par exemple quelques mots.",
     "password_text": "Le changer déconnecte vos autres navigateurs",
     "rename": "Changer le nom d'utilisateur",

@@ -77,6 +77,18 @@ delete their account. Deletion removes the account, its sessions, tokens and lin
 activity log lose the name, the address and the details, and only say that something happened.
 Projects stay, in the hands of the administrators: whoever does not want that deletes them first.
 
+### What is removed from the files of a public link
+
+| Format | Removed |
+| --- | --- |
+| 3MF, sliced or not | Account and author, copyright, dates, addresses and keys of printers, folders of a computer, notes of the slicer, pictures and documents that the project carries along, properties of an office document. The position and the camera of photos used as textures |
+| G-code, binary or not | Date, addresses and keys of printers, scripts, notes of the slicer |
+| STEP | Name of the file, people, companies, addresses and dates |
+| STL, OBJ | Every free text: comments, names of objects, material files |
+
+The names of settings that someone made, such as a filament called after them, are not recognised. Other
+formats are given as they are, and the window that creates the link names them.
+
 ## Stored in the browser
 
 | Data | Key | Why | Kept |

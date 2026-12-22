@@ -15,7 +15,7 @@ import sys
 import zlib
 from collections.abc import Callable
 from pathlib import Path
-from typing import BinaryIO
+from typing import IO, BinaryIO
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 from slicebook.metadata import limit
@@ -23,21 +23,32 @@ from slicebook.metadata import limit
 _BLOCK = 1024 * 1024
 # One entry of an archive, once unpacked.
 _LIMIT = 1024 * 1024 * 1024
+# Longer than the start of what is looked for in a large text.
+_HALF = 64
 _OLDEST = (1980, 1, 1, 0, 0, 0)
 
 # Settings of a slicer that lead to someone's printer or computer.
 _PRIVATE = (
     r"(?:print_?host\w*|bbl_use_printhost|physical_printer_settings_id|post_process|"
-    r"printer_agent|access_code|user_id|project_id|profile_id|model_id|design_id)"
+    r"printer_agent|access_code|user_id|project_id|profile_id|model_id|design_id|"
+    r"(?:filament_)?notes)"
 )
 _SETTING = re.compile(rb"^(;\s*" + _PRIVATE.encode() + rb"\s*=).*$", re.IGNORECASE)
 _GENERATED = re.compile(rb"^(;\s*generated (?:by|with) .*?) (?:on|at) \d{4}-.*$", re.IGNORECASE)
 _KEY = re.compile(_PRIVATE, re.IGNORECASE)
+# Programs write the same thing in several ways: other attributes, other quotes, a prefix.
 _WRITTEN = re.compile(
-    rb"(<metadata\s+name=\"(?:Designer|DesignerUserId|DesignerCover|DesignId|DesignModelId|"
-    rb"DesignProfileId|DesignRegion|ProfileUserId|ProfileUserName|ProfileCover|MakerLab\w*|"
-    rb"CreationDate|ModificationDate)\"[^>]*>)[^<]*(</metadata>)"
+    rb"(<(?:\w+:)?metadata\b[^>]*?\bname\s*=\s*([\"'])\s*(?:\w+:)?(?:Designer|DesignerUserId|"
+    rb"DesignerCover|DesignId|DesignModelId|DesignProfileId|DesignRegion|ProfileUserId|"
+    rb"ProfileUserName|ProfileCover|MakerLab\w*|Copyright|CreationDate|ModificationDate)\s*\2"
+    rb"[^>]*>)(?:[^<]|<!\[CDATA\[.*?\]\]>)*(</)",
+    re.IGNORECASE | re.DOTALL,
 )
+_METADATA = re.compile(rb"<(?:\w+:)?metadata\b", re.IGNORECASE)
+# The properties of an office document, which some programs put in a 3MF: author, company, dates.
+_PROPERTIES = re.compile(r"(?:^|/)docprops/[^/]*\.xml$|\.psmdcp$")
+_TEXT = re.compile(rb">[^<]+<")
+_PICTURES = (".jpg", ".jpeg", ".png")
 # key="source_file" value="C:\\Users\\someone\\arm.stl"
 _FOLDERS = re.compile(rb'(key="source_file"\s+value=")[^"]*[/\\]([^"/\\]*")')
 
@@ -83,8 +94,14 @@ def _threemf(source: Path, copy: Path) -> None:
                 elif lower in sums:
                     # Printers check it.
                     writer.write(sums[lower].encode())
-                elif lower.endswith((".config", ".model")):
-                    writer.write(_document(reader.read(), lower))
+                elif lower.endswith(".model"):
+                    _model(reader, writer)
+                elif lower.endswith(".config"):
+                    writer.write(_settings(reader.read()))
+                elif _PROPERTIES.search(lower):
+                    writer.write(_TEXT.sub(b"><", reader.read()))
+                elif lower.endswith(_PICTURES):
+                    writer.write(_picture(reader.read()))
                 else:
                     shutil.copyfileobj(reader, writer, _BLOCK)
 
@@ -95,9 +112,72 @@ def _belongs(entry: ZipInfo) -> bool:
     return not name.startswith("auxiliaries/") or name.startswith("auxiliaries/.thumbnails/")
 
 
-def _document(content: bytes, name: str) -> bytes:
-    if name.endswith(".model"):
-        return _WRITTEN.sub(rb"\1\2", content)
+def _model(reader: IO[bytes], writer: IO[bytes]) -> None:
+    """It can take hundreds of megabytes: read in pieces, that never cut what is replaced."""
+    left = b""
+    while piece := reader.read(_BLOCK):
+        left += piece
+        if left.startswith((b"\xff\xfe", b"\xfe\xff")):
+            raise ValueError("written in another way")
+        # Up to the last metadata, or before it when its end is still to come. And not the last few
+        # bytes, which may be the start of another one.
+        cut = max(0, len(left) - _HALF)
+        for one in _METADATA.finditer(left):
+            end = left.find(b"</", one.end())
+            cut = one.start() if end < 0 else max(cut, end + 2)
+        writer.write(_WRITTEN.sub(rb"\1\3", left[:cut]))
+        left = left[cut:]
+    writer.write(_WRITTEN.sub(rb"\1\3", left))
+
+
+def _picture(content: bytes) -> bytes:
+    """A texture or a thumbnail, without the position, the date and the camera of a photo."""
+    if content.startswith(b"\xff\xd8"):
+        return _jpeg(content)
+    return _png(content) if content.startswith(_PNG) else content
+
+
+_JPEG_END, _JPEG_SCAN = 0xD9, 0xDA
+_AFTER_SCAN = re.compile(rb"\xff[^\x00\xd0-\xd7\xff]")
+
+
+def _jpeg(content: bytes) -> bytes:
+    """The same picture, to the last point: only what programs write next to it goes."""
+    kept, at = bytearray(content[:2]), 2
+    while at + 4 <= len(content):
+        if content[at] != 0xFF:  # noqa: PLR2004 - what every segment starts with
+            break
+        kind = content[at + 1]
+        if kind == _JPEG_END:
+            break
+        end = at + 2 + int.from_bytes(content[at + 2 : at + 4])
+        if kind == _JPEG_SCAN:
+            following = _AFTER_SCAN.search(content, end)
+            end = following.start() if following else len(content)
+        segment = content[at:end]
+        # APP1 to APP15 and comments, except the colours (ICC) and how they are written (Adobe).
+        spoken = kind in {*range(0xE1, 0xEE), 0xEF, 0xFE}
+        if not spoken or segment[4:].startswith(b"ICC_PROFILE\0"):
+            kept += segment
+        at = end
+    return bytes(kept) + b"\xff\xd9"
+
+
+_PNG = b"\x89PNG\r\n\x1a\n"
+_PNG_WORDS = {b"tEXt", b"zTXt", b"iTXt", b"eXIf", b"tIME"}
+
+
+def _png(content: bytes) -> bytes:
+    kept, at = bytearray(_PNG), len(_PNG)
+    while at + 12 <= len(content):
+        end = at + 12 + int.from_bytes(content[at : at + 4])
+        if content[at + 4 : at + 8] not in _PNG_WORDS:
+            kept += content[at:end]
+        at = end
+    return bytes(kept)
+
+
+def _settings(content: bytes) -> bytes:
     if content.lstrip().startswith(b"{"):
         settings = json.loads(content)
         kept = {
@@ -157,20 +237,49 @@ def _exactly(reader: BinaryIO, size: int) -> bytes:
     return data
 
 
+# FILE_NAME holds the name of the author, their company, the date and often a folder. The rest is
+# in the data of some programs. Strings may hold a parenthesis or a semicolon.
+_STATEMENT = rb"((?:'(?:[^']|'')*'|[^';])*)\)\s*;"
+_FILE_NAME = re.compile(rb"\bFILE_NAME\s*\(" + _STATEMENT)
+_PEOPLE = re.compile(
+    rb"(=\s*(?:PERSON|ORGANIZATION|ADDRESS|PERSONAL_ADDRESS|ORGANIZATIONAL_ADDRESS)\s*\()"
+    + _STATEMENT
+)
+_MOMENTS = re.compile(
+    rb"(=\s*(?:CALENDAR_DATE|LOCAL_TIME|COORDINATED_UNIVERSAL_TIME_OFFSET)\s*\()" + _STATEMENT
+)
+_STRING = re.compile(rb"'(?:[^']|'')*'")
+
+
 def _step(source: Path, copy: Path) -> None:
-    """FILE_NAME holds the name of the author, their company, the date and often a folder."""
+    """Statement by statement, whatever their length."""
     with source.open("rb") as reader, copy.open("wb") as writer:
-        # Strings may hold a parenthesis, so the end is the one of the statement.
-        start = reader.read(_BLOCK)
-        writer.write(
-            re.sub(
-                rb"FILE_NAME\s*\((?:'(?:[^']|'')*'|[^';])*\)\s*;",
-                b"FILE_NAME('','1970-01-01T00:00:00',(''),(''),'','','');",
-                start,
-                count=1,
-            )
-        )
-        shutil.copyfileobj(reader, writer, _BLOCK)
+        left = b""
+        while piece := reader.read(_BLOCK):
+            left += piece
+            # The end of a line too: a name may hold a semicolon.
+            cut = max(left.rfind(b";\n"), left.rfind(b";\r")) + 1
+            writer.write(_nobody(left[:cut]))
+            left = left[cut:]
+        writer.write(_nobody(left))
+
+
+def _nobody(statements: bytes) -> bytes:
+    named = _FILE_NAME.sub(b"FILE_NAME('','1970-01-01T00:00:00',(''),(''),'','','');", statements)
+    empty = _PEOPLE.sub(lambda one: one[1] + _STRING.sub(b"''", one[2]) + b");", named)
+    # 1 January 1970 at midnight, in no particular part of the world.
+    return _MOMENTS.sub(_long_ago, empty)
+
+
+def _long_ago(statement: re.Match[bytes]) -> bytes:
+    values = statement[2].split(b",")
+    if b"CALENDAR_DATE" in statement[1]:
+        values[:3] = [b"1970", b"1", b"1"]
+    else:
+        # Numbers only: what follows is a reference, or the side of the world.
+        values = [re.sub(rb"^\s*\d+", b"0", value) for value in values]
+        values = [re.sub(rb"^0\.\d+", b"0.", value) for value in values]
+    return statement[1] + b",".join(values) + b");"
 
 
 _STL_HEADER = 80
