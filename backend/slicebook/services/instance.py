@@ -30,6 +30,10 @@ class InstanceSettings(BaseModel):
         )
     )
     max_upload_mb: int = Field(default=500, ge=1, le=100_000, description="Largest file accepted")
+    check_updates: bool | None = Field(
+        default=None,
+        description="Whether GitHub is asked once a day for a new version. Null until someone says",
+    )
 
 
 def _rows(db: Session) -> Sequence[Setting]:

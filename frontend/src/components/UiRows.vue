@@ -16,7 +16,7 @@ defineProps<{ rows: readonly T[]; empty: string }>();
 <style scoped>
 ul {
   display: grid;
-  /* Two columns where there is room for two */
+  /* As many columns as there is room for */
   grid-template-columns: repeat(auto-fill, minmax(min(36rem, 100%), 1fr));
   column-gap: var(--space-12);
   margin: 0;

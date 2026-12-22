@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     library_dir: Path = Path("../library")
     # The built frontends. Absent in development, where Vite serves them.
     static_dir: Path = Path(__file__).resolve().parents[2] / "static"
+    # Where new versions are looked for, if an administrator wants it. Another one is for tests.
+    releases_url: str = "https://api.github.com/repos/WorldOfGZ/slicebook"
 
     @property
     def database_path(self) -> Path:

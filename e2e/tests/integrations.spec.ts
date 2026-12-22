@@ -91,7 +91,7 @@ test('Spoolman and costs are switched on without a restart', async ({ page, chec
   // The same spools on their shelf, and what this one was used for.
   await page.getByRole('link', { name: 'Filament', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Filament', level: 1 })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Orange/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Orange 80 g Almost empty' })).toBeVisible();
   // Every picture is there, and the colour goes through one of them.
   await expect(page.locator('.spool .filament').first()).toHaveCSS('mask-image', /light-\d+-.*\.webp/);
   expect(await page.locator('.spool img').first().evaluate((one: HTMLImageElement) => one.naturalWidth)).toBe(640);
@@ -102,6 +102,11 @@ test('Spoolman and costs are switched on without a restart', async ({ page, chec
     expect(extra, `${width} px`).toBe(0);
   }
   // On a wide screen, the card stands next to the shelves and reaches the edge of the page.
+  // Nothing is chosen until someone does.
+  const watch = page.getByRole('complementary', { name: 'To watch' });
+  await expect(watch).toContainText('Running out');
+  await checkAccessibility();
+  await watch.getByRole('button', { name: /Orange/ }).click();
   const beside = page.getByRole('complementary', { name: 'Chosen spool' });
   await expect(beside).toContainText('80 g');
   const { x = 0, width = 0 } = (await beside.boundingBox()) ?? {};

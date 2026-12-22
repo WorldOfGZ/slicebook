@@ -69,6 +69,11 @@ const { t } = useI18n();
   min-width: 0;
 }
 
+/* Several actions go under the text on a phone, rather than squeeze it. */
+.setting:has(.actions > * + *) .text {
+  flex-basis: 16rem;
+}
+
 .name {
   display: flex;
   align-items: center;

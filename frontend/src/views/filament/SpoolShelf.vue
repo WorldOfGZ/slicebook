@@ -14,8 +14,8 @@ defineProps<{
   most: number;
   /** More about each one, before its weight. */
   about: (spool: Spool) => string[];
-  /** The one whose card is next to the shelves. */
-  current?: string;
+  /** The one whose card is next to the shelves, null when none is chosen. Without it, a card opens in a window. */
+  current?: string | null;
 }>();
 const emit = defineEmits<{ open: [spool: Spool] }>();
 const { t } = useI18n();
@@ -25,7 +25,7 @@ const { weight } = useMeasures();
 <template>
   <ul :style="{ '--most': most }">
     <li v-for="spool in spools" :key="spool.id">
-      <button type="button" :aria-haspopup="current ? undefined : 'dialog'" :aria-pressed="current ? spool.id === current : undefined" @click="emit('open', spool)">
+      <button type="button" :aria-haspopup="current === undefined ? 'dialog' : undefined" :aria-pressed="current === undefined ? undefined : spool.id === current" @click="emit('open', spool)">
         <span class="window"><SpoolPicture :spool="spool" /></span>
         <span class="text">
           <strong>{{ names.get(spool.id) }}</strong>
@@ -53,7 +53,7 @@ ul {
   /* As many as fit, but no more than there are: a pixel less, or rounding would lose one. */
   grid-template-columns: repeat(auto-fill, minmax(max(var(--narrowest), 100% / var(--most) - 1px), 1fr));
   grid-auto-rows: var(--line-height);
-  max-width: calc(var(--most) * var(--widest, 15rem));
+  max-width: calc(var(--most) * 19rem);
   margin: 0;
   padding: 0;
   /* What a spool casts beyond the end of its board falls on nothing. */

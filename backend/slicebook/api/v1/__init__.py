@@ -20,6 +20,7 @@ from slicebook.api.v1 import (
     settings,
     shares,
     trash,
+    updates,
     users,
 )
 from slicebook.schemas.common import ApiError
@@ -45,6 +46,7 @@ for part in (
     search.router,
     users.router,
     settings.router,
+    updates.router,
     integrations.router,
     printers.router,
     activity.router,

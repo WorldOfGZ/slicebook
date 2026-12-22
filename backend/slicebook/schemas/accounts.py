@@ -50,6 +50,14 @@ class Account(BaseModel):
         )
 
 
+class VersionState(BaseModel):
+    """The version in use, and what an administrator may want to know of the next ones."""
+
+    installed: str
+    available: str | None = Field(description="A newer one, when GitHub is asked")
+    asked: bool = Field(description="Whether someone said if GitHub may be asked")
+
+
 class SessionState(BaseModel):
     """What the interface needs to know when it opens."""
 
@@ -65,6 +73,7 @@ class SessionState(BaseModel):
         default=[], description="What the integrations that are switched on can do"
     )
     public_address: str | None = Field(default=None, description="Where public links lead")
+    version: VersionState | None = Field(default=None, description="For administrators only")
 
 
 class SetupRequest(BaseModel):

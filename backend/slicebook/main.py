@@ -19,14 +19,15 @@ from slicebook.core.http import (
     SecurityHeadersMiddleware,
 )
 from slicebook.core.logging import configure_logging, get_logger
-from slicebook.services import instance, setup, upkeep
+from slicebook.services import instance, setup, updates, upkeep
 from slicebook.services.analysis import Reader
 from slicebook.services.printers import Watcher
 from slicebook.storage import library
 
 logger = get_logger(__name__)
 
-_DAY = 24 * 60 * 60
+_HOUR = 60 * 60
+_DAY = 24 * _HOUR
 
 
 def _clean_up() -> None:
@@ -43,6 +44,21 @@ async def _clean_up_daily() -> None:
             logger.error("daily clean-up failed", error=type(exc).__name__)
 
 
+def _look_for_updates() -> bool:
+    with open_database() as db:
+        return updates.look(db)
+
+
+async def _look_for_updates_daily() -> None:
+    while True:
+        try:
+            done = await asyncio.to_thread(_look_for_updates)
+        except Exception as exc:
+            done = False
+            logger.error("looking for updates failed", error=type(exc).__name__)
+        await asyncio.sleep(_DAY if done else _HOUR)
+
+
 @asynccontextmanager
 async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
     configure_logging()
@@ -52,14 +68,18 @@ async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
         instance.apply(instance.read(db))
         upkeep.run(db)
         setup.announce(db)
-    daily = asyncio.create_task(_clean_up_daily())
+    daily = [
+        asyncio.create_task(_clean_up_daily()),
+        asyncio.create_task(_look_for_updates_daily()),
+    ]
     reader = Reader()
     watcher = Watcher()
     logger.info("started", version=__version__)
     yield
-    daily.cancel()
-    with suppress(asyncio.CancelledError):
-        await daily
+    for task in daily:
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
     await asyncio.to_thread(reader.stop)
     await asyncio.to_thread(watcher.stop)
     get_engine().dispose()

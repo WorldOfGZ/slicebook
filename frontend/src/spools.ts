@@ -49,12 +49,25 @@ export function shortNames(spools: readonly Spool[]): { names: Map<string, strin
 const byNumber = new Intl.Collator(undefined, { numeric: true });
 const inOrder = (spools: readonly Spool[]) => spools.toSorted((a, b) => byNumber.compare(a.id, b.id));
 
+/** A place whatever the way it was typed: "Étagère 1", "etagere 1 "... */
+const samePlace = ({ location }: Spool) =>
+  (location ?? '').normalize('NFD').replace(/\p{M}/gu, '').replace(/\s+/g, ' ').trim().toLowerCase();
+
+/** How most of its spools write a place. */
+function nameOf(own: readonly Spool[]): string | null {
+  const ways = [...Map.groupBy(own, ({ location }) => location?.trim() || null)];
+  return ways.reduce((most, one) => (one[1].length > most[1].length ? one : most))[0];
+}
+
 /** The spools of each place, as people number their shelves. Those without a place come last. */
 export function byPlace(spools: readonly Spool[]): { place: string | null; spools: Spool[] }[] {
-  return [...Map.groupBy(inOrder(spools), ({ location }) => location)]
-    .map(([place, own]) => ({ place, spools: own }))
+  return [...Map.groupBy(inOrder(spools), samePlace).values()]
+    .map((own) => ({ place: nameOf(own), spools: own }))
     .sort((a, b) => Number(a.place === null) - Number(b.place === null) || byNumber.compare(a.place ?? '', b.place ?? ''));
 }
+
+/** Whether their manager knows where some of them are. */
+export const havePlaces = (spools: readonly Spool[]) => spools.some((one) => samePlace(one));
 
 /** Around the colour wheel, then from white to black. */
 export function byColor(spools: readonly Spool[]): Spool[] {

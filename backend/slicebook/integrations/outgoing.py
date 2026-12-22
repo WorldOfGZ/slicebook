@@ -1,6 +1,7 @@
 """The only way out: requests to the addresses that an administrator gave to an integration.
 
-The application asks nothing to anyone otherwise (docs/adr/0011).
+The one exception is GitHub, for the new versions of Slicebook, if an administrator wants it
+(services/updates.py). The application asks nothing to anyone otherwise (docs/adr/0011).
 """
 
 import hashlib
@@ -51,6 +52,10 @@ class Outgoing:
         """Read something."""
         return self._ask("GET", path, params=query)
 
+    def text(self, path: str, query: dict[str, str] | None = None) -> str:
+        """Read a text."""
+        return self._read("GET", path, params=query).decode(errors="replace")
+
     def put(self, path: str, body: dict[str, Any]) -> Any:
         """Change something."""
         return self._ask("PUT", path, json=body)
@@ -70,16 +75,19 @@ class Outgoing:
         return found.hexdigest()
 
     def _ask(self, method: str, path: str, **more: Any) -> Any:
+        try:
+            return json.loads(self._read(method, path, **more))
+        except ValueError as exc:
+            raise IntegrationError(Problem.UNEXPECTED, done=None) from exc
+
+    def _read(self, method: str, path: str, **more: Any) -> bytes:
         content = b""
         with self._answer(method, path, **more) as answer:
             for piece in answer.iter_bytes():
                 content += piece
                 if len(content) > _LARGEST:
                     raise IntegrationError(Problem.UNEXPECTED, done=None)
-        try:
-            return json.loads(content)
-        except ValueError as exc:
-            raise IntegrationError(Problem.UNEXPECTED, done=None) from exc
+        return content
 
     @contextmanager
     def _answer(self, method: str, path: str, **more: Any) -> Iterator[httpx2.Response]:

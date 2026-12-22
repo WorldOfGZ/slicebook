@@ -8,12 +8,6 @@
 :root {
   color-scheme: light dark;
 
-  /*
-   * Sizes are in rem, so all of them follow this one: what a browser is set to, then up to a quarter
-   * more from 1600 to 2560 pixels, where a screen is larger and further away.
-   */
-  font-size: clamp(100%, 0.5833rem + 0.4167vw, 125%);
-
   /* Surfaces. The page is the grey stage the objects stand on. */
   --surface-page: light-dark(#c9cdce, #2a2f32);
   --surface-raised: light-dark(#dde0e1, #373e42);

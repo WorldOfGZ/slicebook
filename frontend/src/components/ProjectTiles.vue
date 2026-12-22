@@ -68,7 +68,7 @@ a:hover strong {
     /* They share the width, and a few of them only grow so far. */
     grid-template-columns: repeat(auto-fit, minmax(var(--tile, 16rem), 1fr));
     gap: var(--space-12) var(--space-10);
-    max-width: calc(var(--count) * 25rem);
+    max-width: calc(var(--count) * 20rem);
   }
 
   strong {

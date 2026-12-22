@@ -6910,6 +6910,144 @@
         ]
       }
     },
+    "/api/v1/updates": {
+      "get": {
+        "tags": [
+          "instance"
+        ],
+        "summary": "Get Updates",
+        "description": "What is known. Asks nothing to anyone.",
+        "operationId": "getUpdates",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdatesView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "instance"
+        ],
+        "summary": "Choose Updates",
+        "description": "Ask GitHub now and then once a day, or never.",
+        "operationId": "chooseUpdates",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatesChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdatesView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      }
+    },
     "/api/v1/integrations": {
       "get": {
         "tags": [
@@ -9363,6 +9501,18 @@
             "title": "Max Upload Mb",
             "description": "Largest file accepted",
             "default": 500
+          },
+          "check_updates": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check Updates",
+            "description": "Whether GitHub is asked once a day for a new version. Null until someone says"
           }
         },
         "type": "object",
@@ -11889,6 +12039,58 @@
         "title": "RecoveryCodes",
         "description": "Each code replaces a two-step code, once. They cannot be read again."
       },
+      "ReleaseView": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "features": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Features"
+          },
+          "fixes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Fixes"
+          },
+          "breaking": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Breaking",
+            "description": "What has to be done before updating"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "date",
+          "features",
+          "fixes",
+          "breaking"
+        ],
+        "title": "ReleaseView",
+        "description": "What a version changed. Each entry is a line of Markdown, in English."
+      },
       "Restored": {
         "properties": {
           "project_id": {
@@ -11998,6 +12200,17 @@
             ],
             "title": "Public Address",
             "description": "Where public links lead"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VersionState"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For administrators only"
           }
         },
         "type": "object",
@@ -12794,6 +13007,116 @@
         "title": "Unlock",
         "description": "The password of a link."
       },
+      "UpdatesChoice": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "title": "UpdatesChoice",
+        "description": "Whether to ask GitHub once a day."
+      },
+      "UpdatesView": {
+        "properties": {
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled",
+            "description": "Whether GitHub is asked. Null until someone says"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Problem"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the last question had no answer"
+          },
+          "installed": {
+            "type": "string",
+            "title": "Installed"
+          },
+          "available": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Available",
+            "description": "The last version, when it is newer"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page",
+            "description": "Where people read about it"
+          },
+          "releases": {
+            "items": {
+              "$ref": "#/components/schemas/ReleaseView"
+            },
+            "type": "array",
+            "title": "Releases",
+            "description": "Since the version in use, the last one first"
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/ReleaseView"
+            },
+            "type": "array",
+            "title": "Notes",
+            "description": "The version in use, and those before it"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled",
+          "checked_at",
+          "problem",
+          "installed",
+          "available",
+          "page",
+          "releases",
+          "notes"
+        ],
+        "title": "UpdatesView",
+        "description": "The version in use, and those that follow it."
+      },
       "UploadState": {
         "properties": {
           "id": {
@@ -13063,6 +13386,39 @@
         ],
         "title": "Version",
         "description": "A version of a file. Its content never changes."
+      },
+      "VersionState": {
+        "properties": {
+          "installed": {
+            "type": "string",
+            "title": "Installed"
+          },
+          "available": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Available",
+            "description": "A newer one, when GitHub is asked"
+          },
+          "asked": {
+            "type": "boolean",
+            "title": "Asked",
+            "description": "Whether someone said if GitHub may be asked"
+          }
+        },
+        "type": "object",
+        "required": [
+          "installed",
+          "available",
+          "asked"
+        ],
+        "title": "VersionState",
+        "description": "The version in use, and what an administrator may want to know of the next ones."
       },
       "VersionUpdate": {
         "properties": {

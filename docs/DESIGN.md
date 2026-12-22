@@ -68,6 +68,8 @@ Everything else is grey. The yellow is the application's own: it does not follow
 
 - Spools stand on shelves, one for each place that their manager knows, in its words. The page only exists
   while an integration knows the spools. Chosen by the maintainer in December 2026, among three.
+- Not everyone is tidy: a place is the same whatever its accents and capitals, a long shelf goes on under itself,
+  and without any place the spools come by colour.
 - What is left is seen on the spool, and written under it. Below 100 g, the weight takes the colour of a
   warning, and the card says it in words.
 - What all names start with, such as the brand, is said once at the top.
@@ -118,11 +120,12 @@ Everything else is grey. The yellow is the application's own: it does not follow
 ## Wide screens
 
 - A page takes the width of the screen. Asked for by the maintainer in December 2026.
-- From 1600 to 2560 pixels, everything grows by up to a quarter: sizes are in `rem`, and `tokens.css` sets it.
-- Objects share the width, and a few of them only grow so far. Lists and settings go in two columns
-  when there is room for two: a line keeps its button close to its name.
-- On the Filament page, the card stands next to the shelves from 112rem, on a spool that runs out or on
-  the last one used. Below, it opens over them.
+- Room is for showing more, never for a zoom: text and buttons keep their size. Decided by the maintainer in
+  December 2026.
+- Objects share the width, and a few of them only grow so far. Lists and settings go in as many
+  columns as there is room for: a line keeps its button close to its name.
+- On the Filament page, the card stands next to the shelves from 112rem. Below, it opens over them.
+  Nothing is chosen for people when they arrive: that place says which spools run out until they click.
 - A text to read stays under 44rem, a form under 24rem.
 
 ## Type and shape

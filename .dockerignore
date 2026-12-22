@@ -3,6 +3,7 @@
 *
 !VERSION
 !LICENSE
+!CHANGELOG.md
 !backend/requirements.txt
 !backend/slicebook/
 !backend/migrations/

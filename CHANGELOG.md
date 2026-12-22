@@ -44,6 +44,7 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - Integrations, all optional, switched on in the settings without a restart. Spoolman: pick a spool when
   a print is written down, and it learns what was used, once. Costs: filament, electricity, wear and
   margin, for sliced files and for prints, with one of your files as an example in the settings.
+- Pages use the whole width of a large screen, with lists and settings in columns.
 - Filament page: the spools on their shelves, with their colour and what is left of them, by place, colour or
   weight. A card says the rest, where another one waits, and opens the spool in its manager. The page is
   there while an integration knows the spools, such as Spoolman.

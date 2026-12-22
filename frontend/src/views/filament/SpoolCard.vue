@@ -8,8 +8,10 @@ import SpoolPicture from '@/components/SpoolPicture.vue';
 import UiButton from '@/components/UiButton.vue';
 import UiStatus from '@/components/UiStatus.vue';
 import { useDates, useMeasures } from '@/i18n/format';
-import { drawnColor, isLow, shareOf, spareOf } from '@/spools';
+import { drawnColor, havePlaces, isLow, shareOf } from '@/spools';
 import { useSession } from '@/stores/session';
+
+import { useSpare } from './spare';
 
 /** Everything about a spool. It is moved and corrected where it is managed. */
 const props = defineProps<{ spool: Spool; spools: Spool[] }>();
@@ -18,12 +20,13 @@ const { weight } = useMeasures();
 const { day } = useDates();
 const session = useSession();
 
-const spare = computed(() => spareOf(props.spool, props.spools));
+const spareText = useSpare();
+const spare = computed(() => spareText(props.spool, props.spools));
 const facts = computed(() =>
   Object.entries({
     material: props.spool.material,
     brand: props.spool.brand,
-    place: props.spool.location ?? t('filament.nowhere'),
+    place: props.spool.location ?? (havePlaces(props.spools) && t('filament.nowhere')),
     used: props.spool.used_at ? day(props.spool.used_at) : t('filament.never'),
     number: props.spool.id,
   }).filter(([, value]) => value),
@@ -59,9 +62,7 @@ watch(
         <span :style="{ width: `${shareOf(spool) * 100}%`, background: drawnColor(spool.color) }" />
       </span>
       <UiStatus v-if="isLow(spool)" kind="warning">{{ t('filament.low') }}</UiStatus>
-      <p v-if="spare">
-        {{ t(spare.location ? 'filament.spare_at' : 'filament.spare', { weight: spare.left === null ? '?' : weight(spare.left), place: spare.location }) }}
-      </p>
+      <p v-if="spare">{{ spare }}</p>
     </div>
   </div>
   <dl>

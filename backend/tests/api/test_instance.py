@@ -23,6 +23,7 @@ def _settings(**changes: object) -> dict[str, object]:
         "print_journal": True,
         "public_address": None,
         "max_upload_mb": 500,
+        "check_updates": None,
         **changes,
     }
 

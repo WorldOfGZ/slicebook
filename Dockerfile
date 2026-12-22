@@ -44,7 +44,7 @@ RUN pip uninstall --yes --root-user-action=ignore pip
 
 WORKDIR /app
 COPY --from=dependencies /venv /venv
-COPY LICENSE ./
+COPY LICENSE CHANGELOG.md ./
 COPY backend/slicebook ./slicebook
 COPY backend/migrations ./migrations
 COPY --from=frontend /build/frontend/dist ./static

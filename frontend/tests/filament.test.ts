@@ -30,6 +30,11 @@ describe('spools', () => {
     expect(found).toEqual(['R1 E1: 20', 'R1 E2: 10', 'R1 E10: 9', 'Stock: 4', 'null: 2']);
   });
 
+  it('knows a place whatever the way it is written', () => {
+    const typed = ['Étagère 1', 'etagere  1', 'Étagère 1 ', ' ', null].map((location, at) => spool(String(at), 'Red', { location }));
+    expect(byPlace(typed).map(({ place, spools }) => `${place}: ${ids(spools)}`)).toEqual(['Étagère 1: 0 1 2', 'null: 3 4']);
+  });
+
   it('follow the colour wheel, or what is left of them', () => {
     const more = [...SPOOLS, spool('30', 'Green', { color: '#2d9e59', left: null }), spool('31', 'Pink', { color: '#f24574' }), spool('32', 'Unknown', { color: null })];
     expect(ids(byColor(more))).toBe('4 20 30 9 31 2 10 32');
@@ -118,15 +123,27 @@ describe('the filament page', () => {
     const room = { matches: true, addEventListener: (_: string, heard: () => void) => (turn = heard), removeEventListener: vi.fn() };
     vi.spyOn(window, 'matchMedia').mockReturnValue(room as unknown as MediaQueryList);
     const { wrapper } = await start({ 'GET /spools': [...SPOOLS].reverse(), 'GET /prints': [] });
-    // The one that runs out comes first, without a click.
+    // Nothing is chosen, and what runs out is said.
     const card = wrapper.get('aside');
-    expect(card.get('h2').text()).toBe('Snapmaker SnapSpeed Red');
-    expect(card.text()).toContain('Almost empty');
     const pressed = () => wrapper.findAll('li button[aria-pressed="true"]').map((one) => one.get('strong').text());
+    expect(pressed()).toEqual([]);
+    expect(card.get('h2').text()).toBe('Running out');
+    expect(card.findAll('li').map((one) => one.text())).toEqual(['Red68 gAnother one of 1 kg can take over (Stock).']);
+    await card.get('li button').trigger('click');
+    await flushPromises();
+    expect(card.get('h2').text()).toBe('Snapmaker SnapSpeed Red');
     expect(pressed()).toEqual(['Red']);
-    await wrapper.findAll('li button')[1]?.trigger('click');
+    expect(document.activeElement?.getAttribute('aria-pressed')).toBe('true');
+    const black = () => wrapper.findAll('.shelves li button')[1];
+    await black()?.trigger('click');
     expect(card.get('h2').text()).toBe('Snapmaker SnapSpeed Black');
     expect(pressed()).toEqual(['Black']);
+    // Put away with a second click, or with its button.
+    await black()?.trigger('click');
+    expect(card.get('h2').text()).toBe('Running out');
+    await black()?.trigger('click');
+    await card.get('button[aria-label="Close"]').trigger('click');
+    expect(pressed()).toEqual([]);
     expect(page.find('[role="dialog"]').exists()).toBe(false);
     // The window is made smaller: no card opens by itself.
     room.matches = false;
@@ -138,6 +155,27 @@ describe('the filament page', () => {
     expect(page.find('[role="dialog"]').exists()).toBe(true);
     wrapper.unmount();
     expect(room.removeEventListener).toHaveBeenCalled();
+  });
+
+  it('says when nothing runs out, and when nothing can take over', async () => {
+    const room = { matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() };
+    vi.spyOn(window, 'matchMedia').mockReturnValue(room as unknown as MediaQueryList);
+    const first = await start({ 'GET /spools': SPOOLS.slice(1) });
+    expect(first.wrapper.get('aside').text()).toBe('No spool is running outChoose a spool to see its card.');
+    first.wrapper.unmount();
+    const { wrapper } = await start({ 'GET /spools': [RED] });
+    expect(wrapper.get('aside li').text()).toContain('No other one is waiting.');
+  });
+
+  it('does without places when nobody wrote any', async () => {
+    const loose = SPOOLS.map((one) => ({ ...one, location: null }));
+    const { wrapper } = await start({ 'GET /spools': loose, 'GET /prints': [] });
+    expect(wrapper.findAll('input[type="radio"]').map((one) => one.attributes('value'))).toEqual(['color', 'left']);
+    expect(wrapper.findAll('h2')).toHaveLength(0);
+    expect(wrapper.text()).not.toContain('No place');
+    expect(names()).toEqual(['Red', 'Red', 'Blue', 'Cool White', 'Black']);
+    await wrapper.get('li button').trigger('click');
+    expect(page.get('[role="dialog"]').text()).not.toContain('Place');
   });
 
   it('says little of a spool of which little is known', async () => {

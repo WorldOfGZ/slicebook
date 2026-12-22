@@ -1285,6 +1285,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Updates
+         * @description What is known. Asks nothing to anyone.
+         */
+        get: operations["getUpdates"];
+        /**
+         * Choose Updates
+         * @description Ask GitHub now and then once a day, or never.
+         */
+        put: operations["chooseUpdates"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/integrations": {
         parameters: {
             query?: never;
@@ -2096,6 +2120,11 @@ export interface components {
              * @default 500
              */
             max_upload_mb: number;
+            /**
+             * Check Updates
+             * @description Whether GitHub is asked once a day for a new version. Null until someone says
+             */
+            check_updates?: boolean | null;
         };
         /**
          * IntegrationState
@@ -3215,6 +3244,25 @@ export interface components {
             recovery_codes: string[];
         };
         /**
+         * ReleaseView
+         * @description What a version changed. Each entry is a line of Markdown, in English.
+         */
+        ReleaseView: {
+            /** Version */
+            version: string;
+            /** Date */
+            date: string | null;
+            /** Features */
+            features: string[];
+            /** Fixes */
+            fixes: string[];
+            /**
+             * Breaking
+             * @description What has to be done before updating
+             */
+            breaking: string[];
+        };
+        /**
          * Restored
          * @description Where something went back.
          */
@@ -3277,6 +3325,8 @@ export interface components {
              * @description Where public links lead
              */
             public_address?: string | null;
+            /** @description For administrators only */
+            version?: components["schemas"]["VersionState"] | null;
         };
         /**
          * SettingField
@@ -3632,6 +3682,51 @@ export interface components {
             password: string;
         };
         /**
+         * UpdatesChoice
+         * @description Whether to ask GitHub once a day.
+         */
+        UpdatesChoice: {
+            /** Enabled */
+            enabled: boolean;
+        };
+        /**
+         * UpdatesView
+         * @description The version in use, and those that follow it.
+         */
+        UpdatesView: {
+            /**
+             * Enabled
+             * @description Whether GitHub is asked. Null until someone says
+             */
+            enabled: boolean | null;
+            /** Checked At */
+            checked_at: string | null;
+            /** @description Why the last question had no answer */
+            problem: components["schemas"]["Problem"] | null;
+            /** Installed */
+            installed: string;
+            /**
+             * Available
+             * @description The last version, when it is newer
+             */
+            available: string | null;
+            /**
+             * Page
+             * @description Where people read about it
+             */
+            page: string | null;
+            /**
+             * Releases
+             * @description Since the version in use, the last one first
+             */
+            releases: components["schemas"]["ReleaseView"][];
+            /**
+             * Notes
+             * @description The version in use, and those before it
+             */
+            notes: components["schemas"]["ReleaseView"][];
+        };
+        /**
          * UploadState
          * @description How far an upload is.
          */
@@ -3741,6 +3836,24 @@ export interface components {
              * @description What it was made from
              */
             sources: components["schemas"]["Source"][];
+        };
+        /**
+         * VersionState
+         * @description The version in use, and what an administrator may want to know of the next ones.
+         */
+        VersionState: {
+            /** Installed */
+            installed: string;
+            /**
+             * Available
+             * @description A newer one, when GitHub is asked
+             */
+            available: string | null;
+            /**
+             * Asked
+             * @description Whether someone said if GitHub may be asked
+             */
+            asked: boolean;
         };
         /**
          * VersionUpdate
@@ -8393,6 +8506,113 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InstanceSettings"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getUpdates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdatesView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    chooseUpdates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatesChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdatesView"];
                 };
             };
             /** @description Unauthorized */

@@ -2,8 +2,9 @@
 
 from fastapi import APIRouter, Depends, Request, Response, status
 
+from slicebook import __version__
 from slicebook.api.access import COOKIE, CallerDep, Cookie, Db, limit_guesses, set_cookie
-from slicebook.models import User
+from slicebook.models import Role, User
 from slicebook.schemas.accounts import (
     Account,
     Join,
@@ -13,8 +14,19 @@ from slicebook.schemas.accounts import (
     SessionState,
     SetupRequest,
     SignIn,
+    VersionState,
 )
-from slicebook.services import accounts, instance, integrations, links, prints, sessions, setup
+from slicebook.services import (
+    accounts,
+    instance,
+    integrations,
+    links,
+    prints,
+    sessions,
+    setup,
+    updates,
+)
+from slicebook.services.instance import InstanceSettings
 
 # Open to strangers. The second one checks secrets, so its use is limited.
 public = APIRouter(tags=["session"])
@@ -37,6 +49,16 @@ def _signed_in(
         journal=journal,
         features=integrations.features(db),
         public_address=settings.public_address,
+        version=_version(settings) if user.role == Role.ADMIN else None,
+    )
+
+
+def _version(settings: InstanceSettings) -> VersionState:
+    found = updates.available()
+    return VersionState(
+        installed=__version__,
+        available=found.version if found else None,
+        asked=settings.check_updates is not None,
     )
 
 
