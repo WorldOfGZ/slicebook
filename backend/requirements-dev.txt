@@ -6,3 +6,4 @@ pytest-cov==7.1.0
 ruff==0.17.8
 pyright==1.1.414
 pip-audit==2.10.1
+uv==0.14.0

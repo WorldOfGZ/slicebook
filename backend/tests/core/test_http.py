@@ -6,6 +6,7 @@ import pytest
 import structlog
 from fastapi.testclient import TestClient
 
+from slicebook.core.config import get_settings
 from slicebook.core.http import loggable_path, real_address, trust_proxies
 from slicebook.main import create_app
 
@@ -28,12 +29,11 @@ def test_api_answers_are_not_cached(client: TestClient) -> None:
     assert client.get("/api/v1/health").headers["cache-control"] == "no-store"
 
 
-def test_hsts_is_sent_over_https_only() -> None:
-    """On a plain HTTP LAN install, HSTS would be ignored at best."""
-    with TestClient(create_app(), base_url="https://testserver") as secure:
-        assert "strict-transport-security" in secure.get("/api/v1/health").headers
-    with TestClient(create_app()) as plain:
-        assert "strict-transport-security" not in plain.get("/api/v1/health").headers
+def test_hsts_is_left_to_the_proxy() -> None:
+    """It would cut the plain HTTP services of the same machine, whatever their port."""
+    for address in ("https://testserver", "http://testserver"):
+        with TestClient(create_app(), base_url=address) as client:
+            assert "strict-transport-security" not in client.get("/api/v1/health").headers
 
 
 @pytest.mark.parametrize(
@@ -84,8 +84,12 @@ def test_the_address_of_the_client(peer: str, forwarded: str, expected: str | No
 
 def test_a_proxy_with_https_needs_no_setting(client: TestClient) -> None:
     """The scheme is believed from anyone: lying only affects the sender."""
-    headers = client.get("/api/v1/health", headers={"X-Forwarded-Proto": "https, http"}).headers
-    assert "strict-transport-security" in headers
+    code = get_settings().setup_code_path.read_text(encoding="ascii")
+    body = {"code": code, "username": "owner", "password": "correct horse battery"}
+    assert client.post("/api/v1/setup", json=body).status_code == 201
+    for sent, secure in (("https, http", True), ("http", False)):
+        answer = client.get("/api/v1/session", headers={"X-Forwarded-Proto": sent})
+        assert ("; Secure" in answer.headers["set-cookie"]) is secure
 
 
 def test_health_checks_only_show_in_the_log_when_they_fail(client: TestClient) -> None:

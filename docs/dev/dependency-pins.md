@@ -1,4 +1,28 @@
-# Dependencies held back
+# Dependencies
+
+## Python
+
+`backend/requirements.txt` and `requirements-dev.txt` are written by hand: what we chose, with exact versions.
+`requirements.lock` and `requirements-dev.lock` are made from them, and are what the image and CI install:
+every package, indirect ones included, with its version and the fingerprints of its content. pip refuses
+anything else.
+
+```bash
+python scripts/lock_dependencies.py             # after a change of the requirements
+python scripts/lock_dependencies.py --upgrade   # also take the last indirect versions
+pip install --require-hashes -r backend/requirements-dev.lock
+```
+
+The script prints what moved, indirect packages included: read their changelogs, then run every check of
+[CLAUDE.md](../../CLAUDE.md#commands). A test fails while the two kinds of files disagree, which is what a pull
+request of Dependabot does: it only knows the first kind.
+
+## JavaScript
+
+`package-lock.json` does the same for npm. Packages may not run a program while they are installed
+(`.npmrc`).
+
+# Held back
 
 Every dependency follows its latest release, except those below.
 

@@ -1,8 +1,10 @@
-# Slicebook backend - runtime dependencies (pinned; Dependabot bumps them)
+# Slicebook backend - runtime dependencies, chosen by hand.
+# After a change: python scripts/lock_dependencies.py
 
 # Web framework
 fastapi==0.168.3
-uvicorn[standard]==0.58.0
+uvicorn==0.58.0
+uvloop==0.24.0; sys_platform != "win32"
 
 # Configuration
 pydantic==2.14.4

@@ -47,7 +47,7 @@ async def main() -> None:
 
 
 asyncio.run(main())
-import uvloop, httptools, watchfiles, websockets.speedups  # noqa: E401 - compiled server parts
+import uvloop  # noqa: F401 - the compiled part of the server
 assert passwords.matches("correct horse battery", passwords.hash_password("correct horse battery"))
 assert crypto.decrypt(crypto.encrypt("secret")) == "secret"
 print("CPU compatibility: OK")

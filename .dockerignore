@@ -4,7 +4,7 @@
 !VERSION
 !LICENSE
 !CHANGELOG.md
-!backend/requirements.txt
+!backend/requirements.lock
 !backend/slicebook/
 !backend/migrations/
 !frontend/

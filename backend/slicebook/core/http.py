@@ -44,6 +44,8 @@ READER_SECURITY_POLICY = CONTENT_SECURITY_POLICY.replace(
     "script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'"
 )
 
+# Without Strict-Transport-Security: it holds for every port of a machine, so it would cut the plain
+# HTTP services that share its name. That choice belongs to the proxy (docs/adr/0007).
 SECURITY_HEADERS = {
     "Content-Security-Policy": CONTENT_SECURITY_POLICY,
     "X-Content-Type-Options": "nosniff",
@@ -54,7 +56,6 @@ SECURITY_HEADERS = {
     "Cross-Origin-Resource-Policy": "same-origin",
     "X-Robots-Tag": "noindex, nofollow",
 }
-HSTS = "max-age=31536000"
 
 # Refused beyond, before anyone has to be signed in: a body is read in memory. Files come in
 # pieces (services/uploads.py), which have a limit of their own.
@@ -148,8 +149,6 @@ class SecurityHeadersMiddleware:
                 headers = MutableHeaders(scope=message)
                 for name, value in SECURITY_HEADERS.items():
                     headers.setdefault(name, value)
-                if scope["scheme"] == "https":
-                    headers.setdefault("Strict-Transport-Security", HSTS)
                 if scope["path"].startswith(("/api/", SHARE_PREFIX)):
                     headers.setdefault("Cache-Control", "no-store")
             await send(message)

@@ -21,9 +21,9 @@ RUN SLICEBOOK_DEV_UI=$DEV_UI npm run build
 FROM python:3.15-slim AS dependencies
 # Without pip: the application never installs anything, and pip brings libraries of its own to patch.
 RUN python -m venv --without-pip /venv
-COPY backend/requirements.txt .
+COPY backend/requirements.lock .
 RUN --mount=type=cache,target=/root/.cache/pip \
-    pip --python /venv/bin/python install --disable-pip-version-check -r requirements.txt
+    pip --python /venv/bin/python install --disable-pip-version-check --require-hashes -r requirements.lock
 
 # ---------------------------------------------------------------------------
 # Runtime

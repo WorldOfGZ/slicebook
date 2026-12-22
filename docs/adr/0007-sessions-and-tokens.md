@@ -21,6 +21,10 @@ decides whose attempts are counted, is only believed from the proxies listed in 
 plain HTTP, common on a home network, signing in still works and administrators see a permanent
 warning.
 
+There is no `Strict-Transport-Security` header. A browser applies it to every port of a machine, for as long
+as it says: on a server that also offers something in plain HTTP under the same name, that something would
+stop answering. Whoever has a name of its own for Slicebook can add it in the proxy.
+
 A token cannot change passwords, tokens or two-step sign-in, whatever its scope: a stolen token must
 not open more doors. For the same reason, even one with the `admin` scope can only read the accounts and
 withdraw links: inviting people, changing their role or resetting a password takes a browser.
