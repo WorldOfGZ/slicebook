@@ -13,6 +13,7 @@ import shutil
 import struct
 import sys
 import zlib
+from collections import deque
 from collections.abc import Callable
 from pathlib import Path
 from typing import IO, BinaryIO
@@ -36,18 +37,28 @@ _PRIVATE = (
 _SETTING = re.compile(rb"^(;\s*" + _PRIVATE.encode() + rb"\s*=).*$", re.IGNORECASE)
 _GENERATED = re.compile(rb"^(;\s*generated (?:by|with) .*?) (?:on|at) \d{4}-.*$", re.IGNORECASE)
 _KEY = re.compile(_PRIVATE, re.IGNORECASE)
+# Every expression below reads what strangers send. None may read the same text twice: each part
+# ends where the next one starts, "*+" and "(?>" never come back, and nothing goes past the start of
+# another match. tests/metadata/test_traps.py measures it.
+#
 # Programs write the same thing in several ways: other attributes, other quotes, a prefix.
 _WRITTEN = re.compile(
-    rb"(<(?:\w+:)?metadata\b[^>]*?\bname\s*=\s*([\"'])\s*(?:\w+:)?(?:Designer|DesignerUserId|"
+    rb"(<(?:\w+:)?metadata\b(?>[^<>]*?\bname\s*=\s*([\"'])\s*(?:\w+:)?(?:Designer|DesignerUserId|"
     rb"DesignerCover|DesignId|DesignModelId|DesignProfileId|DesignRegion|ProfileUserId|"
-    rb"ProfileUserName|ProfileCover|MakerLab\w*|Copyright|CreationDate|ModificationDate)\s*\2"
-    rb"[^>]*>)(?:[^<]|<!\[CDATA\[.*?\]\]>)*(</)",
-    re.IGNORECASE | re.DOTALL,
+    rb"ProfileUserName|ProfileCover|MakerLab\w*|Copyright|CreationDate|ModificationDate)\s*\2)"
+    rb"[^<>]*+>)"
+    # Up to its own end, whatever the text quotes.
+    rb"(?:[^<]|<(?!/?(?:\w+:)?metadata\b))*+(</)",
+    re.IGNORECASE,
 )
 _METADATA = re.compile(rb"<(?:\w+:)?metadata\b", re.IGNORECASE)
+_METADATA_END = re.compile(
+    rb"(?:[^<>/]|/(?!>))*+/>|(?:[^<]|<(?!/(?:\w+:)?metadata\b))*+</(?:\w+:)?metadata",
+    re.IGNORECASE,
+)
 # The properties of an office document, which some programs put in a 3MF: author, company, dates.
 _PROPERTIES = re.compile(r"(?:^|/)docprops/[^/]*\.xml$|\.psmdcp$")
-_TEXT = re.compile(rb">[^<]+<")
+_TEXT = re.compile(rb">[^<]++(<|\Z)")
 _PICTURES = (".jpg", ".jpeg", ".png")
 # key="source_file" value="C:\\Users\\someone\\arm.stl"
 _FOLDERS = re.compile(rb'(key="source_file"\s+value=")[^"]*[/\\]([^"/\\]*")')
@@ -99,7 +110,7 @@ def _threemf(source: Path, copy: Path) -> None:
                 elif lower.endswith(".config"):
                     writer.write(_settings(reader.read()))
                 elif _PROPERTIES.search(lower):
-                    writer.write(_TEXT.sub(b"><", reader.read()))
+                    writer.write(_TEXT.sub(rb">\1", reader.read()))
                 elif lower.endswith(_PICTURES):
                     writer.write(_picture(reader.read()))
                 else:
@@ -120,11 +131,11 @@ def _model(reader: IO[bytes], writer: IO[bytes]) -> None:
         if left.startswith((b"\xff\xfe", b"\xfe\xff")):
             raise ValueError("written in another way")
         # Up to the last metadata, or before it when its end is still to come. And not the last few
-        # bytes, which may be the start of another one.
-        cut = max(0, len(left) - _HALF)
-        for one in _METADATA.finditer(left):
-            end = left.find(b"</", one.end())
-            cut = one.start() if end < 0 else max(cut, end + 2)
+        # bytes, which may be the start of another one, or of an end.
+        safe = max(0, len(left) - _HALF)
+        last = deque(_METADATA.finditer(left), maxlen=1)
+        ended = _METADATA_END.match(left, last[0].end()) if last else None
+        cut = max(safe, ended.end()) if ended else last[0].start() if last else safe
         writer.write(_WRITTEN.sub(rb"\1\3", left[:cut]))
         left = left[cut:]
     writer.write(_WRITTEN.sub(rb"\1\3", left))
@@ -238,8 +249,10 @@ def _exactly(reader: BinaryIO, size: int) -> bytes:
 
 
 # FILE_NAME holds the name of the author, their company, the date and often a folder. The rest is
-# in the data of some programs. Strings may hold a parenthesis or a semicolon.
-_STATEMENT = rb"((?:'(?:[^']|'')*'|[^';])*)\)\s*;"
+# in the data of some programs. Strings may hold a parenthesis or a semicolon, and a quote is
+# written twice there: for this, it is one string after another. Nothing else holds an equals sign,
+# except the short comments that some programs put before each value.
+_STATEMENT = rb"((?:'[^']*'|/\*(?:[^*]|\*(?!/)){0,300}+\*/|/(?!\*)|[^';=/])*)\)\s*;"
 _FILE_NAME = re.compile(rb"\bFILE_NAME\s*\(" + _STATEMENT)
 _PEOPLE = re.compile(
     rb"(=\s*(?:PERSON|ORGANIZATION|ADDRESS|PERSONAL_ADDRESS|ORGANIZATIONAL_ADDRESS)\s*\()"

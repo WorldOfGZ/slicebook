@@ -10,6 +10,7 @@ import uuid
 from collections.abc import Iterator, Sequence
 from datetime import timedelta
 from pathlib import Path
+from threading import BoundedSemaphore
 
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
@@ -37,6 +38,10 @@ from slicebook.storage import disk, library, locks, names, pictures
 # A visitor types the password again after this.
 _UNLOCKED = 12 * 60 * 60
 _CLEANING = 300
+# Requests that may wait for a copy, each one with a thread of the server: the others are needed by
+# everyone else, whatever a visitor asks for.
+_WAITING = 6
+_places = BoundedSemaphore(_WAITING)
 # Copies are made again when they are needed.
 _COPY_LIFE = timedelta(days=7)
 
@@ -236,10 +241,24 @@ def copy_of(project: Project, file: ProjectFile, version: FileVersion) -> Path:
     if not cleaned(file.name):
         return original
     copy = pictures.public(version.id)
+    if copy.is_file():
+        return copy
+    if not _places.acquire(blocking=False):
+        raise AppError(
+            ErrorCode.TOO_MANY_ATTEMPTS, "Too many copies are being made", 429, retry_after=30
+        )
+    try:
+        _clean(version, original, names.split(file.name)[1].lower(), copy)
+    finally:
+        _places.release()
+    return copy
+
+
+def _clean(version: FileVersion, original: Path, extension: str, copy: Path) -> None:
+    """Make a copy, once: those who come meanwhile wait for it."""
     with locks.held(version.id):
         if not copy.is_file():
             draft = pictures.prepare(version.id) / "public.part"
-            extension = names.split(file.name)[1].lower()
             try:
                 isolated.run(".clean", str(original), extension, str(draft), seconds=_CLEANING)
             except isolated.Failed as exc:
@@ -248,7 +267,6 @@ def copy_of(project: Project, file: ProjectFile, version: FileVersion) -> Path:
                 raise AppError(ErrorCode.FILE_MISSING, "This file cannot be given", 404) from exc
             with disk.reported():
                 draft.replace(copy)
-    return copy
 
 
 def purge() -> None:

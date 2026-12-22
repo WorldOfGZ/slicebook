@@ -6,6 +6,7 @@ import os
 import zipfile
 from collections.abc import Callable
 from datetime import timedelta
+from threading import BoundedSemaphore
 from typing import Any
 
 import httpx2
@@ -19,7 +20,7 @@ from slicebook.core.config import get_settings
 from slicebook.core.database import open_database
 from slicebook.models import Share
 from slicebook.models.base import utc_now
-from slicebook.services import upkeep
+from slicebook.services import shares, upkeep
 from slicebook.storage import pictures
 
 
@@ -283,6 +284,31 @@ def test_a_file_that_cannot_be_cleaned_is_not_given(admin: Browser, visitor: Tes
     file = _data(visitor, path).json()["files"][0]["id"]
     for rest in (f"files/{file}", "all", f"picture/{file}", f"photo/{file}"):
         assert visitor.get(f"{path}/{rest}").status_code == 404, rest
+
+
+def test_visitors_cannot_take_every_place_of_the_server(
+    admin: Browser, visitor: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A copy can take minutes. Others are told to come back, and what is ready is still given."""
+    project = new_project(admin)
+    add_version(admin, project, "ready.stl")
+    add_version(admin, project, "later.stl", TALLER)
+    path = _share(admin, project)
+    ids = {one["name"]: one["id"] for one in _data(visitor, path).json()["files"]}
+    ready, later = ids["ready.stl"], ids["later.stl"]
+    assert visitor.get(f"{path}/files/{ready}").status_code == 200
+    places = BoundedSemaphore(1)
+    monkeypatch.setattr(shares, "_places", places)
+    with places:
+        refused = visitor.get(f"{path}/files/{later}")
+        assert (refused.status_code, refused.headers["Retry-After"]) == (429, "30")
+        assert visitor.get(f"{path}/files/{ready}").status_code == 200
+    assert visitor.get(f"{path}/files/{later}").status_code == 200
+    # A failure gives its place back too.
+    monkeypatch.setattr(shares.isolated, "run", lambda *_a, **_k: 1 / 0)
+    add_version(admin, project, "later.stl")
+    for _ in range(2):
+        assert visitor.get(f"{path}/files/{later}").status_code == 500
 
 
 def test_copies_do_not_stay_forever(admin: Browser, visitor: TestClient) -> None:

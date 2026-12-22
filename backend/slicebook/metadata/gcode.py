@@ -13,9 +13,11 @@ _START = 3 * 1024 * 1024
 _END = 2 * 1024 * 1024
 
 _THUMBNAIL = re.compile(
-    r"; thumbnail(?:_\w+)? begin (\d+)x(\d+) \d+\s*\n(.*?); thumbnail(?:_\w+)? end", re.DOTALL
+    r"; thumbnail(?:_\w+)? begin (\d+)x(\d+) \d+\s*\n"
+    r"((?:;(?! thumbnail)[^\n]*\n)*+); thumbnail(?:_\w+)? end"
 )
-_PAIR = re.compile(r"^;[ \t]*([\w .\[\]()%-]+?)[ \t]*[=:][ \t]*(.*)$", re.MULTILINE)
+# "*+" and "++" never come back: a line can be as long as its author wants.
+_PAIR = re.compile(r"^;[ \t]*+([\w .\[\]()%-]++)[ \t]*+[=:][ \t]*+(.*)$", re.MULTILINE)
 _BY = re.compile(r"^;\s*generated (?:by|with) (\S.*?)(?: on (\d{4}-.*))?$", re.MULTILINE | re.I)
 
 type Pictures = dict[int, bytes]
@@ -43,7 +45,7 @@ def read(path: Path) -> tuple[Details, Pictures]:
 def _pairs(content: str) -> dict[str, str]:
     pairs: dict[str, str] = {}
     for name, value in _PAIR.findall(content):
-        pairs.setdefault(name.lower(), value.strip())
+        pairs.setdefault(name.strip().lower(), value.strip())
     return pairs
 
 

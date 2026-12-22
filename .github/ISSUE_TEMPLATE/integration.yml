@@ -1,0 +1,50 @@
+name: Printer, slicer or other tool
+description: Something that Slicebook should work with
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Slicebook only reads printers, and every integration is optional.
+        [How one is written](https://github.com/WorldOfGZ/slicebook/blob/main/docs/dev/integrations.md), if you want to try.
+        A first answer is written by an AI (Claude), which reads what is here. A person takes over.
+  - type: input
+    id: name
+    attributes:
+      label: Which one?
+      description: Its name, its model and its version.
+      placeholder: Bambu Lab A1 mini, firmware 01.04
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is it?
+      options:
+        - A printer
+        - A slicer
+        - A manager of spools
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: use
+    attributes:
+      label: What would you do with it in Slicebook?
+    validations:
+      required: true
+  - type: input
+    id: documentation
+    attributes:
+      label: Where is its API described?
+      description: The address of its documentation, if there is one.
+  - type: dropdown
+    id: help
+    attributes:
+      label: Could you help?
+      options:
+        - I can try it on mine
+        - I can write it
+        - I cannot
+    validations:
+      required: true

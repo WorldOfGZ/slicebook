@@ -4,27 +4,69 @@ labels: [bug]
 body:
   - type: markdown
     attributes:
-      value: Issues are public. Remove share links, tokens, addresses and photo locations first.
+      value: |
+        Issues are public. Remove public links, tokens, addresses and photo locations first.
+        A first answer is written by an AI (Claude), which reads what is here. A person takes over.
   - type: textarea
     id: problem
     attributes:
       label: What happens, and what did you expect?
+      description: A picture helps, if it shows nothing private.
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
       label: How to reproduce it
+      placeholder: |
+        1. Open a project
+        2. Choose "Add a version"
+        3. ...
     validations:
       required: true
   - type: input
     id: version
     attributes:
-      label: Version of the image
+      label: Version of Slicebook
+      description: In Settings > Server, or the tag of the image.
+      placeholder: 1.0.0
     validations:
       required: true
-  - type: textarea
+  - type: dropdown
+    id: part
+    attributes:
+      label: What is it about?
+      options:
+        - Install, update or backup
+        - Projects, files and versions
+        - Objects in three dimensions, comparison
+        - Public links
+        - Prints and journal
+        - Printers
+        - Spoolman, spools and costs
+        - Opening in a slicer
+        - Import, export and search
+        - Accounts and sign-in
+        - Something else
+    validations:
+      required: true
+  - type: dropdown
+    id: device
+    attributes:
+      label: On which device?
+      multiple: true
+      options:
+        - Computer
+        - Tablet
+        - Phone
+  - type: input
     id: context
     attributes:
-      label: Context
-      description: Browser, how you installed it, proxy if any, useful lines of `docker logs slicebook`.
+      label: Browser, and what is in front of Slicebook
+      placeholder: Firefox 150, behind nginx with HTTPS
+  - type: textarea
+    id: logs
+    attributes:
+      label: Useful lines of the logs
+      description: From `docker logs --tail 50 slicebook`. They hold no address, no username and no file name.
+      render: text

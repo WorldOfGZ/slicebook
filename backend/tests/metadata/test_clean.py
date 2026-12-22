@@ -176,6 +176,43 @@ def test_a_name_goes_however_it_is_written(tmp_path: Path) -> None:
         _clean(tmp_path, ".3mf", archive(**{"3D/3dmodel.model": "<model/>".encode("utf-16")}))
 
 
+@pytest.mark.parametrize("block", [1, 50, 64, 1000])
+def test_a_name_goes_wherever_the_text_is_cut(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, block: int
+) -> None:
+    """A model is read in pieces, and its author may write tags and ends of tags in their name."""
+    monkeypatch.setattr(clean, "_BLOCK", block)
+    named = "".join(
+        f'<metadata name="Designer">{name}</metadata><vertex x="1"/><metadata name="Title"/>'
+        for name in (
+            "Somebody",
+            "<![CDATA[<b>Somebody</b>]]>",
+            "<![CDATA[ ]] </x> ]]>Somebody",
+            "<i>Somebody</i> ]]> a > b",
+        )
+    )
+    model = f'<model>{named}<metadata name="Title">Arm</metadata></model>'.encode()
+    with zipfile.ZipFile(
+        io.BytesIO(_clean(tmp_path, ".3mf", archive(**{"3D/3dmodel.model": model})))
+    ) as cleaned:
+        kept = cleaned.read("3D/3dmodel.model")
+    assert b"Somebody" not in kept
+    assert kept.count(b'<metadata name="Designer"></metadata><vertex x="1"/>') == 4
+    assert kept.endswith(b'<metadata name="Title">Arm</metadata></model>')
+
+
+def test_a_step_with_comments_names_nobody(tmp_path: Path) -> None:
+    """Some programs say what each value is."""
+    data = (
+        b"ISO-10303-21;\nHEADER;\nFILE_NAME(\n/* name */ 'arm.step',\n/* time = stamp */ '2026',\n"
+        b"/* author's */ ('Somebody'),\n('ACME'),'','','');\nENDSEC;\nDATA;\n"
+        b"#1=PERSON(/* id; */ 'jd','O''Somebody',$,$,$,$);\nENDSEC;\n"
+    )
+    cleaned = _clean(tmp_path, ".step", data)
+    for secret in (b"Somebody", b"ACME", b"2026", b"jd"):
+        assert secret not in cleaned
+
+
 def test_what_programs_put_next_to_the_model_goes_too(tmp_path: Path) -> None:
     """The properties of an office document, and the position of a photo used as a texture."""
     core = b"<p><creator>Somebody</creator><modified>2026-12-21</modified></p>"

@@ -2,7 +2,7 @@
 
 import re
 
-_DURATION = re.compile(r"(\d+)\s*([dhms])")
+_DURATION = re.compile(r"(\d{1,9})\s*([dhms])")
 _SECONDS = {"d": 86400, "h": 3600, "m": 60, "s": 1}
 _COLOR = re.compile(r"#[0-9A-Fa-f]{6}")
 _MAX_TEXT = 100

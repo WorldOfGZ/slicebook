@@ -1,0 +1,22 @@
+name: Documentation
+description: Something that is wrong, missing or hard to follow
+labels: [documentation]
+body:
+  - type: input
+    id: page
+    attributes:
+      label: Which page?
+      placeholder: docs/install.md
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What stopped you?
+      description: What you were looking for, and what you found instead.
+    validations:
+      required: true
+  - type: textarea
+    id: better
+    attributes:
+      label: How would you say it?
