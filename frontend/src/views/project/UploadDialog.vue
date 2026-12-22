@@ -7,6 +7,7 @@ import { api, type Project, type ProjectFile, unwrap } from '@/api/client';
 import { patiently, sendFile } from '@/api/upload';
 import FileName from '@/components/FileName.vue';
 import UiButton from '@/components/UiButton.vue';
+import UiConfirm from '@/components/UiConfirm.vue';
 import UiDialog from '@/components/UiDialog.vue';
 import UiForm from '@/components/UiForm.vue';
 import UiIcon from '@/components/UiIcon.vue';
@@ -33,6 +34,18 @@ const comment = ref('');
 const progress = ref(0);
 const picker = useTemplateRef<HTMLInputElement>('picker');
 let sending: AbortController | undefined;
+
+/** Closing the window stops what is being sent: not without a yes. */
+const stopping = ref(false);
+function close(): void {
+  if (busy.value) stopping.value = true;
+  else open.value = false;
+}
+function stop(): void {
+  stopping.value = false;
+  open.value = false;
+}
+watch(busy, () => (stopping.value = false));
 
 watch(open, (now) => {
   if (!now) {
@@ -130,7 +143,7 @@ async function send(): Promise<void> {
 </script>
 
 <template>
-  <UiDialog v-model:open="open" :title="t(target ? 'files.add_version' : 'files.add')">
+  <UiDialog :open="open" :title="t(target ? 'files.add_version' : 'files.add')" @update:open="close">
     <UiForm :submit="t('files.send')" :busy="busy || !files.length" :error="error" @submit="send">
       <input
         ref="picker"
@@ -182,6 +195,14 @@ async function send(): Promise<void> {
       <UiProgress v-if="busy" :label="t('files.sending')" :value="progress" />
     </UiForm>
   </UiDialog>
+  <UiConfirm
+    v-model:open="stopping"
+    :title="t('files.stop_title')"
+    :text="t('files.stop_text')"
+    :action="t('files.stop')"
+    :stay="t('files.go_on')"
+    @confirm="stop"
+  />
 </template>
 
 <style scoped>

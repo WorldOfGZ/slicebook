@@ -122,6 +122,8 @@ Everything else is grey. The yellow is the application's own: it does not follow
 - One line per setting: its name, its value, and the button that changes it. The page tells the
   state of things at a glance.
 - A form opens in a window, one at a time. A short choice such as the language stays on its line.
+- A click next to a window closes it when there is only something to read. A form stays, whatever was typed: the
+  cross and Escape close it, and ask first when that would stop files on their way.
 - What needs an explanation gets a help button, not a paragraph.
 - An integration that does not work says why on its line, and in its window, which stays open. It is never
   switched off by itself.
@@ -135,7 +137,7 @@ Everything else is grey. The yellow is the application's own: it does not follow
   columns as there is room for: a line keeps its button close to its name.
 - On the Filament page, the card stands next to the shelves from 112rem. Below, it opens over them.
   Nothing is chosen for people when they arrive: that place says which spools run out until they click.
-- A text to read stays under 44rem, a form under 24rem.
+- A text to read stays under 44rem, a form under 24rem. In a window, a form takes the whole width.
 
 ## Type and shape
 

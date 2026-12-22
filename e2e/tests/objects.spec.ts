@@ -92,6 +92,51 @@ test('a large object is shown from a light copy after the first time', async ({ 
   expect(asked).toEqual(['GET light']);
 });
 
+test('a slip next to the window stops nothing, and someone chooses what stands for the project', async ({ page, checkAccessibility }) => {
+  test.slow();
+  await page.route('**/uploads/*', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+    await route.continue();
+  });
+  await page.getByRole('button', { name: 'Add files' }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Add files' });
+  const stl = (name: string, buffer: Buffer) => ({ name, mimeType: 'model/stl', buffer });
+  await dialog.getByLabel('Choose').first().setInputFiles([stl('base.stl', box(40, 30, 10)), stl('lid.stl', box(40, 30, 3))]);
+  // The form takes the whole window.
+  const [form, frame] = [await dialog.locator('form').boundingBox(), await dialog.boundingBox()];
+  if (!form || !frame) throw new Error('no window');
+  expect(Math.abs(form.x - frame.x - (frame.x + frame.width - form.x - form.width))).toBeLessThan(20);
+  await dialog.getByRole('button', { name: 'Send' }).click();
+  await page.mouse.click(8, 8);
+  await expect(dialog.getByRole('progressbar', { name: 'Sending' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  const question = page.getByRole('dialog', { name: 'Stop sending these files?' });
+  await expect(question).toBeVisible();
+  await checkAccessibility();
+  await question.getByRole('button', { name: 'Keep sending' }).click();
+  await expect(dialog).toBeHidden({ timeout: 30_000 });
+  await page.unroute('**/uploads/*');
+
+  // The last one is on screen, and nobody has seen the first one yet.
+  await expect(page.getByText('40 x 30 x 3 mm')).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Project actions' }).click();
+  await page.getByRole('menuitem', { name: 'Choose its picture' }).click();
+  const covers = page.getByRole('dialog', { name: 'Picture of the project' });
+  await expect(covers.getByRole('radio', { name: 'lid.stl' })).toBeVisible();
+  await checkAccessibility();
+  await covers.getByText('base.stl').click();
+  const drawn = page.waitForResponse((answer) => answer.request().method() === 'PUT' && answer.url().includes('/picture'), { timeout: 60_000 });
+  await covers.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('40 x 30 x 10 mm')).toBeVisible({ timeout: 30_000 });
+  const base = /files\/([^/]+)/.exec((await drawn).url())?.[1];
+
+  const path = new URL(page.url()).pathname;
+  await page.goto('/projects');
+  await expect(page.locator(`a[href="${path}"] img, li:has(a[href="${path}"]) img`).first()).toHaveAttribute('src', new RegExp(`${base}`));
+  await page.goto(path);
+  await expect(page.getByRole('heading', { name: 'base.stl, v1' })).toBeVisible();
+});
+
 test('an object is shown, kept as a picture, and compared', async ({ page, checkAccessibility }) => {
   // Without a graphics card, everything is drawn by the processor.
   test.slow();

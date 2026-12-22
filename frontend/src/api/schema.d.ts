@@ -392,6 +392,26 @@ export interface paths {
         patch: operations["updateProject"];
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/cover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose Cover
+         * @description Choose the file or the photo that stands for a project in lists, and that opens first.
+         */
+        put: operations["chooseCover"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/export": {
         parameters: {
             query?: never;
@@ -2977,6 +2997,17 @@ export interface components {
          */
         Problem: "unreachable" | "refused" | "not_ready" | "unexpected" | "settings" | "internal";
         /**
+         * ProjectCover
+         * @description Choose what stands for a project in lists.
+         */
+        ProjectCover: {
+            /**
+             * Item Id
+             * @description A file or a photo of the project. Null for its first object
+             */
+            item_id: string | null;
+        };
+        /**
          * ProjectLink
          * @description An address kept with a project. The server never visits it.
          */
@@ -3034,10 +3065,10 @@ export interface components {
             version: number | null;
             /**
              * Cover
-             * @description First photo of the project
+             * @description A photo that stands for it, without an object
              */
             cover: string | null;
-            /** @description Its first object that has a picture */
+            /** @description The object that stands for it */
             object: components["schemas"]["ObjectPicture"] | null;
         };
         /**
@@ -3072,6 +3103,11 @@ export interface components {
             role: components["schemas"]["ProjectRole"];
             /** Tags */
             tags: string[];
+            /**
+             * Cover
+             * @description The file or the photo chosen to stand for it. Null for its first object
+             */
+            cover: string | null;
             /**
              * Folder
              * @description Name of its folder in the library
@@ -3193,6 +3229,11 @@ export interface components {
             title: string;
             /** Description */
             description: string;
+            /**
+             * First
+             * @description The file to show first, when one was chosen
+             */
+            first: string | null;
             /** Files */
             files: components["schemas"]["PublicFile"][];
             /** Notes */
@@ -5152,6 +5193,68 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ProjectUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    chooseCover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectCover"];
             };
         };
         responses: {

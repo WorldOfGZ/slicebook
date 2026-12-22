@@ -55,6 +55,7 @@ const file = (id: string, name: string, more: Partial<PublicFile> = {}): PublicF
 const VIEW: PublicView = {
   title: 'Camera mount',
   description: 'Print it flat',
+  first: null,
   files: [
     file('f1', 'notes.pdf', { role: 'other' }),
     file('f2', 'arm.stl', { picture: true }),
@@ -109,6 +110,11 @@ describe('public page', () => {
     expect(own.filter((url) => !url?.startsWith('/s/s3cret/'))).toEqual(['https://example.com/screw']);
     expect(requests).toHaveLength(1);
     expect(localStorage.length + sessionStorage.length).toBe(0);
+  });
+
+  it('opens on the file that stands for the project', async () => {
+    const { wrapper } = await visit({ 'GET /s/s3cret/data': { ...VIEW, first: 'f3' } });
+    expect(wrapper.get('.object img').attributes('src')).toBe('/s/s3cret/picture/f3?plate=1');
   });
 
   it('shows the picture when the object cannot be drawn', async () => {

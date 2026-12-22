@@ -21,9 +21,10 @@ import { canOpen, hasSlicers } from '@/slicers';
 import { useSession } from '@/stores/session';
 import { prepare } from '@/three/reader';
 
+import CoverDialog from './CoverDialog.vue';
 import FileList from './FileList.vue';
 import FilePanel from './FilePanel.vue';
-import { before, type Chosen, contentOf, pictureOf, sourceOf } from './files';
+import { before, type Chosen, contentOf, pictureOf, sourceOf, standIns } from './files';
 import LinksSection from './LinksSection.vue';
 import MembersDialog from './MembersDialog.vue';
 import NotesSection from './NotesSection.vue';
@@ -72,11 +73,14 @@ watch(
 const canEdit = computed(() => !!project.value && project.value.role !== 'viewer');
 const isOwner = computed(() => project.value?.role === 'owner');
 
-/** The file and the version shown: the first file and its current version, until one is chosen. */
+/** The file and the version shown: the one that stands for the project, or the first, until one is chosen. */
 const fileId = ref<string | undefined>(route.query.file?.toString());
 const number = ref<number>();
 const file = computed(
-  () => project.value?.files.find((one) => one.id === fileId.value) ?? project.value?.files[0],
+  () =>
+    project.value?.files.find(({ id }) => id === fileId.value) ??
+    project.value?.files.find(({ id }) => id === project.value?.cover) ??
+    project.value?.files[0],
 );
 const version = computed(
   () =>
@@ -173,7 +177,7 @@ const shown = shallowRef<Shown>();
 const difference = shallowRef<Difference>();
 const failed = ref(false);
 watch(
-  [fileId, () => version.value?.number, plate],
+  [() => file.value?.id, () => version.value?.number, plate],
   ([nextFile, nextNumber], [oldFile, oldNumber]) => {
     shown.value = difference.value = undefined;
     failed.value = false;
@@ -331,8 +335,12 @@ const gateVisible = ref(false);
 const editing = ref(false);
 const sharing = ref(false);
 const deleting = ref(false);
+const covering = ref(false);
 const menu = computed(() => [
   ...(canEdit.value ? [{ label: t('project.edit'), act: () => (editing.value = true) }] : []),
+  ...(canEdit.value && project.value && standIns(project.value).length > 1
+    ? [{ label: t('project.cover'), act: () => (covering.value = true) }]
+    : []),
   { label: t('members.title'), act: () => (sharing.value = true) },
   { label: t('project.export'), act: exportAll },
   ...(canEdit.value ? [{ label: t('trash.title'), act: () => void router.push('/trash') }] : []),
@@ -340,6 +348,13 @@ const menu = computed(() => [
     ? [{ label: t('project.delete'), danger: true, act: () => (deleting.value = true) }]
     : []),
 ]);
+
+/** An object that nobody looked at has no picture: it is opened, which makes one. */
+function covered(now: Project): void {
+  project.value = now;
+  const chosen = standIns(now).find(({ id }) => id === now.cover);
+  if (chosen && !chosen.object && !chosen.photoId) select(now.files.find(({ id }) => id === now.cover));
+}
 
 /** The browser saves the archive while the server writes it. */
 function exportAll(): void {
@@ -523,6 +538,7 @@ function drop(files: File[]): void {
     <ShareGate v-if="isOwner" v-model:open="gateVisible" @proceed="shareVisible = true" />
     <ShareDialog v-if="isOwner" v-model:open="shareVisible" :project="project" :chosen="chosen" />
     <MembersDialog v-model:open="sharing" :project="project" @changed="project = $event" />
+    <CoverDialog v-model:open="covering" :project="project" @chosen="covered" />
     <UploadDialog
       v-model:open="uploading"
       :project="project"

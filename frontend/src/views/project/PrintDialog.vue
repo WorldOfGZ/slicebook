@@ -289,7 +289,7 @@ async function save(): Promise<void> {
 
 <template>
   <UiDialog v-model:open="open" :title="t(print ? 'prints.edit' : 'prints.add')">
-    <UiForm class="wide" :submit="t('common.save')" :busy="busy" :error="error" @submit="save">
+    <UiForm :submit="t('common.save')" :busy="busy" :error="error" @submit="save">
       <UiSegments v-model="result" :label="t('prints.result')" :options="results" />
       <UiSelect v-if="result !== 'success'" v-model="cause" :label="t('prints.cause')" :options="causes" />
 
@@ -345,10 +345,6 @@ async function save(): Promise<void> {
 </template>
 
 <style scoped>
-.wide {
-  max-width: none;
-}
-
 .photos {
   display: flex;
   flex-wrap: wrap;

@@ -20,6 +20,7 @@ from library import (
     new_project,
     picture,
     reload,
+    upload,
 )
 from metadata.test_readers import _bambu
 
@@ -192,6 +193,67 @@ def test_the_browser_gives_the_picture_of_an_object(
     assert _draw(guest, project, file).status_code == 403
     for wrong in ({"x": 0}, {"color": "red"}, {"scale": -1}):
         assert _draw(admin, project, file, **wrong).status_code == 422
+
+
+def test_someone_chooses_what_stands_for_a_project(
+    admin: Browser, invite: Callable[..., Browser]
+) -> None:
+    """An object, a plate or a photo. Otherwise the first object that has a picture."""
+    project = new_project(admin)
+    path = f"/projects/{project['id']}"
+    names = ("arm.stl", "board.stl", "later.stl")
+    arm, board, later = (add_version(admin, project, name).json() for name in names)
+    sliced = add_version(admin, project, "plate.gcode.3mf", _bambu()).json()
+    _read(admin, project, 3)
+    for file in (arm, board):
+        assert _draw(admin, project, file).status_code == 200
+    photos = [
+        admin.send("POST", f"{path}/photos", {"upload_id": upload(admin, project, picture())})
+        for _ in range(2)
+    ]
+    first, second = (photo.json()["id"] for photo in photos)
+
+    def choose(item_id: str | None, browser: Browser = admin) -> int:
+        answer = browser.send("PUT", f"{path}/cover", {"item_id": item_id})
+        if answer.status_code == 200:
+            assert answer.json()["cover"] == item_id
+        return answer.status_code
+
+    def standing() -> tuple[str | None, int | None, str]:
+        (listed,) = admin.send("GET", "/projects").json()
+        found = admin.http.get("/api/v1/search", params={"q": "lamp"}).json()[0]
+        assert (found["object"], found["cover"]) == (listed["object"], listed["cover"])
+        shown = listed["object"] or {"file_id": None, "plate": None}
+        return shown["file_id"], shown["plate"], listed["cover"]
+
+    assert reload(admin, project)["cover"] is None
+    assert standing() == (arm["id"], None, first)
+    assert choose(board["id"]) == 200
+    assert standing() == (board["id"], None, first)
+    assert choose(sliced["id"]) == 200
+    assert standing() == (sliced["id"], 1, first), "a plate, although there are objects"
+    assert choose(second) == 200
+    assert standing() == (None, None, second)
+    assert choose(later["id"]) == 200
+    assert standing() == (arm["id"], None, first), "nobody looked at it yet"
+    _draw(admin, project, later)
+    assert standing() == (later["id"], None, first)
+
+    # In the trash, it leaves its place. It takes it again when it comes back.
+    admin.send("DELETE", f"{path}/files/{later['id']}")
+    assert standing() == (arm["id"], None, first)
+    assert reload(admin, project)["cover"] is None
+    (entry,) = admin.send("GET", "/trash").json()
+    assert admin.send("POST", f"/trash/{entry['id']}/restore").status_code == 200
+    assert reload(admin, project)["cover"] == later["id"]
+    assert choose(None) == 200
+    assert standing() == (arm["id"], None, first)
+
+    other = add_version(admin, new_project(admin, "Vase"), "vase.stl").json()
+    assert choose(other["id"]) == 404
+    guest = invite("guest")
+    admin.send("PUT", f"{path}/members", {"username": "guest", "role": "viewer"})
+    assert choose(board["id"], guest) == 403
 
 
 def test_erasing_a_version_erases_its_pictures(admin: Browser) -> None:

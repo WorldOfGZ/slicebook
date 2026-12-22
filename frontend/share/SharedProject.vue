@@ -2,6 +2,7 @@
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import FileName from '@/components/FileName.vue';
 import MarkdownText from '@/components/MarkdownText.vue';
 import UiButton from '@/components/UiButton.vue';
 import { useMeasures, useSizes } from '@/i18n/format';
@@ -21,7 +22,9 @@ const { size: dimensions, duration, grams } = useMeasures();
 const HEAVY = 60_000_000;
 
 const chosen = ref<PublicFile | undefined>(
-  props.view.files.find(({ name }) => formatOf(name)) ?? props.view.files[0],
+  props.view.files.find(({ id }) => id === props.view.first) ??
+    props.view.files.find(({ name }) => formatOf(name)) ??
+    props.view.files[0],
 );
 const failed = ref(false);
 watch(chosen, () => (failed.value = false));
@@ -106,7 +109,7 @@ onBeforeUnmount(() => window.removeEventListener('popstate', onBack));
               :aria-current="(view.files.length > 1 && file === chosen) || undefined"
               @click="chosen = file"
             >
-              <strong>{{ file.name }}</strong>
+              <strong><FileName :name="file.name" /></strong>
               <span class="muted">{{ describe(file) }}</span>
             </button>
             <UiButton

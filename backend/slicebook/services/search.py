@@ -100,10 +100,7 @@ def _illustrated(db: Session, hits: list[Hit]) -> list[Hit]:
     file_ids = {hit.file_id for hit in hits if hit.file_id}
     project_ids = {hit.project.id for hit in hits if not hit.file_id}
     files = projects.drawn(db, ProjectFile.id, ProjectFile.id.in_(file_ids))
-    all_projects = projects.drawn(
-        db, ProjectFile.project_id, ProjectFile.project_id.in_(project_ids)
-    )
-    covers = projects.first_photos(db)
+    all_projects, covers = projects.pictures(db, ProjectFile.project_id.in_(project_ids))
     return [
         replace(hit, object=files.get(hit.file_id))
         if hit.file_id

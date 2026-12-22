@@ -56,6 +56,14 @@ class ProjectUpdate(BaseModel):
     tags: Tags | None = None
 
 
+class ProjectCover(BaseModel):
+    """Choose what stands for a project in lists."""
+
+    item_id: uuid.UUID | None = Field(
+        description="A file or a photo of the project. Null for its first object"
+    )
+
+
 class ProjectSummary(BaseModel):
     """A project in a list."""
 
@@ -67,8 +75,8 @@ class ProjectSummary(BaseModel):
     updated_at: datetime
     files: int
     version: int | None = Field(description="Current version, when the project has a single file")
-    cover: uuid.UUID | None = Field(description="First photo of the project")
-    object: ObjectPicture | None = Field(description="Its first object that has a picture")
+    cover: uuid.UUID | None = Field(description="A photo that stands for it, without an object")
+    object: ObjectPicture | None = Field(description="The object that stands for it")
 
 
 class ObjectPicture(BaseModel):
@@ -374,6 +382,9 @@ class ProjectView(BaseModel):
     status: ProjectStatus
     role: ProjectRole = Field(description="What the caller may do in it")
     tags: list[str]
+    cover: uuid.UUID | None = Field(
+        description="The file or the photo chosen to stand for it. Null for its first object"
+    )
     folder: str = Field(description="Name of its folder in the library")
     created_at: datetime
     updated_at: datetime

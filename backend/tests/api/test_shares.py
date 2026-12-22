@@ -79,6 +79,17 @@ def test_a_link_shows_a_project_and_nothing_about_people(
     assert answer.headers["Referrer-Policy"] == "no-referrer"
 
 
+def test_a_link_opens_on_what_was_chosen(admin: Browser, visitor: TestClient) -> None:
+    """The file that stands for the project comes first. A photo changes nothing."""
+    project = _full(admin)
+    path = _share(admin, project)
+    for item, first in ((None, None), (project["files"][1], 1), (project["photos"][0], None)):
+        body = {"item_id": item and item["id"]}
+        assert admin.send("PUT", f"/projects/{project['id']}/cover", body).status_code == 200
+        shown = _data(visitor, path).json()
+        assert shown["first"] == (None if first is None else shown["files"][first]["id"])
+
+
 def test_files_are_given_without_what_they_say_about_people(
     admin: Browser, visitor: TestClient
 ) -> None:

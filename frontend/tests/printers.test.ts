@@ -125,7 +125,7 @@ describe('writing down what a printer proposes', () => {
     details: { slicer: null, printer: 'Another', nozzle: null, layer_height: null, personal: [], plates: [plate(1), plate(2)] },
   };
   const project = {
-    ...SUMMARY, description: '', folder: 'game', created_at: SUMMARY.updated_at, notes: [], photos: [], links: [], prints: [],
+    ...SUMMARY, description: '', cover: null, folder: 'game', created_at: SUMMARY.updated_at, notes: [], photos: [], links: [], prints: [],
     members: [], files: [{ id: 'f1', name: 'game.3mf', role: 'mesh', color: null, cleaned: true, versions: [version] }],
   } as unknown as Project;
 

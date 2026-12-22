@@ -58,7 +58,7 @@ const PLATE: ProjectFile = {
 
 const project = (...files: ProjectFile[]): Project => ({
   id: 'p1', title: 'Camera mount', description: '', status: 'active', role: 'owner', tags: [],
-  folder: 'camera-mount', created_at: '2026-12-21T18:00:00Z', updated_at: '2026-12-21T18:00:00Z',
+  cover: null, folder: 'camera-mount', created_at: '2026-12-21T18:00:00Z', updated_at: '2026-12-21T18:00:00Z',
   files, notes: [], photos: [], links: [], prints: [],
   members: [{ user_id: 'owner-id', username: 'owner', role: 'owner' }],
 });
@@ -268,6 +268,48 @@ describe('an object', () => {
     const sent = requests.filter(({ route }) => route.endsWith('/picture')).map(({ route }) => route);
     expect(sent).toEqual(['PUT /projects/p1/files/arm/versions/1/picture']);
     expect(wrapper.text()).not.toContain('arm.stl');
+  });
+
+  it('stands for its project when it was chosen, and opens first', async () => {
+    const naked = version(1, { picture: null, shape: null });
+    const lid = { ...ARM, id: 'lid', name: 'lid.stl', versions: [naked] };
+    const readme = { ...ARM, id: 'readme', name: 'readme.txt', role: 'other' as const, versions: [naked] };
+    const photo = { id: 'front', caption: '', width: 4, height: 3, print_id: null };
+    const whole = { ...project(readme, PLATE, lid, ARM), photos: [photo] };
+    const sent: unknown[] = [];
+    const { wrapper } = await show([ARM], {
+      'GET /projects/p1': whole,
+      'PUT /projects/p1/cover': (body: { item_id: string | null }) => {
+        sent.push(body.item_id);
+        return { ...whole, cover: body.item_id };
+      },
+      'PUT /projects/p1/files/lid/versions/1/picture': { ...lid, versions: [version(1)] },
+    });
+    const choose = async () => {
+      await wrapper.get('[aria-label="Project actions"]').trigger('click');
+      await vi.waitFor(() => expect(page.find('[role="menuitem"]').exists()).toBe(true), PATIENCE);
+      const item = page.findAll('[role="menuitem"]').find((one) => one.text() === 'Choose its picture');
+      await item?.trigger('click');
+      await vi.waitFor(() => expect(page.find('[role="dialog"]').exists()).toBe(true), PATIENCE);
+      return page.get('[role="dialog"]');
+    };
+    let dialog = await choose();
+    // Objects, plates, then photos. A text has nothing to show.
+    expect(dialog.findAll('label').map((one) => one.text())).toEqual(['lid.stl', 'arm.stl', 'plate.gcode.3mf', 'Photo']);
+    const checked = () => (dialog.get('input:checked').element as HTMLInputElement).value;
+    expect(checked()).toBe('arm');
+    expect(dialog.text()).not.toContain('Automatic');
+
+    // Nobody opened this one yet: it is opened, which draws it.
+    await dialog.get('input[value="lid"]').setValue();
+    await dialog.get('form').trigger('submit');
+    await vi.waitFor(() => expect(router.currentRoute.value.query.file).toBe('lid'), PATIENCE);
+    expect(wrapper.text()).toContain('lid.stl, v1');
+
+    dialog = await choose();
+    expect(checked()).toBe('lid');
+    await click('Automatic');
+    expect(sent).toEqual(['lid', null]);
   });
 
   it('shows its picture and how far it is while it loads', async () => {

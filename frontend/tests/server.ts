@@ -23,6 +23,8 @@ export function serve(routes: Record<string, Answer>) {
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, options) => {
     const request =
       input instanceof Request ? input : new Request(new URL(input, window.location.href), options);
+    // As a browser does: nothing leaves once it was stopped.
+    request.signal.throwIfAborted();
     const { pathname } = new URL(request.url);
     const route = `${request.method} ${pathname.replace('/api/v1', '')}`;
     const text = await request.text();

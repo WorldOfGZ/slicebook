@@ -9,6 +9,10 @@ A project holds the files of an object, all their versions, your notes and your 
 **Projects** lists those that you can see. Objects are drawn at the same scale, so that a clip looks smaller than a
 lamp: **Fitted** makes them all as large as their frame. **Projects shown** filters by status.
 
+The first object stands for its project. When it says little, open the menu of the project, then **Choose its picture**:
+any object, plate or photo will do. An object that is chosen also opens first on the page of the project and on its
+public links. An object that nobody opened yet has no picture: it is drawn once you choose it.
+
 The search bar, at the top of every page, looks in titles, tags, files, comments, notes and links. All the words
 must be there, in any order, with or without accents: `lamp arm` finds the arm of the lamp.
 
@@ -22,6 +26,8 @@ must be there, in any order, with or without accents: `lamp arm` finds the arm o
 | Sliced file | G-code, binary G-code, sliced 3MF | Reads the time, the weight, the filaments and the plates |
 | Source | STEP, FreeCAD, Fusion, Blender, SolidWorks... | Keeps them |
 | Other | Anything else | Keeps them |
+
+Closing the window while files are on their way stops them, after a question. Those that have fully arrived stay.
 
 A file is refused when its content does not match its extension: it is often one that was cut short. The largest
 size accepted, 500 MB, can be changed in **Settings > Server**.

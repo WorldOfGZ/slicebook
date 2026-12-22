@@ -201,6 +201,33 @@ describe('UiDialog', () => {
     await page.get('[aria-label="Close"]').trigger('click');
     expect(wrapper.emitted('update:open')).toEqual([[false]]);
   });
+
+  it.each([
+    ['something to read', 'Words', undefined, true],
+    ['a form', '<form><input /></form>', undefined, false],
+    ['a form that lost nothing', '<form><input /></form>', false, true],
+    ['words worth keeping', 'Words', true, false],
+  ])('with %s: a click next to it', async (_, content, kept, closes) => {
+    const wrapper = mount(UiDialog, {
+      props: { open: true, title: 'Window', kept },
+      slots: { default: content },
+      attachTo: document.body,
+    });
+    const told = vi.fn();
+    document.addEventListener('pointerdown', told, { once: true });
+    // It only listens once the click that opened it is over, and answers a little later.
+    const later = () => new Promise((resolve) => setTimeout(resolve, 40));
+    await later();
+    await page.get('.overlay').trigger('pointerdown', { pointerType: 'mouse' });
+    await later();
+    expect(told).toHaveBeenCalled();
+    expect(wrapper.emitted('update:open')).toEqual(closes ? [[false]] : undefined);
+    // The keyboard is always obeyed.
+    if (closes) return;
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await later();
+    expect(wrapper.emitted('update:open')).toEqual([[false]]);
+  });
 });
 
 describe('HelpTip', () => {

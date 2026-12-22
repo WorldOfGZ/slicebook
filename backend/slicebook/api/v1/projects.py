@@ -20,6 +20,7 @@ from slicebook.schemas.projects import (
     Note,
     NoteUpdate,
     Photo,
+    ProjectCover,
     ProjectLink,
     ProjectSummary,
     ProjectUpdate,
@@ -43,6 +44,7 @@ def _describe(db: Db, project: Project, user: User) -> ProjectView:
         description=project.description,
         status=project.status,
         tags=project.tags,
+        cover=projects.cover_of(project),
         role=role,
         folder=project.folder,
         created_at=project.created_at,
@@ -114,6 +116,13 @@ def update_project(db: Db, access: EditorDep, body: ProjectUpdate) -> ProjectVie
         status=body.status,
         tags=body.tags,
     )
+    return _describe(db, project, access.user)
+
+
+@router.put("/{project_id}/cover", operation_id="chooseCover")
+def choose_cover(db: Db, access: EditorDep, body: ProjectCover) -> ProjectView:
+    """Choose the file or the photo that stands for a project in lists, and that opens first."""
+    project = projects.choose_cover(db, access.project.id, body.item_id)
     return _describe(db, project, access.user)
 
 

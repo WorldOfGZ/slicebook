@@ -104,7 +104,6 @@ const actions = (note: Note) => [
 
   <UiDialog v-model:open="writing" :title="t(draft.note ? 'notes.edit' : 'notes.new')">
     <UiForm
-      class="wide"
       :submit="t('common.save')"
       :busy="saving.busy.value"
       :error="saving.error.value"
@@ -155,10 +154,6 @@ header {
 
 h3 {
   font-size: var(--text-md);
-}
-
-.wide {
-  max-width: none;
 }
 
 .preview {

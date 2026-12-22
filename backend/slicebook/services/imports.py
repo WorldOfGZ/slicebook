@@ -188,12 +188,18 @@ class _Print(_Known):
     photos: list[str] = []
 
 
+class _Cover(_Known):
+    file: str | None = None
+    photo: str | None = None
+
+
 class _Manifest(_Known):
     format: int
     title: Annotated[str, StringConstraints(min_length=1, max_length=120)]
     description: _Text = ""
     status: ProjectStatus = ProjectStatus.ACTIVE
     tags: list[Annotated[str, StringConstraints(max_length=40)]] = []
+    cover: _Cover | None = None
     files: list[_File] = []
     notes: list[_Document] = []
     photos: list[_Document] = []
@@ -445,7 +451,7 @@ def _import(  # noqa: PLR0913 - what was asked
 def _bring_history(
     db: Session, project_id: uuid.UUID, user: User, about: _Manifest, kept: dict[str, uuid.UUID]
 ) -> None:
-    """What an export knows beyond its files: roles, colours, origins, links, tags and prints."""
+    """What an export knows beyond its files: roles, colours, origins, links, tags, prints..."""
     for link in about.links:
         notes.add_link(db, project_id, user, link.title, link.url)
     with changes.to(db, project_id) as project:
@@ -460,6 +466,10 @@ def _bring_history(
                 file.color = described.color
             for version in described.versions:
                 _trace(found, file, version)
+            if about.cover and about.cover.file == described.name:
+                project.cover = file.id
+        if about.cover and about.cover.photo:
+            project.cover = kept.get(about.cover.photo)
         for one in about.prints:
             printed = _version(found, one.file, one.number)
             entry = prints.restore(

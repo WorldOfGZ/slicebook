@@ -31,7 +31,7 @@ const plate = (number: number, seconds: number, grams: number) => ({
 });
 const PROJECT: Project = {
   id: 'p1', title: 'Camera mount', description: '', status: 'active', role: 'owner', tags: [],
-  folder: 'camera-mount', created_at: '2026-12-21T18:00:00Z', updated_at: '2026-12-21T18:00:00Z',
+  cover: null, folder: 'camera-mount', created_at: '2026-12-21T18:00:00Z', updated_at: '2026-12-21T18:00:00Z',
   notes: [], links: [], prints: [PRINT],
   photos: [{ id: 'ph1', caption: '', width: 8, height: 6, print_id: 'pr1' }],
   members: [{ user_id: 'owner-id', username: 'owner', role: 'owner' }],

@@ -108,7 +108,12 @@ const remove = () => act((path) => unwrap(api.DELETE(PHOTO, { params: { path } }
     </ul>
   </UiSection>
 
-  <UiDialog :open="!!shown" :title="shown?.caption || t('photos.untitled')" @update:open="show()">
+  <UiDialog
+    :open="!!shown"
+    :title="shown?.caption || t('photos.untitled')"
+    :kept="caption !== (shown?.caption ?? '')"
+    @update:open="show()"
+  >
     <img v-if="shown" class="large" :src="address(shown, 'content')" :alt="shown.caption" />
     <UiForm
       v-if="editable"

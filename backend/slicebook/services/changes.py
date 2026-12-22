@@ -137,6 +137,17 @@ def _describe(project: Project) -> dict[str, Any]:
         "description": project.description,
         "status": project.status,
         "tags": project.tags,
+        "cover": next(
+            (
+                {kind: name}
+                for kind, item_id, name in (
+                    *(("file", file.id, file.name) for file in project.files),
+                    *(("photo", photo.id, photo.filename) for photo in project.photos),
+                )
+                if item_id == project.cover
+            ),
+            None,
+        ),
         "created_at": _date(project.created_at),
         "files": [
             {

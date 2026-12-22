@@ -23,6 +23,8 @@ from slicebook.models import (
 from slicebook.services import audit, changes, rights, trash
 from slicebook.storage import library, locks
 
+type Drawn = tuple[FileVersion, int | None]
+
 
 @dataclass(frozen=True)
 class Overview:
@@ -33,9 +35,10 @@ class Overview:
     files: int
     # Only when there is a single file: the version of several files has no meaning.
     version: int | None
+    # A photo, when no object stands for it.
     cover: uuid.UUID | None
-    # The last version with a picture of its first object, with the plate if it is sliced.
-    object: tuple[FileVersion, int | None] | None
+    # The last version with a picture, with the plate if it is sliced.
+    object: Drawn | None
 
 
 def find(db: Session, user: User, project_id: uuid.UUID) -> tuple[Project, ProjectRole]:
@@ -66,8 +69,7 @@ def list_visible(db: Session, user: User) -> list[Overview]:
         .group_by(ProjectFile.project_id)
     )
     files = {project_id: (count, version) for project_id, count, version in counts}
-    covers = first_photos(db)
-    objects = drawn(db, ProjectFile.project_id)
+    objects, covers = pictures(db)
     found = []
     for project in db.scalars(query):
         role = (
@@ -89,16 +91,30 @@ def list_visible(db: Session, user: User) -> list[Overview]:
     return found
 
 
-def first_photos(db: Session) -> dict[uuid.UUID, uuid.UUID]:
-    """The photo that stands for each project without an object."""
+def pictures(
+    db: Session, *among: ColumnElement[bool]
+) -> tuple[dict[uuid.UUID, Drawn], dict[uuid.UUID, uuid.UUID]]:
+    """What stands for each project: an object, or a photo for those that are not in the first.
+
+    It is what someone chose, or its first object, or its first photo. A file that was chosen
+    before anyone looked at it has no picture yet: the first object stands in for it.
+    """
+    of, chosen = ProjectFile.project_id, select(Project.cover).where(Project.cover.is_not(None))
+    objects = drawn(db, of, *among) | drawn(db, of, ProjectFile.id.in_(chosen), *among)
     first = select(Photo.project_id, func.min(Photo.id)).group_by(Photo.project_id)
-    return {project_id: photo_id for project_id, photo_id in db.execute(first)}
+    photos = {project_id: photo_id for project_id, photo_id in db.execute(first)}
+    for project_id, photo_id in db.execute(
+        select(Photo.project_id, Photo.id).where(Photo.id.in_(chosen))
+    ):
+        photos[project_id] = photo_id
+        objects.pop(project_id, None)
+    return objects, photos
 
 
 def drawn(
     db: Session, of: InstrumentedAttribute[uuid.UUID], *among: ColumnElement[bool]
-) -> dict[uuid.UUID, tuple[FileVersion, int | None]]:
-    """What stands for each project or file: an object rather than a plate, then the first file.
+) -> dict[uuid.UUID, Drawn]:
+    """What there is to show of each project or file: an object before a plate, then the first file.
 
     A version has no picture until someone looks at it: the one before stands in for it. The
     database chooses: a library has thousands of versions, and shows one for each project.
@@ -195,6 +211,21 @@ def change(  # noqa: PLR0913 - the fields of a project
 def tag(db: Session, project_id: uuid.UUID, tags: list[str]) -> Project:
     """Choose the tags of a project."""
     return change(db, project_id, title=None, description=None, status=None, tags=tags)
+
+
+def choose_cover(db: Session, project_id: uuid.UUID, item_id: uuid.UUID | None) -> Project:
+    """Choose the file or the photo that stands for a project. Nothing is the first object."""
+    with changes.to(db, project_id) as project:
+        if item_id is not None:
+            changes.child([*project.files, *project.photos], item_id)
+        project.cover = item_id
+    return project
+
+
+def cover_of(project: Project) -> uuid.UUID | None:
+    """What was chosen to stand for a project, while it is there."""
+    there = {item.id for item in (*project.files, *project.photos)}
+    return project.cover if project.cover in there else None
 
 
 def _rename(db: Session, project: Project, title: str) -> None:

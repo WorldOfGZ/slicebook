@@ -7,11 +7,15 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 
 ### Features
 
-- None.
+- Choose what stands for a project in lists and in the search: one of its objects, plates or photos, from the menu of
+  the project. An object that is chosen also opens first, there and on public links.
 
 ### Fixes
 
-- None.
+- A click next to a window no longer closes it when it holds a form, which lost what was typed and stopped the files
+  being sent. The cross and Escape still do, and ask first while files are being sent.
+- Forms take the whole width of their window, instead of leaving a gap on the right.
+- Long file names go to the next line after a sign, and no longer in a word, on public pages too.
 
 ### Breaking changes
 

@@ -101,6 +101,7 @@ class PublicView(BaseModel):
 
     title: str
     description: str
+    first: str | None = Field(description="The file to show first, when one was chosen")
     files: list[PublicFile]
     notes: list[PublicNote]
     photos: list[PublicPhoto]

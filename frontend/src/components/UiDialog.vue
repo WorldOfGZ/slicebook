@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useTemplateRef } from 'vue';
+
 import {
   DialogClose,
   DialogContent,
@@ -12,21 +14,32 @@ import {
 import UiClose from './UiClose.vue';
 
 /** A modal window. It opens from the bottom of the screen on a phone. */
-defineProps<{
-  title: string;
-  text?: string;
-  /** For something to read, rather than a form. */
-  wide?: boolean;
-}>();
+const props = withDefaults(
+  defineProps<{
+    title: string;
+    text?: string;
+    /** For something to read, rather than a form. */
+    wide?: boolean;
+    /** Whether a click next to the window leaves it open. Without a word, a form does. */
+    kept?: boolean;
+  }>(),
+  { text: undefined, kept: undefined },
+);
 const open = defineModel<boolean>('open', { default: false });
+const top = useTemplateRef<HTMLElement>('top');
+
+/** A finger slips, and what was typed or sent would be lost. The cross and Escape are meant. */
+function onOutside(event: Event): void {
+  if (props.kept ?? !!top.value?.parentElement?.querySelector('form')) event.preventDefault();
+}
 </script>
 
 <template>
   <DialogRoot v-model:open="open">
     <DialogPortal>
       <DialogOverlay class="overlay" />
-      <DialogContent class="dialog" :class="{ wide }">
-        <header>
+      <DialogContent class="dialog" :class="{ wide }" @interact-outside="onOutside">
+        <header ref="top">
           <DialogTitle as="h2">{{ title }}</DialogTitle>
           <DialogClose as-child><UiClose /></DialogClose>
         </header>
@@ -56,6 +69,11 @@ const open = defineModel<boolean>('open', { default: false });
   border-radius: var(--radius-md) var(--radius-md) 0 0;
   background: var(--surface-raised);
   --surface-control: var(--surface-page);
+}
+
+/* On a page, a form keeps short lines. Here, the window is the measure. */
+.dialog :deep(form) {
+  max-width: none;
 }
 
 header {

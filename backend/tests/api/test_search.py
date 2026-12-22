@@ -179,6 +179,20 @@ def test_an_export_comes_back_whole(admin: Browser) -> None:
     assert [note["title"] for note in after["notes"]] == ["Assembly"]
 
 
+@pytest.mark.parametrize("kind", ["files", "photos"])
+def test_an_export_keeps_what_stands_for_it(admin: Browser, kind: str) -> None:
+    """A file or a photo, which get another identifier."""
+    before = _rich(admin)
+    chosen = before[kind][-1]
+    admin.send("PUT", f"/projects/{before['id']}/cover", {"item_id": chosen["id"]})
+    answer = admin.send_raw(f"/projects/{before['id']}/export")
+    with zipfile.ZipFile(io.BytesIO(answer.content)) as archive:
+        archive.extractall(_waiting())
+    _import(admin, "desk-lamp", "Copy")
+    after = _project_named(admin, "Copy")
+    assert after["cover"] == after[kind][-1]["id"] != chosen["id"]
+
+
 def test_an_old_file_that_is_imported_is_not_the_last_one(admin: Browser) -> None:
     """Files are listed in the order of the dates that they show."""
     add_version(admin, new_project(admin, "New"), "new.stl")

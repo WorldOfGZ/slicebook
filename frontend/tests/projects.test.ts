@@ -66,6 +66,7 @@ const PROJECT: Project = {
   status: 'active',
   role: 'owner',
   tags: ['camera', 'petg'],
+  cover: null,
   folder: 'camera-mount',
   created_at: '2026-12-21T18:00:00Z',
   updated_at: '2026-12-21T18:00:00Z',
@@ -499,6 +500,56 @@ describe('sending files', () => {
     );
     await flushPromises();
     expect(page.find('[role="dialog"]').exists()).toBe(false);
+  });
+
+  describe('while they are on their way', () => {
+    async function leave() {
+      let arrive: (state: object) => void = () => undefined;
+      const slow = new Promise<object>((resolve) => (arrive = resolve));
+      const { requests } = await openProject({
+        'POST /projects/p1/uploads': UPLOAD,
+        'PUT /projects/p1/uploads/u1': () => slow,
+        'POST /projects/p1/files': ARM,
+        'DELETE /projects/p1/uploads/u1': undefined,
+      });
+      await drop(file('hook.stl'));
+      await submit();
+      await vi.waitFor(() => expect(requests.some(({ route }) => route.startsWith('PUT'))).toBe(true), PATIENCE);
+      const windows = () => page.findAll('[role="dialog"]').map((one) => one.get('h2').text());
+      // A finger that slips changes nothing, even once the window had time to answer.
+      await page.get('.overlay').trigger('pointerdown', { pointerType: 'mouse' });
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      expect(windows()).toEqual(['Add files']);
+      await page.get('[role="dialog"] [aria-label="Close"]').trigger('click');
+      await flushPromises();
+      expect(windows()).toEqual(['Add files', 'Stop sending these files?']);
+      return { requests, windows, arrive: () => arrive({ ...UPLOAD, received: 5 }) };
+    }
+
+    it('asks before it stops them', async () => {
+      const { windows, arrive, requests } = await leave();
+      await click('Keep sending');
+      expect(windows()).toEqual(['Add files']);
+      arrive();
+      await vi.waitFor(() => expect(windows()).toEqual([]), PATIENCE);
+      expect(requests.at(-1)?.route).not.toMatch(/^DELETE/);
+      expect(requests.some(({ route }) => route === 'POST /projects/p1/files')).toBe(true);
+    });
+
+    it('stops them after a yes', async () => {
+      const { windows, arrive, requests } = await leave();
+      await click('Stop sending');
+      expect(windows()).toEqual([]);
+      arrive();
+      await flushPromises();
+      expect(requests.some(({ route }) => route === 'POST /projects/p1/files')).toBe(false);
+    });
+
+    it('takes the question away when they arrive first', async () => {
+      const { windows, arrive } = await leave();
+      arrive();
+      await vi.waitFor(() => expect(windows()).toEqual([]), PATIENCE);
+    });
   });
 
   it('keeps only what did not arrive after a failure', async () => {

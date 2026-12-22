@@ -32,6 +32,36 @@ export function pictureOf({ file, version }: Chosen, plate?: number): ObjectPict
   return drawn && { ...at, plate: drawn.number, picture: null };
 }
 
+/** What can stand for a project in lists. */
+export interface StandIn {
+  id: string;
+  name: string;
+  object?: ObjectPicture;
+  photoId?: string;
+}
+
+/**
+ * Objects, plates, then photos: the first one with a picture stands for the project until someone
+ * chooses. A file that nobody looked at yet has no picture, and gets it once it is opened.
+ */
+export function standIns(project: Project): StandIn[] {
+  const files = project.files.map((file) => ({
+    id: file.id,
+    name: file.name,
+    object: file.versions
+      .toReversed()
+      .map((version) => pictureOf({ file, version }))
+      .find((picture) => picture),
+    shape: !!formatOf(file.name),
+  }));
+  return [
+    ...files.filter(({ object, shape }) => (object ? !object.plate : shape)),
+    ...files.filter(({ object }) => object?.plate),
+  ]
+    .map(({ id, name, object }): StandIn => ({ id, name, object }))
+    .concat(project.photos.map(({ id, caption }) => ({ id, name: caption, photoId: id })));
+}
+
 /** The version just before, to compare with. */
 export function before({ file, version }: Chosen): Version | undefined {
   return file.versions[file.versions.indexOf(version) - 1];

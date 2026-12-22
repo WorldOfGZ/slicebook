@@ -80,6 +80,8 @@ class Project(Base):
     status: Mapped[ProjectStatus] = mapped_column(text_enum(ProjectStatus))
     # In lower case, in the order they were given.
     tags: Mapped[list[str]] = mapped_column(JSON, default=list)
+    # The file or the photo that stands for it, also while it is in the trash: it may come back.
+    cover: Mapped[uuid.UUID | None] = mapped_column(default=None)
     # Its folder in the library.
     folder: Mapped[str] = mapped_column(_FOLDER, unique=True)
     # Where the folder still is while it is being renamed (docs/adr/0004).

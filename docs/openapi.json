@@ -1738,6 +1738,98 @@
         }
       }
     },
+    "/api/v1/projects/{project_id}/cover": {
+      "put": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Choose Cover",
+        "description": "Choose the file or the photo that stands for a project in lists, and that opens first.",
+        "operationId": "chooseCover",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectCover"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectView"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/projects/{project_id}/export": {
       "get": {
         "tags": [
@@ -11394,6 +11486,29 @@
         "title": "Problem",
         "description": "Why an integration does not work. The interface translates it."
       },
+      "ProjectCover": {
+        "properties": {
+          "item_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Id",
+            "description": "A file or a photo of the project. Null for its first object"
+          }
+        },
+        "type": "object",
+        "required": [
+          "item_id"
+        ],
+        "title": "ProjectCover",
+        "description": "Choose what stands for a project in lists."
+      },
       "ProjectLink": {
         "properties": {
           "id": {
@@ -11497,7 +11612,7 @@
               }
             ],
             "title": "Cover",
-            "description": "First photo of the project"
+            "description": "A photo that stands for it, without an object"
           },
           "object": {
             "anyOf": [
@@ -11508,7 +11623,7 @@
                 "type": "null"
               }
             ],
-            "description": "Its first object that has a picture"
+            "description": "The object that stands for it"
           }
         },
         "type": "object",
@@ -11614,6 +11729,19 @@
             "type": "array",
             "title": "Tags"
           },
+          "cover": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover",
+            "description": "The file or the photo chosen to stand for it. Null for its first object"
+          },
           "folder": {
             "type": "string",
             "title": "Folder",
@@ -11681,6 +11809,7 @@
           "status",
           "role",
           "tags",
+          "cover",
           "folder",
           "created_at",
           "updated_at",
@@ -11907,6 +12036,18 @@
             "type": "string",
             "title": "Description"
           },
+          "first": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First",
+            "description": "The file to show first, when one was chosen"
+          },
           "files": {
             "items": {
               "$ref": "#/components/schemas/PublicFile"
@@ -11940,6 +12081,7 @@
         "required": [
           "title",
           "description",
+          "first",
           "files",
           "notes",
           "photos",
