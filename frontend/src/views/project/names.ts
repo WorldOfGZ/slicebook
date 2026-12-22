@@ -1,7 +1,7 @@
 import type { ProjectFile } from '@/api/client';
 
 /** The same rule as the server: a sliced 3MF has two extensions (storage/names.py). */
-export function split(name: string): [stem: string, extension: string] {
+function split(name: string): [stem: string, extension: string] {
   const [, stem = name, extension = ''] = /^(.+?)(\.gcode\.3mf|\.[a-z\d]{1,12})$/i.exec(name) ?? [];
   return [stem, extension.toLowerCase()];
 }

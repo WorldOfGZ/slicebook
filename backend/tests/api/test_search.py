@@ -74,10 +74,16 @@ def test_results_have_a_picture(admin: Browser) -> None:
     assert foot["versions"][0]["picture"] is None
 
 
+def test_a_word_is_found_however_it_was_typed() -> None:
+    """Some systems write an accent apart from its letter."""
+    for text in ("\u00c9TAG\u00c8RE", "E\u0301tage\u0300re", "etagere"):
+        assert search.plain(text) == "etagere"
+
+
 def test_letters_keep_their_place() -> None:
     """Excerpts are cut from the original with the places found in the simple text."""
     for text in ("Étagère", "\ufb01n", "\u1e9e", "\u0130stanbul", "\u6a21\u578b", "a\u0301"):
-        assert len(search.plain(text)) == len(text)
+        assert len(search._aligned(text)) == len(text)
 
 
 def test_tags(admin: Browser) -> None:

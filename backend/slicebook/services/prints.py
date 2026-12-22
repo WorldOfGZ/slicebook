@@ -1,13 +1,14 @@
 """The print journal: optional, and only what people write down (docs/adr/0012)."""
 
 import uuid
+from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass, fields
 from datetime import datetime
 from itertools import islice
 from typing import Any
 
-from sqlalchemy import Select, select
+from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session
 
 from slicebook.core.errors import AppError, ErrorCode
@@ -15,6 +16,7 @@ from slicebook.models import (
     Cause,
     FileRole,
     FileVersion,
+    Photo,
     Print,
     Project,
     ProjectFile,
@@ -180,6 +182,29 @@ def recent(  # noqa: PLR0913 - the filters of a list
     return list(islice(found, limit))
 
 
+def versions_of(
+    db: Session, entries: Sequence[Print]
+) -> dict[uuid.UUID | None, tuple[uuid.UUID, int]]:
+    """The file and the number of what was printed, by version. One that is gone is not there."""
+    wanted = {entry.version_id for entry in entries if entry.version_id}
+    query = select(FileVersion.id, FileVersion.file_id, FileVersion.number)
+    rows = db.execute(query.where(FileVersion.id.in_(wanted)))
+    return {version_id: (file_id, number) for version_id, file_id, number in rows}
+
+
+def photos_of(
+    db: Session, entries: Sequence[Print]
+) -> defaultdict[uuid.UUID | None, list[uuid.UUID]]:
+    """The photos of each print."""
+    found: defaultdict[uuid.UUID | None, list[uuid.UUID]] = defaultdict(list)
+    query = select(Photo.print_id, Photo.id).order_by(Photo.id)
+    for print_id, photo_id in db.execute(
+        query.where(Photo.print_id.in_([entry.id for entry in entries]))
+    ):
+        found[print_id].append(photo_id)
+    return found
+
+
 def any_visible(db: Session, user: User) -> bool:
     """Whether the account has a use for the journal."""
     query = _visible(select(Print.id).join(Project), user)
@@ -190,17 +215,16 @@ def recent_versions(
     db: Session, user: User, limit: int, role: FileRole | None = None
 ) -> Sequence[tuple[FileVersion, ProjectFile, Project]]:
     """The last version of the files that changed last, one line for each file."""
+    # Identifiers grow with time.
+    last = select(func.max(FileVersion.id)).group_by(FileVersion.file_id)
     query = _visible(
         select(FileVersion, ProjectFile, Project)
         .join(ProjectFile, FileVersion.file_id == ProjectFile.id)
-        .join(Project, ProjectFile.project_id == Project.id),
+        .join(Project, ProjectFile.project_id == Project.id)
+        .where(FileVersion.id.in_(last)),
         user,
     )
     if role:
         query = query.where(ProjectFile.role == role)
-    found: dict[uuid.UUID, tuple[FileVersion, ProjectFile, Project]] = {}
-    for version, file, project in db.execute(query.order_by(FileVersion.id.desc())):
-        found.setdefault(file.id, (version, file, project))
-        if len(found) == limit:
-            break
-    return list(found.values())
+    rows = db.execute(query.order_by(FileVersion.id.desc()).limit(limit))
+    return [(version, file, project) for version, file, project in rows]

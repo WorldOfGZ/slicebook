@@ -10,7 +10,7 @@ from pydantic import AwareDatetime
 
 from slicebook.api.access import CallerDep, Db, EditorDep
 from slicebook.api.v1.files import picture_of
-from slicebook.models import FileRole, Project, Result
+from slicebook.models import FileRole, Result
 from slicebook.models import Print as Entry
 from slicebook.models.base import utc_now
 from slicebook.schemas.projects import (
@@ -28,23 +28,22 @@ in_project = APIRouter(prefix="/projects/{project_id}/prints", tags=["prints"])
 router = APIRouter(tags=["prints"])
 
 
-def describe_prints(db: Db, project: Project, entries: Sequence[Entry]) -> list[Print]:
-    """Prints with what is left of the versions they come from."""
+def describe_prints(db: Db, entries: Sequence[Entry]) -> list[Print]:
+    """Prints with what is left of the versions they come from, whatever their projects."""
     authors = accounts.names(db, {entry.created_by for entry in entries})
     costs = spools.costs_shown(db)
     source = spools.source(db)
-    versions = {
-        version.id: Source(file_id=file.id, number=version.number)
-        for file in project.files
-        for version in file.versions
-    }
+    versions = prints.versions_of(db, entries)
+    photos = prints.photos_of(db, entries)
     return [
         Print(
             id=entry.id,
             printed_at=entry.printed_at,
             result=entry.result,
             cause=entry.cause,
-            version=versions.get(entry.version_id) if entry.version_id else None,
+            version=Source(file_id=known[0], number=known[1])
+            if (known := versions.get(entry.version_id))
+            else None,
             file_name=entry.file_name,
             number=entry.number,
             plate=entry.plate,
@@ -55,7 +54,7 @@ def describe_prints(db: Db, project: Project, entries: Sequence[Entry]) -> list[
             cost=Cost.model_validate(entry.cost) if costs and entry.cost else None,
             notes=entry.notes,
             author=authors.get(entry.created_by),
-            photos=[photo.id for photo in project.photos if photo.print_id == entry.id],
+            photos=photos[entry.id],
         )
         for entry in entries
     ]
@@ -110,7 +109,7 @@ def add_print(db: Db, access: EditorDep, body: NewPrint) -> Print:
         _written(body, utc_now()),
         body.offer,
     )
-    return describe_prints(db, access.project, [entry])[0]
+    return describe_prints(db, [entry])[0]
 
 
 @in_project.put("/{print_id}", operation_id="updatePrint")
@@ -119,7 +118,7 @@ def update_print(db: Db, access: EditorDep, print_id: uuid.UUID, body: NewPrint)
     entry = prints.change(
         db, access.project.id, print_id, _printed(body), _written(body, utc_now())
     )
-    return describe_prints(db, access.project, [entry])[0]
+    return describe_prints(db, [entry])[0]
 
 
 @in_project.delete(
@@ -140,15 +139,11 @@ def list_prints(  # noqa: PLR0913, PLR0917 - the filters of a list
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
 ) -> list[PrintInProject]:
     """The prints of every project the caller can see, the last ones first."""
+    found = prints.recent(db, caller.user, before=before, result=result, spool=spool, limit=limit)
+    described = describe_prints(db, [entry for entry, _project in found])
     return [
-        PrintInProject(
-            project_id=project.id,
-            project=project.title,
-            print=describe_prints(db, project, [entry])[0],
-        )
-        for entry, project in prints.recent(
-            db, caller.user, before=before, result=result, spool=spool, limit=limit
-        )
+        PrintInProject(project_id=project.id, project=project.title, print=one)
+        for one, (_entry, project) in zip(described, found, strict=True)
     ]
 
 

@@ -5,8 +5,8 @@ import { useI18n } from 'vue-i18n';
 import { useAction } from '@/api/action';
 import { api, type Spool, unwrap } from '@/api/client';
 import UiButton from '@/components/UiButton.vue';
+import UiClose from '@/components/UiClose.vue';
 import UiEmpty from '@/components/UiEmpty.vue';
-import UiIcon from '@/components/UiIcon.vue';
 import UiNotice from '@/components/UiNotice.vue';
 import UiSegments from '@/components/UiSegments.vue';
 import { useMeasures } from '@/i18n/format';
@@ -141,7 +141,7 @@ function close(): void {
       <template v-if="chosen">
         <div class="head">
           <h2 aria-live="polite">{{ chosen.name }}</h2>
-          <button type="button" class="close" :aria-label="t('common.close')" @click="close"><UiIcon name="close" /></button>
+          <UiClose @click="close" />
         </div>
         <SpoolCard :spool="chosen" :spools="spools" />
       </template>
@@ -183,23 +183,6 @@ header .muted {
   align-items: start;
   justify-content: space-between;
   gap: var(--space-4);
-}
-
-.close {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: var(--touch);
-  height: var(--touch);
-  margin: calc(var(--space-3) * -1);
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: none;
-  cursor: pointer;
-}
-
-.close:hover {
-  background: var(--surface-hover);
 }
 
 .place .muted {

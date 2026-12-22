@@ -39,7 +39,6 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@intlify/eslint-plugin-vue-i18n": "^4.5.1",
-    "@types/markdown-it": "^14.2.0",
     "@types/node": "^26.6.12",
     "@types/three": "^0.188.0",
     "@vitejs/plugin-vue": "^6.1.2",

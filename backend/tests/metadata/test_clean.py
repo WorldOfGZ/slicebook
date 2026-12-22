@@ -227,3 +227,33 @@ def test_a_step_names_nobody_in_its_data(tmp_path: Path) -> None:
     for before in (clean._BLOCK - 20, clean._BLOCK - 60, clean._BLOCK - 150):
         points = (b"#9=POINT();\n" * (before // 12))[:before] + b"\n"
         assert b"Somebody" not in _clean(tmp_path, ".stp", points + data)
+
+
+def test_a_damaged_file_is_refused_rather_than_given_whole(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """What cannot be read to the end may still say who made it."""
+    header = struct.pack("<4sIH", b"GCDE", 1, 0)
+    cut = header + struct.pack("<HHI", 0, 0, 100) + b"\0\0" + b"Producer=Somebody"
+    with pytest.raises(ValueError, match="cut short"):
+        _clean(tmp_path, ".bgcode", cut)
+    monkeypatch.setattr(clean, "_LIMIT", 10)
+    with pytest.raises(ValueError, match="too large"):
+        _clean(tmp_path, ".3mf", archive(**{"3D/3dmodel.model": b"<model></model>"}))
+
+
+@pytest.mark.parametrize(
+    "rest",
+    [
+        b"",
+        # Words in place of a segment, a segment without an end, an end without a picture.
+        b"Somebody was here",
+        b"\xff\xe1\xff\xffExif Somebody",
+        b"\xff\xd9Somebody",
+    ],
+)
+def test_a_texture_that_is_no_real_photo_says_nothing(tmp_path: Path, rest: bytes) -> None:
+    """Only what is understood is kept."""
+    sent = archive(**{"3D/Textures/photo.jpg": b"\xff\xd8" + rest})
+    with zipfile.ZipFile(io.BytesIO(_clean(tmp_path, ".3mf", sent))) as cleaned:
+        assert cleaned.read("3D/Textures/photo.jpg") == b"\xff\xd8\xff\xd9"

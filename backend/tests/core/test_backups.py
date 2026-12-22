@@ -105,3 +105,14 @@ def test_large_copies_leave_only_the_last_one(monkeypatch: pytest.MonkeyPatch) -
         _pretend(f"slicebook-2026120{day}-080000-0007.db.gz", size=90)
     backups.purge(get_settings().backups_dir)
     assert [copy.name for copy in _copies()] == ["slicebook-20261203-080000-0007.db.gz"]
+
+
+def test_what_an_interruption_left_behind_goes() -> None:
+    """A copy cut by a power failure takes room for nothing."""
+    _old_database()
+    folder = get_settings().backups_dir
+    folder.mkdir()
+    (folder / "2026-12-22.db.part").write_bytes(b"half")
+    upgrade_database()
+    (copy,) = _copies()
+    assert copy.name.endswith(".db.gz")

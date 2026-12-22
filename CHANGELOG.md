@@ -88,6 +88,14 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
   of its own, like sliced files.
 - A request with an endless header could fill the memory, without an account. It is cut after 64 KB.
 - The database can only be read by the application on the host, and its errors no longer write data to the logs.
+- Large libraries stay fast: with 12000 versions, a search takes 0.1 second instead of 1.1, and the last files
+  0.02 instead of 0.5.
+- A search from the page of a project opens the file that was found, also when it is in the same project.
+- A note that is opened again shows its text as it is now, and not as it was when the page was loaded.
+- The list of folders to import no longer fails while one of them goes away.
+- The application no longer sends `Strict-Transport-Security`, which could lock out other services of the same
+  name. It is up to the proxy that holds the certificate.
+- Every Python package of the image is checked against a fingerprint, those that others bring along included.
 
 ### Breaking changes
 

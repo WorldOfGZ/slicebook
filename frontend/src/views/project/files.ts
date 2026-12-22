@@ -12,7 +12,7 @@ export const contentOf = (project: Project, { file, version }: Chosen) =>
   `/api/v1/projects/${project.id}/files/${file.id}/versions/${version.number}/content`;
 
 /** Where the light copy of a plate is, or goes. 0 is the whole object. */
-export const lightOf = (project: Project, { file, version }: Chosen, plate = 0) =>
+const lightOf = (project: Project, { file, version }: Chosen, plate = 0) =>
   `/api/v1/projects/${project.id}/files/${file.id}/versions/${version.number}/light?plate=${plate}`;
 
 /** What the viewer needs to show a version, or nothing if it has no shape to show. */

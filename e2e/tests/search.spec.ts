@@ -13,20 +13,21 @@ folder = pathlib.Path("/library/_import") / sys.argv[1]
 folder.mkdir(parents=True)
 (folder / "shade_v1.stl").write_text("solid a\\nendsolid a\\n")
 (folder / "shade_v2.stl").write_text("solid b\\nendsolid b\\n")
+(folder / "base.stl").write_text("solid c\\nendsolid c\\n")
 (folder / "glue.md").write_text("Use the marmalade glue")
 `,
     name,
   );
   await page.goto('/settings/import');
   const row = page.getByRole('listitem').filter({ hasText: name });
-  await expect(row).toContainText('1 file, 1 note');
+  await expect(row).toContainText('2 files, 1 note');
   await checkAccessibility();
   await row.getByRole('button', { name: `Import ${name}` }).click();
   await expect(page.getByRole('dialog')).toContainText('shade.stl (2 versions)');
   await checkAccessibility();
   await page.getByRole('dialog').getByRole('button', { name: 'Import', exact: true }).click();
   await row.getByRole('link', { name: 'Open the project' }).click();
-  await expect(page.getByRole('heading', { name: 'shade.stl, v2' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'base.stl, v1' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Project actions' }).click();
   await page.getByRole('menuitem', { name: 'Change the project' }).click();
@@ -59,6 +60,13 @@ folder.mkdir(parents=True)
   await checkAccessibility();
   await hit.click();
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+
+  // Other files of the project that is already on screen.
+  for (const [file, heading] of [['shade.stl', 'shade.stl, v2'], ['base.stl', 'base.stl, v1']] as const) {
+    await look(`${file} ${name}`);
+    await page.getByRole('option').filter({ hasText: file }).click();
+    await expect(page.getByRole('heading', { name: heading })).toBeVisible();
+  }
 
   await look(`marmalade ${name}`);
   await field.press('Enter');

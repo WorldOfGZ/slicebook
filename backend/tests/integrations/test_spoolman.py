@@ -109,3 +109,13 @@ def test_another_server_is_not_spoolman(server: FakeSpoolman) -> None:
     with pytest.raises(IntegrationError) as failure:
         _client(server).spools()
     assert failure.value.problem == Problem.UNEXPECTED
+
+
+@pytest.mark.parametrize("answer", ['{"message": "a page"}', '"' + "x" * (11 * 1024 * 1024) + '"'])
+def test_an_answer_of_another_kind(server: FakeSpoolman, answer: str) -> None:
+    """Something else than a list, or an answer that would fill the memory."""
+    server.mood = "html"
+    server.page = answer
+    with pytest.raises(IntegrationError) as failure:
+        _client(server).spools()
+    assert failure.value.problem == Problem.UNEXPECTED

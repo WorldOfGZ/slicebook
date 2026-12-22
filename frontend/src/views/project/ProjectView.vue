@@ -51,11 +51,21 @@ const id = computed(() => String(route.params.id));
 const path = computed(() => ({ path: { project_id: id.value } }));
 
 async function load(): Promise<void> {
+  const asked = id.value;
   await loading.run(async () => {
-    project.value = await unwrap(api.GET('/api/v1/projects/{project_id}', { params: path.value }));
+    const found = await unwrap(api.GET('/api/v1/projects/{project_id}', { params: path.value }));
+    // Someone may have gone to another project meanwhile.
+    if (asked === id.value) project.value = found;
   });
 }
-watch(id, load, { immediate: true });
+watch(
+  id,
+  () => {
+    project.value = undefined;
+    void load();
+  },
+  { immediate: true },
+);
 
 const canEdit = computed(() => !!project.value && project.value.role !== 'viewer');
 const isOwner = computed(() => project.value?.role === 'owner');
@@ -81,7 +91,15 @@ const openable = computed(() => !!chosen.value && hasSlicers() && canOpen(chosen
 function select(next?: ProjectFile, nextNumber?: number): void {
   fileId.value = next?.id;
   number.value = nextNumber;
+  // In the address too, so that the page comes back the same.
+  if (next && route.query.file !== next.id) void router.replace({ query: { ...route.query, file: next.id } });
 }
+// The page stays when a search leads to another file, or to another project.
+watch([id, () => route.query.file?.toString()], ([now, asked], [old]) => {
+  if (now === old && (!asked || asked === fileId.value)) return;
+  fileId.value = asked;
+  number.value = undefined;
+});
 
 /** On a phone, the list is far below the object that it changes. */
 const object = useTemplateRef<HTMLElement>('object');

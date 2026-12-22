@@ -4,7 +4,7 @@
 export const MIN_LENGTH = 8;
 
 export const LEVELS = ['weak', 'medium', 'strong'] as const;
-export type Level = (typeof LEVELS)[number];
+type Level = (typeof LEVELS)[number];
 
 type Estimate = (password: string, known: string[]) => Level;
 

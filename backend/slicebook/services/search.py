@@ -3,6 +3,7 @@
 A home library is small: reading its texts is fast enough, and there is no index to keep right.
 """
 
+import re
 import unicodedata
 import uuid
 from collections import defaultdict
@@ -27,6 +28,7 @@ from slicebook.services import projects
 
 _AROUND = 60
 _LONGEST = 160
+_ACCENTS = re.compile("[\u0300-\u036f]")
 
 
 class HitKind(StrEnum):
@@ -60,10 +62,17 @@ class _Content:
 
 
 def plain(text: str) -> str:
-    """Without case nor accents, one character for one: "Étagère" is found with "etagere"."""
-    return "".join(
-        unicodedata.normalize("NFD", character)[0].lower()[:1] or character for character in text
-    )
+    """Without case nor accents: "Étagère" is found with "etagere"."""
+    if text.isascii():
+        return text.lower()
+    return _ACCENTS.sub("", unicodedata.normalize("NFD", text)).lower()
+
+
+def _aligned(text: str) -> str:
+    """The same, one character for one, to find a place in the text. Much slower."""
+    if text.isascii():
+        return text.lower()
+    return "".join(plain(character)[:1] or character for character in text)
 
 
 def find(db: Session, user: User, query: str, limit: int) -> list[Hit]:
@@ -87,9 +96,12 @@ def find(db: Session, user: User, query: str, limit: int) -> list[Hit]:
 def _illustrated(db: Session, hits: list[Hit]) -> list[Hit]:
     if not hits:
         return []
-    files, all_projects = (
-        projects.drawn(db, ProjectFile.id),
-        projects.drawn(db, ProjectFile.project_id),
+    # Only for what is shown: this runs while people type.
+    file_ids = {hit.file_id for hit in hits if hit.file_id}
+    project_ids = {hit.project.id for hit in hits if not hit.file_id}
+    files = projects.drawn(db, ProjectFile.id, ProjectFile.id.in_(file_ids))
+    all_projects = projects.drawn(
+        db, ProjectFile.project_id, ProjectFile.project_id.in_(project_ids)
     )
     covers = projects.first_photos(db)
     return [
@@ -125,12 +137,12 @@ def _read(db: Session) -> defaultdict[uuid.UUID, _Content]:
 
 
 def _in_project(project: Project, content: _Content, words: list[str]) -> Iterator[Hit]:
-    about = " ".join((project.title, project.description, *project.tags))
-    if _holds(about, words):
+    if _holds(" ".join((project.title, project.description, *project.tags)), words):
         excerpt = _excerpt(project.description, words) or ", ".join(project.tags)
         yield Hit(HitKind.PROJECT, project, project.title, excerpt)
     # "lamp arm" finds the arm of the lamp: one word may be in the title of the project.
-    left = [word for word in words if word not in plain(f"{project.title} {project.tags}")]
+    named = plain(" ".join((project.title, *project.tags)))
+    left = [word for word in words if word not in named]
     if not left:
         return
     for file_id, name, comments in content.files:
@@ -152,7 +164,7 @@ def _holds(text: str, words: list[str]) -> bool:
 def _excerpt(text: str, words: list[str]) -> str:
     """The few words around the first one that was found."""
     line = " ".join(text.split())
-    simple = plain(line)
+    simple = _aligned(line)
     found = [at for word in words if (at := simple.find(word)) >= 0]
     if not found:
         return ""

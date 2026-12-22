@@ -298,3 +298,9 @@ def test_copies_do_not_stay_forever(admin: Browser, visitor: TestClient) -> None
         upkeep.run(db)
     assert pictures.all_public() == []
     assert visitor.get(f"{path}/files/{file}").status_code == 200
+
+
+def test_a_file_that_a_link_does_not_show(admin: Browser, visitor: TestClient) -> None:
+    """The name of another file, or of none, gives the same answer as a link that is over."""
+    path = _share(admin, _full(admin))
+    assert visitor.get(f"{path}/files/nothing").status_code == 404

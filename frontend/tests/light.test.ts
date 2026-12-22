@@ -68,6 +68,21 @@ describe('making one', () => {
     expect([Math.min(...heights), Math.max(...heights)]).toEqual([0, 4]);
   });
 
+  it('goes further with an object that no phone could draw', () => {
+    // Rough everywhere, so that nothing can go without moving the surface.
+    const rough = new Float32Array(sheet(450, (x, y) => ((x * 7 + y * 13) % 5) / 10));
+    const lightener = new Lightener();
+    const colors = Uint32Array.from({ length: rough.length / 9 }, (_, i) => (i < 200_000 ? 0xff0000 + 1 : 0));
+    lightener.take(rough, colors);
+    expect(lightener.taken).toBe(405_000);
+    const copy = lightener.done();
+    expect(copy?.corners.length).toBeGreaterThan(0);
+    expect(copy?.corners.length).toBeLessThanOrEqual(400_000 * 3);
+    expect(copy?.palette).toHaveLength(2);
+    expect(copy?.colors).toHaveLength((copy?.corners.length ?? 0) / 3);
+    expect(copy?.shape).toMatchObject({ x: 450, y: 450 });
+  });
+
   it('puts pieces together, with their colours', () => {
     const lightener = new Lightener();
     const piece = new Float32Array(sheet(4));

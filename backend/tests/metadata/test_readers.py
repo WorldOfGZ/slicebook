@@ -248,3 +248,37 @@ def test_traps_are_refused(tmp_path: Path, wrong: dict[str, bytes]) -> None:
     """In a process of its own, so nothing else suffers."""
     with pytest.raises(ValueError, match=r"refused|too large|Expecting"):
         _read(tmp_path, ".3mf", _bambu(**wrong))
+
+
+@pytest.mark.parametrize("content", [b"not a picture", png()[:400], b""])
+def test_a_plate_without_a_good_picture_is_still_read(tmp_path: Path, content: bytes) -> None:
+    """The time and the filament matter more."""
+    details = _read(tmp_path, ".gcode.3mf", _bambu(**{"Metadata/plate_1.png": content}))
+    assert (details.plates[0].picture, details.plates[0].seconds is not None) == (False, True)
+    assert not list(tmp_path.glob("*.webp"))
+
+
+def test_a_huge_picture_is_left_out(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Before its points are read."""
+    monkeypatch.setattr("slicebook.metadata.__main__._MAX_PIXELS", 1000)
+    details = _read(tmp_path, ".gcode.3mf", _bambu(**{"Metadata/plate_1.png": png()}))
+    assert details.plates[0].picture is False
+
+
+def test_a_binary_block_in_an_unknown_form_is_skipped(tmp_path: Path) -> None:
+    """The others are read. One that announces too much is a trap."""
+
+    def block(kind: int, compression: int, data: bytes, size: int | None = None) -> bytes:
+        said = len(data) if size is None else size
+        head = struct.pack("<HHI", kind, compression, said)
+        packed = b"" if compression == 0 else struct.pack("<I", said)
+        return head + packed + b"\0\0" + data
+
+    start = struct.pack("<4sIH", b"GCDE", 1, 0)
+    plain = block(3, 0, b"printer_model=MK4S\n")
+    details = _read(tmp_path, ".bgcode", start + block(3, 2, b"heatshrink") + plain)
+    assert details.printer == "MK4S"
+    # A file cut in the middle, without any movement.
+    assert _read(tmp_path, ".bgcode", start).plates[0].seconds is None
+    with pytest.raises(ValueError, match="too large"):
+        _read(tmp_path, ".bgcode", start + block(3, 0, b"", 2**31))

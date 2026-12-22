@@ -29,7 +29,7 @@ export default defineConfig(({ command }) => ({
         // It needs a graphics card, and the worker a browser: covered by e2e/.
         'src/three/stage.ts', 'src/three/reader.worker.ts'],
       reporter: ['text'],
-      thresholds: { statements: 90, branches: 85, functions: 90, lines: 90 },
+      thresholds: { statements: 94, branches: 88, functions: 91, lines: 96 },
     },
   },
 }));

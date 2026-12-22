@@ -111,6 +111,7 @@ class Candidate:
     job: Job | None
 
 
+_UNDER_WAY = {State.WAITING, State.RUNNING}
 _jobs: dict[str, Job] = {}
 _one_by_one = Lock()
 
@@ -210,11 +211,24 @@ def look() -> list[Candidate]:
         if not root.is_dir():
             return []
         folders = sorted(path for path in root.iterdir() if _plain_folder(path))
-        return [_describe(path) for path in folders]
+        return [found for path in folders if (found := _glimpse(path))]
 
 
 def _plain_folder(path: Path) -> bool:
     return path.is_dir() and not path.is_symlink() and not path.name.startswith(".")
+
+
+def _glimpse(folder: Path) -> Candidate | None:
+    """A folder that may be going away: people tidy, and an import removes what it took."""
+    try:
+        return _describe(folder)
+    except OSError as exc:
+        job = _jobs.get(folder.name)
+        if job and job.state in _UNDER_WAY:
+            return Candidate(folder.name, _title(folder.name), {}, 0, 0, 0, exported=False, job=job)
+        if isinstance(exc, FileNotFoundError):
+            return None
+        raise
 
 
 def _describe(folder: Path) -> Candidate:
@@ -355,7 +369,7 @@ def start(user: User, name: str, title: str, *, remove: bool) -> Job:
     if name != Path(name).name or folder.parent != root or not _plain_folder(folder):
         raise AppError(ErrorCode.NOT_FOUND, "Unknown folder", 404)
     current = _jobs.get(name)
-    if current and current.state in {State.WAITING, State.RUNNING}:
+    if current and current.state in _UNDER_WAY:
         return current
     job = _jobs[name] = Job()
     arguments = (job, user.id, folder, title, remove)

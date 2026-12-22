@@ -1,10 +1,13 @@
 """Commands run inside the container."""
 
+from pathlib import Path
+
 import pytest
 from conftest import Browser
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
+import slicebook
 from slicebook.__main__ import main
 from slicebook.core.config import get_settings
 from slicebook.core.database import open_database
@@ -47,3 +50,16 @@ def test_an_unknown_name_is_an_error(client: TestClient) -> None:
     """Said to someone who can already read the whole database."""
     with pytest.raises(SystemExit, match="No account is called nobody"):
         main(["new-password", "nobody"])
+
+
+def test_the_version_comes_from_the_image_or_the_repository(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """And a copy of the code alone still starts."""
+    monkeypatch.setenv("APP_VERSION", "1.2.3")
+    assert slicebook._read_version() == "1.2.3"
+    monkeypatch.delenv("APP_VERSION")
+    monkeypatch.setattr(slicebook, "__file__", str(tmp_path / "a" / "b" / "__init__.py"))
+    assert slicebook._read_version() == "0.0.0-dev"
+    (tmp_path / "VERSION").write_text("2.0.0\n", encoding="utf-8")
+    assert slicebook._read_version() == "2.0.0"

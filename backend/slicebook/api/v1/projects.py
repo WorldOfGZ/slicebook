@@ -51,9 +51,7 @@ def _describe(db: Db, project: Project, user: User) -> ProjectView:
         notes=[Note.model_validate(note) for note in project.notes],
         photos=[Photo.model_validate(photo) for photo in project.photos],
         links=[ProjectLink.model_validate(link) for link in project.links],
-        prints=describe_prints(db, project, project.prints)
-        if instance.read(db).print_journal
-        else [],
+        prints=describe_prints(db, project.prints) if instance.read(db).print_journal else [],
         members=[
             Member(
                 user_id=member.user_id,

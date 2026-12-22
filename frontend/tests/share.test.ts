@@ -24,8 +24,15 @@ vi.mock('@/components/ObjectViewer.vue', async () => {
   const viewer = defineComponent({
     props: { source: { type: Object, required: true }, large: Boolean },
     emits: ['update:large', 'failed'],
-    setup: ({ source }, { emit }) => () =>
-      h('div', { class: 'viewer', 'data-url': source.url, onClick: () => emit('failed') }),
+    setup: (props, { emit }) => () =>
+      h('div', {
+        class: 'viewer',
+        'data-url': props.source.url,
+        'data-light': props.source.light,
+        'data-large': String(props.large),
+        onClick: () => emit('failed'),
+        onDblclick: () => emit('update:large', !props.large),
+      }),
   });
   // The test tools look for these on whatever is loaded late.
   return { default: viewer, __esModule: true, __isTeleport: false, __isKeepAlive: false };
@@ -108,6 +115,33 @@ describe('public page', () => {
     const { wrapper } = await visit({ 'GET /s/s3cret/data': VIEW });
     await wrapper.get('.viewer').trigger('click');
     expect(wrapper.get('.object img').attributes('src')).toBe('/s/s3cret/picture/f2');
+  });
+
+  it('only draws a heavy object from its light copy', async () => {
+    const heavy = (light: number[]) => ({ ...VIEW, files: [file('f2', 'arm.stl', { size: 80_000_000, picture: true, light })] });
+    const { wrapper } = await visit({ 'GET /s/s3cret/data': heavy([]) });
+    expect(wrapper.find('.viewer').exists()).toBe(false);
+    expect(wrapper.get('.object img').attributes('src')).toBe('/s/s3cret/picture/f2');
+    wrapper.unmount();
+    vi.resetModules();
+    const { wrapper: other } = await visit({ 'GET /s/s3cret/data': heavy([0]) });
+    expect(other.get('.viewer').attributes('data-light')).toBe('/s/s3cret/light/f2?plate=0');
+  });
+
+  it('leaves the whole screen with the way back of the phone', async () => {
+    const { wrapper } = await visit({ 'GET /s/s3cret/data': VIEW });
+    const viewer = () => wrapper.get('.viewer').attributes('data-large');
+    await wrapper.get('.viewer').trigger('dblclick');
+    expect([viewer(), window.history.state]).toEqual(['true', { large: true }]);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    await flushPromises();
+    expect(viewer()).toBe('false');
+    // With its own button, the page leaves nothing behind in the history.
+    const back = vi.spyOn(window.history, 'back').mockImplementation(() => undefined);
+    await wrapper.get('.viewer').trigger('dblclick');
+    await wrapper.get('.viewer').trigger('dblclick');
+    expect(viewer()).toBe('false');
+    expect(back).toHaveBeenCalledOnce();
   });
 
   it('asks for the password, then sends the key with every request', async () => {

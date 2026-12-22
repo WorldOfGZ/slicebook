@@ -20,11 +20,12 @@ from library import (
     sha256,
     upload,
 )
+from sqlalchemy import select
 
 from slicebook.core.config import get_settings
 from slicebook.core.database import open_database
 from slicebook.core.errors import AppError
-from slicebook.models import Project, TrashEntry
+from slicebook.models import Project, TrashEntry, User
 from slicebook.models.base import utc_now
 from slicebook.services import changes, trash, upkeep
 from slicebook.storage import library
@@ -267,3 +268,21 @@ def test_a_sudden_stop_is_repaired(admin: Browser, monkeypatch: pytest.MonkeyPat
     assert admin.send("GET", f"/projects/{before['id']}").status_code == 404
     _restore(admin)
     _same(before, reload(admin, before))
+
+
+def test_two_people_act_on_the_same_thing(admin: Browser) -> None:
+    """The second one is told that it is gone, and nothing breaks."""
+    project = new_project(admin)
+    file = add_version(admin, project).json()
+    admin.send("DELETE", f"/projects/{project['id']}/files/{file['id']}")
+    with open_database() as db:
+        user = db.scalars(select(User)).one()
+        entry = db.scalars(select(TrashEntry)).one()
+        entry_id, project_id = entry.id, entry.project_id
+        db.rollback()
+        assert admin.send("DELETE", f"/trash/{entry_id}").status_code == 204
+        trash._erase(db, entry_id, project_id)
+        with pytest.raises(AppError):
+            trash._still_there(db, entry_id)
+        trash.empty(db, user)
+    assert admin.send("GET", "/trash").json() == []

@@ -4,7 +4,7 @@ import uuid
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, func, null, select, true, union_all
 from sqlalchemy.orm import InstrumentedAttribute, Session, load_only
 
 from slicebook.core.errors import AppError, ErrorCode
@@ -96,31 +96,51 @@ def first_photos(db: Session) -> dict[uuid.UUID, uuid.UUID]:
 
 
 def drawn(
-    db: Session, of: InstrumentedAttribute[uuid.UUID]
+    db: Session, of: InstrumentedAttribute[uuid.UUID], *among: ColumnElement[bool]
 ) -> dict[uuid.UUID, tuple[FileVersion, int | None]]:
     """What stands for each project or file: an object rather than a plate, then the first file.
 
-    A version has no picture until someone looks at it: the one before stands in for it.
+    A version has no picture until someone looks at it: the one before stands in for it. The
+    database chooses: a library has thousands of versions, and shows one for each project.
     """
-    rows = db.execute(
-        select(of, FileVersion)
-        .join(FileVersion, FileVersion.file_id == ProjectFile.id)
-        .order_by(ProjectFile.id, FileVersion.number.desc())
-        .options(
-            load_only(
-                FileVersion.file_id, FileVersion.number, FileVersion.picture, FileVersion.details
-            )
+    about = (of.label("owner"), FileVersion.id.label("version_id"))
+    last_first = (ProjectFile.id, FileVersion.number.desc())
+    objects = (
+        select(
+            *about,
+            null().label("plate"),
+            func.row_number().over(partition_by=of, order_by=last_first).label("rank"),
         )
+        .join(FileVersion, FileVersion.file_id == ProjectFile.id)
+        .where(func.json_type(FileVersion.picture) == "object", *among)
+        .subquery()
     )
-    objects: dict[uuid.UUID, tuple[FileVersion, int | None]] = {}
-    sliced: dict[uuid.UUID, tuple[FileVersion, int | None]] = {}
-    for owner, version in rows:
-        if version.picture:
-            objects.setdefault(owner, (version, None))
-        for plate in (version.details or {}).get("plates", []):
-            if plate["picture"]:
-                sliced.setdefault(owner, (version, plate["number"]))
-    return sliced | objects
+    each = func.json_each(FileVersion.details, "$.plates").table_valued("key", "value")
+    plates = (
+        select(
+            *about,
+            func.json_extract(each.c.value, "$.number").label("plate"),
+            func.row_number()
+            .over(partition_by=of, order_by=(*last_first, each.c.key))
+            .label("rank"),
+        )
+        .join(FileVersion, FileVersion.file_id == ProjectFile.id)
+        .join(each, true())
+        .where(
+            func.json_extract(each.c.value, "$.picture") == 1,
+            of.not_in(select(objects.c.owner)),
+            *among,
+        )
+        .subquery()
+    )
+    chosen = union_all(*(select(one).where(one.c.rank == 1) for one in (objects, plates)))
+    first = chosen.subquery()
+    rows = db.execute(
+        select(first.c.owner, FileVersion, first.c.plate)
+        .join(first, FileVersion.id == first.c.version_id)
+        .options(load_only(FileVersion.file_id, FileVersion.number, FileVersion.picture))
+    )
+    return {owner: (version, plate) for owner, version, plate in rows}
 
 
 def create(db: Session, user: User, title: str, description: str, status: ProjectStatus) -> Project:

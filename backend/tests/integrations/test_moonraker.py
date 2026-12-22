@@ -118,3 +118,46 @@ def test_failures(printer: FakePrinter) -> None:
     for size in (4, 6):
         with pytest.raises(IntegrationError):
             client.digest(Job("a.gcode", size))
+
+
+def test_answers_that_make_no_sense(printer: FakePrinter) -> None:
+    """Said once in the settings, and never a crash."""
+    client = _client(printer)
+    with pytest.raises(IntegrationError) as failure:
+        client.digest(Job("cube.gcode"))
+    assert failure.value.problem == Problem.UNEXPECTED
+    printer.start("cube.gcode")
+    printer.end()
+    printer.jobs[0]["job_id"] = "not a number"
+    with pytest.raises(IntegrationError) as failure:
+        client.finished("0")
+    assert failure.value.problem == Problem.UNEXPECTED
+
+
+def test_a_printer_that_goes_away_while_its_file_is_described(
+    printer: FakePrinter, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It is away, and not printing a file that nobody knows."""
+    client = _client(printer)
+    printer.start("cube.gcode")
+    real = client._server.get
+
+    def gone(path: str) -> object:
+        if "metadata" in path:
+            raise IntegrationError(Problem.UNREACHABLE)
+        return real(path)
+
+    monkeypatch.setattr(client._server, "get", gone)
+    with pytest.raises(IntegrationError) as failure:
+        client.state()
+    assert failure.value.problem == Problem.UNREACHABLE
+
+
+def test_the_firmware_is_not_ready(printer: FakePrinter, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Moonraker answers, but not Klipper."""
+    client = _client(printer)
+    answer = {"result": {"klippy_connected": False}}
+    monkeypatch.setattr(client._server, "get", lambda _path: answer)
+    with pytest.raises(IntegrationError) as failure:
+        client.check()
+    assert failure.value.problem == Problem.NOT_READY

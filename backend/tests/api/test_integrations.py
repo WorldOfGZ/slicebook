@@ -17,7 +17,7 @@ from slicebook.integrations import catalogue
 from slicebook.integrations.contract import Capability, FilamentSource, Manifest, Spool
 from slicebook.integrations.spoolman.integration import Spoolman
 from slicebook.models import IntegrationConfig
-from slicebook.services import integrations, upkeep
+from slicebook.services import integrations, spools, upkeep
 
 SECRET = "s3cret-word"
 
@@ -374,3 +374,37 @@ def test_costs_of_files_and_prints(admin: Browser, spoolman: FakeSpoolman) -> No
     _switch(admin, "cost", enabled=False)
     assert (_print(admin, project)["cost"], estimate()) == (None, None)
     assert (folder(project) / "_slicebook.json").exists()
+
+
+def test_a_print_that_goes_away_takes_nothing(
+    admin: Browser, spoolman: FakeSpoolman, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Deleted, or told by someone else, between the moment it was found and the moment it is."""
+    _switch(admin, "spoolman", address=spoolman.address)
+    project = new_project(admin)
+    spoolman.mood = 401
+    for grams in (10, 20):
+        _write(admin, project, spools=[{"id": "1", "grams": grams}])
+    first, second = sorted(reload(admin, project)["prints"], key=lambda one: one["grams"] or 0)
+    spoolman.mood = None
+    real = spools._tell
+
+    def late(*args: Any) -> None:
+        # Both were found, then the first one goes, and the second is told twice.
+        admin.send("DELETE", f"/projects/{project['id']}/prints/{first['id']}")
+        real(*args)
+        real(*args)
+
+    monkeypatch.setattr(spools, "_tell", late)
+    with open_database() as db:
+        spools.settle(db)
+    left = [one["id"] for one in reload(admin, project)["prints"]]
+    assert left == [second["id"]]
+    assert len(spoolman.used) == 1
+
+
+def test_an_unknown_integration(admin: Browser) -> None:
+    """Removed by an update, or never there."""
+    assert admin.send("POST", "/integrations/nothing/check").status_code == 404
+    body = {"enabled": True, "settings": {}}
+    assert admin.send("PUT", "/integrations/nothing", body).status_code == 404

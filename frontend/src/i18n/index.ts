@@ -1,7 +1,7 @@
 import { nextTick } from 'vue';
 import { createI18n } from 'vue-i18n';
 
-export const REFERENCE_LOCALE = 'en';
+const REFERENCE_LOCALE = 'en';
 
 type Messages = Record<string, Record<string, string>>;
 /** What `import.meta.glob('./locales/*.json')` returns: adding a language is adding a file. */

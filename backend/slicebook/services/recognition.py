@@ -11,7 +11,7 @@ import uuid
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from slicebook.integrations.contract import IntegrationError, Job
@@ -77,12 +77,12 @@ def core(name: str) -> str:
 
 def recognise(db: Session, job: Job, digest: Callable[[], str]) -> Match | None:
     """The version that a job comes from, if any. ``digest`` reads the file of the printer."""
-    rows = db.execute(
+    known = (
         select(ProjectFile, FileVersion)
         .join(FileVersion, FileVersion.file_id == ProjectFile.id)
         .order_by(FileVersion.id.desc())
-    ).all()
-    same_size = [(file, version) for file, version in rows if job.size == version.size]
+    )
+    same_size = db.execute(known.where(FileVersion.size == job.size)).all() if job.size else []
     if same_size:
         try:
             found = digest()
@@ -92,9 +92,10 @@ def recognise(db: Session, job: Job, digest: Callable[[], str]) -> Match | None:
         for file, version in same_size:
             if version.sha256 == found:
                 return _match(file, version, None, sure=True)
-    return _by_name(
-        [(file, version) for file, version in rows if file.versions[-1] is version], job
-    )
+    # Of each file, the last version gives its name to what is printed.
+    last = select(func.max(FileVersion.id)).group_by(FileVersion.file_id)
+    rows = db.execute(known.where(FileVersion.id.in_(last)))
+    return _by_name([(file, version) for file, version in rows], job)
 
 
 def _by_name(rows: list[tuple[ProjectFile, FileVersion]], job: Job) -> Match | None:

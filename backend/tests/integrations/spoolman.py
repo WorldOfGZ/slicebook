@@ -16,6 +16,7 @@ class FakeSpoolman:
         self.logins: list[str | None] = []
         # None: answer. A number: this status. "cut": do it, then hang up. "html": another server.
         self.mood: int | str | None = None
+        self.page = "<html>Hello</html>"
         orange = {
             "id": 1,
             "name": "Orange",
@@ -80,7 +81,7 @@ def fake_spoolman() -> Iterator[FakeSpoolman]:
                 self.close_connection = True
                 return
             if fake.mood == "html":
-                self._send(200, "<html>Hello</html>")
+                self._send(200, fake.page)
             elif path == "/api/v1/info":
                 self._send(200, {"version": "0.27.1", "db_type": "sqlite"})
             elif path == "/api/v1/spool":

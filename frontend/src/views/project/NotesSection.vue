@@ -26,7 +26,9 @@ const preview = ref(false);
 const draft = ref<{ note?: Note; title: string; content: string }>({ title: '', content: '' });
 
 function write(note?: Note): void {
-  if (draft.value.note?.id !== note?.id) {
+  const { note: before, title, content } = draft.value;
+  const typed = title !== (before?.title ?? '') || content !== (before?.content ?? '');
+  if (before?.id !== note?.id || !typed) {
     draft.value = { note, title: note?.title ?? '', content: note?.content ?? '' };
   }
   saving.error.value = undefined;

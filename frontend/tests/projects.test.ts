@@ -10,6 +10,7 @@ import { sendFile } from '@/api/upload';
 import { render } from '@/markdown';
 import { redraw } from '@/photo';
 import { router } from '@/router';
+import NotesSection from '@/views/project/NotesSection.vue';
 import { useSession } from '@/stores/session';
 import LibraryView from '@/views/LibraryView.vue';
 import TrashView from '@/views/TrashView.vue';
@@ -205,6 +206,47 @@ describe('project', () => {
     const download = wrapper.get('a[href*="/content"]').attributes('href');
     expect(download).toBe('/api/v1/projects/p1/files/plate/versions/1/content');
     expect(wrapper.text()).not.toContain('Open in');
+  });
+
+  it('follows the address to another file, and to another project', async () => {
+    const other = { ...PROJECT, id: 'p2', title: 'Drawer', files: [{ ...ARM, id: 'box', name: 'box.stl' }] };
+    const { wrapper } = await openProject({ 'GET /projects/p2': other });
+    const shown = () => wrapper.get('.panel h2').text();
+    expect(shown()).toContain('arm.stl');
+    // A search from the page itself leads here.
+    await router.push('/projects/p1?file=plate');
+    await flushPromises();
+    expect(shown()).toContain('plate.gcode');
+    await router.push('/projects/p2?file=box');
+    await flushPromises();
+    expect(wrapper.get('h1').text()).toBe('Drawer');
+    expect(shown()).toContain('box.stl');
+    // What is chosen is in the address, for when the page is loaded again.
+    await router.push('/projects/p1');
+    await flushPromises();
+    expect(shown()).toContain('arm.stl');
+    const row = wrapper.findAll('.list button').find((one) => one.text().includes('plate.gcode'));
+    await row?.trigger('click');
+    await flushPromises();
+    expect(router.currentRoute.value.query.file).toBe('plate');
+  });
+
+  it('never shows a project that someone has left', async () => {
+    let answer: (late: Response) => void = () => undefined;
+    const late = new Promise<Response>((done) => (answer = done));
+    serve({ 'GET /projects/p1': PROJECT, 'GET /projects/p2': { ...PROJECT, id: 'p2', title: 'Drawer' } });
+    const pretend = vi.mocked(globalThis.fetch).getMockImplementation();
+    vi.mocked(globalThis.fetch).mockImplementation((input, options) => {
+      const { url } = input as Request;
+      return url.endsWith('/projects/p1') ? late : (pretend as typeof fetch)(input, options);
+    });
+    await router.push('/projects/p1');
+    const wrapper = await open(ProjectView);
+    await router.push('/projects/p2');
+    await flushPromises();
+    answer(Response.json(PROJECT));
+    await flushPromises();
+    expect(wrapper.get('h1').text()).toBe('Drawer');
   });
 
   it('says when two versions are the same file', async () => {
@@ -622,6 +664,19 @@ describe('notes', () => {
     await choose('Actions on the note Assembly', 'Delete');
     await click('Delete', dialog());
     expect(requests.at(-2)?.route).toBe('DELETE /projects/p1/notes/n1');
+  });
+
+  it('show what they are now, when nothing was typed', async () => {
+    let note = NOTE;
+    const { wrapper } = await openProject({ 'GET /projects/p1': () => ({ ...PROJECT, notes: [note] }) });
+    await choose('Actions on the note Assembly', 'Change');
+    await click('Close', dialog());
+    // Someone else changes it meanwhile.
+    note = { ...NOTE, content: 'Screw it', revision: 4 };
+    wrapper.getComponent(NotesSection).vm.$emit('changed');
+    await flushPromises();
+    await choose('Actions on the note Assembly', 'Change');
+    expect(dialog().get('textarea').element.value).toBe('Screw it');
   });
 
   it('cannot run anything, nor load a picture from elsewhere', () => {

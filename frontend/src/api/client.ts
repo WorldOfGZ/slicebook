@@ -5,7 +5,6 @@ import type { components, paths } from './schema';
 type Schemas = components['schemas'];
 export type Account = Schemas['Account'];
 export type Activity = Schemas['Activity'];
-export type Cost = Schemas['Cost'];
 export type FileRole = Schemas['FileRole'];
 export type ImportFolder = Schemas['ImportFolder'];
 export type InstanceSettings = Schemas['InstanceSettings'];

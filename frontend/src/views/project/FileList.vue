@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, useTemplateRef } from 'vue';
+import { computed, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import type { Project, ProjectFile } from '@/api/client';
@@ -50,11 +50,16 @@ const menuOf = (file: ProjectFile) => [
 ];
 
 const list = useTemplateRef<HTMLElement>('list');
-onMounted(() => {
-  // The file of a link may be far down.
+/** The file of a link, or of a search, may be far down. One that is in sight does not move. */
+function reveal(): void {
   const shown = list.value?.querySelector<HTMLElement>('[aria-current]');
-  if (list.value && shown) list.value.scrollTop = shown.offsetTop - list.value.clientHeight / 2;
-});
+  if (!list.value || !shown) return;
+  const { scrollTop, clientHeight } = list.value;
+  const inSight = shown.offsetTop >= scrollTop && shown.offsetTop + shown.offsetHeight <= scrollTop + clientHeight;
+  if (!inSight) list.value.scrollTop = shown.offsetTop - clientHeight / 2;
+}
+onMounted(reveal);
+watch(() => props.current, reveal, { flush: 'post' });
 </script>
 
 <template>

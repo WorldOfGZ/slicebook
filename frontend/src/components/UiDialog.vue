@@ -8,9 +8,8 @@ import {
   DialogRoot,
   DialogTitle,
 } from 'reka-ui';
-import { useI18n } from 'vue-i18n';
 
-import UiIcon from './UiIcon.vue';
+import UiClose from './UiClose.vue';
 
 /** A modal window. It opens from the bottom of the screen on a phone. */
 defineProps<{
@@ -20,7 +19,6 @@ defineProps<{
   wide?: boolean;
 }>();
 const open = defineModel<boolean>('open', { default: false });
-const { t } = useI18n();
 </script>
 
 <template>
@@ -30,7 +28,7 @@ const { t } = useI18n();
       <DialogContent class="dialog" :class="{ wide }">
         <header>
           <DialogTitle as="h2">{{ title }}</DialogTitle>
-          <DialogClose class="close" :aria-label="t('common.close')"><UiIcon name="close" /></DialogClose>
+          <DialogClose as-child><UiClose /></DialogClose>
         </header>
         <DialogDescription v-if="text">{{ text }}</DialogDescription>
         <slot />
@@ -65,22 +63,6 @@ header {
   align-items: start;
   justify-content: space-between;
   gap: var(--space-4);
-}
-
-.close {
-  display: grid;
-  place-items: center;
-  width: var(--touch);
-  height: var(--touch);
-  margin: calc(var(--space-3) * -1);
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: none;
-  cursor: pointer;
-}
-
-.close:hover {
-  background: var(--surface-hover);
 }
 
 footer {

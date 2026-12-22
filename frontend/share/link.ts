@@ -6,7 +6,7 @@ export type PublicFile = Schemas['PublicFile'];
 export type ErrorCode = Schemas['ErrorCode'] | 'network';
 
 /** The link this page was opened with. Everything it loads is under it. */
-export const base = () => window.location.pathname.split('/').slice(0, 3).join('/');
+const base = () => window.location.pathname.split('/').slice(0, 3).join('/');
 
 /** Given for the password. Kept in memory only: nothing is stored on the visitor's device. */
 let key = '';

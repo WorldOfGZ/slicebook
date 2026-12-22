@@ -17,7 +17,7 @@ const FINE = 400_000;
 const MOST = 300_000;
 
 /** The surfaces of one version, and which of them the other version does not have. */
-export interface Marked {
+interface Marked {
   positions: Float32Array;
   /** One byte for each triangle: 1 when it stands outside the other version. */
   outside: Uint8Array;
