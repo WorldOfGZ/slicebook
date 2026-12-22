@@ -72,7 +72,8 @@ Everything else is grey. The yellow is the application's own: it does not follow
   warning, and the card says it in words.
 - What all names start with, such as the brand, is said once at the top.
 - The card of a spool says the rest: where another one of the same filament waits, and what it was used
-  for. Nothing is changed here: spools are moved and corrected where they are managed.
+  for. Nothing is changed here: spools are moved and corrected where they are managed, and a button on the
+  card opens that page in another tab.
 - Spools are drawn beforehand in grey (`frontend/scripts/draw-spools.mjs`), and the browser puts the colour:
   a shelf costs nothing to a phone.
 
@@ -113,6 +114,16 @@ Everything else is grey. The yellow is the application's own: it does not follow
 - What needs an explanation gets a help button, not a paragraph.
 - An integration that does not work says why on its line, and in its window, which stays open. It is never
   switched off by itself.
+
+## Wide screens
+
+- A page takes the width of the screen. Asked for by the maintainer in December 2026.
+- From 1600 to 2560 pixels, everything grows by up to a quarter: sizes are in `rem`, and `tokens.css` sets it.
+- Objects share the width, and a few of them only grow so far. Lists and settings go in two columns
+  when there is room for two: a line keeps its button close to its name.
+- On the Filament page, the card stands next to the shelves from 112rem, on a spool that runs out or on
+  the last one used. Below, it opens over them.
+- A text to read stays under 44rem, a form under 24rem.
 
 ## Type and shape
 

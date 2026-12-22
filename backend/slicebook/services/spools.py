@@ -76,9 +76,9 @@ def source(db: Session) -> str | None:
     return found[0] if found else None
 
 
-def source_name(used: Used) -> str | None:
+def source_name(source: str) -> str | None:
     """The name of the integration that knows a spool, for people. None after an import."""
-    manifest = catalogue.manifests().get(used["source"])
+    manifest = catalogue.manifests().get(source)
     return manifest.name if manifest else None
 
 

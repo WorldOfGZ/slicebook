@@ -1,5 +1,5 @@
 import { DOMWrapper, flushPromises } from '@vue/test-utils';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { Account, SessionState, Spool } from '@/api/client';
 import AppNav from '@/components/AppNav.vue';
@@ -12,7 +12,7 @@ import { fail, open, serve } from './server';
 const page = new DOMWrapper(document.body);
 const spool = (id: string, name: string, more: Partial<Spool> = {}): Spool => ({
   id, name: `Snapmaker SnapSpeed ${name}`, brand: 'Snapmaker', material: 'PLA', color: '#8c9099', left: 900, full: 1000,
-  price_per_kg: null, location: 'R1 E1', used_at: null, ...more,
+  price_per_kg: null, location: 'R1 E1', used_at: null, page: `http://nas:7912/spool/show/${id}`, source: 'Spoolman', ...more,
 });
 const RED = spool('20', 'Red', { color: '#e72f1d', left: 68, used_at: '2026-12-19T12:00:00Z' });
 const SPOOLS = [
@@ -107,11 +107,41 @@ describe('the filament page', () => {
     expect(card.text()).toContain('Another one of 1 kg can take over (Stock).');
     expect(card.findAll('dl > div').map((one) => one.text())).toEqual(['MaterialPLA', 'BrandSnapmaker', 'PlaceR1 E1', 'Last usedDec 19, 2026', 'Number20']);
     expect(card.text()).toContain('Game');
+    const link = card.get('a[target="_blank"]');
+    expect(link.text()).toBe('Open in Spoolman');
+    expect(link.attributes()).toMatchObject({ href: 'http://nas:7912/spool/show/20', rel: 'noopener noreferrer' });
     expect(requests.at(-1)?.route).toBe('GET /prints');
   });
 
+  it('keeps the card next to the shelves on a wide screen', async () => {
+    let turn = () => {};
+    const room = { matches: true, addEventListener: (_: string, heard: () => void) => (turn = heard), removeEventListener: vi.fn() };
+    vi.spyOn(window, 'matchMedia').mockReturnValue(room as unknown as MediaQueryList);
+    const { wrapper } = await start({ 'GET /spools': [...SPOOLS].reverse(), 'GET /prints': [] });
+    // The one that runs out comes first, without a click.
+    const card = wrapper.get('aside');
+    expect(card.get('h2').text()).toBe('Snapmaker SnapSpeed Red');
+    expect(card.text()).toContain('Almost empty');
+    const pressed = () => wrapper.findAll('li button[aria-pressed="true"]').map((one) => one.get('strong').text());
+    expect(pressed()).toEqual(['Red']);
+    await wrapper.findAll('li button')[1]?.trigger('click');
+    expect(card.get('h2').text()).toBe('Snapmaker SnapSpeed Black');
+    expect(pressed()).toEqual(['Black']);
+    expect(page.find('[role="dialog"]').exists()).toBe(false);
+    // The window is made smaller: no card opens by itself.
+    room.matches = false;
+    turn();
+    await flushPromises();
+    expect(wrapper.find('aside').exists()).toBe(false);
+    expect(page.find('[role="dialog"]').exists()).toBe(false);
+    await wrapper.findAll('li button')[1]?.trigger('click');
+    expect(page.find('[role="dialog"]').exists()).toBe(true);
+    wrapper.unmount();
+    expect(room.removeEventListener).toHaveBeenCalled();
+  });
+
   it('says little of a spool of which little is known', async () => {
-    const plain = spool('7', '', { name: 'PETG', brand: null, material: 'PETG', color: null, left: null, full: null, location: null });
+    const plain = spool('7', '', { name: 'PETG', brand: null, material: 'PETG', color: null, left: null, full: null, location: null, page: null });
     const { wrapper, requests } = await start({ 'GET /spools': [plain, RED] }, true, {}, 'off');
     expect(wrapper.text()).toContain('PETG, Unknown weight');
     await wrapper.findAll('li button')[1]?.trigger('click');
@@ -119,6 +149,8 @@ describe('the filament page', () => {
     const card = page.get('[role="dialog"]');
     expect(card.findAll('dl > div').map((one) => one.text())).toEqual(['MaterialPETG', 'PlaceNo place', 'Last usedNever', 'Number7']);
     expect(card.find('.gauge').exists()).toBe(false);
+    expect(card.find('a').exists()).toBe(false);
+    expect(card.text()).toContain('moved and corrected');
     // The journal is off: nothing is asked of it.
     expect(requests.map(({ route }) => route)).toEqual(['GET /spools']);
   });

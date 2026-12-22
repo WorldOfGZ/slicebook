@@ -46,6 +46,9 @@ section > p {
 }
 
 .rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(36rem, 100%), 1fr));
+  column-gap: var(--space-12);
   border-bottom: 1px solid var(--line);
 }
 </style>

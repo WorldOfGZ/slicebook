@@ -88,6 +88,7 @@ nav a.router-link-exact-active {
 }
 
 .sections {
+  align-content: start;
   gap: var(--space-10);
 }
 
@@ -103,6 +104,12 @@ nav a.router-link-exact-active {
     margin-inline: calc(var(--space-4) * -1) 0;
     padding: 0;
     overflow: visible;
+  }
+}
+
+@media (width >= 112rem) {
+  .settings {
+    grid-template-columns: 13rem minmax(0, 1fr);
   }
 }
 </style>

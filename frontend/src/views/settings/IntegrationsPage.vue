@@ -3,7 +3,7 @@ import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { useAction } from '@/api/action';
-import { api, type Integration, unwrap } from '@/api/client';
+import { api, type Integration, type RecentFile, unwrap } from '@/api/client';
 import HelpTip from '@/components/HelpTip.vue';
 import SettingFields from '@/components/SettingFields.vue';
 import UiButton from '@/components/UiButton.vue';
@@ -14,11 +14,13 @@ import UiSection from '@/components/UiSection.vue';
 import UiSetting from '@/components/UiSetting.vue';
 import UiStatus from '@/components/UiStatus.vue';
 import UiSwitch from '@/components/UiSwitch.vue';
+import { useMeasures } from '@/i18n/format';
 import { saved, textOf, toSend, type Typed } from '@/settings';
 import { useSession } from '@/stores/session';
 
 /** What Slicebook can work with. Each integration brings its own texts and its own form. */
 const { t, locale } = useI18n();
+const { money } = useMeasures();
 const session = useSession();
 const loading = useAction();
 const switching = useAction();
@@ -27,7 +29,7 @@ const saving = useAction();
 const list = ref<Integration[]>([]);
 void loading.run(async () => {
   list.value = await unwrap(api.GET('/api/v1/integrations'));
-  await count();
+  await Promise.all([count(), price()]);
 });
 
 /** How many spools were found, to see at once that they are the right ones, and what they are for. */
@@ -44,6 +46,20 @@ async function count(): Promise<void> {
   }
 }
 
+/** Where costs are seen, with one of them as an example: nothing else says it. */
+const priced = ref<RecentFile | null>();
+const knowsCosts = (one: Integration) => one.enabled && one.capabilities.includes('cost_provider');
+async function price(): Promise<void> {
+  priced.value = undefined;
+  if (!list.value.some(knowsCosts)) return;
+  try {
+    const found = await unwrap(api.GET('/api/v1/recent-files', { params: { query: { role: 'sliced', limit: 50 } } }));
+    priced.value = found.find(({ cost }) => cost) ?? null;
+  } catch {
+    // The integration works all the same.
+  }
+}
+
 const text = (one: Integration, key: string) => textOf(one.texts, locale.value, key);
 
 /** Send what changes, then learn how it went. Others see the difference at once. */
@@ -55,7 +71,7 @@ async function update(one: Integration, enabled: boolean, settings = {}): Promis
     }),
   );
   put(answer);
-  await Promise.all([session.load(), count()]);
+  await Promise.all([session.load(), count(), price()]);
   return answer;
 }
 function put(changed: Integration): void {
@@ -130,6 +146,13 @@ const again = (one: Integration) =>
         </UiStatus>
         <UiStatus v-else-if="one.outgoing && one.state" kind="success">{{ t('integrations.works') }}</UiStatus>
         <span v-if="spools !== undefined && knowsSpools(one)" class="summary">{{ t('integrations.spools', spools) }}</span>
+        <template v-if="priced !== undefined && knowsCosts(one)">
+          <span class="summary">{{ t('integrations.costs') }}</span>
+          <RouterLink v-if="priced?.cost" class="summary" :to="{ path: `/projects/${priced.project_id}`, query: { file: priced.file_id } }">
+            {{ t('integrations.costs_example', { file: priced.name, price: money(priced.cost.total, priced.cost.currency) }) }}
+          </RouterLink>
+          <span v-else class="summary">{{ t('integrations.costs_none') }}</span>
+        </template>
       </template>
       <template #actions>
         <UiButton v-if="one.enabled && one.state?.problem" :busy="switching.busy.value" @click="again(one)">

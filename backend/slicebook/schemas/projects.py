@@ -362,6 +362,7 @@ class RecentFile(BaseModel):
     comment: str
     created_at: datetime
     object: ObjectPicture | None
+    cost: Cost | None = Field(description="For a sliced file, when the integration is on")
 
 
 class ProjectView(BaseModel):

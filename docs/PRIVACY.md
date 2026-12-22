@@ -46,7 +46,8 @@ Addresses are also held in memory for a few minutes, to limit attempts and reque
 slicer fetches a file that someone opens in it: it gives that version alone, for 5 minutes, and leaves no
 trace. The slicer gets the file as it was sent, with what it says about people.
 
-The spools of the Filament page are asked from their manager each time, and not kept.
+The spools of the Filament page are asked from their manager each time, and not kept. The card of a spool
+links to its page there: members then see the address that an administrator gave, and only a click opens it.
 
 ### Photos
 

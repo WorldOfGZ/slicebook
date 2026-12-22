@@ -62,6 +62,11 @@ header {
 .content {
   display: grid;
   gap: var(--space-4);
-  max-width: 44rem;
+}
+
+@media (width < 112rem) {
+  .content {
+    max-width: 44rem;
+  }
 }
 </style>

@@ -10,7 +10,7 @@ import ProjectTiles from '@/components/ProjectTiles.vue';
 import UiButton from '@/components/UiButton.vue';
 import UiNotice from '@/components/UiNotice.vue';
 import UiSection from '@/components/UiSection.vue';
-import { useDates } from '@/i18n/format';
+import { useDates, useMeasures } from '@/i18n/format';
 import { useSession } from '@/stores/session';
 
 import EmptyLibrary from './EmptyLibrary.vue';
@@ -23,6 +23,7 @@ const SHOWN = 6;
 
 const { t } = useI18n();
 const { day } = useDates();
+const { money } = useMeasures();
 const session = useSession();
 const { error, run } = useAction();
 
@@ -80,6 +81,9 @@ onBeforeUnmount(() => {
   document.removeEventListener('visibilitychange', look);
 });
 
+/** The cost of a sliced file, for those who follow it. */
+const about = ({ project, created_at, cost }: RecentFile) =>
+  [project, day(created_at), cost && money(cost.total, cost.currency)].filter(Boolean).join(', ');
 /** Whether the caller may write in the project of a file. */
 const editable = (file: RecentFile) =>
   projects.value?.some(({ id, role }) => id === file.project_id && role !== 'viewer');
@@ -119,7 +123,7 @@ const addressOf = ({ project_id, file_id }: RecentFile) => ({
               <ProjectPicture :project-id="file.project_id" :object="file.object" />
               <span class="text">
                 <strong>{{ t('files.name_version', { name: file.name, number: file.number }) }}</strong>
-                <span class="muted">{{ [file.project, day(file.created_at)].join(', ') }}</span>
+                <span class="muted">{{ about(file) }}</span>
               </span>
             </RouterLink>
             <UiButton

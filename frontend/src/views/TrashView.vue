@@ -125,11 +125,16 @@ header a {
 .content {
   display: grid;
   gap: var(--space-4);
-  max-width: 44rem;
 }
 
 .content > .button {
   justify-self: start;
   margin-left: calc(var(--space-6) * -1);
+}
+
+@media (width < 112rem) {
+  .content {
+    max-width: 44rem;
+  }
 }
 </style>

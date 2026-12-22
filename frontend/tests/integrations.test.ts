@@ -92,6 +92,23 @@ describe('integrations', () => {
     expect(page.text()).not.toContain('found');
   });
 
+  it('says where costs are seen, with an example', async () => {
+    const on = { ...COST, enabled: true };
+    const file = { project_id: 'p1', project: 'Lamp', file_id: 'f1', name: 'plate.gcode', cost: null };
+    const files = [file, { ...file, file_id: 'f2', name: 'arm.gcode', cost: { total: 0.89, currency: 'EUR', parts: {} } }];
+    await start({ 'PUT /integrations/cost': on, 'GET /recent-files': files }, COST);
+    expect(page.text()).not.toContain('details of a sliced file');
+    await flip();
+    expect(page.text()).toContain('Shown in the details of a sliced file');
+    const link = page.get('a[href="/projects/p1?file=f2"]');
+    expect(link.text()).toBe('For example: arm.gcode, €0.89');
+  });
+
+  it('says what is missing when no file has a cost', async () => {
+    await start({ 'GET /recent-files': [] }, { ...COST, enabled: true });
+    expect(page.text()).toContain('None of your files says its time and its weight yet.');
+  });
+
   it('switches one off at once, and tells when it cannot', async () => {
     const { sent } = await start({ 'PUT /integrations/cost': fail(503, 'unavailable') }, { ...COST, enabled: true });
     await flip();
@@ -128,7 +145,7 @@ describe('integrations', () => {
 });
 
 const spool = (id: string, material: string, color: string | null, left: number | null = 500): Spool => ({
-  id, name: `Spool ${id}`, material, color, left, location: null, brand: null, full: 1000, price_per_kg: null, used_at: null,
+  id, name: `Spool ${id}`, material, color, left, location: null, brand: null, full: 1000, price_per_kg: null, used_at: null, page: null, source: null,
 });
 const plate = (...filaments: Plate['filaments']): Plate => ({
   number: 1, name: '', seconds: 3600, grams: 50, layers: null, objects: [], picture: false, filaments,

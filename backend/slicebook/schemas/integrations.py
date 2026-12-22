@@ -55,8 +55,6 @@ class IntegrationUpdate(BaseModel):
 class SpoolView(BaseModel):
     """A spool at hand."""
 
-    model_config = ConfigDict(from_attributes=True)
-
     id: str
     name: str
     material: str | None
@@ -67,3 +65,5 @@ class SpoolView(BaseModel):
     location: str | None = Field(description="Where it is stored")
     brand: str | None = Field(description="The name starts with it")
     used_at: datetime | None
+    page: str | None = Field(description="Where a browser finds it in its manager")
+    source: str | None = Field(description="The name of its manager")

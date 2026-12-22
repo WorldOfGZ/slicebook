@@ -3203,6 +3203,8 @@ export interface components {
              */
             created_at: string;
             object: components["schemas"]["ObjectPicture"] | null;
+            /** @description For a sliced file, when the integration is on */
+            cost: components["schemas"]["Cost"] | null;
         };
         /**
          * RecoveryCodes
@@ -3484,6 +3486,16 @@ export interface components {
             brand: string | null;
             /** Used At */
             used_at: string | null;
+            /**
+             * Page
+             * @description Where a browser finds it in its manager
+             */
+            page: string | null;
+            /**
+             * Source
+             * @description The name of its manager
+             */
+            source: string | null;
         };
         /**
          * State
@@ -7278,6 +7290,7 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
+                role?: components["schemas"]["FileRole"] | null;
             };
             header?: never;
             path?: never;

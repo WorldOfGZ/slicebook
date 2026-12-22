@@ -12,6 +12,14 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr, StringConstraints,
 from slicebook.integrations.contract import FilamentSource, IntegrationError, Problem, Spool
 from slicebook.integrations.outgoing import Address, Outgoing
 
+# Where a browser finds it, when it is not where the server does. Not an ``Address``: nothing is
+# sent there, so changing it does not make the password to be typed again.
+_PageAddress = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True, max_length=300, pattern=r"^(https?://[^\s/?#@]+(/[^\s?#]*)?)?$"
+    ),
+]
 _COLOR = re.compile(r"^#?([0-9a-fA-F]{6})")
 
 
@@ -21,6 +29,7 @@ class Settings(BaseModel):
     address: Address
     username: Annotated[str, StringConstraints(max_length=100)] = ""
     password: SecretStr | None = None
+    page_address: _PageAddress = ""
 
 
 class _Known(BaseModel):
@@ -68,6 +77,7 @@ class Spoolman(FilamentSource):
         password = settings.password.get_secret_value() if settings.password else ""
         login = (settings.username, password) if settings.username or password else None
         self._server = Outgoing(f"{settings.address.rstrip('/')}/api/v1", login)
+        self._pages = (settings.page_address or settings.address).rstrip("/")
 
     def check(self) -> None:
         """Make sure that it is Spoolman that answers."""
@@ -79,7 +89,7 @@ class Spoolman(FilamentSource):
         if not isinstance(answer, list):
             raise IntegrationError(Problem.UNEXPECTED)
         found = [self._read(_Spool, one) for one in answer]
-        return [_describe(one) for one in found if not one.archived]
+        return [_describe(one, self._pages) for one in found if not one.archived]
 
     def use(self, spool_id: str, grams: float) -> None:
         """Spoolman stops at zero by itself."""
@@ -95,7 +105,7 @@ class Spoolman(FilamentSource):
             raise IntegrationError(Problem.UNEXPECTED) from exc
 
 
-def _describe(spool: _Spool) -> Spool:
+def _describe(spool: _Spool, pages: str) -> Spool:
     filament = spool.filament
     vendor = filament.vendor.name if filament.vendor else None
     words = [word for word in (vendor, filament.name) if word]
@@ -115,6 +125,7 @@ def _describe(spool: _Spool) -> Spool:
         # The filament first: a spool may be added when it is already half empty.
         full=filament.weight or spool.initial_weight,
         used_at=_utc(spool.last_used),
+        page=f"{pages}/spool/show/{spool.id}",
     )
 
 

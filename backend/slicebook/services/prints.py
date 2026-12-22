@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from slicebook.core.errors import AppError, ErrorCode
 from slicebook.models import (
     Cause,
+    FileRole,
     FileVersion,
     Print,
     Project,
@@ -186,7 +187,7 @@ def any_visible(db: Session, user: User) -> bool:
 
 
 def recent_versions(
-    db: Session, user: User, limit: int
+    db: Session, user: User, limit: int, role: FileRole | None = None
 ) -> Sequence[tuple[FileVersion, ProjectFile, Project]]:
     """The last version of the files that changed last, one line for each file."""
     query = _visible(
@@ -195,6 +196,8 @@ def recent_versions(
         .join(Project, ProjectFile.project_id == Project.id),
         user,
     )
+    if role:
+        query = query.where(ProjectFile.role == role)
     found: dict[uuid.UUID, tuple[FileVersion, ProjectFile, Project]] = {}
     for version, file, project in db.execute(query.order_by(FileVersion.id.desc())):
         found.setdefault(file.id, (version, file, project))

@@ -5335,6 +5335,22 @@
               "default": 8,
               "title": "Limit"
             }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/FileRole"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Role"
+            }
           }
         ],
         "responses": {
@@ -11827,6 +11843,17 @@
                 "type": "null"
               }
             ]
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Cost"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a sliced file, when the integration is on"
           }
         },
         "type": "object",
@@ -11839,7 +11866,8 @@
           "number",
           "comment",
           "created_at",
-          "object"
+          "object",
+          "cost"
         ],
         "title": "RecentFile",
         "description": "The last version of a file that changed lately."
@@ -12445,6 +12473,30 @@
               }
             ],
             "title": "Used At"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page",
+            "description": "Where a browser finds it in its manager"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source",
+            "description": "The name of its manager"
           }
         },
         "type": "object",
@@ -12458,7 +12510,9 @@
           "price_per_kg",
           "location",
           "brand",
-          "used_at"
+          "used_at",
+          "page",
+          "source"
         ],
         "title": "SpoolView",
         "description": "A spool at hand."

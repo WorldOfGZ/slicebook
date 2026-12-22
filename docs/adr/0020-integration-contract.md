@@ -42,7 +42,7 @@ when the other side does not answer.
   elsewhere. After a change of manager, the prints of before stay as they are, and are never counted in the
   new one.
 - The page that shows the spools on their shelves only knows the contract. What a manager does not say, such
-  as a place or the weight of a new spool, is left out.
+  as a place, the weight of a new spool or a page to open, is left out.
 - Only one integration answers a given question. Two sources of spools at once would need a choice.
 
 ## Alternatives

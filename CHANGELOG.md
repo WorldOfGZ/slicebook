@@ -43,10 +43,10 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - Export of a project as a zip, and import of existing folders, whose `_v1` and `_v2` become versions.
 - Integrations, all optional, switched on in the settings without a restart. Spoolman: pick a spool when
   a print is written down, and it learns what was used, once. Costs: filament, electricity, wear and
-  margin, for sliced files and for prints.
+  margin, for sliced files and for prints, with one of your files as an example in the settings.
 - Filament page: the spools on their shelves, with their colour and what is left of them, by place, colour or
-  weight. A card says the rest, and where another one waits. It is there while an integration knows the
-  spools, such as Spoolman.
+  weight. A card says the rest, where another one waits, and opens the spool in its manager. The page is
+  there while an integration knows the spools, such as Spoolman.
 - Printers with Klipper, such as the Snapmaker U1, read through Moonraker and never commanded. The home
   page shows those at work, recognises the files of projects, and offers to write their prints down.
 - Files open in a slicer in one click, from a computer: Snapmaker Orca, OrcaSlicer, Bambu Studio, Cura,

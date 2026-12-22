@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { useAction } from '@/api/action';
@@ -9,9 +9,10 @@ import UiEmpty from '@/components/UiEmpty.vue';
 import UiNotice from '@/components/UiNotice.vue';
 import UiSegments from '@/components/UiSegments.vue';
 import { useMeasures } from '@/i18n/format';
-import { byColor, byPlace, byWeight, shortNames } from '@/spools';
+import { byColor, byPlace, byWeight, isLow, shortNames } from '@/spools';
 import { useSession } from '@/stores/session';
 
+import SpoolCard from './SpoolCard.vue';
 import SpoolDialog from './SpoolDialog.vue';
 import SpoolShelf from './SpoolShelf.vue';
 
@@ -61,11 +62,20 @@ const summary = computed(() =>
 const about = (spool: Spool) =>
   [materials.value.length > 1 && spool.material, order.value !== 'place' && spool.location].filter((one) => !!one) as string[];
 
-const shown = ref<Spool>();
+/** On a wide screen the card stands next to the shelves, and is never empty. */
+const room = window.matchMedia('(width >= 112rem)');
+const beside = ref(room.matches);
+const measure = () => (beside.value = room.matches);
+room.addEventListener('change', measure);
+onBeforeUnmount(() => room.removeEventListener('change', measure));
+
+const chosen = ref<Spool>();
 const visible = ref(false);
+/** Before a choice: one that runs out, or the last used. */
+const shown = computed(() => chosen.value ?? (beside.value ? (spools.value?.find(isLow) ?? spools.value?.[0]) : undefined));
 function show(spool: Spool): void {
-  shown.value = spool;
-  visible.value = true;
+  chosen.value = spool;
+  visible.value = !beside.value;
 }
 </script>
 
@@ -87,16 +97,29 @@ function show(spool: Spool): void {
   </UiNotice>
   <UiEmpty v-if="spools?.length === 0" :title="t('filament.none')" :text="t('filament.elsewhere')" />
 
-  <div v-if="spools?.length" class="shelves" :class="{ named: order === 'place' }">
-    <section v-for="(shelf, index) in shelves" :key="shelf.place ?? index" :aria-label="shelf.place ?? t(order === 'place' ? 'filament.nowhere' : 'nav.filament')">
-      <div v-if="order === 'place'" class="place">
-        <h2>{{ shelf.place ?? t('filament.nowhere') }}</h2>
-        <span class="muted">{{ totalOf(shelf.spools) }}</span>
-      </div>
-      <SpoolShelf :spools="shelf.spools" :names="short.names" :most="most" :about="about" @open="show" />
-    </section>
+  <div v-if="spools?.length" class="room">
+    <div class="shelves" :class="{ named: order === 'place' }">
+      <section v-for="(shelf, index) in shelves" :key="shelf.place ?? index" :aria-label="shelf.place ?? t(order === 'place' ? 'filament.nowhere' : 'nav.filament')">
+        <div v-if="order === 'place'" class="place">
+          <h2>{{ shelf.place ?? t('filament.nowhere') }}</h2>
+          <span class="muted">{{ totalOf(shelf.spools) }}</span>
+        </div>
+        <SpoolShelf
+          :spools="shelf.spools"
+          :names="short.names"
+          :most="most"
+          :about="about"
+          :current="beside ? shown?.id : undefined"
+          @open="show"
+        />
+      </section>
+    </div>
+    <aside v-if="beside && shown" :aria-label="t('filament.card')">
+      <h2 aria-live="polite">{{ shown.name }}</h2>
+      <SpoolCard :spool="shown" :spools="spools" />
+    </aside>
   </div>
-  <SpoolDialog v-if="shown && spools" v-model:open="visible" :spool="shown" :spools="spools" />
+  <SpoolDialog v-if="!beside && shown && spools" v-model:open="visible" :spool="shown" :spools="spools" />
 </template>
 
 <style scoped>
@@ -143,6 +166,28 @@ header .muted {
     align-content: end;
     height: 8.75rem;
     margin: 0;
+  }
+}
+
+@media (width >= 112rem) {
+  .room {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(22rem, 22vw, 30rem);
+    align-items: start;
+    gap: var(--space-12);
+  }
+
+  aside {
+    position: sticky;
+    top: var(--space-6);
+    display: grid;
+    gap: var(--space-4);
+    max-height: calc(100dvh - 2 * var(--space-6));
+    padding: var(--space-6);
+    overflow-y: auto;
+    border-radius: var(--radius-md);
+    background: var(--surface-raised);
+    --surface-control: var(--surface-page);
   }
 }
 </style>

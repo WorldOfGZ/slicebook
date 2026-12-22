@@ -94,6 +94,8 @@ class Spool:
     # What a new one holds, in grams: tells how full this one looks.
     full: float | None = None
     used_at: datetime | None = None
+    # Its page where it is managed, for a browser: http or https, and without any password.
+    page: str | None = None
 
 
 class FilamentSource(Integration):

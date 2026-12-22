@@ -171,6 +171,7 @@
     "by_color": "Couleur",
     "by_left": "Reste",
     "by_place": "Rangement",
+    "card": "Bobine choisie",
     "elsewhere": "Les bobines se rangent et se corrigent dans votre gestionnaire de filament.",
     "low": "Bientôt vide",
     "material": "Matière",
@@ -182,6 +183,7 @@
     "off": "Aucun gestionnaire de filament",
     "off_admin": "Cette page montre vos bobines quand une intégration les connaît, comme Spoolman. Le reste de Slicebook fonctionne sans.",
     "off_text": "Cette page montre les bobines quand un administrateur a activé une intégration qui les connaît.",
+    "open": "Ouvrir dans {name}",
     "order": "Ordre des bobines",
     "place": "Rangement",
     "prints": "Impressions",
@@ -310,6 +312,9 @@
     "versions": "{name} ({n} version) | {name} ({n} versions)"
   },
   "integrations": {
+    "costs": "Affiché dans les détails d'un fichier slicé, dans la page d'un projet, et sur les impressions que vous notez.",
+    "costs_example": "Par exemple : {file}, {price}",
+    "costs_none": "Aucun de vos fichiers ne donne encore son temps et son poids. Ajoutez un G-code, ou un 3MF exporté par votre slicer une fois les plaques découpées.",
     "forget": "Effacer ce qui est enregistré",
     "kept": "Enregistré",
     "off": "Désactivée",

@@ -51,10 +51,12 @@ watch(
 
 <style scoped>
 .results {
-  max-width: 44rem;
 }
 
 ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(36rem, 100%), 1fr));
+  column-gap: var(--space-12);
   margin: var(--space-2) 0 0;
   padding: 0;
   border-bottom: 1px solid var(--line);
@@ -72,5 +74,11 @@ a {
 a:hover :deep(strong) {
   text-decoration: underline;
   text-underline-offset: 0.2em;
+}
+
+@media (width < 112rem) {
+  .results {
+    max-width: 44rem;
+  }
 }
 </style>

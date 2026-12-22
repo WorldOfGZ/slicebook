@@ -229,11 +229,11 @@ describe('home', () => {
   const recent = (role: string) => ({
     project_id: 'Lamp', project: 'Lamp', file_id: role, name: `${role}.x`, role, number: 2,
     sent_as: null,
-  comment: '', created_at: '2026-12-21T18:00:00Z', object: null,
+  comment: '', created_at: '2026-12-21T18:00:00Z', object: null, cost: null,
   });
   const routes = {
     'GET /projects': [summary('Lamp', 'active'), summary('Vase', 'done')],
-    'GET /recent-files': [recent('sliced'), recent('mesh')],
+    'GET /recent-files': [{ ...recent('sliced'), cost: { total: 0.89, currency: 'EUR', parts: {} } }, recent('mesh')],
     'GET /prints': [{ project_id: 'Lamp', project: 'Lamp', print: PRINT }],
   };
 
@@ -244,6 +244,7 @@ describe('home', () => {
     expect(wrapper.text()).toContain('Lampv1, in progress');
     expect(wrapper.text()).not.toContain('Vase');
     expect(wrapper.text()).toContain('mesh.x, v2');
+    expect(wrapper.findAll('.aside .text .muted').slice(0, 2).map((one) => one.text())).toEqual(['Lamp, Dec 21, 2026, €0.89', 'Lamp, Dec 21, 2026']);
     expect(wrapper.text()).toContain('Last prints');
     await click('Write down: sliced.x');
     expect(push).toHaveBeenCalledWith({ path: '/projects/Lamp', query: { file: 'sliced', print: 'new' } });

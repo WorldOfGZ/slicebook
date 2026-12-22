@@ -1,5 +1,7 @@
 """Integrations: switched on by administrators, used by everyone (docs/adr/0020)."""
 
+from dataclasses import asdict
+
 from fastapi import APIRouter
 
 from slicebook.api.access import AdminDep, CallerDep, Db
@@ -68,4 +70,6 @@ def list_spools(db: Db, caller: CallerDep) -> list[SpoolView]:
     """The spools that a print can use, the last used first."""
     if caller.user.role == Role.VIEWER:
         raise AppError(ErrorCode.FORBIDDEN, "This account can only view projects", 403)
-    return [SpoolView.model_validate(spool, from_attributes=True) for spool in spools.at_hand(db)]
+    found = spools.at_hand(db)
+    source = spools.source_name(spools.source(db) or "")
+    return [SpoolView(**asdict(spool), source=source) for spool in found]

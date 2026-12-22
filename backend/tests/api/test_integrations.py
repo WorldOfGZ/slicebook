@@ -77,6 +77,7 @@ def test_nothing_is_on_by_default(admin: Browser, spoolman: FakeSpoolman) -> Non
         ("address", "url"),
         ("username", "text"),
         ("password", "secret"),
+        ("page_address", "text"),
     ]
     project = new_project(admin)
     assert _write(admin, project, grams=10)["cost"] is None
@@ -93,6 +94,8 @@ def test_spoolman_is_switched_on_without_a_restart(admin: Browser, spoolman: Fak
         ("1", "Prusament Orange", 120),
         ("2", "Galaxy", None),
     ]
+    page = f"{spoolman.address}/spool/show/1"
+    assert (spools[0]["page"], spools[0]["source"]) == (page, "Spoolman")
     off = _switch(admin, "spoolman", enabled=False)
     assert (off["enabled"], off["state"]) == (False, None)
     assert off["fields"][0]["value"] == spoolman.address
@@ -349,6 +352,13 @@ def test_costs_of_files_and_prints(admin: Browser, spoolman: FakeSpoolman) -> No
         "currency": "EUR",
         "parts": {"filament": 0.82, "electricity": 0.07},
     }
+    add_version(admin, project, "arm.stl")
+    # The home page shows it, and the settings find an example.
+    recent = admin.send("GET", "/recent-files").json()
+    costs = [(one["name"], one["cost"] and one["cost"]["total"]) for one in recent]
+    assert costs == [("arm.stl", None), ("plate.gcode.3mf", 0.89)]
+    sliced = admin.send("GET", "/recent-files?role=sliced").json()
+    assert [one["name"] for one in sliced] == ["plate.gcode.3mf"]
     entry = _write(admin, project, seconds=7200, grams=120, spools=[{"id": "1", "grams": 100}])
     # 100 g at 29.90, 20 g at 20, and 0.05 of electricity.
     assert entry["cost"]["total"] == 3.44

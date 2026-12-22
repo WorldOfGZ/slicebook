@@ -171,6 +171,7 @@
     "by_color": "Colour",
     "by_left": "Left",
     "by_place": "Place",
+    "card": "Chosen spool",
     "elsewhere": "Spools are moved and corrected in your filament manager.",
     "low": "Almost empty",
     "material": "Material",
@@ -182,6 +183,7 @@
     "off": "No filament manager",
     "off_admin": "This page shows your spools when an integration knows them, like Spoolman. The rest of Slicebook works without it.",
     "off_text": "This page shows the spools once an administrator switched on an integration that knows them.",
+    "open": "Open in {name}",
     "order": "Order of the spools",
     "place": "Place",
     "prints": "Prints",
@@ -310,6 +312,9 @@
     "versions": "{name} ({n} version) | {name} ({n} versions)"
   },
   "integrations": {
+    "costs": "Shown in the details of a sliced file, in the page of a project, and on the prints that you write down.",
+    "costs_example": "For example: {file}, {price}",
+    "costs_none": "None of your files says its time and its weight yet. Add a G-code, or a 3MF exported by your slicer once its plates are sliced.",
     "forget": "Forget what is saved",
     "kept": "Saved",
     "off": "Off",

@@ -48,11 +48,11 @@ test('Spoolman and costs are switched on without a restart', async ({ page, chec
   await expect(page.getByRole('switch', { name: 'Spoolman' })).toBeVisible();
   await checkAccessibility();
   await page.getByRole('switch', { name: 'Spoolman' }).click();
-  await page.getByLabel('Address').fill('http://127.0.0.1:7998');
+  await page.getByLabel('Address', { exact: true }).fill('http://127.0.0.1:7998');
   await page.getByRole('button', { name: 'Save and switch on' }).click();
   await expect(page.getByRole('dialog')).toContainText('It is saved, but: Nothing answers at this address');
   await checkAccessibility();
-  await page.getByLabel('Address').fill('http://127.0.0.1:7999/');
+  await page.getByLabel('Address', { exact: true }).fill('http://127.0.0.1:7999/');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
   await expect(page.getByText('Works')).toBeVisible();
@@ -101,15 +101,27 @@ test('Spoolman and costs are switched on without a restart', async ({ page, chec
     const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(extra, `${width} px`).toBe(0);
   }
+  // On a wide screen, the card stands next to the shelves and reaches the edge of the page.
+  const beside = page.getByRole('complementary', { name: 'Chosen spool' });
+  await expect(beside).toContainText('80 g');
+  const { x = 0, width = 0 } = (await beside.boundingBox()) ?? {};
+  expect(x + width).toBeGreaterThan(2490);
+  await checkAccessibility();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(beside).toHaveCount(0);
   await page.getByRole('radio', { name: 'Left' }).check();
   await page.getByRole('button', { name: /Orange/ }).click();
   const card = page.getByRole('dialog');
   await expect(card).toContainText('80 g');
   await expect(card).toContainText('hinge.gcode');
+  await expect(card.getByRole('link', { name: 'Open in Spoolman' })).toHaveAttribute('href', 'http://127.0.0.1:7999/spool/show/1');
   await checkAccessibility();
   await page.keyboard.press('Escape');
 
+  // The settings say where costs are seen, and lead to one.
   await page.goto('/settings/integrations');
+  await expect(page.getByRole('link', { name: /^For example: hinge\.gcode, €/ })).toBeVisible();
+  await checkAccessibility();
   for (const name of ['Spoolman', 'Cost']) {
     await page.getByRole('switch', { name }).click();
     await expect(page.getByRole('switch', { name })).not.toBeChecked();

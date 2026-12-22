@@ -16,7 +16,7 @@ function describe({ files, version, status }: ProjectSummary): string {
 </script>
 
 <template>
-  <ul>
+  <ul :style="{ '--count': projects.length }">
     <li v-for="project in projects" :key="project.id">
       <RouterLink :to="`/projects/${project.id}`">
         <ProjectPicture
@@ -65,8 +65,10 @@ a:hover strong {
 
 @media (width >= 40rem) {
   ul {
-    grid-template-columns: repeat(auto-fill, minmax(var(--tile, 16rem), 1fr));
+    /* They share the width, and a few of them only grow so far. */
+    grid-template-columns: repeat(auto-fit, minmax(var(--tile, 16rem), 1fr));
     gap: var(--space-12) var(--space-10);
+    max-width: calc(var(--count) * 25rem);
   }
 
   strong {

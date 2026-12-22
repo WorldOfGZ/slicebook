@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 
 import pytest
 from integrations.spoolman import FakeSpoolman, fake_spoolman
+from pydantic import ValidationError
 
 from slicebook.integrations.contract import IntegrationError, Problem
 from slicebook.integrations.spoolman.integration import Settings, Spoolman
@@ -33,6 +34,21 @@ def test_spools_are_described(server: FakeSpoolman) -> None:
     assert (orange.brand, orange.full, orange.location) == ("Prusament", 1000, "Shelf 1")
     assert orange.used_at == datetime(2026, 12, 20, 9, 30, tzinfo=UTC)
     assert (galaxy.brand, galaxy.full, galaxy.location, galaxy.used_at) == (None, 500, None, None)
+
+
+def test_a_spool_has_a_page(server: FakeSpoolman) -> None:
+    """Where the server finds Spoolman, or elsewhere for browsers. Never with the password."""
+    orange, _ = _client(server, username="me", password="secret").spools()  # noqa: S106 - a test
+    assert orange.page == f"{server.address}/spool/show/1"
+    other = _client(server, page_address="https://spools.example.org/base/").spools()[0]
+    assert other.page == "https://spools.example.org/base/spool/show/1"
+
+
+@pytest.mark.parametrize("address", ["javascript:alert(1)", "https://me:secret@nas", "nas:7912"])
+def test_the_page_is_on_the_web(server: FakeSpoolman, address: str) -> None:
+    """Whoever clicks on it goes there."""
+    with pytest.raises(ValidationError):
+        _client(server, page_address=address)
 
 
 def test_filament_is_taken_and_given_back(server: FakeSpoolman) -> None:

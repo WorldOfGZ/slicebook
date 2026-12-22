@@ -10,8 +10,8 @@ from pydantic import AwareDatetime
 
 from slicebook.api.access import CallerDep, Db, EditorDep
 from slicebook.api.v1.files import picture_of
+from slicebook.models import FileRole, Project, Result
 from slicebook.models import Print as Entry
-from slicebook.models import Project, Result
 from slicebook.models.base import utc_now
 from slicebook.schemas.projects import (
     Cost,
@@ -71,7 +71,7 @@ def _used(spool: spools.Used, source: str | None) -> UsedSpool:
         {
             **spool,
             "id": "" if other else spool["id"],
-            "source": spools.source_name(spool),
+            "source": spools.source_name(spool["source"]),
             "told": told,
         }
     )
@@ -154,9 +154,13 @@ def list_prints(  # noqa: PLR0913, PLR0917 - the filters of a list
 
 @router.get("/recent-files", operation_id="listRecentFiles")
 def list_recent_files(
-    db: Db, caller: CallerDep, limit: Annotated[int, Query(ge=1, le=50)] = 8
+    db: Db,
+    caller: CallerDep,
+    limit: Annotated[int, Query(ge=1, le=50)] = 8,
+    role: FileRole | None = None,
 ) -> list[RecentFile]:
     """The files that changed last, in every project the caller can see."""
+    estimate = spools.estimator(db)
     return [
         RecentFile(
             project_id=project.id,
@@ -168,6 +172,7 @@ def list_recent_files(
             comment=version.comment,
             created_at=version.created_at,
             object=picture_of(version),
+            cost=Cost.model_validate(cost) if (cost := estimate(version)) else None,
         )
-        for version, file, project in prints.recent_versions(db, caller.user, limit)
+        for version, file, project in prints.recent_versions(db, caller.user, limit, role)
     ]
