@@ -18,6 +18,7 @@ import { hasSlicers, SLICERS } from '@/slicers';
 import { usePreferences } from '@/stores/preferences';
 import { useSession } from '@/stores/session';
 
+import BrowsersDialog from './BrowsersDialog.vue';
 import TwoStepSetting from './TwoStepSetting.vue';
 
 const { t } = useI18n();
@@ -63,11 +64,7 @@ const slicers = computed(() =>
   SLICERS.filter(({ id }) => preferences.slicers.includes(id)).map(({ name }) => name).join(', '),
 );
 
-const browsers = useAction();
-const alone = ref(false);
-async function signOutElsewhere(): Promise<void> {
-  alone.value = await browsers.run(() => unwrap(api.DELETE('/api/v1/me/other-sessions')));
-}
+const browsing = ref(false);
 
 const data = useAction();
 function save(): void {
@@ -92,15 +89,8 @@ function save(): void {
       {{ t('account.password_text') }}
     </UiSetting>
     <TwoStepSetting />
-    <UiSetting
-      :name="t('account.browsers')"
-      :action="t('account.sign_out_elsewhere')"
-      :busy="browsers.busy.value"
-      :error="browsers.error.value"
-      :done="alone ? t('account.signed_out_elsewhere') : undefined"
-      @act="signOutElsewhere"
-    >
-      {{ t('account.browsers_text') }}
+    <UiSetting :name="t('browsers.title')" :action="t('common.show')" @act="browsing = true">
+      {{ t(session.kept ? 'account.kept' : 'account.not_kept') }}
     </UiSetting>
   </UiSection>
 
@@ -111,6 +101,7 @@ function save(): void {
     </UiSetting>
   </UiSection>
   <SlicersDialog v-model:open="choosing" />
+  <BrowsersDialog v-model:open="browsing" />
 
   <UiSection :title="t('account.data')" rows>
     <UiSetting

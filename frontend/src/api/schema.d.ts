@@ -176,6 +176,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Password
+         * @description Type the password again, after a confirm_password error. It counts for 15 minutes.
+         */
+        post: operations["confirmPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Sessions
+         * @description The browsers where one is signed in. Neither their name nor their address is known.
+         */
+        get: operations["listSessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Close Session
+         * @description Sign one of them out.
+         */
+        delete: operations["closeSession"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/other-sessions": {
         parameters: {
             query?: never;
@@ -1748,6 +1808,8 @@ export interface components {
          */
         AccountExport: {
             account: components["schemas"]["Account"];
+            /** Sessions */
+            sessions: components["schemas"]["SignedInBrowser"][];
             /** Tokens */
             tokens: components["schemas"]["Token"][];
             /** Projects */
@@ -1822,7 +1884,7 @@ export interface components {
          * @description Every recorded action. The interface translates it: ``activity.actions.<action>``.
          * @enum {string}
          */
-        AuditAction: "access_given" | "access_removed" | "account_created" | "account_deleted" | "account_disabled" | "account_enabled" | "instance_set_up" | "integration_changed" | "item_deleted" | "item_erased" | "item_restored" | "link_created" | "link_revoked" | "password_changed" | "password_reset" | "project_deleted" | "recovery_code_used" | "role_changed" | "settings_changed" | "share_created" | "share_revoked" | "signed_in" | "sign_in_failed" | "token_created" | "token_revoked" | "two_step_off" | "two_step_on";
+        AuditAction: "access_given" | "access_removed" | "account_created" | "account_deleted" | "account_disabled" | "account_enabled" | "instance_set_up" | "integration_changed" | "item_deleted" | "item_erased" | "item_restored" | "link_created" | "link_revoked" | "password_changed" | "password_reset" | "project_deleted" | "recovery_code_used" | "role_changed" | "session_copied" | "settings_changed" | "share_created" | "share_revoked" | "signed_in" | "sign_in_failed" | "token_created" | "token_revoked" | "two_step_off" | "two_step_on";
         /**
          * Capability
          * @description What an integration can do.
@@ -1898,7 +1960,7 @@ export interface components {
          * @description Every code the API can return.
          * @enum {string}
          */
-        ErrorCode: "already_set_up" | "changed_meanwhile" | "code_required" | "csrf_failed" | "disk_full" | "file_damaged" | "file_missing" | "forbidden" | "integration_failed" | "internal" | "invalid_request" | "journal_off" | "last_admin" | "last_owner" | "library_unavailable" | "link_unknown" | "method_not_allowed" | "name_taken" | "not_found" | "password_required" | "signed_out" | "too_large" | "too_many_attempts" | "unavailable" | "unknown_account" | "unreadable_photo" | "username_taken" | "wrong_code" | "wrong_content" | "wrong_credentials" | "wrong_extension" | "wrong_password" | "wrong_settings" | "wrong_setup_code";
+        ErrorCode: "already_set_up" | "changed_meanwhile" | "code_required" | "confirm_password" | "csrf_failed" | "disk_full" | "file_damaged" | "file_missing" | "forbidden" | "integration_failed" | "internal" | "invalid_request" | "journal_off" | "last_admin" | "last_owner" | "library_unavailable" | "link_unknown" | "method_not_allowed" | "name_taken" | "not_found" | "password_required" | "signed_out" | "too_large" | "too_many_attempts" | "unavailable" | "unknown_account" | "unreadable_photo" | "username_taken" | "wrong_code" | "wrong_content" | "wrong_credentials" | "wrong_extension" | "wrong_password" | "wrong_settings" | "wrong_setup_code";
         /**
          * FieldError
          * @description One invalid field. The rejected value is never repeated back.
@@ -3349,6 +3411,12 @@ export interface components {
              */
             csrf_token?: string | null;
             /**
+             * Kept
+             * @description Whether this browser stays signed in
+             * @default false
+             */
+            kept: boolean;
+            /**
              * Journal
              * @description Whether prints can be written down, and whether any was
              * @default off
@@ -3515,6 +3583,44 @@ export interface components {
              * @description Two-step code or recovery code, after a code_required error
              */
             code?: string | null;
+            /**
+             * Stay
+             * @description Stay signed in for 30 days after the last visit, 90 at most. Otherwise for an hour after the last request
+             * @default false
+             */
+            stay: boolean;
+        };
+        /**
+         * SignedInBrowser
+         * @description A browser where someone is signed in. Only dates are known about it.
+         */
+        SignedInBrowser: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Here
+             * @description The one that asks
+             */
+            here: boolean;
+            /**
+             * Opened At
+             * Format: date-time
+             */
+            opened_at: string;
+            /**
+             * Last Used At
+             * Format: date-time
+             * @description Within an hour
+             */
+            last_used_at: string;
+            /**
+             * Kept
+             * @description Whether it stays signed in once closed
+             */
+            kept: boolean;
         };
         /**
          * Source
@@ -4424,6 +4530,167 @@ export interface operations {
                 "application/json": components["schemas"]["PasswordChange"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    confirmPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordConfirmation"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedInBrowser"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    closeSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             204: {

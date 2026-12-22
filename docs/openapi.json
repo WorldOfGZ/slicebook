@@ -705,6 +705,218 @@
         ]
       }
     },
+    "/api/v1/me/confirm": {
+      "post": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Confirm Password",
+        "description": "Type the password again, after a confirm_password error. It counts for 15 minutes.",
+        "operationId": "confirmPassword",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordConfirmation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/me/sessions": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "List Sessions",
+        "description": "The browsers where one is signed in. Neither their name nor their address is known.",
+        "operationId": "listSessions",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SignedInBrowser"
+                  },
+                  "type": "array",
+                  "title": "Response Listsessions"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/me/sessions/{session_id}": {
+      "delete": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Close Session",
+        "description": "Sign one of them out.",
+        "operationId": "closeSession",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/me/other-sessions": {
       "delete": {
         "tags": [
@@ -8684,6 +8896,13 @@
           "account": {
             "$ref": "#/components/schemas/Account"
           },
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/SignedInBrowser"
+            },
+            "type": "array",
+            "title": "Sessions"
+          },
           "tokens": {
             "items": {
               "$ref": "#/components/schemas/Token"
@@ -8716,6 +8935,7 @@
         "type": "object",
         "required": [
           "account",
+          "sessions",
           "tokens",
           "projects",
           "shares",
@@ -8885,6 +9105,7 @@
           "project_deleted",
           "recovery_code_used",
           "role_changed",
+          "session_copied",
           "settings_changed",
           "share_created",
           "share_revoked",
@@ -9050,6 +9271,7 @@
           "already_set_up",
           "changed_meanwhile",
           "code_required",
+          "confirm_password",
           "csrf_failed",
           "disk_full",
           "file_damaged",
@@ -12311,6 +12533,12 @@
             "title": "Csrf Token",
             "description": "Send it back in X-CSRF-Token with every change"
           },
+          "kept": {
+            "type": "boolean",
+            "title": "Kept",
+            "description": "Whether this browser stays signed in",
+            "default": false
+          },
           "journal": {
             "type": "string",
             "enum": [
@@ -12677,6 +12905,12 @@
             ],
             "title": "Code",
             "description": "Two-step code or recovery code, after a code_required error"
+          },
+          "stay": {
+            "type": "boolean",
+            "title": "Stay",
+            "description": "Stay signed in for 30 days after the last visit, 90 at most. Otherwise for an hour after the last request",
+            "default": false
           }
         },
         "type": "object",
@@ -12686,6 +12920,46 @@
         ],
         "title": "SignIn",
         "description": "Open a session."
+      },
+      "SignedInBrowser": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "here": {
+            "type": "boolean",
+            "title": "Here",
+            "description": "The one that asks"
+          },
+          "opened_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Opened At"
+          },
+          "last_used_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Last Used At",
+            "description": "Within an hour"
+          },
+          "kept": {
+            "type": "boolean",
+            "title": "Kept",
+            "description": "Whether it stays signed in once closed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "here",
+          "opened_at",
+          "last_used_at",
+          "kept"
+        ],
+        "title": "SignedInBrowser",
+        "description": "A browser where someone is signed in. Only dates are known about it."
       },
       "Source": {
         "properties": {

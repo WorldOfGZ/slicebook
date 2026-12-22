@@ -19,6 +19,11 @@ Slicebook is meant to be reachable from the internet, but does not require it.
   failures lock a username for 15 minutes. Someone who knows a username can therefore keep it from
   signing in for a while: browsers that are signed in already are not affected.
 - Sessions, tokens and links can be revoked at any time, and are only stored as fingerprints.
+- A session ends when Slicebook is closed, unless one asks to stay signed in. The key of a browser that
+  stays signed in changes every day: a copy that is used after that closes the session and is written
+  to the log. The password is asked again before anything that gives access to a person or a script.
+  Closing is seen by the page, and not by the server, which only ends the session an hour later:
+  someone who takes the cookie out of the browser within that hour can use it.
 - A token never gives access to people: accounts, invitations, new passwords and two-step sign-in
   need a browser, even for an administrator. A stolen token ends with its date or when it is revoked.
 - Sign-ins and changes to accounts and settings are written to a log that administrators can read.

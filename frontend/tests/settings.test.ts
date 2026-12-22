@@ -74,16 +74,34 @@ describe('own account', () => {
     expect(dialog().findAll('input').map((input) => input.element.value)).toEqual(['', '']);
   });
 
-  it('signs the other browsers out', async () => {
-    const requests = serve({ 'DELETE /me/other-sessions': undefined });
+  it('shows the browsers that are signed in, and signs them out', async () => {
+    const browser = (id: string, more = {}) => ({
+      id, here: false, kept: true, opened_at: '2026-12-01T10:00:00Z', last_used_at: '2026-12-20T10:00:00Z', ...more,
+    });
+    let all = [browser('phone'), browser('here', { here: true, kept: false }), browser('tablet', { opened_at: '2026-12-05T10:00:00Z' })];
+    const requests = serve({
+      'GET /me/sessions': () => all,
+      'DELETE /me/sessions/phone': () => void (all = all.filter(({ id }) => id !== 'phone')),
+      'DELETE /me/other-sessions': fail(503, 'unavailable'),
+    });
     const wrapper = await open(AccountPage);
-    await click('Sign out: Other browsers');
-    expect(wrapper.text()).toContain('Your other browsers are signed out');
-    expect(requests).toHaveLength(1);
-    serve({ 'DELETE /me/other-sessions': fail(503, 'unavailable') });
-    await click('Sign out: Other browsers');
-    expect(wrapper.get('[role="alert"]').text()).toContain('its database does not respond');
-    expect(wrapper.text()).not.toContain('Your other browsers are signed out');
+    expect(wrapper.text()).toContain('You are signed out here once Slicebook is closed');
+    await click('Show: Signed-in browsers');
+    const rows = () => dialog().findAll('li').map((one) => one.text());
+    expect(rows()).toHaveLength(3);
+    expect(rows()[0]).toContain('This browser');
+    expect(rows()[0]).toContain('Until Slicebook is closed');
+    expect(rows()[0]).not.toContain('Sign out');
+    expect(rows()[1]).toContain('Stays signed in');
+    await click('Sign out: Browser signed in on Dec 1, 2026', dialog());
+    expect(rows()).toHaveLength(2);
+    await click('Sign all others out', dialog());
+    expect(dialog().get('[role="alert"]').text()).toContain('its database does not respond');
+    serve({ 'GET /me/sessions': all.filter(({ here }) => here), 'DELETE /me/other-sessions': undefined });
+    await click('Sign all others out', dialog());
+    expect(rows()).toHaveLength(1);
+    expect(dialog().text()).not.toContain('Sign all others out');
+    expect(requests.map(({ route }) => route)).toContain('DELETE /me/sessions/phone');
   });
 
   it('saves the data as a file', async () => {

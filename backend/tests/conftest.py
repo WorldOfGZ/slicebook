@@ -97,10 +97,15 @@ class Browser:
         return self.http.get(f"/api/v1{path}", headers=headers)
 
     def sign_in(
-        self, username: str, password: str = PASSWORD, code: str | None = None
+        self,
+        username: str,
+        password: str = PASSWORD,
+        code: str | None = None,
+        *,
+        stay: bool = False,
     ) -> httpx2.Response:
         """Sign in and return the answer."""
-        body = {"username": username, "password": password, "code": code}
+        body = {"username": username, "password": password, "code": code, "stay": stay}
         return self.send("POST", "/session", body)
 
 

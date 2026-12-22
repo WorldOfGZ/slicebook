@@ -34,6 +34,7 @@ export type Scope = Schemas['Scope'];
 export type SettingField = Schemas['SettingField'];
 export type SearchHit = Schemas['Hit'];
 export type SessionState = Schemas['SessionState'];
+export type SignedInBrowser = Schemas['SignedInBrowser'];
 export type Share = Schemas['Share'];
 export type Spool = Schemas['SpoolView'];
 export type Token = Schemas['Token'];
@@ -51,8 +52,11 @@ export const PRINT_CAUSES: NonNullable<Print['cause']>[] = [
 ];
 export const FILE_ROLES: FileRole[] = ['source', 'mesh', 'sliced', 'other'];
 
-/** Codes the server returns, plus "network" when it does not answer at all. */
-export type ErrorCode = Schemas['ErrorCode'] | 'network';
+/**
+ * Codes the server returns, plus "network" when it does not answer at all, and "front_sign_in" when
+ * a sign-in in front of it does.
+ */
+export type ErrorCode = Schemas['ErrorCode'] | 'network' | 'front_sign_in';
 
 /** A failed request. Show `errors.<code>` to the user; the message is for developers. */
 export class ApiFailure extends Error {
@@ -68,12 +72,19 @@ export class ApiFailure extends Error {
 // The types come from docs/openapi.json: `npm run api:types`.
 export const api = createClient<paths>({
   baseUrl: globalThis.location.origin,
-  // Resolved at call time, so that tests can replace it.
-  fetch: (request) => globalThis.fetch(request),
+  // Resolved at call time, so that tests can replace it. The server never sends anywhere else: an
+  // answer that does comes from something in front of it, and following it would only fail.
+  fetch: (request) => globalThis.fetch(request, { redirect: 'manual' }),
 });
 
 /** Set by the session store: the proof sent with every change, and what to do when signed out. */
-export const connection: { csrfToken?: string; onSignedOut?: () => void } = {};
+export const connection: {
+  csrfToken?: string;
+  onSignedOut?: () => void;
+  onFrontSignIn?: () => void;
+  /** Asks for the password again, and tells whether it was given. */
+  onConfirm?: () => Promise<boolean>;
+} = {};
 
 api.use({
   onRequest({ request }) {
@@ -97,7 +108,10 @@ export async function unwrap<T>(request: Promise<Reply<T>>): Promise<T> {
   if (reply.response.ok) return reply.data as T;
   const { code, message } = (reply.error ?? {}) as Partial<Schemas['ApiError']>;
   if (code === 'signed_out') connection.onSignedOut?.();
-  // A proxy in front of the server may answer with a page of its own.
-  const unexplained = reply.response.status === 413 ? 'too_large' : 'network';
+  // A proxy in front of the server may answer with a page of its own, or ask for a sign-in.
+  const { status, type } = reply.response;
+  const front = type === 'opaqueredirect' || (status === 401 && !code);
+  if (front) connection.onFrontSignIn?.();
+  const unexplained = front ? 'front_sign_in' : status === 413 ? 'too_large' : 'network';
   throw new ApiFailure(code ?? unexplained, message ?? 'Unexpected answer');
 }

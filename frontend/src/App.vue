@@ -4,6 +4,8 @@ import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
 import AppNav from '@/components/AppNav.vue';
+import ConfirmPassword from '@/components/ConfirmPassword.vue';
+import FrontSignIn from '@/components/FrontSignIn.vue';
 import PreferencesBar from '@/components/PreferencesBar.vue';
 import UiEmpty from '@/components/UiEmpty.vue';
 import UiButton from '@/components/UiButton.vue';
@@ -47,6 +49,8 @@ watch(
     </UiEmpty>
     <RouterView v-else />
   </main>
+  <ConfirmPassword v-if="session.confirming" />
+  <FrontSignIn v-if="session.front" />
 </template>
 
 <style>

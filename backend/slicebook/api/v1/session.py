@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Request, Response, status
 
 from slicebook import __version__
 from slicebook.api.access import COOKIE, CallerDep, Cookie, Db, limit_guesses, set_cookie
-from slicebook.models import Role, User
+from slicebook.models import Role, WebSession
 from slicebook.schemas.accounts import (
     Account,
     Join,
@@ -35,9 +35,11 @@ private = APIRouter(tags=["session"])
 
 
 def _signed_in(
-    request: Request, response: Response, db: Db, user: User, secret: str
+    request: Request, response: Response, db: Db, session: WebSession, secret: str | None
 ) -> SessionState:
-    set_cookie(request, response, secret)
+    user = session.user
+    if secret:
+        set_cookie(request, response, secret, kept=session.kept)
     settings = instance.read(db)
     journal = "off"
     if settings.print_journal:
@@ -45,7 +47,8 @@ def _signed_in(
     return SessionState(
         state="signed_in",
         account=Account.of(user),
-        csrf_token=sessions.csrf_token(secret),
+        csrf_token=sessions.csrf_token(session),
+        kept=session.kept,
         journal=journal,
         features=integrations.features(db),
         public_address=settings.public_address,
@@ -67,8 +70,9 @@ def get_session_state(request: Request, response: Response, db: Db, cookie: Cook
     """Tell the interface what to show. Never an error: being signed out is not a failure."""
     session = sessions.find(db, cookie) if cookie else None
     if cookie and session:
-        # Also renews the cookie, so that a browser in regular use stays signed in.
-        return _signed_in(request, response, db, session.user, cookie)
+        # A browser in regular use stays signed in, with a cookie that changes. The one it has is
+        # not sent again: a late answer would put it back after the new one.
+        return _signed_in(request, response, db, session, sessions.renew(db, session, cookie))
     if cookie:
         response.delete_cookie(COOKIE)
     return SessionState(state="signed_out" if accounts.any_account(db) else "setup")
@@ -77,15 +81,15 @@ def get_session_state(request: Request, response: Response, db: Db, cookie: Cook
 @guarded.post("/setup", operation_id="setUp", status_code=status.HTTP_201_CREATED)
 def set_up(request: Request, response: Response, db: Db, body: SetupRequest) -> SessionState:
     """Create the first account, with the code from the container logs."""
-    user, secret = setup.complete(db, body.code, body.username, body.password)
-    return _signed_in(request, response, db, user, secret)
+    session, secret = setup.complete(db, body.code, body.username, body.password)
+    return _signed_in(request, response, db, session, secret)
 
 
 @guarded.post("/session", operation_id="signIn")
 def sign_in(request: Request, response: Response, db: Db, body: SignIn) -> SessionState:
     """Sign in. Answers code_required when the account also needs a two-step code."""
-    user, secret = sessions.sign_in(db, body.username, body.password, body.code)
-    return _signed_in(request, response, db, user, secret)
+    session, secret = sessions.sign_in(db, body.username, body.password, body.code, kept=body.stay)
+    return _signed_in(request, response, db, session, secret)
 
 
 @private.delete("/session", operation_id="signOut", status_code=status.HTTP_204_NO_CONTENT)
@@ -108,8 +112,8 @@ def read_link(db: Db, body: LinkSecret) -> LinkInfo:
 @guarded.post("/links/join", operation_id="join", status_code=status.HTTP_201_CREATED)
 def join(request: Request, response: Response, db: Db, body: Join) -> SessionState:
     """Create an account with an invitation, and sign in."""
-    user, secret = links.join(db, body.secret, body.username, body.password)
-    return _signed_in(request, response, db, user, secret)
+    session, secret = links.join(db, body.secret, body.username, body.password)
+    return _signed_in(request, response, db, session, secret)
 
 
 @guarded.post(

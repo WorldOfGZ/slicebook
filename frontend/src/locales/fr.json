@@ -1,7 +1,5 @@
 {
   "account": {
-    "browsers": "Autres navigateurs",
-    "browsers_text": "Restent connectés 30 jours après leur dernière visite",
     "change_password": "Changer le mot de passe",
     "current_password": "Votre mot de passe actuel",
     "data": "Vos données",
@@ -11,7 +9,9 @@
     "display": "Affichage",
     "export": "Mes données",
     "export_text": "Votre compte, vos jetons et ce que le journal d'activité dit de vous",
+    "kept": "Vous restez connecté ici, 30 jours après votre dernière visite",
     "new_password": "Nouveau mot de passe",
+    "not_kept": "Vous serez déconnecté ici dès que Slicebook sera fermé",
     "own": "Mon compte",
     "own_text": "Suppression définitive",
     "password": "Mot de passe",
@@ -20,8 +20,6 @@
     "password_text": "Le changer déconnecte vos autres navigateurs",
     "rename": "Changer le nom d'utilisateur",
     "sign_out": "Me déconnecter",
-    "sign_out_elsewhere": "Déconnecter",
-    "signed_out_elsewhere": "Vos autres navigateurs sont déconnectés.",
     "signing_in": "Connexion",
     "strength": {
       "label": "Solidité du mot de passe :",
@@ -54,6 +52,7 @@
       "project_deleted": "Projet mis à la corbeille",
       "recovery_code_used": "Code de secours utilisé",
       "role_changed": "Rôle changé",
+      "session_copied": "Connexion fermée : une clé remplacée a resservi",
       "settings_changed": "Réglages du serveur changés",
       "share_created": "Lien public créé",
       "share_revoked": "Lien public retiré",
@@ -83,6 +82,17 @@
   },
   "app": {
     "unreachable": "Slicebook ne répond pas"
+  },
+  "browsers": {
+    "close": "Déconnecter",
+    "close_others": "Déconnecter tous les autres",
+    "here": "Ce navigateur",
+    "kept": "Reste connecté",
+    "not_kept": "Jusqu'à la fermeture de Slicebook",
+    "other": "Navigateur connecté le {day}",
+    "text": "Slicebook ne connaît ni leur nom, ni leur modèle, ni leur adresse. Si l'un d'eux n'est pas à vous, déconnectez-le et changez votre mot de passe.",
+    "title": "Navigateurs connectés",
+    "used": "Dernière utilisation : {moment}"
   },
   "color": {
     "automatic": "Couleur du fichier",
@@ -122,6 +132,11 @@
     "title": "Comparaison",
     "with": "Comparée à la v{number}"
   },
+  "confirm": {
+    "submit": "Continuer",
+    "text": "Votre mot de passe est redemandé avant de donner un accès à quelqu'un ou à un script.",
+    "title": "Est-ce bien vous ?"
+  },
   "cost": {
     "electricity": "électricité {price}",
     "filament": "filament {price}",
@@ -133,11 +148,13 @@
     "already_set_up": "Cette instance a déjà un compte. Connectez-vous.",
     "changed_meanwhile": "Quelqu'un a modifié cette note entre-temps. Copiez votre texte, rechargez la page, puis réessayez.",
     "code_required": "Ce compte demande aussi un code de votre application d'authentification.",
+    "confirm_password": "Rien n'a été fait : votre mot de passe est nécessaire pour cela.",
     "csrf_failed": "Cette page n'est plus à jour. Rechargez-la, puis réessayez.",
     "disk_full": "Il n'y a plus assez de place sur le disque du serveur.",
     "file_damaged": "Ce fichier a changé sur le disque depuis son envoi. Il n'a pas été restauré.",
     "file_missing": "Ce fichier n'est plus dans la bibliothèque. Quelqu'un l'a peut-être déplacé ou supprimé à la main.",
     "forbidden": "Votre compte ne permet pas de faire cela.",
+    "front_sign_in": "Votre accès a expiré. Reconnectez-vous, puis recommencez.",
     "integration_failed": "L'intégration ne répond pas. Son état est dans Réglages > Intégrations.",
     "internal": "Le serveur a rencontré un problème. Réessayez, puis consultez les logs du conteneur.",
     "invalid_request": "Une information manque ou n'est pas valide.",
@@ -278,6 +295,13 @@
     "versions_of": "Versions de {name}",
     "volume": "Volume",
     "weight": "Filament"
+  },
+  "front": {
+    "later": "Plus tard",
+    "sign_in": "Me reconnecter",
+    "text": "Un service placé devant Slicebook demande de vous reconnecter.",
+    "text_typing": "Un service placé devant Slicebook demande de vous reconnecter. Ce que vous avez écrit reste ici : connectez-vous dans l'onglet qui s'ouvre, puis revenez.",
+    "title": "Votre accès a expiré"
   },
   "help": {
     "audit_days": "Le journal contient les adresses depuis lesquelles on se connecte. Gardez-le seulement le temps qu'il vous est utile.",
@@ -696,6 +720,9 @@
     "code_hint": "Les 6 chiffres de votre application d'authentification, ou l'un de vos codes de secours.",
     "forgotten": "Mot de passe oublié ? Un administrateur peut vous donner un lien pour en choisir un nouveau.",
     "password_changed": "Votre nouveau mot de passe est enregistré. Vous pouvez vous connecter.",
+    "stay": "Rester connecté",
+    "stay_off": "Vous serez déconnecté dès que Slicebook sera fermé.",
+    "stay_on": "Pendant 30 jours après votre dernière visite. À éviter sur un ordinateur partagé.",
     "submit": "Me connecter",
     "title": "Connexion"
   },

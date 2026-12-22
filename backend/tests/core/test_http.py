@@ -89,7 +89,9 @@ def test_a_proxy_with_https_needs_no_setting(client: TestClient) -> None:
     assert client.post("/api/v1/setup", json=body).status_code == 201
     # In this order: a browser never sends back a secure cookie without HTTPS.
     for sent, secure in (("http", False), ("https, http", True)):
-        answer = client.get("/api/v1/session", headers={"X-Forwarded-Proto": sent})
+        account = {name: body[name] for name in ("username", "password")}
+        proto = {"X-Forwarded-Proto": sent}
+        answer = client.post("/api/v1/session", json=account, headers=proto)
         assert ("; Secure" in answer.headers["set-cookie"]) is secure
 
 

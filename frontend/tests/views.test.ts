@@ -76,11 +76,13 @@ describe('signing in', () => {
         body.code ? signedIn() : fail(401, 'code_required'),
     });
     const wrapper = show(SignInView);
+    await wrapper.get('[role="switch"]').trigger('click');
+    expect(wrapper.text()).toContain('Not for a computer that others use');
     await fill(wrapper, 'owner', PASSWORD);
     expect(wrapper.find('[role="alert"]').exists()).toBe(false);
     expect(wrapper.get('label').text()).toBe('Two-step code');
     await fill(wrapper, '123456');
-    expect(requests.at(-1)?.body).toEqual({ username: 'owner', password: PASSWORD, code: '123456' });
+    expect(requests.at(-1)?.body).toEqual({ username: 'owner', password: PASSWORD, code: '123456', stay: true });
   });
 
   it('lets one go back from the code', async () => {

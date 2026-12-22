@@ -220,8 +220,41 @@ test('a photo does not say where it was taken', async ({ page }) => {
   expect((await content.body()).includes('GPS')).toBe(false);
 });
 
+test('nothing typed is lost when a sign-in in front of the server ends', async ({ page, context, checkAccessibility }) => {
+  const path = await newProject(page, `Lamp ${Date.now()}`);
+  // As Cloudflare Access or Authelia do: every answer leads to another site.
+  const away = () => context.route('**/api/v1/**', (route) => route.fulfill({ status: 302, headers: { location: 'https://team.example.com/sign-in' } }));
+  const ended = page.getByRole('dialog', { name: 'Your access has ended' });
+  await page.getByRole('button', { name: 'New note' }).click();
+  await page.getByLabel('Title').fill('Assembly');
+  await page.getByLabel('Text', { exact: true }).fill('Glue it');
+  await away();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(ended).toContainText('What you typed stays here');
+  await checkAccessibility();
+  const opened = context.waitForEvent('page');
+  await ended.getByRole('link', { name: 'Sign in again' }).click();
+  const other = await opened;
+  await context.unroute('**/api/v1/**');
+  await other.close();
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(ended).toBeHidden();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('heading', { name: 'Assembly' })).toBeVisible();
+
+  // Nothing is being typed: the page is loaded again.
+  await away();
+  await page.getByRole('link', { name: 'Projects' }).first().click();
+  await expect(ended).toBeVisible();
+  await context.unroute('**/api/v1/**');
+  await ended.getByRole('button', { name: 'Sign in again' }).click();
+  await expect(ended).toBeHidden();
+  await expect(page.locator(`a[href="${path}"]`).first()).toBeVisible();
+});
+
 test('notes and links live with the project, which can be deleted', async ({ page, checkAccessibility }) => {
-  const title = `Drawer ${Date.now()}`;
+  // The phone and the computer may start at the same instant.
+  const title = `Drawer ${Date.now()} ${test.info().project.name}`;
   await newProject(page, title);
   await page.getByRole('button', { name: 'New note' }).click();
   await page.getByLabel('Title').fill('Assembly');

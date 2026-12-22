@@ -1,4 +1,4 @@
-import { flushPromises, mount } from '@vue/test-utils';
+import { DOMWrapper, flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -31,6 +31,29 @@ describe('API client', () => {
     await expect(unwrap(api.GET('/api/v1/me'))).rejects.toThrow(ApiFailure);
     expect(session.state).toBe('signed_out');
     expect(session.account).toBeUndefined();
+  });
+
+  it.each([
+    ['sends elsewhere', () => Object.defineProperty(new Response(), 'type', { value: 'opaqueredirect' })],
+    ['asks for a password', () => new Response('<html>', { status: 401 })],
+  ])('knows when something in front of the server %s', async (_, answer) => {
+    // What a browser gives for an answer that is not followed has no status either.
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      const given = answer();
+      return given.type === 'opaqueredirect' ? Object.defineProperty(given, 'ok', { value: false }) : given;
+    });
+    const session = useSession();
+    session.apply(signedIn());
+    await expect(unwrap(api.GET('/api/v1/me'))).rejects.toMatchObject({ code: 'front_sign_in' });
+    expect(fetch.mock.calls[0]?.[1]).toMatchObject({ redirect: 'manual' });
+    expect([session.state, session.front]).toEqual(['signed_in', true]);
+    // Put off, it does not come back at each request, until it was solved once.
+    session.postpone();
+    await expect(unwrap(api.GET('/api/v1/me'))).rejects.toThrow(ApiFailure);
+    expect(session.front).toBe(false);
+    session.apply(signedIn());
+    await expect(unwrap(api.GET('/api/v1/me'))).rejects.toThrow(ApiFailure);
+    expect(session.front).toBe(true);
   });
 });
 
@@ -93,6 +116,40 @@ describe('App', () => {
     expect(wrapper.find('nav').exists()).toBe(false);
   });
 
+  it('offers to sign in again when the way to the server is closed', async () => {
+    serve({ 'GET /session': signedIn(), 'GET /projects': [], 'GET /recent-files': [] });
+    await start('/');
+    const page = new DOMWrapper(document.body);
+    const dialog = () => page.find('[role="dialog"]');
+    const session = useSession();
+
+    session.front = true;
+    await flushPromises();
+    // Nothing would be lost: this page is loaded again.
+    expect(dialog().text()).toContain('Your access has ended');
+    expect(dialog().find('a').exists()).toBe(false);
+    const later = dialog().findAll('button').find((one) => one.text() === 'Later');
+    await later?.trigger('click');
+    await flushPromises();
+    expect([session.front, dialog().exists()]).toEqual([false, false]);
+
+    // Someone is typing in another window.
+    const typing = document.createElement('div');
+    typing.setAttribute('role', 'dialog');
+    typing.append(document.createElement('form'));
+    document.body.prepend(typing);
+    session.front = true;
+    await flushPromises();
+    typing.remove();
+    expect(dialog().text()).toContain('What you typed stays here');
+    expect(dialog().get('a').attributes()).toMatchObject({ href: '/', target: '_blank' });
+    // Back from the other tab.
+    document.dispatchEvent(new Event('visibilitychange'));
+    await vi.waitFor(() => expect(session.front).toBe(false));
+    await flushPromises();
+    expect(dialog().exists()).toBe(false);
+  });
+
   it('signs out from any page', async () => {
     const requests = serve({ 'GET /session': signedIn(), 'DELETE /session': undefined });
     const wrapper = await start('/');
@@ -100,6 +157,120 @@ describe('App', () => {
     await leave?.trigger('click');
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/sign-in'));
     expect(requests.at(-1)?.route).toBe('DELETE /session');
+  });
+
+  describe('without "Stay signed in"', () => {
+    const passing = { ...signedIn(), kept: false };
+    const routes = { 'GET /session': passing, 'DELETE /session': undefined, 'GET /me': {}, 'GET /projects': [], 'GET /recent-files': [] };
+    const KEY = 'slicebook.open';
+    const known = () => JSON.parse(localStorage.getItem(KEY) ?? '{}') as { pages?: Record<string, number>; left?: number };
+    const where = () => router.currentRoute.value.path;
+    const leave = () => window.dispatchEvent(new Event('pagehide'));
+
+    it('signs out when Slicebook was closed since', async () => {
+      const requests = serve(routes);
+      await start('/');
+      await vi.waitFor(() => expect(where()).toBe('/sign-in'));
+      expect(requests.at(-1)?.route).toBe('DELETE /session');
+      expect(requests.at(-1)?.headers.get('x-csrf-token')).toBe('proof');
+      expect(useSession().state).toBe('signed_out');
+    });
+
+    it.each<[string, number, () => object]>([
+      ['it is loaded again', 0, () => ({ left: Date.now() - 2000 })],
+      ['it is open in another page', 1, () => ({ pages: { other: Date.now() - 600_000 } })],
+    ])('goes on when %s', async (_, others, before) => {
+      localStorage.setItem(KEY, JSON.stringify(before()));
+      serve(routes);
+      await start('/');
+      expect(where()).toBe('/');
+      // This page is open, then closed.
+      expect(Object.keys(known().pages ?? {})).toHaveLength(others + 1);
+      leave();
+      expect(Object.keys(known().pages ?? {})).toHaveLength(others);
+      expect(known().left).toBeGreaterThan(Date.now() - 1000);
+    });
+
+    it('does not count a page that crashed long ago', async () => {
+      const yesterday = Date.now() - 86_400_000;
+      localStorage.setItem(KEY, JSON.stringify({ pages: { crashed: yesterday }, left: yesterday }));
+      serve(routes);
+      await start('/');
+      await vi.waitFor(() => expect(where()).toBe('/sign-in'));
+    });
+
+    it('tells the server that someone is there, until it is closed', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+      try {
+        const requests = serve(routes);
+        const session = useSession();
+        const beats = () => requests.filter(({ route }) => route === 'GET /me').length;
+        session.apply(passing);
+        vi.advanceTimersByTime(600_000);
+        await vi.waitFor(() => expect(beats()).toBe(2));
+        session.apply({ ...passing, kept: true });
+        vi.advanceTimersByTime(600_000);
+        await flushPromises();
+        expect(beats()).toBe(2);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('leaves it to the server when nothing can be stored', async () => {
+      vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+        throw new Error('blocked');
+      });
+      serve(routes);
+      await start('/');
+      expect(where()).toBe('/');
+    });
+  });
+
+  it('asks for the password again, then does what was asked', async () => {
+    let confirmed = false;
+    const token = { id: 't1', name: 'Backup', scope: 'read', created_at: '2026-12-22T10:00:00Z', expires_at: null, last_used_at: null, project_id: null };
+    const requests = serve({
+      'GET /session': signedIn(),
+      'GET /me/tokens': [],
+      'GET /projects': [],
+      'POST /me/tokens': () => (confirmed ? { token, secret: 'sb_x' } : fail(403, 'confirm_password')),
+      'POST /me/confirm': ({ password }: { password: string }) => {
+        confirmed = password === 'right';
+        return confirmed ? undefined : fail(403, 'wrong_password');
+      },
+    });
+    await start('/settings/tokens');
+    const page = new DOMWrapper(document.body);
+    const ask = async () => {
+      const work = unwrapped();
+      await vi.waitFor(() => expect(page.find('[role="dialog"]').exists()).toBe(true));
+      return work;
+    };
+    const { useAction } = await import('@/api/action');
+    const action = useAction();
+    const unwrapped = () => {
+      const done = action.run(() => unwrap(api.POST('/api/v1/me/tokens', { body: { name: 'Backup', scope: 'read', days: 1 } })));
+      return { done };
+    };
+    const { done } = await ask();
+    const type = async (password: string) => {
+      await page.get('[role="dialog"] input[type="password"]').setValue(password);
+      await page.get('[role="dialog"] form').trigger('submit');
+      await flushPromises();
+    };
+    await type('wrong');
+    expect(page.get('[role="dialog"] [role="alert"]').text()).toBe('This is not your current password.');
+    await type('right');
+    expect(await done).toBe(true);
+    expect(page.find('[role="dialog"]').exists()).toBe(false);
+    expect(requests.filter(({ route }) => route === 'POST /me/tokens')).toHaveLength(2);
+
+    confirmed = false;
+    const second = await ask();
+    await page.get('[role="dialog"] [aria-label="Close"]').trigger('click');
+    expect(await second.done).toBe(false);
+    expect(action.error.value).toBe('confirm_password');
   });
 
   it('offers a way back on an unknown address', async () => {

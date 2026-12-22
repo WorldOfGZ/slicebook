@@ -17,7 +17,7 @@ All of it is in `/data`, in the database unless stated otherwise. Files, notes a
 | Username | Sign in, and tell people apart. No e-mail address and no real name are asked for. | Until the account is deleted |
 | Password | Sign in. Only an Argon2id hash is stored. Its strength is worked out in the browser, and neither sent nor stored. | Until it is changed |
 | Two-step secret and recovery codes | Check the second step. The secret is encrypted, the codes are stored as fingerprints. | Until two-step sign-in is turned off |
-| Sessions: a fingerprint, the date of opening and of last use | Recognise a signed-in browser. Neither its address nor its name is stored. | 30 days after the last use, or until signed out |
+| Sessions: fingerprints, whether to stay signed in, the dates of opening, of last use, and when the password was last typed | Recognise a signed-in browser, and a copy of its key. Neither its address nor its name is stored. | Until signed out. At most 30 days after the last use and 90 days in all, or 1 hour after the last use without **Stay signed in** |
 | API tokens: a fingerprint, a name, the rights, the dates of creation, expiry and last use (to the day) | Let a script in, and show which ones still serve | Until revoked, or the account is deleted |
 | One-time links: a fingerprint, their purpose | Invite someone, or replace a forgotten password | Until used or revoked, 7 days at most for an invitation and 1 day for a password |
 | Public links: a fingerprint, the project, a name chosen by their owner, the dates of creation and end, the password as a hash, the number of downloads, and who created them | Share a project, and show what is open. **Nothing is kept about visitors.** | Until withdrawn, or the account of their creator or the project is deleted. An expired link stays in the list until then |
@@ -93,7 +93,8 @@ formats are given as they are, and the window that creates the link names them.
 
 | Data | Key | Why | Kept |
 | --- | --- | --- | --- |
-| Session | Cookie `slicebook_session` | Stay signed in. Out of reach of scripts, never sent to another site. | 30 days after the last visit, or until signed out |
+| Session | Cookie `slicebook_session` | Recognise who is signed in. Out of reach of scripts, never sent to another site. | Until Slicebook is closed. With **Stay signed in**, 30 days after the last visit |
+| Open pages | `slicebook.open` | Sign out when the last one is closed, without **Stay signed in**. Random numbers and times, never sent to the server. | Until the browser data is cleared |
 | Theme | `slicebook.theme` | Remember the choice. Never sent to the server. | Until changed back to automatic |
 | Scale of the library | `slicebook.scale` | Remember the choice. Never sent to the server. | Until the browser data is cleared |
 | Language | `slicebook.locale` | Remember the choice. Never sent to the server. | Until the browser data is cleared |

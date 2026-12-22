@@ -24,6 +24,7 @@ docker logs --tail 50 slicebook
 | Wrong username or password | [Forgotten password](accounts.md#forgotten-password) |
 | Too many attempts | Wait 15 minutes. If it happens to everyone at once, a proxy is not in the **Trusted proxies**: [Proxy and HTTPS](proxy.md#after-that) |
 | The code of my phone is refused | Check that the clock of the phone, and the one of the server, are on time |
+| Your access has ended | The sign-in that you put in front of Slicebook asks for you again: [Your own sign-in in front](proxy.md#your-own-sign-in-in-front) |
 | Everyone was signed out | `secret.key` is not in `data` any more. The logs say it. Put it back from your [backup](backup.md) |
 
 ## Files

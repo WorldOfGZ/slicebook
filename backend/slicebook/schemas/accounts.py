@@ -66,6 +66,7 @@ class SessionState(BaseModel):
     csrf_token: str | None = Field(
         default=None, description="Send it back in X-CSRF-Token with every change"
     )
+    kept: bool = Field(default=False, description="Whether this browser stays signed in")
     journal: Literal["off", "unused", "used"] = Field(
         default="off", description="Whether prints can be written down, and whether any was"
     )
@@ -91,6 +92,11 @@ class SignIn(BaseModel):
     password: Typed
     code: Typed | None = Field(
         default=None, description="Two-step code or recovery code, after a code_required error"
+    )
+    stay: bool = Field(
+        default=False,
+        description="Stay signed in for 30 days after the last visit, 90 at most. Otherwise for "
+        "an hour after the last request",
     )
 
 
@@ -254,10 +260,21 @@ class SharedProject(BaseModel):
     expires_at: datetime | None
 
 
+class SignedInBrowser(BaseModel):
+    """A browser where someone is signed in. Only dates are known about it."""
+
+    id: uuid.UUID
+    here: bool = Field(description="The one that asks")
+    opened_at: datetime
+    last_used_at: datetime = Field(description="Within an hour")
+    kept: bool = Field(description="Whether it stays signed in once closed")
+
+
 class AccountExport(BaseModel):
     """Everything the instance knows about an account."""
 
     account: Account
+    sessions: list[SignedInBrowser]
     tokens: list[Token]
     projects: list[Membership]
     shares: list[SharedProject]

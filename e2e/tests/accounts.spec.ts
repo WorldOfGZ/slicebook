@@ -16,6 +16,41 @@ test('signing in opens the page that was asked for', async ({ page, context }) =
   expect(await page.evaluate(() => document.cookie)).toBe('');
 });
 
+test('closing Slicebook signs out, unless one stays signed in', async ({ browser }) => {
+  /** Close every page of a browser, and come back a minute later. */
+  const comeBack = async (stay: boolean) => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await page.goto('/sign-in');
+    if (stay) await page.getByRole('switch', { name: 'Stay signed in' }).click();
+    await signIn(page, OWNER.username, OWNER.password);
+    await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible();
+    // Loaded again, or in another tab: still the same person.
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible();
+    const other = await context.newPage();
+    await page.close();
+    await other.goto('/projects');
+    await expect(other.getByRole('heading', { name: 'Projects' })).toBeVisible();
+    await other.goto('/api/v1/health');
+    await other.evaluate(() => {
+      const open = JSON.parse(localStorage.getItem('slicebook.open') ?? '{}') as { left?: number };
+      if (open.left) localStorage.setItem('slicebook.open', JSON.stringify({ ...open, left: open.left - 60_000 }));
+    });
+    await other.goto('/projects');
+    return { context, other };
+  };
+  const passing = await comeBack(false);
+  await expect(passing.other).toHaveURL('/sign-in?next=/projects');
+  // The server has forgotten it too: the cookie is worth nothing any more.
+  expect(await passing.context.cookies()).toEqual([]);
+  const staying = await comeBack(true);
+  await expect(staying.other.getByRole('heading', { name: 'Projects' })).toBeVisible();
+  const [cookie] = await staying.context.cookies();
+  expect(cookie?.expires).toBeGreaterThan(Date.now() / 1000 + 29 * 86_400);
+  for (const { context } of [passing, staying]) await context.close();
+});
+
 test('an invited person gets an account with fewer rights', async ({ page, browser }) => {
   const username = await join(browser, page, PASSWORD);
   await page.goto('/settings/people');
@@ -26,6 +61,12 @@ test('an invited person gets an account with fewer rights', async ({ page, brows
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await signIn(page, username, PASSWORD);
   await expect(page.getByRole('main').getByText(username)).toBeVisible();
+
+  // The browsers that are signed in, and this one among them.
+  await page.getByRole('button', { name: 'Show: Signed-in browsers' }).click();
+  await expect(page.getByRole('dialog').getByRole('listitem')).toHaveCount(1);
+  await expect(page.getByRole('dialog').getByRole('listitem')).toContainText('This browser');
+  await page.keyboard.press('Escape');
 
   // A form opens in a window, and its result shows on the line of the setting.
   await page.getByRole('button', { name: 'Change: Username' }).click();

@@ -43,6 +43,28 @@ Keep the 10 recovery codes somewhere other than your phone. Each one lets you in
 
 After 5 wrong passwords, a username waits for 15 minutes. Browsers that are already signed in are not affected.
 
+## Stay signed in
+
+When you sign in, **Stay signed in** decides what happens next:
+
+| | Signed out |
+| --- | --- |
+| Off | As soon as Slicebook is closed: opening it again asks for the password. For a computer that others use |
+| On | 30 days after your last visit, and after 90 days in any case. For your own phone or computer |
+
+If the computer is switched off or the browser crashes without closing Slicebook, the server signs it out after an hour.
+
+**Settings > Account > Signed-in browsers** lists them, and signs them out one by one. Slicebook only knows when each
+one signed in and when it was last used: no name, no model, no address. If one is not yours, sign it out and change your
+password.
+
+Whatever you chose, your password is asked again before a token is made, someone is invited, or an account is changed,
+unless you typed it less than 15 minutes ago.
+
+**Session closed: a key that was replaced was used again**, in the activity log, means that two browsers had the same
+session: one of them had a copy of it. Sign in again and change your password. A computer that was brought back to an
+earlier state, from a backup for example, does the same.
+
 ## Your data
 
 **Settings > Account** gives you everything that the instance knows about you, and deletes your account.

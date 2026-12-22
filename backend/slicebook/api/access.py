@@ -77,7 +77,7 @@ def signed_in(request: Request, db: Db, bearer: Bearer, cookie: Cookie) -> Calle
     if changes:
         # Another site can make a browser send the cookie, but cannot read the token.
         sent = request.headers.get(CSRF_HEADER, "")
-        if not compare_digest(sent.encode(), sessions.csrf_token(cookie).encode()):
+        if not compare_digest(sent.encode(), sessions.csrf_token(session).encode()):
             raise AppError(ErrorCode.CSRF_FAILED, f"Missing or wrong {CSRF_HEADER} header", 403)
     return Caller(session.user, session=session)
 
@@ -120,6 +120,22 @@ def an_admin_in_a_browser(caller: AdminDep) -> Caller:
 AdminBrowserDep = Annotated[Caller, Depends(an_admin_in_a_browser)]
 
 
+def just_confirmed(caller: BrowserDep) -> Caller:
+    """For what lasts longer than a session, or opens one: a browser left open is not enough."""
+    if caller.session is None or not sessions.confirmed(caller.session):
+        raise AppError(ErrorCode.CONFIRM_PASSWORD, "Send the password to /me/confirm first", 403)
+    return caller
+
+
+def an_admin_just_confirmed(caller: AdminBrowserDep) -> Caller:
+    """The same, for the accounts of others."""
+    return just_confirmed(caller)
+
+
+ConfirmedDep = Annotated[Caller, Depends(just_confirmed)]
+AdminConfirmedDep = Annotated[Caller, Depends(an_admin_just_confirmed)]
+
+
 @dataclass(frozen=True)
 class ProjectAccess:
     """The project of a request, and what the caller may do in it."""
@@ -147,12 +163,15 @@ EditorDep = Annotated[ProjectAccess, Depends(_Needs(ProjectRole.EDITOR))]
 OwnerDep = Annotated[ProjectAccess, Depends(_Needs(ProjectRole.OWNER))]
 
 
-def set_cookie(request: Request, response: Response, secret: str) -> None:
-    """Give the browser its session, out of reach of scripts and of other sites."""
+def set_cookie(request: Request, response: Response, secret: str, *, kept: bool) -> None:
+    """Give the browser its session, out of reach of scripts and of other sites.
+
+    Without a duration, the browser forgets it when it closes.
+    """
     response.set_cookie(
         COOKIE,
         secret,
-        max_age=int(sessions.LIFETIME.total_seconds()),
+        max_age=int(sessions.KEPT[0].total_seconds()) if kept else None,
         httponly=True,
         samesite="lax",
         # Over plain HTTP the browser would drop a Secure cookie, and signing in would fail.

@@ -1,5 +1,6 @@
 """First account, signing in and out."""
 
+import uuid
 from collections.abc import Callable
 from datetime import timedelta
 
@@ -13,6 +14,7 @@ from slicebook.core.config import get_settings
 from slicebook.core.database import open_database
 from slicebook.main import create_app
 from slicebook.models import WebSession
+from slicebook.services import sessions
 
 
 def _setup_code() -> str:
@@ -139,21 +141,148 @@ def test_the_cookie_is_out_of_reach_of_scripts_and_other_sites(client: TestClien
     assert "secure" in proxied.headers["set-cookie"].lower()
 
 
-def test_an_unused_session_ends(admin: Browser) -> None:
-    """Thirty days without use, and the browser has to sign in again."""
+COOKIE = "slicebook_session"
 
-    def grow_old(days: int) -> None:
-        with open_database() as db:
-            db.scalars(select(WebSession)).one().last_used_at -= timedelta(days=days)
-            db.commit()
 
-    grow_old(29)
-    assert admin.send("GET", "/session").json()["state"] == "signed_in"
-    grow_old(29)
-    assert admin.send("GET", "/session").json()["state"] == "signed_in", "used in between"
-    grow_old(31)
-    assert admin.send("GET", "/session").json()["state"] == "signed_out"
-    assert "slicebook_session" not in admin.http.cookies
+def _grow_old(browser: Browser, **ages: timedelta) -> None:
+    """Move the dates of the session of a browser back."""
+    [here] = [one for one in browser.send("GET", "/me/sessions").json() if one["here"]]
+    with open_database() as db:
+        session = db.get_one(WebSession, uuid.UUID(here["id"]))
+        for name, age in ages.items():
+            setattr(session, name, getattr(session, name) - age)
+        db.commit()
+
+
+def _state(browser: Browser) -> str:
+    return browser.send("GET", "/session").json()["state"]
+
+
+@pytest.mark.parametrize(
+    ("stay", "unused", "whole"),
+    [
+        (True, timedelta(days=30), timedelta(days=90)),
+        (False, timedelta(hours=1), timedelta(days=7)),
+    ],
+)
+def test_a_session_ends_without_use_and_whatever_its_use(
+    admin: Browser, browser: Callable[..., Browser], stay: bool, unused: timedelta, whole: timedelta
+) -> None:
+    """Much later for a browser that someone chose to keep signed in."""
+    assert _state(admin) == "signed_in"
+    phone, bit = browser(), timedelta(minutes=5)
+    cookie = phone.sign_in("owner", stay=stay).headers["set-cookie"].lower()
+    assert phone.send("GET", "/session").json()["kept"] == stay
+    # Without a duration, the browser forgets it when it closes.
+    assert ("max-age=2592000" in cookie) == stay
+    assert ("max-age" in cookie) == stay
+    for _ in range(2):
+        _grow_old(phone, last_used_at=unused - bit)
+        assert _state(phone) == "signed_in", "used in between"
+    _grow_old(phone, last_used_at=unused + bit)
+    assert _state(phone) == "signed_out"
+    assert COOKIE not in phone.http.cookies
+    phone.sign_in("owner", stay=stay)
+    _grow_old(phone, created_at=whole - bit)
+    assert _state(phone) == "signed_in"
+    _grow_old(phone, created_at=2 * bit)
+    assert _state(phone) == "signed_out", "although it was used a moment ago"
+    with open_database() as db:
+        sessions.purge(db)
+        db.commit()
+        assert len(db.scalars(select(WebSession)).all()) == 1
+
+
+def test_the_secret_of_a_browser_that_stays_signed_in_changes(
+    admin: Browser, browser: Callable[..., Browser]
+) -> None:
+    """Once a day. A late answer or two pages at once sign nobody out."""
+    phone, day = browser(), timedelta(days=1, minutes=1)
+    phone.sign_in("owner", stay=True)
+    first = phone.http.cookies[COOKIE]
+    assert "set-cookie" not in phone.send("GET", "/session").headers
+    proof = phone.http.headers["X-CSRF-Token"]
+    _grow_old(phone, renewed_at=day)
+    answer = phone.send("GET", "/session")
+    second = phone.http.cookies[COOKIE]
+    assert "max-age" in answer.headers["set-cookie"].lower()
+    assert first != second
+    # The answer was lost on the way: the browser still has the first one.
+    lost = browser(cookies={COOKIE: first})
+    assert _state(lost) == "signed_in"
+    assert lost.http.cookies[COOKIE] == first
+    # Then it arrives. What was on its way with the first one still works, for a moment.
+    assert phone.send("GET", "/me").status_code == 200
+    assert lost.send("GET", "/me").status_code == 200
+    # The proof of the pages that were open is the same.
+    assert phone.send("GET", "/session").json()["csrf_token"] == proof
+    # One that ends with the browser keeps its secret.
+    computer = browser()
+    computer.sign_in("owner")
+    _grow_old(computer, renewed_at=day)
+    assert "set-cookie" not in computer.send("GET", "/session").headers
+    assert _state(admin) == "signed_in"
+
+
+def test_a_copied_cookie_shows_itself(admin: Browser, browser: Callable[..., Browser]) -> None:
+    """Whoever comes second with it closes the session for both, and the log says so."""
+    phone = browser()
+    phone.sign_in("owner", stay=True)
+    thief = browser(cookies={COOKIE: phone.http.cookies[COOKIE]})
+    assert _state(thief) == "signed_in"
+    _grow_old(phone, renewed_at=timedelta(days=2))
+    phone.send("GET", "/session")
+    phone.send("GET", "/me")
+    _grow_old(phone, replaced_at=timedelta(minutes=3))
+    assert thief.send("GET", "/me").status_code == 401
+    assert phone.send("GET", "/me").status_code == 401
+    assert _state(admin) == "signed_in"
+    [last, *_] = admin.send("GET", "/activity").json()
+    assert (last["action"], last["actor"]) == ("session_copied", "owner")
+
+
+def test_one_sees_and_closes_ones_browsers(
+    admin: Browser, browser: Callable[..., Browser], invite: Callable[..., Browser]
+) -> None:
+    """Those of the account alone, with dates and nothing else."""
+    phone, guest = browser(), invite("guest")
+    phone.sign_in("owner", stay=True)
+    listed = admin.send("GET", "/me/sessions").json()
+    assert [(one["here"], one["kept"]) for one in listed] == [(False, True), (True, False)]
+    assert set(listed[0]) == {"id", "here", "opened_at", "last_used_at", "kept"}
+    assert admin.send("GET", "/me/export").json()["sessions"] == listed
+    path = f"/me/sessions/{listed[0]['id']}"
+    assert guest.send("DELETE", path).status_code == 404
+    assert _state(phone) == "signed_in"
+    assert admin.send("DELETE", path).status_code == 204
+    assert _state(phone) == "signed_out"
+    assert admin.send("DELETE", path).status_code == 404
+
+
+def test_the_password_is_asked_again_before_giving_access(
+    admin: Browser, invite: Callable[..., Browser]
+) -> None:
+    """A browser that was left open must not make a token, nor touch an account."""
+    invite("guest")
+    [guest] = [one for one in admin.send("GET", "/users").json() if one["username"] == "guest"]
+    asks = [
+        ("POST", "/me/tokens", {"name": "Backup", "scope": "read", "days": 1}),
+        ("POST", "/links", {"role": "admin"}),
+        ("PATCH", f"/users/{guest['id']}", {"role": "admin"}),
+        ("DELETE", f"/users/{guest['id']}/two-step", None),
+        ("DELETE", f"/users/{guest['id']}", None),
+    ]
+    _grow_old(admin, confirmed_at=timedelta(minutes=16))
+    for method, path, body in asks:
+        answer = admin.send(method, path, body)
+        assert (answer.status_code, answer.json()["code"]) == (403, "confirm_password"), path
+    # The rest goes on.
+    assert admin.send("POST", "/projects", {"title": "Lamp"}).status_code == 201
+    wrong = admin.send("POST", "/me/confirm", {"password": "not this one"})
+    assert wrong.json()["code"] == "wrong_password"
+    assert admin.send("POST", "/me/confirm", {"password": PASSWORD}).status_code == 204
+    for method, path, body in asks:
+        assert admin.send(method, path, body).status_code < 300, path
 
 
 def test_a_copy_of_the_database_does_not_open_a_session(

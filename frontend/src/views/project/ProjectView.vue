@@ -279,6 +279,12 @@ async function onLoaded(object: Shown): Promise<void> {
   }
 }
 
+/** The file may be out of reach because a sign-in has ended, which only the server can tell. */
+function onFailed(): void {
+  failed.value = true;
+  void session.load();
+}
+
 /** The server reads sliced files in the background: look again until it is done. */
 let again = 0;
 watch(project, (now) => {
@@ -425,7 +431,7 @@ function drop(files: File[]): void {
           :color="file.color"
           @loaded="onLoaded"
           @compared="difference = $event"
-          @failed="failed = true"
+          @failed="onFailed"
         >
           <template #waiting>
             <ProjectPicture :project-id="project.id" :object="chosen && pictureOf(chosen, plate)" :photo-id="null" full />

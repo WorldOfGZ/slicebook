@@ -13,7 +13,7 @@ from slicebook.core import crypto
 from slicebook.core.config import get_settings
 from slicebook.core.errors import AppError, ErrorCode
 from slicebook.core.logging import get_logger
-from slicebook.models import AuditAction, Role, User
+from slicebook.models import AuditAction, Role, WebSession
 from slicebook.services import accounts, audit, sessions
 
 logger = get_logger(__name__)
@@ -46,8 +46,8 @@ def announce(db: Session) -> None:
         )
 
 
-def complete(db: Session, code: str, username: str, password: str) -> tuple[User, str]:
-    """Create the first account, an administrator. Returns it with the secret of its session."""
+def complete(db: Session, code: str, username: str, password: str) -> tuple[WebSession, str]:
+    """Create the first account, an administrator. Returns its session, with its secret."""
     if accounts.any_account(db):
         raise AppError(ErrorCode.ALREADY_SET_UP, "This instance already has an account", 409)
     typed, expected = (crypto.normalize_code(text) for text in (code, setup_code()))
@@ -55,6 +55,6 @@ def complete(db: Session, code: str, username: str, password: str) -> tuple[User
         raise AppError(ErrorCode.WRONG_SETUP_CODE, "Wrong setup code", 403)
     user = accounts.add(db, username, password, Role.ADMIN)
     audit.record(db, AuditAction.INSTANCE_SET_UP, user)
-    secret = sessions.open_session(db, user)
+    opened = sessions.open_session(db, user)
     get_settings().setup_code_path.unlink(missing_ok=True)
-    return user, secret
+    return opened

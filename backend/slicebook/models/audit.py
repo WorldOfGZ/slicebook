@@ -31,6 +31,7 @@ class AuditAction(StrEnum):
     PROJECT_DELETED = "project_deleted"
     RECOVERY_CODE_USED = "recovery_code_used"
     ROLE_CHANGED = "role_changed"
+    SESSION_COPIED = "session_copied"
     SETTINGS_CHANGED = "settings_changed"
     SHARE_CREATED = "share_created"
     SHARE_REVOKED = "share_revoked"

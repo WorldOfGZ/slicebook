@@ -14,6 +14,7 @@ class ErrorCode(StrEnum):
     ALREADY_SET_UP = "already_set_up"
     CHANGED_MEANWHILE = "changed_meanwhile"
     CODE_REQUIRED = "code_required"
+    CONFIRM_PASSWORD = "confirm_password"  # noqa: S105 - the name of an error
     CSRF_FAILED = "csrf_failed"
     DISK_FULL = "disk_full"
     FILE_DAMAGED = "file_damaged"

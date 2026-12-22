@@ -92,6 +92,8 @@ test('the pictures of the documentation', async ({ browser }) => {
   await album.take(page, 'setup');
   const api = new Api();
   await api.call('POST', '/setup', { ...OWNER, code: inside('python', '-m', 'slicebook', 'setup-code') });
+  // The browser of the pictures gets the session from here: otherwise, it would look closed since.
+  await api.call('POST', '/session', { ...OWNER, stay: true });
   const [name = '', value = ''] = api.cookie.split('=');
   await context.addCookies([{ name, value, url: ADDRESS, httpOnly: true, secure: true, sameSite: 'Lax' }]);
   await api.call('PUT', '/updates', { enabled: false });

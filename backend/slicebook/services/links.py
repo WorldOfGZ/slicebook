@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from slicebook.core import crypto
 from slicebook.core.errors import AppError, ErrorCode
-from slicebook.models import AccountLink, AuditAction, LinkPurpose, Role, User
+from slicebook.models import AccountLink, AuditAction, LinkPurpose, Role, User, WebSession
 from slicebook.models.base import utc_now
 from slicebook.services import accounts, audit, passwords, sessions
 
@@ -74,13 +74,13 @@ def find(db: Session, secret: str) -> AccountLink:
     return link
 
 
-def join(db: Session, secret: str, username: str, password: str) -> tuple[User, str]:
-    """Use an invitation. Returns the new account and the secret of its session."""
+def join(db: Session, secret: str, username: str, password: str) -> tuple[WebSession, str]:
+    """Use an invitation. Returns the session of the new account, with its secret."""
     link = _find_for(db, secret, LinkPurpose.INVITE)
     user = accounts.add(db, username, password, link.role or Role.VIEWER, link.created_by)
     db.delete(link)
     audit.record(db, AuditAction.ACCOUNT_CREATED, user, detail=user.role)
-    return user, sessions.open_session(db, user)
+    return sessions.open_session(db, user)
 
 
 def set_password(db: Session, secret: str, password: str) -> None:

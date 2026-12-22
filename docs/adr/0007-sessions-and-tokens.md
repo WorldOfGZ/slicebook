@@ -29,6 +29,20 @@ A token cannot change passwords, tokens or two-step sign-in, whatever its scope:
 not open more doors. For the same reason, even one with the `admin` scope can only read the accounts and
 withdraw links: inviting people, changing their role or resetting a password takes a browser.
 
+**Staying signed in is a choice** (added on 2026-12-22). Until then, every browser stayed signed in for 30 days, also
+on a computer that others use.
+
+- Without it, the session ends with the last page. A cookie without a duration is not enough: many browsers never close,
+  and give it back the next day. Each page says in the storage of the browser that it is open. When Slicebook opens and
+  none is, it signs out before anything is shown. An open page also tells the server every 5 minutes that someone is
+  there, and the server ends a session without news for an hour.
+- With it, the session lasts 30 days after the last visit, and 90 in all. Its secret is replaced once a day, when a page
+  opens. The one before stays good until the browser comes with the new one, because an answer can get lost. After that,
+  whoever uses it has a copy: the session is closed for both, since nothing says who is who.
+- The CSRF token depends on the session and not on its secret, so that the pages that are open keep working.
+- What gives access to a person or to a script takes a password typed less than 15 minutes ago.
+- No name of a device is stored to tell the sessions apart: only dates.
+
 ## Consequences
 
 - Both can be revoked immediately, because the server knows them.

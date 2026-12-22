@@ -1,7 +1,5 @@
 {
   "account": {
-    "browsers": "Other browsers",
-    "browsers_text": "Stay signed in for 30 days after their last visit",
     "change_password": "Change password",
     "current_password": "Your current password",
     "data": "Your data",
@@ -11,7 +9,9 @@
     "display": "Display",
     "export": "My data",
     "export_text": "Your account, your tokens and what the activity log says about you",
+    "kept": "You stay signed in here, for 30 days after your last visit",
     "new_password": "New password",
+    "not_kept": "You are signed out here once Slicebook is closed",
     "own": "My account",
     "own_text": "Deleted for good",
     "password": "Password",
@@ -20,8 +20,6 @@
     "password_text": "Changing it signs your other browsers out",
     "rename": "Change username",
     "sign_out": "Sign out",
-    "sign_out_elsewhere": "Sign out",
-    "signed_out_elsewhere": "Your other browsers are signed out.",
     "signing_in": "Signing in",
     "strength": {
       "label": "Password strength:",
@@ -54,6 +52,7 @@
       "project_deleted": "Project moved to the trash",
       "recovery_code_used": "Recovery code used",
       "role_changed": "Role changed",
+      "session_copied": "Session closed: a key that was replaced was used again",
       "settings_changed": "Server settings changed",
       "share_created": "Public link created",
       "share_revoked": "Public link withdrawn",
@@ -83,6 +82,17 @@
   },
   "app": {
     "unreachable": "Slicebook does not answer"
+  },
+  "browsers": {
+    "close": "Sign out",
+    "close_others": "Sign all others out",
+    "here": "This browser",
+    "kept": "Stays signed in",
+    "not_kept": "Until Slicebook is closed",
+    "other": "Browser signed in on {day}",
+    "text": "Slicebook knows no name, model or address of them. If one is not yours, sign it out and change your password.",
+    "title": "Signed-in browsers",
+    "used": "Last used: {moment}"
   },
   "color": {
     "automatic": "Colour of the file",
@@ -122,6 +132,11 @@
     "title": "Comparison",
     "with": "Compared with v{number}"
   },
+  "confirm": {
+    "submit": "Continue",
+    "text": "Your password is asked again before giving access to someone or to a script.",
+    "title": "Is it you?"
+  },
   "cost": {
     "electricity": "electricity {price}",
     "filament": "filament {price}",
@@ -133,11 +148,13 @@
     "already_set_up": "This instance already has an account. Sign in instead.",
     "changed_meanwhile": "Someone changed this note in the meantime. Copy your text, reload the page, then try again.",
     "code_required": "This account also needs a code from your authenticator application.",
+    "confirm_password": "Nothing was done: your password is needed for this.",
     "csrf_failed": "This page is out of date. Reload it and try again.",
     "disk_full": "There is not enough room left on the disk of the server.",
     "file_damaged": "This file changed on the disk since it was sent. It was not restored.",
     "file_missing": "This file is not in the library any more. Someone may have moved or deleted it by hand.",
     "forbidden": "Your account is not allowed to do this.",
+    "front_sign_in": "Your access has ended. Sign in again, then retry.",
     "integration_failed": "The integration does not answer. Its state is in Settings > Integrations.",
     "internal": "Something went wrong on the server. Try again, then check the container logs.",
     "invalid_request": "Some information is missing or not valid.",
@@ -278,6 +295,13 @@
     "versions_of": "Versions of {name}",
     "volume": "Volume",
     "weight": "Filament"
+  },
+  "front": {
+    "later": "Later",
+    "sign_in": "Sign in again",
+    "text": "A service in front of Slicebook asks you to sign in again.",
+    "text_typing": "A service in front of Slicebook asks you to sign in again. What you typed stays here: sign in from the tab that opens, then come back.",
+    "title": "Your access has ended"
   },
   "help": {
     "audit_days": "The log holds the addresses people sign in from. Keep it only as long as it is useful to you.",
@@ -696,6 +720,9 @@
     "code_hint": "The 6 digits of your authenticator application, or one of your recovery codes.",
     "forgotten": "Forgotten password? An administrator can give you a link to choose a new one.",
     "password_changed": "Your new password is saved. You can sign in.",
+    "stay": "Stay signed in",
+    "stay_off": "You will be signed out once Slicebook is closed.",
+    "stay_on": "For 30 days after your last visit. Not for a computer that others use.",
     "submit": "Sign in",
     "title": "Sign in"
   },

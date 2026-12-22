@@ -11,6 +11,12 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
   the project. An object that is chosen also opens first, there and on public links.
 - Notes are written in a large window, with buttons for bold, italic, headings, lists, quotes and links, and what they
   become next to the text. Enter goes on with a list, and Ctrl+B, Ctrl+I and Ctrl+K do what they usually do.
+- **Stay signed in**, a choice when signing in: 30 days after the last visit, 90 at most. Without it, closing Slicebook
+  signs out, for a computer that others use. Browsers that are signed in already stay so.
+- The key of a browser that stays signed in changes every day. A copy that is used later closes the session, and the
+  activity log says so.
+- The browsers that are signed in are listed in the account, and signed out one by one. The password is asked again
+  before a token is made, someone is invited or an account is changed.
 
 ### Fixes
 
@@ -18,6 +24,8 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
   being sent. The cross and Escape still do, and ask first while files are being sent.
 - Forms take the whole width of their window, instead of leaving a gap on the right.
 - Long file names go to the next line after a sign, and no longer in a word, on public pages too.
+- When the sign-in in front of Slicebook has ended, such as Cloudflare Access or Authelia, the page says so and offers to
+  sign in again, without losing what was being typed. It said that the server did not answer.
 
 ### Breaking changes
 

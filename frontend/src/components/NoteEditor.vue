@@ -101,6 +101,9 @@ function onKey(event: KeyboardEvent): void {
 
 <style scoped>
 .editor {
+  /* As much as there is, once the title and the buttons are on screen */
+  --tall: max(8rem, min(40dvh, 100dvh - 32rem));
+
   display: grid;
   grid-template-columns: minmax(0, 1fr);
 }
@@ -130,7 +133,7 @@ function onKey(event: KeyboardEvent): void {
 }
 
 .editor :deep(.tall) {
-  min-height: 40dvh;
+  min-height: var(--tall);
   border-top-left-radius: 0;
   border-top-right-radius: 0;
 }
@@ -155,7 +158,7 @@ function onKey(event: KeyboardEvent): void {
 }
 
 .page {
-  min-height: 40dvh;
+  min-height: var(--tall);
   max-height: 50dvh;
   padding: var(--space-3);
   overflow-y: auto;

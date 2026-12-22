@@ -157,6 +157,12 @@ of the application.
 [API tokens](api.md) are refused by such a sign-in, unless it lets `/api/*` through too. A token is a sign-in of its
 own: Slicebook still refuses whoever has none.
 
+When that sign-in ends while a page is open, Slicebook says so and offers to sign in again. What you were typing stays.
+Slicebook itself keeps a browser signed in for 30 days after its last visit: a shorter time in front asks more often.
+Cloudflare Access asks every 24 hours, unless you change the
+[session duration](https://developers.cloudflare.com/cloudflare-one/access-controls/access-settings/session-management/)
+of the application.
+
 ## Good to know
 
 - **HSTS is up to you.** Slicebook never sends `Strict-Transport-Security`, which would also cut the plain HTTP

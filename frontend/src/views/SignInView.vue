@@ -10,6 +10,7 @@ import UiButton from '@/components/UiButton.vue';
 import UiField from '@/components/UiField.vue';
 import UiForm from '@/components/UiForm.vue';
 import UiNotice from '@/components/UiNotice.vue';
+import UiSwitch from '@/components/UiSwitch.vue';
 import { useSession } from '@/stores/session';
 
 const { t } = useI18n();
@@ -20,12 +21,13 @@ const { busy, error, run } = useAction();
 const username = ref('');
 const password = ref('');
 const code = ref('');
+const stay = ref(false);
 /** The password was right, and the account also asks for a code. */
 const second = ref(false);
 const codeStep = useTemplateRef<HTMLElement>('codeStep');
 
 async function submit(): Promise<void> {
-  const body = { username: username.value, password: password.value, code: code.value || null };
+  const body = { username: username.value, password: password.value, code: code.value || null, stay: stay.value };
   const done = await run(async () =>
     session.apply(await unwrap(api.POST('/api/v1/session', { body }))),
   );
@@ -71,6 +73,10 @@ function back(): void {
           autocomplete="current-password"
           required
         />
+        <div>
+          <UiSwitch v-model="stay" :label="t('sign_in.stay')" />
+          <p class="muted hint">{{ t(stay ? 'sign_in.stay_on' : 'sign_in.stay_off') }}</p>
+        </div>
       </template>
       <div v-else ref="codeStep">
         <UiField

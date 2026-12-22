@@ -63,13 +63,25 @@ class User(Base):
 
 
 class WebSession(Base):
-    """A signed-in browser. Only what is needed to recognise it: no address, no device name."""
+    """A signed-in browser. Only what is needed to recognise it: no address, no device name.
+
+    One that stays signed in gets a new secret every day. The next one is on its way until the
+    browser uses it, and the one before is remembered: whoever uses it later has a copy.
+    """
 
     __tablename__ = "sessions"
 
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     fingerprint: Mapped[str] = mapped_column(String(64), unique=True)
     last_used_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
+    # Whether it lasts longer than the browser is open, which people ask for when they sign in.
+    kept: Mapped[bool] = mapped_column(default=False)
+    # When the password was typed for the last time.
+    confirmed_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
+    renewed_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
+    next_fingerprint: Mapped[str | None] = mapped_column(String(64), default=None)
+    old_fingerprint: Mapped[str | None] = mapped_column(String(64), default=None)
+    replaced_at: Mapped[datetime | None] = mapped_column(UtcDateTime, default=None)
 
     user: Mapped[User] = relationship(lazy="joined")
 

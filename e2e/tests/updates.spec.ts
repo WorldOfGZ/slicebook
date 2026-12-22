@@ -85,6 +85,8 @@ test('the image brings what it changed', async ({ page, checkAccessibility }) =>
   await expect(page.getByRole('switch', { name: 'Ask GitHub once a day' })).not.toBeChecked();
   await page.getByRole('button', { name: "What's new: Version" }).click();
   const dialog = page.getByRole('dialog');
+  // Whatever is being prepared, the versions that were published are there too.
+  await dialog.getByRole('button', { name: /0\.1\.0/ }).click();
   await expect(dialog).toContainText('Foundations: container image');
   await checkAccessibility();
 });

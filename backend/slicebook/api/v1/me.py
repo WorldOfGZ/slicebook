@@ -4,7 +4,7 @@ import uuid
 
 from fastapi import APIRouter, Response, status
 
-from slicebook.api.access import COOKIE, BrowserDep, CallerDep, Db
+from slicebook.api.access import COOKIE, BrowserDep, Caller, CallerDep, ConfirmedDep, Db
 from slicebook.api.v1.activity import describe
 from slicebook.schemas.accounts import (
     Account,
@@ -16,6 +16,7 @@ from slicebook.schemas.accounts import (
     PasswordConfirmation,
     RecoveryCodes,
     SharedProject,
+    SignedInBrowser,
     Token,
     TokenRequest,
     TwoStepActivation,
@@ -57,6 +58,39 @@ def change_password(db: Db, caller: BrowserDep, body: PasswordChange) -> None:
     )
 
 
+@router.post("/confirm", operation_id="confirmPassword", status_code=_DONE)
+def confirm_password(db: Db, caller: BrowserDep, body: PasswordConfirmation) -> None:
+    """Type the password again, after a confirm_password error. It counts for 15 minutes."""
+    if caller.session:
+        sessions.confirm(db, caller.session, body.password)
+
+
+def _own_sessions(db: Db, caller: Caller) -> list[SignedInBrowser]:
+    here = caller.session.id if caller.session else None
+    return [
+        SignedInBrowser(
+            id=session.id,
+            here=session.id == here,
+            opened_at=session.created_at,
+            last_used_at=session.last_used_at,
+            kept=session.kept,
+        )
+        for session in sessions.list_own(db, caller.user)
+    ]
+
+
+@router.get("/sessions", operation_id="listSessions")
+def list_sessions(db: Db, caller: BrowserDep) -> list[SignedInBrowser]:
+    """The browsers where one is signed in. Neither their name nor their address is known."""
+    return _own_sessions(db, caller)
+
+
+@router.delete("/sessions/{session_id}", operation_id="closeSession", status_code=_DONE)
+def close_session(db: Db, caller: BrowserDep, session_id: uuid.UUID) -> None:
+    """Sign one of them out."""
+    sessions.close_one(db, caller.user, session_id)
+
+
 @router.delete("/other-sessions", operation_id="signOutElsewhere", status_code=_DONE)
 def sign_out_elsewhere(db: Db, caller: BrowserDep) -> None:
     """Sign every other browser out."""
@@ -90,6 +124,7 @@ def export_me(db: Db, caller: BrowserDep) -> AccountExport:
     """Everything the instance knows about the caller."""
     return AccountExport(
         account=Account.of(caller.user),
+        sessions=_own_sessions(db, caller),
         tokens=[Token.model_validate(token) for token in tokens.list_own(db, caller.user)],
         projects=[
             Membership(title=project.title, role=member.role, since=member.created_at)
@@ -123,7 +158,7 @@ def list_tokens(db: Db, caller: BrowserDep) -> list[Token]:
 
 
 @router.post("/tokens", operation_id="createToken", status_code=status.HTTP_201_CREATED)
-def create_token(db: Db, caller: BrowserDep, body: TokenRequest) -> NewToken:
+def create_token(db: Db, caller: ConfirmedDep, body: TokenRequest) -> NewToken:
     """Create a personal token. It can never do more than its owner."""
     token, secret = tokens.create(
         db,
