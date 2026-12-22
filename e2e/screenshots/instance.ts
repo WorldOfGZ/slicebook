@@ -27,7 +27,7 @@ export default async function start(): Promise<() => void> {
   // The image comes from the code that is here: nothing to build when nothing changed. CI has just made it.
   if (!process.env.CI) docker('build', '--quiet', '--tag', IMAGE, '--build-arg', 'DEV_UI=1', '.');
   stop();
-  docker('run', '--detach', '--name', CONTAINER, '--publish', `127.0.0.1:${PORT}:8020`, '--env', 'APP_VERSION=1.0.0', IMAGE);
+  docker('run', '--detach', '--name', CONTAINER, '--publish', `127.0.0.1:${PORT}:8020`, '--env', 'APP_VERSION=0.1.0', IMAGE);
   for (let tries = 0; ; tries += 1) {
     if (docker('inspect', '--format', '{{.State.Health.Status}}', CONTAINER) === 'healthy') break;
     if (tries > 60) throw new Error('the instance does not start');

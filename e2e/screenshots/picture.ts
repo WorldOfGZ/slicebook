@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import type { Browser, Page } from '@playwright/test';
 
@@ -37,7 +37,7 @@ async function still(page: Page, name: string, clip?: Clip): Promise<Buffer> {
   throw new Error(`${name} never stops moving`);
 }
 
-/** Writes pictures as WebP, and leaves alone those that did not change: git keeps every one. */
+/** Writes pictures, and leaves alone those that did not change: git keeps every one. */
 export class Album {
   private constructor(private readonly page: Page) {}
 
@@ -47,24 +47,19 @@ export class Album {
 
   /** Take what is on a page, or a part of it, once nothing moves any more. */
   async take(page: Page, name: string, clip?: Clip): Promise<void> {
-    await this.keep(name, await still(page, name, clip));
+    await this.write(join(FOLDER, `${name}.webp`), name, 'webp', await still(page, name, clip));
   }
 
   /** The same as PNG, somewhere else in the repository: for a place that takes no WebP. */
   async takePng(page: Page, path: string, clip: Clip): Promise<void> {
-    const png = await still(page, path, clip);
-    const file = join(ROOT, path);
-    const same = !process.env.ALL && existsSync(file) && readFileSync(file).equals(png);
-    if (!same) writeFileSync(file, png);
-    console.log(`  ${same ? 'same ' : 'taken'}  ${path} (${Math.round(png.length / 1000)} kB)`);
+    await this.write(join(ROOT, path), path, 'png', await still(page, path, clip));
   }
 
-  private async keep(name: string, png: Buffer): Promise<void> {
-    const path = join(FOLDER, `${name}.webp`);
+  private async write(path: string, name: string, kind: 'webp' | 'png', png: Buffer): Promise<void> {
     // ALL=1 writes them again, whatever they look like.
     const old = !process.env.ALL && existsSync(path) ? readFileSync(path).toString('base64') : undefined;
     const { content, changed } = await this.page.evaluate(
-      async ({ png, old, CORNER }) => {
+      async ({ png, old, kind, CORNER }) => {
         const read = async (type: string, content: string) => (await fetch(`data:image/${type};base64,${content}`)).blob();
         const pixels = async (picture: Blob) => {
           const image = await createImageBitmap(picture);
@@ -79,14 +74,14 @@ export class Album {
           return { canvas, data: context.getImageData(0, 0, image.width, image.height).data };
         };
         const { canvas } = await pixels(await read('png', png));
-        const blob = await canvas.convertToBlob({ type: 'image/webp', quality: 0.9 });
+        const blob = await canvas.convertToBlob({ type: `image/${kind}`, quality: 0.9 });
         const bytes = new Uint8Array(await blob.arrayBuffer());
         let text = '';
         for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode(...bytes.subarray(i, i + 8192));
         let changed = 1;
         if (old) {
           // Both as they are written: WebP loses a little.
-          const [now, then] = [await pixels(blob), await pixels(await read('webp', old))];
+          const [now, then] = [await pixels(blob), await pixels(await read(kind, old))];
           if (then.data.length === now.data.length) {
             let different = 0;
             for (let i = 0; i < now.data.length; i += 4) {
@@ -98,14 +93,14 @@ export class Album {
         }
         return { content: btoa(text), changed };
       },
-      { png: png.toString('base64'), old, CORNER },
+      { png: png.toString('base64'), old, kind, CORNER: kind === 'webp' ? CORNER : 0 },
     );
     const size = Buffer.byteLength(content, 'base64');
     if (changed <= SAME) {
       console.log(`  same   ${name}${changed ? ` (${(changed * 100).toFixed(4)} %)` : ''}`);
       return;
     }
-    mkdirSync(FOLDER, { recursive: true });
+    mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, Buffer.from(content, 'base64'));
     console.log(`  taken  ${name} (${Math.round(size / 1000)} kB${old ? `, ${(changed * 100).toFixed(4)} % changed` : ''})`);
   }

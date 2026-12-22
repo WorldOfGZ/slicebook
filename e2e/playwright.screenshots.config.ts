@@ -5,6 +5,8 @@ export default defineConfig({
   testDir: './screenshots',
   globalSetup: './screenshots/instance.ts',
   timeout: 600_000,
+  // Without a graphics card, as on GitHub, comparing two versions takes far more than 5 seconds.
+  expect: { timeout: 90_000 },
   workers: 1,
   reporter: [['list']],
   use: { locale: 'en-US', timezoneId: 'UTC', viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 },
