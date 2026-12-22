@@ -8,9 +8,12 @@ import UiDialog from '@/components/UiDialog.vue';
 import UiForm from '@/components/UiForm.vue';
 import UiSelect from '@/components/UiSelect.vue';
 
-import type { Chosen } from './files';
+import { type Chosen, originsOf } from './files';
 
-/** Which versions a sliced file was made from. Suggested from its content, decided by people. */
+/**
+ * Which versions a file was made from: the objects of a plate, or the CAD file of an object.
+ * Suggested from its content and its name, decided by people.
+ */
 const props = defineProps<{ project: Project; chosen: Chosen }>();
 const open = defineModel<boolean>('open', { required: true });
 const emit = defineEmits<{ changed: [file: ProjectFile] }>();
@@ -20,11 +23,10 @@ const { busy, error, run } = useAction();
 /** For each file, the number of a version, or nothing. */
 const picked = ref<Record<string, string>>({});
 const suggested = ref(false);
-const candidates = computed(() =>
-  props.project.files.filter(({ id, role }) => id !== props.chosen.file.id && role !== 'sliced'),
-);
+const candidates = computed(() => originsOf(props.project, props.chosen.file));
+const sliced = computed(() => props.chosen.file.role === 'sliced');
 const options = (file: ProjectFile) => [
-  { value: '', label: t('sources.none') },
+  { value: '', label: t(sliced.value ? 'sources.none' : 'sources.not_from') },
   ...[...file.versions]
     .reverse()
     .map(({ number }) => ({ value: String(number), label: t('library.version', { number }) })),
@@ -33,7 +35,10 @@ const options = (file: ProjectFile) => [
 /** The versions that were there when the plate was sent, for the names that it holds. */
 function suggest(): Record<string, string> {
   const { details, created_at } = props.chosen.version;
-  const objects = details?.plates.flatMap((plate) => plate.objects) ?? [];
+  // An export usually keeps the name of the file it comes from.
+  const objects = sliced.value
+    ? (details?.plates.flatMap((plate) => plate.objects) ?? [])
+    : [props.chosen.file.name.replace(/\.\w+$/, '')];
   const named = new Set(objects.map((name) => name.toLowerCase()));
   const found: Record<string, string> = {};
   for (const { id, name, versions } of candidates.value) {
@@ -74,9 +79,9 @@ async function save(): Promise<void> {
 </script>
 
 <template>
-  <UiDialog v-model:open="open" :title="t('sources.title')" :text="t('sources.text')">
+  <UiDialog v-model:open="open" :title="t('sources.title')" :text="t(sliced ? 'sources.text' : 'sources.text_cad')">
     <UiForm :submit="t('common.save')" :busy="busy" :error="error" @submit="save">
-      <p v-if="suggested" class="muted">{{ t('sources.suggested') }}</p>
+      <p v-if="suggested" class="muted">{{ t(sliced ? 'sources.suggested' : 'sources.suggested_cad') }}</p>
       <p v-if="!candidates.length" class="muted">{{ t('sources.empty') }}</p>
       <UiSelect
         v-for="file in candidates"

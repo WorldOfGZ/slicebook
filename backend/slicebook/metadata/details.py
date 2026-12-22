@@ -1,4 +1,4 @@
-"""What a sliced file, or a slicer project, says about itself."""
+"""What a sliced file, a slicer project or the file of a CAD program says about itself."""
 
 from enum import StrEnum
 
@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 
 class Personal(StrEnum):
-    """Something about a person that a slicer wrote in a file."""
+    """Something about a person that a program wrote in a file."""
 
     ACCOUNT = "account"
     AUTHOR = "author"
@@ -43,7 +43,16 @@ class Details(BaseModel):
     printer: str | None = None
     nozzle: float | None = Field(default=None, description="In mm")
     layer_height: float | None = Field(default=None, description="In mm")
-    plates: list[Plate] = []
-    personal: list[Personal] = Field(
-        default=[], description="What the file says about people. Removed from public downloads"
+    plates: list[Plate] = Field(
+        default=[], description="A CAD file has one, with its preview and nothing else"
     )
+    personal: list[Personal] = Field(
+        default=[],
+        description="What the file says about people. Removed from public downloads, for the "
+        "formats that can be cleaned",
+    )
+    program: str | None = Field(default=None, description="The CAD program that wrote the file")
+    material: str | None = None
+    mass: float | None = Field(default=None, description="Worked out by a CAD program, in grams")
+    variant: str | None = Field(default=None, description="The one that was saved last")
+    variants: list[str] = Field(default=[], description="When the file holds several of an object")

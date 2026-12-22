@@ -110,6 +110,31 @@ def test_spools_say_who_knows_them() -> None:
     assert spools() == old
 
 
+def test_cad_files_that_are_there_are_read_again() -> None:
+    """They were kept without a look, in capitals or not. The others stay as they are."""
+    _start_from("0014")
+    with get_engine().connect() as connection:
+        _fill(connection)
+        connection.commit()
+
+    def state(name: str, analysis: str) -> str:
+        with get_engine().connect() as connection:
+            connection.execute(text("UPDATE files SET name = :name"), {"name": name})
+            values = {"analysis": analysis}
+            connection.execute(text("UPDATE file_versions SET analysis = :analysis"), values)
+            connection.commit()
+        command.upgrade(alembic_config(), "0015")
+        with get_engine().connect() as connection:
+            found = connection.scalar(text("SELECT analysis FROM file_versions"))
+        command.downgrade(alembic_config(), "0014")
+        return found or ""
+
+    assert state("MAT.SLDPRT", "none") == "pending"
+    assert state("gear.FCStd", "none") == "pending"
+    assert state("arm.stl", "none") == "none"
+    assert state("plate.gcode", "done") == "done"
+
+
 def test_a_migration_that_fails_changes_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
     """The next start finds the database as it was, not half changed."""
     # The next one rebuilds a table that others refer to.

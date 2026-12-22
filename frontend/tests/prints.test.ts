@@ -44,7 +44,7 @@ const PROJECT: Project = {
           author: 'owner', analysis: 'done', shape: null, picture: null, light: [], cost: null, side: 0, sources: [],
           details: {
             slicer: 'OrcaSlicer', printer: 'Bambu Lab A1 mini', nozzle: 0.4, layer_height: 0.2,
-            plates: [plate(1, 9360, 41.2), plate(2, 1800, 5)], personal: [],
+            plates: [plate(1, 9360, 41.2), plate(2, 1800, 5)], personal: [], variants: [],
           },
         },
       ],

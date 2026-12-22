@@ -12,7 +12,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from slicebook.metadata import bgcode, gcode, limit, threemf
+from slicebook.metadata import bgcode, freecad, gcode, limit, solidworks, threemf
 
 _LARGEST = (800, 800)
 _MAX_PIXELS = 16_000_000
@@ -22,6 +22,10 @@ _READERS = {
     ".gcode": gcode.read,
     ".gco": gcode.read,
     ".bgcode": bgcode.read,
+    ".sldprt": solidworks.read,
+    ".sldasm": solidworks.read,
+    ".slddrw": solidworks.read,
+    ".fcstd": freecad.read,
 }
 EXTENSIONS = frozenset(_READERS)
 

@@ -12,6 +12,9 @@ picture, in formats that differ and that anyone can forge.
 
 - **The browser reads geometry**: STL, OBJ and 3MF, in a worker, with the colours of parts and those
   painted in Bambu Studio and OrcaSlicer. It draws the object, measures it, and compares two versions.
+- The server also reads the preview that SolidWorks and FreeCAD put in their files, and the few words that come with it. The
+  format of SolidWorks is not documented: only blocks whose checksum agrees are used, and a file that says nothing is kept
+  all the same. Its shape is out of reach.
 - The first time an editor opens a version, their browser also sends a picture and the size of the
   object. The picture is drawn without perspective, with a known scale. A new colour makes a new one.
 - **The server reads sliced files** in the background, one at a time, in a process of its own with

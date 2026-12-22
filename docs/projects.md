@@ -24,7 +24,8 @@ must be there, in any order, with or without accents: `lamp arm` finds the arm o
 | --- | --- | --- |
 | Mesh | STL, OBJ, 3MF | Shows them in three dimensions, measures them, compares their versions |
 | Sliced file | G-code, binary G-code, sliced 3MF | Reads the time, the weight, the filaments and the plates |
-| Source | STEP, FreeCAD, Fusion, Blender, SolidWorks... | Keeps them |
+| Source | SolidWorks, FreeCAD | Shows the preview they hold, and what they say: program, material, mass, variants |
+| | STEP, Fusion, Blender... | Keeps them |
 | Other | Anything else | Keeps them |
 
 Closing the window while files are on their way stops them, after a question. Those that have fully arrived stay.
@@ -38,6 +39,9 @@ An object stands on its side? Some CAD programs, such as SolidWorks, have anothe
 it by a quarter, and **Another side** tries the others, for everyone who looks at this version. **As in the file** comes
 back. The next version starts the same way. The file itself does not change: lay the object down in your slicer as well,
 or give SolidWorks an output coordinate system whose Z goes up, in the options of the export.
+
+An export can be tied to the CAD file that it comes from: **Say which**, on the line **Made from**. You then know which one
+to open to change the object. Slicebook cannot turn a SolidWorks file around nor convert it: only SolidWorks can.
 
 The three dots next to a file rename it, correct its role, or delete it. **Colour** is the one of the filament that
 the object is meant for.

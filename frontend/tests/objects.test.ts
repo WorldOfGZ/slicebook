@@ -48,7 +48,7 @@ const sliced = (number: number, more: Partial<Version> = {}) =>
     shape: null, picture: null, analysis: 'done',
     details: {
       slicer: 'OrcaSlicer 2.5', printer: 'Snapmaker U1', nozzle: 0.4, layer_height: 0.2,
-      plates: [plate(1)], personal: ['account', 'paths'],
+      plates: [plate(1)], personal: ['account', 'paths'], variants: [],
     },
     ...more,
   });
@@ -325,7 +325,7 @@ describe('an object', () => {
   it('says when its file lost its colours, whose preview still shows them', async () => {
     // As a CAD program writes it: a picture, and nothing about plates nor filaments.
     const bare = plate(1, { seconds: null, grams: null, layers: null, objects: [], filaments: [] });
-    const details = { slicer: null, printer: null, nozzle: null, layer_height: null, plates: [bare], personal: [] };
+    const details = { slicer: null, printer: null, nozzle: null, layer_height: null, plates: [bare], personal: [], variants: [] };
     const cad = { ...ARM, name: 'rug.3MF', versions: [version(1, { details })] };
     const { wrapper } = await show([cad]);
     await vi.waitFor(() => expect(wrapper.text()).toContain('does not hold the colours of its object'), PATIENCE);
@@ -460,6 +460,41 @@ describe('a sliced file', () => {
     await click('arm.stl, v2');
     expect(wrapper.get('h2').text()).toBe('arm.stl, v2');
     expect(wrapper.text()).toContain('Used inplate.gcode.3mf, v3');
+  });
+
+  it('of a CAD program shows its preview, what it says, and the exports it gave', async () => {
+    const bare = plate(1, { seconds: null, grams: null, layers: null, objects: [], filaments: [] });
+    const details = {
+      slicer: null, printer: null, nozzle: null, layer_height: null, plates: [bare], personal: ['author' as const],
+      program: 'SolidWorks 2023', material: 'POLYURETHANE', mass: 498.74, variant: 'Runway 09', variants: ['Runway 05', 'Runway 09'],
+    };
+    const source: ProjectFile = {
+      id: 'cad', name: 'arm.SLDPRT', role: 'source', color: null, cleaned: false,
+      versions: [version(1, { details, shape: null, picture: null, created_at: '2026-12-20T18:00:00Z' })],
+    };
+    const tied = { ...ARM, versions: [version(1), version(2, { sources: [{ file_id: 'cad', number: 1 }] })] };
+    const { wrapper, requests } = await show([ARM, source], { 'PUT /projects/p1/files/arm/versions/2/sources': tied });
+    // A mesh may come from it: they have the same name.
+    await click('Say which');
+    const dialog = page.get('[role="dialog"]');
+    expect(dialog.text()).toContain('both have the same name');
+    expect(dialog.findAll('option').map((one) => one.text())).toEqual(['Not from this one', 'v1']);
+    await dialog.get('form').trigger('submit');
+    await flushPromises();
+    expect(requests.at(-1)?.body).toEqual({ sources: [{ file_id: 'cad', number: 1 }] });
+
+    await click('arm.SLDPRT, v1');
+    for (const text of ['Made withSolidWorks 2023', 'Variant saved lastRunway 09', 'MaterialPOLYURETHANE', 'Mass by design499 g', '2 variants in this file', 'Used inarm.stl, v2']) {
+      expect(wrapper.text()).toContain(text);
+    }
+    // Its preview takes the place of the object, once.
+    expect(wrapper.get('.object img').attributes('src')).toContain('/cad/versions/1/picture?plate=1');
+    expect(wrapper.find('.plates').exists()).toBe(false);
+    // Nothing can take the name out of it.
+    await wrapper.get('[aria-label="Help: Personal information"]').trigger('click');
+    await vi.waitFor(() => expect(page.text()).toContain('cannot be removed without damaging the file'), PATIENCE);
+    // It is at the start: nothing is asked about where it comes from.
+    expect(wrapper.text()).not.toContain('Say which');
   });
 
   it('shows its other plates', async () => {

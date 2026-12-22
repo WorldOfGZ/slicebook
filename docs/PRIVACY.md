@@ -86,6 +86,9 @@ Projects stay, in the hands of the administrators: whoever does not want that de
 | STEP | Name of the file, people, companies, addresses and dates |
 | STL, OBJ | Every free text: comments, names of objects, material files |
 
+A SolidWorks or FreeCAD file often holds the name of its author and folders of their computer. Its page says so. Nothing can
+be removed from it without damaging it: share an export instead.
+
 The names of settings that someone made, such as a filament called after them, are not recognised. Other
 formats are given as they are, and the window that creates the link names them.
 

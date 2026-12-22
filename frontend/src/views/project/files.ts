@@ -83,7 +83,11 @@ export function find(project: Project, fileId: string, number: number): Chosen |
   return file && version && { file, version };
 }
 
-/** The sliced files that were made from a version. */
+/** The files that another one can come from. */
+export const originsOf = (project: Project, file: ProjectFile) =>
+  project.files.filter(({ id, role }) => id !== file.id && (file.role === 'sliced' ? role !== 'sliced' : role === 'source'));
+
+/** The files that were made from a version. */
 export function madeFrom(project: Project, { file, version }: Chosen): Chosen[] {
   return project.files.flatMap((other) =>
     other.versions

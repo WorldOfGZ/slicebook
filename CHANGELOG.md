@@ -12,6 +12,8 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - **Lay it down**, for objects that stand on their side because their CAD program, such as SolidWorks, has another idea of
   what is up. Each click lays a version on another side, in its picture, its size and public links too. Files do not
   change, and two versions are compared as they lie.
+- SolidWorks and FreeCAD files show the preview they hold, and say what they were made with, their material, their mass and
+  their variants. Those that are there already are read too. An export can be tied to the one that it comes from.
 - Notes are written in a large window, with buttons for bold, italic, headings, lists, quotes and links, and what they
   become next to the text. Enter goes on with a list, and Ctrl+B, Ctrl+I and Ctrl+K do what they usually do.
 - **Stay signed in**, a choice when signing in: 30 days after the last visit, 90 at most. Without it, closing Slicebook

@@ -1967,15 +1967,39 @@ export interface components {
             layer_height?: number | null;
             /**
              * Plates
+             * @description A CAD file has one, with its preview and nothing else
              * @default []
              */
             plates: components["schemas"]["Plate"][];
             /**
              * Personal
-             * @description What the file says about people. Removed from public downloads
+             * @description What the file says about people. Removed from public downloads, for the formats that can be cleaned
              * @default []
              */
             personal: components["schemas"]["Personal"][];
+            /**
+             * Program
+             * @description The CAD program that wrote the file
+             */
+            program?: string | null;
+            /** Material */
+            material?: string | null;
+            /**
+             * Mass
+             * @description Worked out by a CAD program, in grams
+             */
+            mass?: number | null;
+            /**
+             * Variant
+             * @description The one that was saved last
+             */
+            variant?: string | null;
+            /**
+             * Variants
+             * @description When the file holds several of an object
+             * @default []
+             */
+            variants: string[];
         };
         /**
          * ErrorCode
@@ -2796,7 +2820,7 @@ export interface components {
         };
         /**
          * Personal
-         * @description Something about a person that a slicer wrote in a file.
+         * @description Something about a person that a program wrote in a file.
          * @enum {string}
          */
         Personal: "account" | "author" | "dates" | "paths";

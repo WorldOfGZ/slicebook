@@ -22,6 +22,7 @@ from library import (
     reload,
     upload,
 )
+from metadata.test_cad import part
 from metadata.test_readers import _bambu
 
 from slicebook.core.config import get_settings
@@ -193,6 +194,27 @@ def test_the_browser_gives_the_picture_of_an_object(
     assert _draw(guest, project, file).status_code == 403
     for wrong in ({"x": 0}, {"color": "red"}, {"scale": -1}):
         assert _draw(admin, project, file, **wrong).status_code == 422
+
+
+def test_the_file_of_a_cad_program_shows_its_preview(admin: Browser) -> None:
+    """It stands for the project, and says what it is made of. Its exports are tied to it."""
+    project = new_project(admin)
+    source = add_version(admin, project, "MAT.SLDPRT", part()).json()
+    assert (source["role"], source["cleaned"]) == ("source", False)
+    version = _read(admin, project)
+    assert (version["analysis"], version["details"]["material"]) == ("done", "POLYURETHANE (11671)")
+    path = f"/projects/{project['id']}/files/{source['id']}/versions/1/picture?plate=1"
+    assert admin.send_raw(path).headers["Content-Type"] == "image/webp"
+    shown = admin.send("GET", "/projects").json()[0]["object"]
+    assert (shown["file_id"], shown["plate"]) == (source["id"], 1)
+    mesh = add_version(admin, project, "MAT.stl").json()
+    sources = {"sources": [{"file_id": source["id"], "number": 1}]}
+    path = f"/projects/{project['id']}/files/{mesh['id']}/versions/1/sources"
+    answer = admin.send("PUT", path, sources)
+    assert answer.json()["versions"][0]["sources"] == sources["sources"]
+    # What it says of people is in the file, and nowhere else.
+    assert "Someone" not in str(reload(admin, project))
+    assert "Someone" not in str(manifest(project))
 
 
 def test_an_object_is_laid_on_another_side(admin: Browser, invite: Callable[..., Browser]) -> None:

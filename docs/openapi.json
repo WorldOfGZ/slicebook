@@ -9372,6 +9372,7 @@
             },
             "type": "array",
             "title": "Plates",
+            "description": "A CAD file has one, with its preview and nothing else",
             "default": []
           },
           "personal": {
@@ -9380,7 +9381,63 @@
             },
             "type": "array",
             "title": "Personal",
-            "description": "What the file says about people. Removed from public downloads",
+            "description": "What the file says about people. Removed from public downloads, for the formats that can be cleaned",
+            "default": []
+          },
+          "program": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Program",
+            "description": "The CAD program that wrote the file"
+          },
+          "material": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material"
+          },
+          "mass": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mass",
+            "description": "Worked out by a CAD program, in grams"
+          },
+          "variant": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variant",
+            "description": "The one that was saved last"
+          },
+          "variants": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Variants",
+            "description": "When the file holds several of an object",
             "default": []
           }
         },
@@ -11177,7 +11234,7 @@
           "paths"
         ],
         "title": "Personal",
-        "description": "Something about a person that a slicer wrote in a file."
+        "description": "Something about a person that a program wrote in a file."
       },
       "Photo": {
         "properties": {

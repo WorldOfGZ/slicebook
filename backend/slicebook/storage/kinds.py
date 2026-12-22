@@ -9,7 +9,7 @@ from slicebook.storage import names
 
 _ROLES = {
     FileRole.SOURCE: "3dm blend dwg dxf f3d f3z fcstd iam iges igs ipt scad shapr skp sldasm"
-    " sldprt step stp",
+    " slddrw sldprt step stp",
     FileRole.MESH: "3mf amf glb obj ply stl",
     FileRole.SLICED: "bgcode ctb gcode gcode.3mf gco goo sl1 sl1s ufp",
 }

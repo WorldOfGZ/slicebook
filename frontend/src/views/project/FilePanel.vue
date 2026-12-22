@@ -17,10 +17,11 @@ import UiNotice from '@/components/UiNotice.vue';
 import UiSegments from '@/components/UiSegments.vue';
 import UiSelect from '@/components/UiSelect.vue';
 import UiTextArea from '@/components/UiTextArea.vue';
+import { formatOf } from '@/three/read';
 import { nextSide } from '@/three/turn';
 
 import ColorDialog from './ColorDialog.vue';
-import { before, find, pictureOf } from './files';
+import { before, find, originsOf, pictureOf } from './files';
 import PlateList from './PlateList.vue';
 import SourcesDialog from './SourcesDialog.vue';
 import VersionDetails from './VersionDetails.vue';
@@ -74,6 +75,8 @@ const preview = computed(() => {
 const origins = computed(() =>
   props.version.sources.flatMap(({ file_id, number }) => find(props.project, file_id, number) ?? []),
 );
+/** A plate is made from meshes, and a mesh from the file of a CAD program, when it is there. */
+const traceable = computed(() => props.file.role === 'sliced' || (props.file.role === 'mesh' && originsOf(props.project, props.file).length > 0));
 const painting = ref(false);
 const tracing = ref(false);
 const roles = computed(() =>
@@ -203,7 +206,7 @@ const remove = () =>
           <button v-if="version.side" type="button" @click="lay(0)">{{ t('side.reset') }}</button>
         </dd>
       </div>
-      <div v-if="file.role === 'sliced' && (canEdit || origins.length)">
+      <div v-if="origins.length || (canEdit && traceable)">
         <dt>{{ t('sources.row') }}</dt>
         <dd class="origins">
           <button
@@ -223,7 +226,8 @@ const remove = () =>
     <!-- Its preview shows while it loads: without a word, the colours seem to get lost here. -->
     <p v-if="shown?.plain && preview" class="muted missing">{{ t('color.missing') }}</p>
 
-    <section v-if="plates.length" class="plates" :aria-label="t(preview ? 'files.preview' : 'files.plates')">
+    <!-- Without a shape to show, the preview is in its place already. -->
+    <section v-if="plates.length && (!preview || formatOf(file.name))" class="plates" :aria-label="t(preview ? 'files.preview' : 'files.plates')">
       <h3>{{ t(preview ? 'files.preview' : 'files.plates') }}</h3>
       <ProjectPicture v-if="preview" class="preview" :project-id="project.id" :object="preview" />
       <PlateList

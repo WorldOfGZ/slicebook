@@ -58,6 +58,10 @@ const known = computed<Row[]>(() => {
     ...row('printer', details?.printer),
     ...row('layer_height', !!details?.layer_height && millimetres(details.layer_height)),
     ...row('slicer', details?.slicer),
+    ...row('program', details?.program),
+    ...row('variant', details?.variant),
+    ...row('material', details?.material),
+    ...row('mass', !!details?.mass && grams(details.mass)),
     ...row('used_in', uses.value),
     ...row('role', t(`files.role_${props.chosen.file.role}`)),
     ...row('size', size(bytes)),
@@ -109,6 +113,7 @@ const parts = computed(() => {
   return t('cost.made_of', { list: list.join(', ') });
 });
 
+const variants = computed(() => version.value.details?.variants ?? []);
 const personal = computed(() =>
   (version.value.details?.personal ?? []).map((kind) => t(`personal.${kind}`)).join(', '),
 );
@@ -142,11 +147,15 @@ const personal = computed(() =>
       </template>
     </dl>
     <p v-if="parts && !comparing" class="muted">{{ parts }}</p>
+    <details v-if="variants.length && !comparing">
+      <summary>{{ t('files.variants', { n: variants.length }) }}</summary>
+      <ul><li v-for="name in variants" :key="name">{{ name }}</li></ul>
+    </details>
     <p v-if="version.analysis === 'pending'" class="muted">{{ t('files.reading') }}</p>
     <p v-if="version.analysis === 'failed'" class="muted">{{ t('files.unreadable') }}</p>
     <p v-if="personal && !comparing" class="personal">
       <span>{{ t('personal.contains', { list: personal }) }}</span>
-      <HelpTip topic="personal" :subject="t('personal.title')" />
+      <HelpTip :topic="chosen.file.cleaned ? 'personal' : 'personal_stays'" :subject="t('personal.title')" />
     </p>
   </div>
 </template>
@@ -166,9 +175,15 @@ dl {
 }
 
 dl,
+details,
 .muted,
 .personal {
   font-size: var(--text-sm);
+}
+
+ul {
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-6);
 }
 
 dl :deep(> div) {
