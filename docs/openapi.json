@@ -1738,6 +1738,81 @@
         }
       }
     },
+    "/api/v1/projects/{project_id}/export": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Export Project",
+        "description": "Everything about a project in one archive, laid out like the library.\n\nIt can be imported again, here or in another instance, with its history.",
+        "operationId": "exportProject",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/projects/{project_id}/members": {
       "put": {
         "tags": [
@@ -5241,6 +5316,574 @@
         }
       }
     },
+    "/api/v1/shares": {
+      "get": {
+        "tags": [
+          "shares"
+        ],
+        "summary": "List Shares",
+        "description": "Every link to the projects that the caller owns, to withdraw those that are not needed.",
+        "operationId": "listShares",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Share"
+                  },
+                  "type": "array",
+                  "title": "Response Listshares"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/shares": {
+      "get": {
+        "tags": [
+          "shares"
+        ],
+        "summary": "List Project Shares",
+        "description": "The links to one project.",
+        "operationId": "listProjectShares",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Share"
+                  },
+                  "title": "Response Listprojectshares"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "shares"
+        ],
+        "summary": "Create Share",
+        "description": "Create a public link. Whoever has it sees the project, without an account.",
+        "operationId": "createShare",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewShare"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewShareLink"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/shares/{share_id}": {
+      "delete": {
+        "tags": [
+          "shares"
+        ],
+        "summary": "Revoke Share",
+        "description": "Withdraw a link. It stops working at once.",
+        "operationId": "revokeShare",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "share_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Share Id"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/search": {
+      "get": {
+        "tags": [
+          "search"
+        ],
+        "summary": "Find",
+        "description": "Projects, files, notes and links that hold every word, whatever the case and accents.",
+        "operationId": "search",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "Every word must match",
+              "title": "Q"
+            },
+            "description": "Every word must match"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Hit"
+                  },
+                  "title": "Response Search"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/imports": {
+      "get": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "List Imports",
+        "description": "The folders that wait in the _import folder of the library, and what they would become.",
+        "operationId": "listImports",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ImportFolder"
+                  },
+                  "type": "array",
+                  "title": "Response Listimports"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Start Import",
+        "description": "Turn a folder into a project. It goes on by itself: ask for the list to follow it.",
+        "operationId": "startImport",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewImport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportJob"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      }
+    },
     "/api/v1/users": {
       "get": {
         "tags": [
@@ -6006,6 +6649,436 @@
           }
         }
       }
+    },
+    "/s/{secret}/data": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "summary": "Open Share",
+        "description": "What the public page shows.",
+        "operationId": "openShare",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "secret",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Secret"
+            }
+          },
+          {
+            "name": "key",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "From unlock",
+              "title": "Key"
+            },
+            "description": "From unlock"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/s/{secret}/unlock": {
+      "post": {
+        "tags": [
+          "public"
+        ],
+        "summary": "Unlock Share",
+        "description": "Exchange the password of a link for a key that goes with every other request.",
+        "operationId": "unlockShare",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "secret",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Secret"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Unlock"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Key"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/s/{secret}/files/{file}": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "summary": "Get Shared File",
+        "description": "A copy of a file, without what it says about people.",
+        "operationId": "getSharedFile",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "secret",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Secret"
+            }
+          },
+          {
+            "name": "file",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "File"
+            }
+          },
+          {
+            "name": "key",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "From unlock",
+              "title": "Key"
+            },
+            "description": "From unlock"
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "To show it on the page: not a download",
+              "default": false,
+              "title": "View"
+            },
+            "description": "To show it on the page: not a download"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/s/{secret}/picture/{file}": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "summary": "Get Shared Picture",
+        "description": "The picture of an object, or of a plate.",
+        "operationId": "getSharedPicture",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "secret",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Secret"
+            }
+          },
+          {
+            "name": "file",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "File"
+            }
+          },
+          {
+            "name": "key",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "From unlock",
+              "title": "Key"
+            },
+            "description": "From unlock"
+          },
+          {
+            "name": "plate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Plate"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/s/{secret}/photo/{photo}": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "summary": "Get Shared Photo",
+        "description": "A photo.",
+        "operationId": "getSharedPhoto",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "secret",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Secret"
+            }
+          },
+          {
+            "name": "photo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Photo"
+            }
+          },
+          {
+            "name": "key",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "From unlock",
+              "title": "Key"
+            },
+            "description": "From unlock"
+          },
+          {
+            "name": "small",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Small"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/s/{secret}/all": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "summary": "Get Shared Archive",
+        "description": "Every file in one archive. Counts as one download.",
+        "operationId": "getSharedArchive",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "secret",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Secret"
+            }
+          },
+          {
+            "name": "key",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "From unlock",
+              "title": "Key"
+            },
+            "description": "From unlock"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -6092,6 +7165,13 @@
             "type": "array",
             "title": "Projects"
           },
+          "shares": {
+            "items": {
+              "$ref": "#/components/schemas/SharedProject"
+            },
+            "type": "array",
+            "title": "Shares"
+          },
           "activity": {
             "items": {
               "$ref": "#/components/schemas/Activity"
@@ -6105,6 +7185,7 @@
           "account",
           "tokens",
           "projects",
+          "shares",
           "activity"
         ],
         "title": "AccountExport",
@@ -6271,6 +7352,8 @@
           "recovery_code_used",
           "role_changed",
           "settings_changed",
+          "share_created",
+          "share_revoked",
           "signed_in",
           "sign_in_failed",
           "token_created",
@@ -6387,6 +7470,7 @@
           "method_not_allowed",
           "name_taken",
           "not_found",
+          "password_required",
           "signed_out",
           "too_large",
           "too_many_attempts",
@@ -6503,6 +7587,11 @@
             "title": "Color",
             "description": "Colour of the filament, as #rrggbb, when chosen"
           },
+          "cleaned": {
+            "type": "boolean",
+            "title": "Cleaned",
+            "description": "Whether public links give it without personal data"
+          },
           "versions": {
             "items": {
               "$ref": "#/components/schemas/Version"
@@ -6517,6 +7606,7 @@
           "name",
           "role",
           "color",
+          "cleaned",
           "versions"
         ],
         "title": "File",
@@ -6611,6 +7701,198 @@
         "title": "Health",
         "description": "Service state. No version or detail: this route is open to anyone."
       },
+      "Hit": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/HitKind"
+          },
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Project Id"
+          },
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "excerpt": {
+            "type": "string",
+            "title": "Excerpt"
+          },
+          "file_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "project_id",
+          "project",
+          "title",
+          "excerpt",
+          "file_id"
+        ],
+        "title": "Hit",
+        "description": "Something that was found."
+      },
+      "HitKind": {
+        "type": "string",
+        "enum": [
+          "project",
+          "file",
+          "note",
+          "link"
+        ],
+        "title": "HitKind",
+        "description": "What was found."
+      },
+      "ImportFile": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "versions": {
+            "type": "integer",
+            "title": "Versions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "versions"
+        ],
+        "title": "ImportFile",
+        "description": "A file that a folder would give."
+      },
+      "ImportFolder": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/ImportFile"
+            },
+            "type": "array",
+            "title": "Files"
+          },
+          "notes": {
+            "type": "integer",
+            "title": "Notes"
+          },
+          "photos": {
+            "type": "integer",
+            "title": "Photos"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          },
+          "exported": {
+            "type": "boolean",
+            "title": "Exported",
+            "description": "Exported by Slicebook: its history comes with it"
+          },
+          "job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImportJob"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "title",
+          "files",
+          "notes",
+          "photos",
+          "size",
+          "exported",
+          "job"
+        ],
+        "title": "ImportFolder",
+        "description": "A folder that can become a project."
+      },
+      "ImportJob": {
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/State"
+          },
+          "done": {
+            "type": "integer",
+            "title": "Done"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "left": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Left",
+            "description": "Files that could not be taken, and stay where they are"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "state",
+          "done",
+          "total",
+          "project_id",
+          "left",
+          "error"
+        ],
+        "title": "ImportJob",
+        "description": "How far an import is."
+      },
       "InstanceSettings": {
         "properties": {
           "trusted_proxies": {
@@ -6689,6 +7971,20 @@
         ],
         "title": "Join",
         "description": "Create an account with an invitation."
+      },
+      "Key": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key"
+        ],
+        "title": "Key",
+        "description": "Goes with every request of a link that has a password."
       },
       "Link": {
         "properties": {
@@ -6866,6 +8162,35 @@
         ],
         "title": "Membership",
         "description": "A project an account was let into."
+      },
+      "NewImport": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "remove": {
+            "type": "boolean",
+            "title": "Remove",
+            "description": "Delete the originals once they are copied",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "title"
+        ],
+        "title": "NewImport",
+        "description": "Turn a folder into a project."
       },
       "NewLink": {
         "properties": {
@@ -7079,6 +8404,16 @@
           "status": {
             "$ref": "#/components/schemas/ProjectStatus",
             "default": "active"
+          },
+          "tags": {
+            "items": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Tags",
+            "default": []
           }
         },
         "type": "object",
@@ -7110,6 +8445,97 @@
         ],
         "title": "NewProjectLink",
         "description": "Keep an address."
+      },
+      "NewShare": {
+        "properties": {
+          "version": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Source"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only this version of a file"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Name",
+            "description": "Reminds who it is for. Never shown on the public page",
+            "default": ""
+          },
+          "days": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 3650.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days",
+            "description": "Null for no end",
+            "default": 30
+          },
+          "password": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 256,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password"
+          },
+          "max_downloads": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Downloads"
+          },
+          "extras": {
+            "type": "boolean",
+            "title": "Extras",
+            "description": "Whether to show notes, photos and links",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "NewShare",
+        "description": "Create a public link."
+      },
+      "NewShareLink": {
+        "properties": {
+          "share": {
+            "$ref": "#/components/schemas/Share"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path",
+            "description": "Add it to the address of the instance. Cannot be read again"
+          }
+        },
+        "type": "object",
+        "required": [
+          "share",
+          "path"
+        ],
+        "title": "NewShareLink",
+        "description": "A link that was just created."
       },
       "NewToken": {
         "properties": {
@@ -7766,6 +9192,13 @@
             "$ref": "#/components/schemas/ProjectRole",
             "description": "What the caller may do in it"
           },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
+          },
           "updated_at": {
             "type": "string",
             "format": "date-time",
@@ -7818,6 +9251,7 @@
           "title",
           "status",
           "role",
+          "tags",
           "updated_at",
           "files",
           "version",
@@ -7863,6 +9297,22 @@
                 "type": "null"
               }
             ]
+          },
+          "tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                "type": "array",
+                "maxItems": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tags"
           }
         },
         "type": "object",
@@ -7890,6 +9340,13 @@
           "role": {
             "$ref": "#/components/schemas/ProjectRole",
             "description": "What the caller may do in it"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
           },
           "folder": {
             "type": "string",
@@ -7957,6 +9414,7 @@
           "description",
           "status",
           "role",
+          "tags",
           "folder",
           "created_at",
           "updated_at",
@@ -7969,6 +9427,251 @@
         ],
         "title": "ProjectView",
         "description": "A project with everything it contains."
+      },
+      "PublicFile": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "source",
+              "mesh",
+              "sliced",
+              "other"
+            ],
+            "title": "Role"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          },
+          "color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color"
+          },
+          "shape": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Shape"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "picture": {
+            "type": "boolean",
+            "title": "Picture"
+          },
+          "plates": {
+            "items": {
+              "$ref": "#/components/schemas/PublicPlate"
+            },
+            "type": "array",
+            "title": "Plates"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "role",
+          "size",
+          "color",
+          "shape",
+          "picture",
+          "plates"
+        ],
+        "title": "PublicFile",
+        "description": "A file that a link gives."
+      },
+      "PublicLink": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "url"
+        ],
+        "title": "PublicLink",
+        "description": "An address."
+      },
+      "PublicNote": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "content"
+        ],
+        "title": "PublicNote",
+        "description": "A note, in Markdown."
+      },
+      "PublicPhoto": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "caption": {
+            "type": "string",
+            "title": "Caption"
+          },
+          "width": {
+            "type": "integer",
+            "title": "Width"
+          },
+          "height": {
+            "type": "integer",
+            "title": "Height"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "caption",
+          "width",
+          "height"
+        ],
+        "title": "PublicPhoto",
+        "description": "A photo of the project."
+      },
+      "PublicPlate": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds"
+          },
+          "grams": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grams"
+          },
+          "filaments": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Filaments"
+          },
+          "picture": {
+            "type": "boolean",
+            "title": "Picture"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "name",
+          "seconds",
+          "grams",
+          "filaments",
+          "picture"
+        ],
+        "title": "PublicPlate",
+        "description": "What a plate takes. The printer is not mentioned."
+      },
+      "PublicView": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/PublicFile"
+            },
+            "type": "array",
+            "title": "Files"
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/PublicNote"
+            },
+            "type": "array",
+            "title": "Notes"
+          },
+          "photos": {
+            "items": {
+              "$ref": "#/components/schemas/PublicPhoto"
+            },
+            "type": "array",
+            "title": "Photos"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/PublicLink"
+            },
+            "type": "array",
+            "title": "Links"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "description",
+          "files",
+          "notes",
+          "photos",
+          "links"
+        ],
+        "title": "PublicView",
+        "description": "What a public page shows: no account, no print, no date."
       },
       "RecentFile": {
         "properties": {
@@ -8243,6 +9946,152 @@
         "title": "Shape",
         "description": "Size and volume of an object."
       },
+      "Share": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Project Id"
+          },
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "file_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Name",
+            "description": "When it shows a single version"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "has_password": {
+            "type": "boolean",
+            "title": "Has Password"
+          },
+          "downloads": {
+            "type": "integer",
+            "title": "Downloads"
+          },
+          "max_downloads": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Downloads"
+          },
+          "extras": {
+            "type": "boolean",
+            "title": "Extras"
+          },
+          "works": {
+            "type": "boolean",
+            "title": "Works",
+            "description": "False once expired or used up"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "project_id",
+          "project",
+          "file_name",
+          "number",
+          "name",
+          "created_at",
+          "expires_at",
+          "has_password",
+          "downloads",
+          "max_downloads",
+          "extras",
+          "works"
+        ],
+        "title": "Share",
+        "description": "A public link, without its secret."
+      },
+      "SharedProject": {
+        "properties": {
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "project",
+          "name",
+          "created_at",
+          "expires_at"
+        ],
+        "title": "SharedProject",
+        "description": "A public link that an account created. Its address cannot be read again."
+      },
       "SignIn": {
         "properties": {
           "username": {
@@ -8317,6 +10166,17 @@
         ],
         "title": "Sources",
         "description": "Say what a version was made from."
+      },
+      "State": {
+        "type": "string",
+        "enum": [
+          "waiting",
+          "running",
+          "done",
+          "failed"
+        ],
+        "title": "State",
+        "description": "How far an import is."
       },
       "Token": {
         "properties": {
@@ -8567,6 +10427,22 @@
         ],
         "title": "TwoStepSecret",
         "description": "A secret to add to an authenticator application. Nothing is saved yet."
+      },
+      "Unlock": {
+        "properties": {
+          "password": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "password"
+        ],
+        "title": "Unlock",
+        "description": "The password of a link."
       },
       "UploadState": {
         "properties": {

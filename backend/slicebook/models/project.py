@@ -78,6 +78,8 @@ class Project(Base):
     title: Mapped[str] = mapped_column(String(120))
     description: Mapped[str] = mapped_column(Text, default="")
     status: Mapped[ProjectStatus] = mapped_column(text_enum(ProjectStatus))
+    # In lower case, in the order they were given.
+    tags: Mapped[list[str]] = mapped_column(JSON, default=list)
     # Its folder in the library.
     folder: Mapped[str] = mapped_column(_FOLDER, unique=True)
     # Where the folder still is while it is being renamed (docs/adr/0004).
@@ -214,6 +216,25 @@ class ProjectLink(Base):
     project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
     title: Mapped[str] = mapped_column(String(120))
     url: Mapped[str] = mapped_column(String(2000))
+
+
+class Share(Base):
+    """A public link to a project, or to one version of a file."""
+
+    __tablename__ = "shares"
+
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    # The only version it shows. Not a foreign key: while it is in the trash, the link is dead.
+    version_id: Mapped[uuid.UUID | None] = mapped_column(default=None)
+    # What reminds its owner who it is for. Never shown on the public page.
+    name: Mapped[str] = mapped_column(String(100), default="")
+    fingerprint: Mapped[str] = mapped_column(String(64), unique=True)
+    password_hash: Mapped[str | None] = mapped_column(String(200), default=None)
+    expires_at: Mapped[datetime | None] = mapped_column(UtcDateTime, default=None)
+    max_downloads: Mapped[int | None] = mapped_column(default=None)
+    downloads: Mapped[int] = mapped_column(default=0)
+    # Whether notes, photos and links are shown with the files.
+    extras: Mapped[bool] = mapped_column(default=True)
 
 
 class Upload(Base):

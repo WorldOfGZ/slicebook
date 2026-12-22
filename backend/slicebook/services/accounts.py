@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from slicebook.core.errors import AppError, ErrorCode
 from slicebook.models import AccountLink, AuditAction, Role, User, WebSession
-from slicebook.services import audit, passwords, sessions
+from slicebook.services import audit, passwords, sessions, shares
 
 
 def any_account(db: Session) -> bool:
@@ -103,6 +103,7 @@ def delete(db: Session, user: User, actor: User) -> None:
     audit.forget_account(db, user)
     audit.record(db, AuditAction.ACCOUNT_DELETED, None if actor is user else actor)
     _withdraw_links(db, user)
+    shares.forget_account(db, user)
     db.flush()
     db.delete(user)
     db.commit()

@@ -4,8 +4,8 @@ A self-hosted manager for your 3D printing projects. It keeps the files that mat
 version of them, and what you need to print them again months later.
 
 > **Early development.** Accounts and projects work: files and their versions in three dimensions,
-> comparison of two versions, time and weight of sliced files, notes, photos, and an optional print
-> journal. Sharing and printers come later. There is no release yet.
+> comparison of two versions, time and weight of sliced files, notes, photos, public links, search,
+> import and export, and an optional print journal. Printers come later. There is no release yet.
 
 ## What it will do
 
@@ -21,9 +21,8 @@ version of them, and what you need to print them again months later.
 ## Private by design
 
 No telemetry, no account elsewhere, no e-mail address to give, no font or script loaded from another
-site. Positions are removed from photos before they are sent, and account identifiers will be from the
-files you share. See
-[docs/PRIVACY.md](docs/PRIVACY.md).
+site. Positions are removed from photos before they are sent, and account identifiers from the files you
+share. See [docs/PRIVACY.md](docs/PRIVACY.md).
 
 ## Try the current state
 
@@ -43,6 +42,11 @@ docker exec slicebook python -m slicebook setup-code
 
 Slicebook works on a home network as is, or behind the proxy or tunnel of your choice. Everything
 else is configured in the interface.
+
+To bring existing folders in, copy them into `library/_import`, then open Settings > Import.
+
+To share projects with people outside of your network, your proxy or tunnel only needs to let `/s/*`
+through without its own sign-in. Everything else can stay behind it.
 
 If you are locked out, this command gives you a link to choose a new password. Add
 `--two-step-off` if you also lost your phone:

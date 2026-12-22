@@ -7,6 +7,18 @@ export function isPlainHttp(location: Pick<Location, 'protocol' | 'hostname'> = 
   return location.protocol === 'http:' && !THIS_DEVICE.includes(location.hostname);
 }
 
+/** Whether an address only works at home. A public link to it would lead visitors nowhere. */
+export function isLocal(hostname: string = window.location.hostname): boolean {
+  return (
+    THIS_DEVICE.includes(hostname) ||
+    /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.)/.test(hostname) ||
+    /\.(local|lan|home|internal)$/.test(hostname) ||
+    // A name without a dot, or a private IPv6 address.
+    !/[.:]/.test(hostname) ||
+    /^\[(fe80|f[cd])/i.test(hostname)
+  );
+}
+
 /**
  * Copy the content of a field. Over plain HTTP browsers hide the clipboard, but still copy a
  * selection. Returns false when neither works: the text is then selected, ready for Ctrl+C.

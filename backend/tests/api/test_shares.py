@@ -1,0 +1,278 @@
+"""Public links: what they show, what they never show, and when they stop."""
+
+import io
+import json
+import os
+import zipfile
+from collections.abc import Callable
+from datetime import timedelta
+from typing import Any
+
+import httpx2
+import pytest
+from conftest import PASSWORD, Browser
+from fastapi.testclient import TestClient
+from library import CUBE, TALLER, add_version, new_project, picture, reload, upload
+from metadata.test_clean import personal_project
+
+from slicebook.core.config import get_settings
+from slicebook.core.database import open_database
+from slicebook.models import Share
+from slicebook.models.base import utc_now
+from slicebook.services import upkeep
+from slicebook.storage import pictures
+
+
+def _share(browser: Browser, project: dict[str, Any], **fields: object) -> str:
+    """Create a link and return its path."""
+    answer = browser.send("POST", f"/projects/{project['id']}/shares", fields)
+    assert answer.status_code == 201, answer.text
+    return answer.json()["path"]
+
+
+@pytest.fixture
+def visitor(client: TestClient) -> TestClient:
+    """Someone without an account, nor any cookie."""
+    return TestClient(client.app, raise_server_exceptions=False)
+
+
+def _data(visitor: TestClient, path: str, **query: str) -> httpx2.Response:
+    return visitor.get(f"{path}/data", params=query)
+
+
+def _full(admin: Browser) -> dict[str, Any]:
+    project = new_project(admin, description="On the desk")
+    path = f"/projects/{project['id']}"
+    add_version(admin, project, comment="Private words")
+    add_version(admin, project, content=TALLER)
+    add_version(admin, project, "plate.gcode.3mf", personal_project())
+    admin.send("POST", f"{path}/notes", {"title": "Assembly", "content": "Glue it"})
+    admin.send("POST", f"{path}/links", {"title": "Model", "url": "https://example.com"})
+    body = {"upload_id": upload(admin, project, picture()), "caption": "Front"}
+    admin.send("POST", f"{path}/photos", body)
+    written = admin.send("POST", f"{path}/prints", {"result": "failed", "printer": "U1"}).json()
+    body = {"upload_id": upload(admin, project, picture()), "print_id": written["id"]}
+    admin.send("POST", f"{path}/photos", body)
+    return reload(admin, project)
+
+
+def test_a_link_shows_a_project_and_nothing_about_people(
+    admin: Browser, visitor: TestClient
+) -> None:
+    """No account, no date, no print, no printer, no comment, no old version."""
+    project = _full(admin)
+    path = _share(admin, project, name="For Paul")
+    answer = _data(visitor, path)
+    assert answer.status_code == 200
+    shown = answer.json()
+    assert (shown["title"], shown["description"]) == ("Desk lamp", "On the desk")
+    assert [file["name"] for file in shown["files"]] == ["bracket.stl", "plate.gcode.3mf"]
+    assert shown["notes"] == [{"title": "Assembly", "content": "Glue it"}]
+    assert [photo["caption"] for photo in shown["photos"]] == ["Front"]
+    for secret in ("owner", "Private words", "Paul", "2026-", "U1", "failed", project["id"]):
+        assert secret not in answer.text, secret
+    for file in project["files"]:
+        assert file["id"] not in answer.text
+    assert "set-cookie" not in answer.headers
+    assert answer.headers["Cache-Control"] == "no-store"
+    assert answer.headers["Referrer-Policy"] == "no-referrer"
+
+
+def test_files_are_given_without_what_they_say_about_people(
+    admin: Browser, visitor: TestClient
+) -> None:
+    """The library keeps the original."""
+    project = _full(admin)
+    path = _share(admin, project)
+    mesh, plate = _data(visitor, path).json()["files"]
+    answer = visitor.get(f"{path}/files/{plate['id']}")
+    assert answer.status_code == 200, answer.text
+    with zipfile.ZipFile(io.BytesIO(answer.content)) as cleaned:
+        everything = b"".join(cleaned.read(name) for name in cleaned.namelist())
+    assert b"1234567890" not in everything
+    assert "plate.gcode.3mf" in answer.headers["Content-Disposition"]
+    assert visitor.get(f"{path}/files/{mesh['id']}").content == TALLER.replace(b" taller", b"")
+    photo = _data(visitor, path).json()["photos"][0]["id"]
+    for query in ("", "?small=1"):
+        assert visitor.get(f"{path}/photo/{photo}{query}").content[:2] == b"\xff\xd8"
+    with zipfile.ZipFile(io.BytesIO(visitor.get(f"{path}/all").content)) as whole:
+        assert whole.namelist() == ["bracket.stl", "plate.gcode.3mf"]
+        assert whole.testzip() is None
+
+
+def test_every_link_that_does_not_work_gives_the_same_answer(
+    admin: Browser, visitor: TestClient
+) -> None:
+    """Unknown, revoked, expired, used up, or gone with its project."""
+    project = _full(admin)
+    paths = {
+        name: _share(admin, project, name=name, max_downloads=1)
+        for name in ("revoked", "expired", "used")
+    }
+    listed = admin.send("GET", f"/projects/{project['id']}/shares").json()
+    ids = {share["name"]: share["id"] for share in listed}
+    file = _data(visitor, paths["used"]).json()["files"][0]["id"]
+    assert visitor.get(f"{paths['used']}/files/{file}").status_code == 200
+    admin.send("DELETE", f"/projects/{project['id']}/shares/{ids['revoked']}")
+    with open_database() as db:
+        expired = db.query(Share).filter(Share.name == "expired").one()
+        expired.expires_at = utc_now() - timedelta(seconds=1)
+        db.commit()
+    answers = [
+        (answer.status_code, answer.json())
+        for path in (*paths.values(), "/s/unknown")
+        for answer in (
+            _data(visitor, path),
+            visitor.get(f"{path}/files/{file}"),
+            visitor.get(f"{path}/all"),
+            visitor.post(f"{path}/unlock", json={"password": "x"}),
+        )
+    ]
+    assert len({json.dumps(answer) for answer in answers}) == 1, answers
+    assert answers[0][0] == 404
+    works = [share["works"] for share in admin.send("GET", "/shares").json()]
+    assert works == [False, False]
+
+    path = _share(admin, project)
+    admin.send("DELETE", f"/projects/{project['id']}")
+    assert _data(visitor, path).status_code == 404
+
+
+def test_the_page_answers_like_the_link(web_client: TestClient) -> None:
+    """200 for a link that works, 404 for the others, and always the same page."""
+    owner = Browser(web_client.app)
+    code = get_settings().setup_code_path.read_text(encoding="ascii")
+    owner.send("POST", "/setup", {"code": code, "username": "owner", "password": PASSWORD})
+    project = new_project(owner)
+    add_version(owner, project)
+    path = _share(owner, project)
+    stranger = TestClient(web_client.app)
+    works, unknown = stranger.get(path), stranger.get("/s/unknown")
+    assert (works.status_code, unknown.status_code) == (200, 404)
+    assert works.text == unknown.text
+
+
+def test_a_password_protects_a_link(admin: Browser, visitor: TestClient) -> None:
+    """Everything of it, and guesses are limited."""
+    project = _full(admin)
+    path = _share(admin, project, password=PASSWORD)
+    refused = _data(visitor, path)
+    assert (refused.status_code, refused.json()["code"]) == (401, "password_required")
+    assert "Desk lamp" not in refused.text
+    wrong = visitor.post(f"{path}/unlock", json={"password": "nope"})
+    assert (wrong.status_code, wrong.json()["code"]) == (403, "wrong_password")
+    key = visitor.post(f"{path}/unlock", json={"password": PASSWORD}).json()["key"]
+    file = _data(visitor, path, key=key).json()["files"][0]["id"]
+    assert visitor.get(f"{path}/files/{file}").status_code == 401
+    assert visitor.get(f"{path}/files/{file}", params={"key": key}).status_code == 200
+    # A key of another link, a later date, or nonsense.
+    until, _, proof = key.partition(".")
+    other = _share(admin, project, password=PASSWORD)
+    for bad in (f"{int(until) + 1}.{proof}", f"1.{proof}", "x", "."):
+        assert _data(visitor, path, key=bad).status_code == 401
+    assert _data(visitor, other, key=key).status_code == 401
+    codes = [
+        visitor.post(f"{path}/unlock", json={"password": "nope"}).status_code for _ in range(6)
+    ]
+    assert codes[-1] == 429
+
+
+def test_a_link_to_one_version_shows_nothing_else(admin: Browser, visitor: TestClient) -> None:
+    """Not even the name of the project."""
+    project = _full(admin)
+    file = project["files"][0]
+    version = {"file_id": file["id"], "number": 1}
+    path = _share(admin, project, version=version)
+    shown = _data(visitor, path)
+    assert "Desk lamp" not in shown.text
+    assert shown.json()["title"] == "bracket.stl"
+    assert [shown.json()[kind] for kind in ("notes", "photos", "links")] == [[], [], []]
+    given = visitor.get(f"{path}/files/{shown.json()['files'][0]['id']}")
+    assert given.content == CUBE.replace(b" cube", b"")
+    assert "desk-lamp" not in visitor.get(f"{path}/all").headers["Content-Disposition"]
+    # In the trash, it is not public any more. Out of it, the link works again.
+    admin.send("DELETE", f"/projects/{project['id']}/files/{file['id']}/versions/1")
+    assert _data(visitor, path).status_code == 404
+    entry = admin.send("GET", "/trash").json()[0]
+    admin.send("POST", f"/trash/{entry['id']}/restore")
+    assert _data(visitor, path).status_code == 200
+    unknown = {"version": {"file_id": file["id"], "number": 9}}
+    answer = admin.send("POST", f"/projects/{project['id']}/shares", unknown)
+    assert answer.status_code == 404
+
+
+def test_notes_and_photos_can_stay_private(admin: Browser, visitor: TestClient) -> None:
+    """Only the files are then shown."""
+    path = _share(admin, _full(admin), extras=False)
+    shown = _data(visitor, path).json()
+    assert [shown[kind] for kind in ("notes", "photos", "links")] == [[], [], []]
+    assert len(shown["files"]) == 2
+
+
+def test_downloads_are_counted_once(admin: Browser, visitor: TestClient) -> None:
+    """Looking at an object is not a download, nor is the rest of one that was cut."""
+    project = _full(admin)
+    path = _share(admin, project)
+    file = f"{path}/files/{_data(visitor, path).json()['files'][0]['id']}"
+    visitor.get(f"{file}?view=1")
+    visitor.get(file, headers={"Range": "bytes=0-"})
+    visitor.get(file, headers={"Range": "bytes=10-"})
+    visitor.get(f"{path}/all")
+    (share,) = admin.send("GET", f"/projects/{project['id']}/shares").json()
+    assert share["downloads"] == 2
+
+
+def test_only_owners_share(admin: Browser, invite: Callable[..., Browser]) -> None:
+    """An editor works on the project, but does not decide who sees it."""
+    alice, bob = invite("alice"), invite("bob")
+    project = new_project(alice)
+    member = {"username": "bob", "role": "editor"}
+    alice.send("PUT", f"/projects/{project['id']}/members", member)
+    path = f"/projects/{project['id']}/shares"
+    assert bob.send("POST", path, {}).status_code == 403
+    assert bob.send("GET", path).status_code == 403
+    _share(alice, project)
+    assert [len(who.send("GET", "/shares").json()) for who in (admin, alice, bob)] == [1, 1, 0]
+    share = alice.send("GET", "/shares").json()[0]
+    other = new_project(alice, "Vase")
+    wrong = f"/projects/{other['id']}/shares/{share['id']}"
+    assert alice.send("DELETE", wrong).status_code == 404
+    # What someone shared ends with their account.
+    alice.send("POST", "/me/delete", {"password": PASSWORD})
+    assert admin.send("GET", "/shares").json() == []
+
+
+def test_an_account_can_read_which_links_it_created(admin: Browser) -> None:
+    """What the instance knows about someone is theirs to read, but no address comes back."""
+    path = _share(admin, new_project(admin), name="For Paul")
+    export = admin.send("GET", "/me/export")
+    assert [(one["project"], one["name"]) for one in export.json()["shares"]] == [
+        ("Desk lamp", "For Paul")
+    ]
+    assert path.removeprefix("/s/") not in export.text
+
+
+def test_a_file_that_cannot_be_cleaned_is_not_given(admin: Browser, visitor: TestClient) -> None:
+    """Rather nothing than the original."""
+    project = new_project(admin)
+    broken = personal_project().replace(b"PK\x03\x04", b"PK\x03\x05", 1)
+    add_version(admin, project, "broken.3mf", broken)
+    path = _share(admin, project)
+    file = _data(visitor, path).json()["files"][0]["id"]
+    for rest in (f"files/{file}", "all", f"picture/{file}", f"photo/{file}"):
+        assert visitor.get(f"{path}/{rest}").status_code == 404, rest
+
+
+def test_copies_do_not_stay_forever(admin: Browser, visitor: TestClient) -> None:
+    """They are made again when they are needed."""
+    project = new_project(admin)
+    add_version(admin, project)
+    path = _share(admin, project)
+    file = _data(visitor, path).json()["files"][0]["id"]
+    visitor.get(f"{path}/files/{file}")
+    (copy,) = pictures.all_public()
+    os.utime(copy, (0, 0))
+    with open_database() as db:
+        upkeep.run(db)
+    assert pictures.all_public() == []
+    assert visitor.get(f"{path}/files/{file}").status_code == 200

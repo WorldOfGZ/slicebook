@@ -136,7 +136,7 @@ class SecurityHeadersMiddleware:
                     headers.setdefault(name, value)
                 if scope["scheme"] == "https":
                     headers.setdefault("Strict-Transport-Security", HSTS)
-                if scope["path"].startswith("/api/"):
+                if scope["path"].startswith(("/api/", SHARE_PREFIX)):
                     headers.setdefault("Cache-Control", "no-store")
             await send(message)
 

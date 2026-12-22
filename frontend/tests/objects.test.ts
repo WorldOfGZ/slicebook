@@ -35,7 +35,7 @@ const version = (number: number, more: Partial<Version> = {}): Version => ({
   ...more,
 });
 const ARM: ProjectFile = {
-  id: 'arm', name: 'arm.stl', role: 'mesh', color: null, versions: [version(1), version(2)],
+  id: 'arm', name: 'arm.stl', role: 'mesh', color: null, cleaned: true, versions: [version(1), version(2)],
 };
 const plate = (number: number, more = {}) => ({
   number, name: '', seconds: 9360, grams: 41.2, layers: 320, objects: ['Arm.stl'], picture: true,
@@ -51,11 +51,11 @@ const sliced = (number: number, more: Partial<Version> = {}) =>
     ...more,
   });
 const PLATE: ProjectFile = {
-  id: 'plate', name: 'plate.gcode.3mf', role: 'sliced', color: null, versions: [sliced(3)],
+  id: 'plate', name: 'plate.gcode.3mf', role: 'sliced', color: null, cleaned: true, versions: [sliced(3)],
 };
 
 const project = (...files: ProjectFile[]): Project => ({
-  id: 'p1', title: 'Camera mount', description: '', status: 'active', role: 'owner',
+  id: 'p1', title: 'Camera mount', description: '', status: 'active', role: 'owner', tags: [],
   folder: 'camera-mount', created_at: '2026-12-21T18:00:00Z', updated_at: '2026-12-21T18:00:00Z',
   files, notes: [], photos: [], links: [], prints: [],
   members: [{ user_id: 'owner-id', username: 'owner', role: 'owner' }],

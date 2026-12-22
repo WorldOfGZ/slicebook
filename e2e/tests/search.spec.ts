@@ -1,0 +1,64 @@
+import { randomInt } from 'node:crypto';
+
+import { expect, inside, OWNER_STATE, test } from './fixtures';
+
+test.use({ storageState: OWNER_STATE });
+
+test('folders are imported, found, and come back from an export', async ({ page, checkAccessibility }) => {
+  const name = `Lamp ${Date.now().toString(36)}${randomInt(1000)}`;
+  inside(
+    `
+import pathlib, sys
+folder = pathlib.Path("/library/_import") / sys.argv[1]
+folder.mkdir(parents=True)
+(folder / "shade_v1.stl").write_text("solid a\\nendsolid a\\n")
+(folder / "shade_v2.stl").write_text("solid b\\nendsolid b\\n")
+(folder / "glue.md").write_text("Use the marmalade glue")
+`,
+    name,
+  );
+  await page.goto('/settings/import');
+  const row = page.getByRole('listitem').filter({ hasText: name });
+  await expect(row).toContainText('1 file, 1 note');
+  await checkAccessibility();
+  await row.getByRole('button', { name: `Import ${name}` }).click();
+  await expect(page.getByRole('dialog')).toContainText('shade.stl (2 versions)');
+  await checkAccessibility();
+  await page.getByRole('dialog').getByRole('button', { name: 'Import', exact: true }).click();
+  await row.getByRole('link', { name: 'Open the project' }).click();
+  await expect(page.getByRole('heading', { name: 'shade.stl, v2' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Project actions' }).click();
+  await page.getByRole('menuitem', { name: 'Change the project' }).click();
+  await page.getByLabel('Tags').fill('light, petg');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('list', { name: 'Tags' })).toContainText('petg');
+  await checkAccessibility();
+
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Project actions' }).click();
+  await page.getByRole('menuitem', { name: 'Export (zip)' }).click();
+  expect((await download).suggestedFilename()).toMatch(/^lamp-.*\.zip$/i);
+
+  await page.getByRole('link', { name: 'Search' }).first().click();
+  await page.getByLabel('Words to look for').fill(`marmalade`);
+  const hit = page.getByRole('link').filter({ hasText: `Note of ${name}` });
+  await expect(hit).toContainText('Use the marmalade glue');
+  await checkAccessibility();
+  await hit.click();
+  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByLabel('Words to look for')).toHaveValue('marmalade');
+
+  for (const width of [320, 390, 844, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const path of ['/search?q=marmalade', '/settings/import', '/settings/shares']) {
+      await page.goto(path);
+      await expect(page.getByRole('heading').first()).toBeVisible();
+      const extra = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(extra, `${path} at ${width} px`).toBe(0);
+    }
+  }
+});

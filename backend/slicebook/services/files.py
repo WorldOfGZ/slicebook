@@ -4,6 +4,7 @@ import hashlib
 import uuid
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, replace
+from datetime import datetime
 from pathlib import Path
 
 from sqlalchemy import select
@@ -19,6 +20,7 @@ from slicebook.models import (
     Upload,
     User,
 )
+from slicebook.models.base import utc_now
 from slicebook.schemas.shapes import Drawing, Picture, Shape
 from slicebook.services import analysis, changes, photos, trash, uploads
 from slicebook.storage import kinds, library, locks, names, pictures, staging
@@ -34,6 +36,9 @@ class Label:
     comment: str
     # The file that gets the version, when it is already known.
     file_id: uuid.UUID | None = None
+    # Known when an older library is imported.
+    number: int | None = None
+    created_at: datetime | None = None
 
 
 def add_version(
@@ -62,6 +67,16 @@ def add_version(
             file = _add(db, project_id, user, sent, label)
         staging.delete(upload_id)
     return file
+
+
+def adopt(
+    db: Session, project_id: uuid.UUID, user: User, source: Path, label: Label
+) -> ProjectFile:
+    """Make a version from a file that is on the server already."""
+    label = replace(label, name=names.clean(label.name, _FALLBACK))
+    kinds.check(source, label.name)
+    with library.parcel(source, uuid.uuid7()) as sent:
+        return _add(db, project_id, user, sent, label)
 
 
 def restore(
@@ -94,7 +109,7 @@ def _add(
                 created_by=user.id,
             )
             project.files.append(file)
-        number = file.last_number + 1
+        number = max(label.number or 0, file.last_number + 1)
         while library.exists(project.folder, file.name, _filename(number, file.name)):
             # Left by a sudden stop, or put there by hand: it stays, and the number is skipped.
             number += 1
@@ -111,6 +126,7 @@ def _add(
                 analysis=analysis.needed(file.name),
                 sources=[],
                 created_by=user.id,
+                created_at=label.created_at or utc_now(),
             )
         )
         upload = db.get(Upload, sent.key)

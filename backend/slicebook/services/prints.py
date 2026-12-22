@@ -4,6 +4,7 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import Select, select
 from sqlalchemy.orm import Session
@@ -71,6 +72,13 @@ def change(
         # A version that is gone cannot be chosen again: the print keeps what it knows.
         if printed is not None or _exists(project, entry.version_id):
             _tie(entry, project, printed)
+    return entry
+
+
+def restore(project: Project, user: User, known: dict[str, Any]) -> Print:
+    """Add a print that an export describes. Called while the project is being changed."""
+    entry = Print(id=uuid.uuid7(), created_by=user.id, **known)
+    project.prints.append(entry)
     return entry
 
 

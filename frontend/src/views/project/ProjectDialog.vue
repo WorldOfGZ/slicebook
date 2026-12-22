@@ -20,6 +20,7 @@ const { busy, error, run } = useAction();
 const title = ref('');
 const description = ref('');
 const status = ref<ProjectStatus>('active');
+const tags = ref('');
 const statuses = computed(() =>
   PROJECT_STATUSES.map((value) => ({ value, label: t(`library.filter_${value}`) })),
 );
@@ -29,10 +30,16 @@ watch(open, () => {
   title.value = props.project?.title ?? '';
   description.value = props.project?.description ?? '';
   status.value = props.project?.status ?? 'active';
+  tags.value = props.project?.tags.join(', ') ?? '';
 });
 
 async function save(): Promise<void> {
-  const body = { title: title.value, description: description.value, status: status.value };
+  const body = {
+    title: title.value,
+    description: description.value,
+    status: status.value,
+    tags: tags.value.split(',').map((tag) => tag.trim()).filter(Boolean),
+  };
   await run(async () => {
     const saved = await unwrap(
       props.project
@@ -63,6 +70,7 @@ async function save(): Promise<void> {
         :hint="t('project.description_hint')"
         maxlength="5000"
       />
+      <UiField v-model="tags" :label="t('project.tags')" :hint="t('project.tags_hint')" maxlength="400" autocomplete="off" />
       <UiSelect v-model="status" :label="t('project.status')" :options="statuses" />
     </UiForm>
   </UiDialog>

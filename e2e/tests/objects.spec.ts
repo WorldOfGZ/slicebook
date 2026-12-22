@@ -2,28 +2,9 @@ import { execFileSync } from 'node:child_process';
 
 import type { Page } from '@playwright/test';
 
-import { expect, OWNER_STATE, test } from './fixtures';
+import { box, expect, OWNER_STATE, test } from './fixtures';
 
 test.use({ storageState: OWNER_STATE });
-
-/** A box, as a binary STL. */
-function box(x: number, y: number, z: number): Buffer {
-  const faces = [
-    [0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5],
-  ];
-  const triangles = faces.flatMap(([a = 0, b = 0, c = 0, d = 0]) => [[a, b, c], [a, c, d]]);
-  const stl = Buffer.alloc(84 + triangles.length * 50);
-  stl.writeUInt32LE(triangles.length, 80);
-  for (const [t, corners] of triangles.entries()) {
-    for (const [c, corner] of corners.entries()) {
-      const point = [corner & 1 ? x : 0, corner & 2 ? y : 0, corner & 4 ? z : 0];
-      for (const [i, value] of point.entries()) {
-        stl.writeFloatLE(value, 84 + t * 50 + 12 + c * 12 + i * 4);
-      }
-    }
-  }
-  return stl;
-}
 
 /** Comments of a real G-code of Snapmaker Orca 2.4.3 (backend/tests/fixtures). */
 const GCODE = `; HEADER_BLOCK_START

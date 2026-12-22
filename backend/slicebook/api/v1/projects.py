@@ -4,9 +4,10 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Query, status
+from fastapi.responses import StreamingResponse
 
 from slicebook.api.access import CallerDep, Db, EditorDep, OwnerDep, ViewerDep
-from slicebook.api.v1.files import describe_files, describe_picture
+from slicebook.api.v1.files import describe_files, describe_picture, disposition
 from slicebook.api.v1.prints import describe_prints
 from slicebook.core.errors import AppError, ErrorCode
 from slicebook.models import Project, ProjectRole, ProjectStatus, User
@@ -24,7 +25,7 @@ from slicebook.schemas.projects import (
     ProjectUpdate,
     ProjectView,
 )
-from slicebook.services import instance, notes, projects, rights
+from slicebook.services import archives, instance, notes, projects, rights
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 _CREATED = status.HTTP_201_CREATED
@@ -41,6 +42,7 @@ def _describe(db: Db, project: Project, user: User) -> ProjectView:
         title=project.title,
         description=project.description,
         status=project.status,
+        tags=project.tags,
         role=role,
         folder=project.folder,
         created_at=project.created_at,
@@ -75,6 +77,7 @@ def list_projects(
             id=found.project.id,
             title=found.project.title,
             status=found.project.status,
+            tags=found.project.tags,
             role=found.role,
             updated_at=found.project.updated_at,
             files=found.files,
@@ -91,6 +94,8 @@ def list_projects(
 def create_project(db: Db, caller: CallerDep, body: NewProject) -> ProjectView:
     """Create a project, and its folder in the library."""
     project = projects.create(db, caller.user, body.title, body.description, body.status)
+    if body.tags:
+        project = projects.tag(db, project.id, body.tags)
     return _describe(db, project, caller.user)
 
 
@@ -103,7 +108,14 @@ def get_project(db: Db, access: ViewerDep) -> ProjectView:
 @router.patch("/{project_id}", operation_id="updateProject")
 def update_project(db: Db, access: EditorDep, body: ProjectUpdate) -> ProjectView:
     """Change a project. A new title renames its folder."""
-    project = projects.change(db, access.project.id, body.title, body.description, body.status)
+    project = projects.change(
+        db,
+        access.project.id,
+        title=body.title,
+        description=body.description,
+        status=body.status,
+        tags=body.tags,
+    )
     return _describe(db, project, access.user)
 
 
@@ -111,6 +123,20 @@ def update_project(db: Db, access: EditorDep, body: ProjectUpdate) -> ProjectVie
 def delete_project(db: Db, access: OwnerDep) -> None:
     """Move a project to the trash, with all it contains."""
     projects.delete(db, access.project.id, access.user)
+
+
+@router.get("/{project_id}/export", operation_id="exportProject", response_class=StreamingResponse)
+def export_project(access: ViewerDep) -> StreamingResponse:
+    """Everything about a project in one archive, laid out like the library.
+
+    It can be imported again, here or in another instance, with its history.
+    """
+    name = f"{access.project.folder}.zip"
+    return StreamingResponse(
+        archives.stream(archives.of_project(access.project)),
+        media_type="application/zip",
+        headers={"Content-Disposition": disposition(name)},
+    )
 
 
 @router.put("/{project_id}/members", operation_id="setMember")

@@ -20,8 +20,9 @@ export function fail(status: number, code: string): Response {
  */
 export function serve(routes: Record<string, Answer>) {
   const requests: { route: string; body: unknown; headers: Headers }[] = [];
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-    const request = input as Request;
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, options) => {
+    const request =
+      input instanceof Request ? input : new Request(new URL(input, window.location.href), options);
     const { pathname } = new URL(request.url);
     const route = `${request.method} ${pathname.replace('/api/v1', '')}`;
     const text = await request.text();

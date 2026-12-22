@@ -44,9 +44,10 @@ const ARM: ProjectFile = {
   name: 'arm.stl',
   role: 'mesh',
   color: null,
+  cleaned: true,
   versions: [version(1), version(2)],
 };
-const PLATE: ProjectFile = { id: 'plate', name: 'plate.gcode', role: 'sliced', color: null, versions: [version(1)] };
+const PLATE: ProjectFile = { id: 'plate', name: 'plate.gcode', role: 'sliced', color: null, cleaned: true, versions: [version(1)] };
 const NOTE = {
   id: 'n1',
   title: 'Assembly',
@@ -60,6 +61,7 @@ const PROJECT: Project = {
   description: 'Print it flat',
   status: 'active',
   role: 'owner',
+  tags: ['camera', 'petg'],
   folder: 'camera-mount',
   created_at: '2026-12-21T18:00:00Z',
   updated_at: '2026-12-21T18:00:00Z',
@@ -79,6 +81,7 @@ const summary = (id: string, more = {}) => ({
   status: 'active',
   role: 'owner',
   updated_at: '2026-12-21T18:00:00Z',
+  tags: [],
   files: 0,
   version: null,
   cover: null,
@@ -150,17 +153,29 @@ describe('library', () => {
     expect(wrapper.text()).toContain('No project here.');
   });
 
+  it('keeps the projects that have a tag', async () => {
+    serve({ 'GET /projects': [summary('Mount', { tags: ['camera'] }), summary('Drawer')] });
+    await router.push('/projects?tag=camera');
+    const wrapper = await open(LibraryView);
+    expect(wrapper.findAll('li').map((card) => card.text())).toEqual(['Mountno file, in progress']);
+    expect(wrapper.text()).toContain('Projects with the tag "camera"');
+    await router.push('/projects');
+    await flushPromises();
+    expect(wrapper.findAll('li')).toHaveLength(2);
+  });
+
   it('starts with a project, then opens it', async () => {
     const requests = serve({ 'GET /projects': [], 'POST /projects': PROJECT, 'GET /projects/p1': PROJECT });
     const push = vi.spyOn(router, 'push');
     await open(LibraryView);
     expect(page.text()).toContain('Invite someone');
     await click('New project');
-    await submit('Camera mount', 'Print it flat');
+    await submit('Camera mount', 'Print it flat', ' camera, petg ,');
     expect(requests.at(-1)?.body).toEqual({
       title: 'Camera mount',
       description: 'Print it flat',
       status: 'active',
+      tags: ['camera', 'petg'],
     });
     expect(push).toHaveBeenCalledWith('/projects/p1');
   });

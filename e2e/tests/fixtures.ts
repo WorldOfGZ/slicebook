@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { createHmac, randomInt } from 'node:crypto';
 
 import AxeBuilder from '@axe-core/playwright';
@@ -133,4 +134,31 @@ export function totp(secret: string, later = 0): string {
   const offset = (digest.at(-1) ?? 0) & 15;
   const number = digest.readUInt32BE(offset) & 0x7fffffff;
   return String(number % 1_000_000).padStart(6, '0');
+}
+
+/** A box, as a binary STL. The first words of such a file often name its author. */
+export function box(x: number, y: number, z: number, words = ''): Buffer {
+  const faces = [
+    [0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5],
+  ];
+  const triangles = faces.flatMap(([a = 0, b = 0, c = 0, d = 0]) => [[a, b, c], [a, c, d]]);
+  const stl = Buffer.alloc(84 + triangles.length * 50);
+  stl.write(words, 0, 80, 'latin1');
+  stl.writeUInt32LE(triangles.length, 80);
+  for (const [t, corners] of triangles.entries()) {
+    for (const [c, corner] of corners.entries()) {
+      const point = [corner & 1 ? x : 0, corner & 2 ? y : 0, corner & 4 ? z : 0];
+      for (const [i, value] of point.entries()) {
+        stl.writeFloatLE(value, 84 + t * 50 + 12 + c * 12 + i * 4);
+      }
+    }
+  }
+  return stl;
+}
+
+/** Run Python in the container of the tests, for what cannot be done from the interface. */
+export function inside(script: string, ...values: string[]): string {
+  const container = process.env.CONTAINER ?? 'slicebook-e2e';
+  const command = ['exec', '-i', '-u', '1000:1000', container, 'python', '-', ...values];
+  return execFileSync('docker', command, { input: script, encoding: 'utf8' });
 }

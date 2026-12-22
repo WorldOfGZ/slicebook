@@ -1,0 +1,288 @@
+import { DOMWrapper, flushPromises, mount } from '@vue/test-utils';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createI18n } from 'vue-i18n';
+
+import shareEn from '../share/locales/en.json';
+import type { PublicFile, PublicView } from '../share/link';
+import type { ImportFolder, Project, SearchHit, Share } from '@/api/client';
+import { isLocal } from '@/browser';
+import { router } from '@/router';
+import ShareDialog from '@/views/project/ShareDialog.vue';
+import SearchView from '@/views/SearchView.vue';
+import ImportPage from '@/views/settings/ImportPage.vue';
+import SharesPage from '@/views/settings/SharesPage.vue';
+
+import { fail, open, serve } from './server';
+
+// Drawing needs a graphics card: tests/objects.test.ts and the end-to-end tests cover it.
+vi.mock('@/components/ObjectViewer.vue', async () => {
+  const { defineComponent, h } = await import('vue');
+  const viewer = defineComponent({
+    props: { source: { type: Object, required: true }, large: Boolean },
+    emits: ['update:large', 'failed'],
+    setup: ({ source }, { emit }) => () =>
+      h('div', { class: 'viewer', 'data-url': source.url, onClick: () => emit('failed') }),
+  });
+  // The test tools look for these on whatever is loaded late.
+  return { default: viewer, __esModule: true, __isTeleport: false, __isKeepAlive: false };
+});
+
+const page = new DOMWrapper(document.body);
+
+async function click(text: string): Promise<void> {
+  const button = page
+    .findAll('button')
+    .find((one) => (one.attributes('aria-label') ?? one.text()) === text);
+  if (!button) throw new Error(`no button "${text}"`);
+  await button.trigger('click');
+  await flushPromises();
+}
+
+const file = (id: string, name: string, more: Partial<PublicFile> = {}): PublicFile => ({
+  id, name, role: 'mesh', size: 1_200_000, color: null, shape: null, picture: false, plates: [], ...more,
+});
+const VIEW: PublicView = {
+  title: 'Camera mount',
+  description: 'Print it flat',
+  files: [
+    file('f1', 'notes.pdf', { role: 'other' }),
+    file('f2', 'arm.stl', { picture: true }),
+    file('f3', 'arm.gcode', {
+      role: 'sliced',
+      plates: [{ number: 1, name: '', seconds: 9360, grams: 41.2, filaments: ['PETG'], picture: true }],
+    }),
+  ],
+  notes: [{ title: 'Assembly', content: 'Glue it' }],
+  photos: [{ id: 'ph1', caption: 'Front', width: 800, height: 600 }],
+  links: [{ title: 'Screw', url: 'https://example.com/screw' }],
+};
+
+describe('public page', () => {
+  beforeEach(() => {
+    window.history.replaceState({}, '', '/s/s3cret');
+    // The key of a password is kept by the module: each test is a new visit.
+    vi.resetModules();
+  });
+
+  async function visit(routes: Record<string, unknown>) {
+    const requests = serve(routes);
+    const { default: ShareApp } = await import('../share/ShareApp.vue');
+    const missing = (_locale: string, key: string) => {
+      throw new Error(`missing translation: ${key}`);
+    };
+    const i18n = createI18n({ legacy: false, locale: 'en', messages: { en: shareEn }, missing });
+    const wrapper = mount(ShareApp, { global: { plugins: [i18n] }, attachTo: document.body });
+    await flushPromises();
+    await vi.dynamicImportSettled();
+    return { wrapper, requests };
+  }
+
+  it('says nothing about why a link does not work', async () => {
+    const { wrapper } = await visit({ 'GET /s/s3cret/data': fail(404, 'not_found') });
+    expect(wrapper.get('h1').text()).toBe('This link leads nowhere');
+    expect(document.title).toBe('This link leads nowhere - Slicebook');
+  });
+
+  it('shows a project, and asks for nothing outside of the link', async () => {
+    const { wrapper, requests } = await visit({ 'GET /s/s3cret/data': VIEW });
+    expect(document.title).toBe('Camera mount - Slicebook');
+    for (const text of ['Print it flat', 'Glue it', 'Front', '2 h 36 min, 41 g, PETG, 1.2 MB']) {
+      expect(wrapper.text()).toContain(text);
+    }
+    // The first file that can be drawn, not the first file.
+    expect(wrapper.get('.viewer').attributes('data-url')).toBe('/s/s3cret/files/f2?view=1');
+    await wrapper.findAll('.files button')[2]?.trigger('click');
+    expect(wrapper.find('.viewer').exists()).toBe(false);
+    expect(wrapper.get('.object img').attributes('src')).toBe('/s/s3cret/picture/f3?plate=1');
+    const own = wrapper.findAll('[href], [src]').map((one) => one.attributes('href') ?? one.attributes('src'));
+    expect(own.filter((url) => !url?.startsWith('/s/s3cret/'))).toEqual(['https://example.com/screw']);
+    expect(requests).toHaveLength(1);
+    expect(localStorage.length + sessionStorage.length).toBe(0);
+  });
+
+  it('shows the picture when the object cannot be drawn', async () => {
+    const { wrapper } = await visit({ 'GET /s/s3cret/data': VIEW });
+    await wrapper.get('.viewer').trigger('click');
+    expect(wrapper.get('.object img').attributes('src')).toBe('/s/s3cret/picture/f2');
+  });
+
+  it('asks for the password, then sends the key with every request', async () => {
+    let right = false;
+    const { wrapper, requests } = await visit({
+      'GET /s/s3cret/data': () => (right ? VIEW : fail(401, 'password_required')),
+      'POST /s/s3cret/unlock': (body: unknown) => {
+        right = (body as { password: string }).password === 'sesame';
+        return right ? { key: '12.ab' } : fail(403, 'wrong_password');
+      },
+    });
+    expect(wrapper.get('h1').text()).toBe('This link is protected');
+    for (const password of ['wrong', 'sesame']) {
+      await wrapper.get('input').setValue(password);
+      await wrapper.get('form').trigger('submit');
+      await flushPromises();
+      if (!right) expect(wrapper.get('[role="alert"]').text()).not.toBe('');
+    }
+    expect(wrapper.get('h1').text()).toBe('Camera mount');
+    expect(wrapper.get('a[aria-label="Download arm.stl"]').attributes('href')).toBe('/s/s3cret/files/f2?key=12.ab');
+    expect(requests).toHaveLength(4);
+  });
+
+  it('can try again when the server does not answer', async () => {
+    let up = false;
+    const { wrapper } = await visit({
+      'GET /s/s3cret/data': () => (up ? VIEW : new Response('Bad gateway', { status: 502 })),
+    });
+    expect(wrapper.get('h1').text()).toBe('The page does not answer');
+    up = true;
+    await click('Try again');
+    expect(wrapper.get('h1').text()).toBe('Camera mount');
+  });
+});
+
+const SHARE: Share = {
+  id: 's1', project_id: 'p1', project: 'Camera mount', file_name: null, number: null, name: 'For Bob',
+  created_at: '2026-12-21T18:00:00Z', expires_at: '2027-01-20T18:00:00Z', has_password: true,
+  downloads: 2, max_downloads: 5, extras: true, works: true,
+};
+const PROJECT = {
+  id: 'p1',
+  title: 'Camera mount',
+  files: [
+    { id: 'arm', name: 'arm.stl', cleaned: true },
+    { id: 'plan', name: 'plan.pdf', cleaned: false },
+  ],
+} as Project;
+
+describe('sharing', () => {
+  const dialog = () => page.get('[role="dialog"]');
+  async function ask(more = {}) {
+    const requests = serve({
+      'GET /projects/p1/shares': [SHARE],
+      'POST /projects/p1/shares': { share: SHARE, path: '/s/s3cret' },
+      'DELETE /projects/p1/shares/s1': undefined,
+    });
+    const chosen = { file: PROJECT.files[0], version: { number: 2 } };
+    const props = { project: PROJECT, chosen, open: false, ...more };
+    const wrapper = mount(ShareDialog as never, { 
+      props, global: { plugins: [router] }, attachTo: document.body,
+    } as never);
+    await wrapper.setProps({ open: true } as never);
+    await flushPromises();
+    return requests;
+  }
+
+  it('says what leaves, then shows the address once', async () => {
+    const requests = await ask();
+    expect(dialog().text()).toContain('Never shown: accounts, dates');
+    expect(dialog().text()).toContain('given as they are: plan.pdf');
+    await dialog().get('form').trigger('submit');
+    await flushPromises();
+    expect(requests.find(({ route }) => route.startsWith('POST'))?.body).toEqual({
+      version: null, name: '', days: 30, password: null, max_downloads: null, extras: true,
+    });
+    expect(dialog().get('textarea').element.value).toBe(`${window.location.origin}/s/s3cret`);
+    // The tests run on this device.
+    expect(dialog().text()).toContain('only works on your network');
+  });
+
+  it('can share one version, with conditions', async () => {
+    const requests = await ask();
+    const [what, days] = dialog().findAll('select');
+    await what?.setValue('version');
+    await days?.setValue('never');
+    expect(dialog().text()).not.toContain('plan.pdf');
+    const [password, most, name] = dialog().findAll('details input');
+    await password?.setValue('sesame');
+    await most?.setValue('3');
+    await name?.setValue('Bob');
+    await dialog().get('form').trigger('submit');
+    await flushPromises();
+    expect(requests.find(({ route }) => route.startsWith('POST'))?.body).toEqual({
+      version: { file_id: 'arm', number: 2 }, name: 'Bob', days: null, password: 'sesame', max_downloads: 3, extras: true,
+    });
+  });
+
+  it('lists every link and withdraws one', async () => {
+    let shares = [SHARE, { ...SHARE, id: 's2', name: '', file_name: 'arm.stl', number: 2, works: false, max_downloads: null }];
+    const requests = serve({
+      'GET /shares': () => shares,
+      'DELETE /projects/p1/shares/s1': () => {
+        shares = shares.slice(1);
+      },
+    });
+    const wrapper = await open(SharesPage);
+    expect(wrapper.text()).toMatch(/For Bob.*with a password, 2 of 5 downloads/);
+    expect(wrapper.text()).toMatch(/arm\.stl, v2.*does not work any more/);
+    await click('Withdraw the link: For Bob');
+    expect(requests.map(({ route }) => route)).toContain('DELETE /projects/p1/shares/s1');
+    expect(wrapper.text()).not.toContain('For Bob');
+  });
+
+  it.each([
+    ['localhost', true], ['192.168.1.20', true], ['172.20.0.3', true], ['nas', true], ['nas.local', true],
+    ['[fd12::1]', true], ['172.40.0.3', false], ['prints.example.com', false], ['[2001:db8::1]', false],
+  ])('knows whether %s only works at home', (name, local) => {
+    expect(isLocal(name)).toBe(local);
+  });
+});
+
+describe('search', () => {
+  const hit = (more: Partial<SearchHit>): SearchHit => ({
+    kind: 'project', project_id: 'p1', project: 'Camera mount', title: 'Camera mount', excerpt: '', file_id: null, ...more,
+  });
+
+  it('starts with the words of the address and leads to what it finds', async () => {
+    serve({ 'GET /search': [hit({}), hit({ kind: 'file', title: 'arm.stl', excerpt: 'Stronger', file_id: 'arm' })] });
+    await router.push('/search?q=arm');
+    const wrapper = await open(SearchView);
+    expect(wrapper.get('[role="status"]').text()).toBe('2 results');
+    const links = wrapper.findAll('li a');
+    expect(links.map((link) => link.attributes('href'))).toEqual(['/projects/p1', '/projects/p1?file=arm']);
+    expect(links[1]?.text()).toContain('File of Camera mount');
+  });
+
+  it('looks while one types, and says when nothing fits', async () => {
+    const requests = serve({ 'GET /search': [] });
+    await router.push('/search');
+    const wrapper = await open(SearchView);
+    expect(requests).toHaveLength(0);
+    await wrapper.get('input').setValue('no');
+    await wrapper.get('input').setValue('nothing');
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Nothing holds all these words.'));
+    expect(requests).toHaveLength(1);
+    expect(router.currentRoute.value.query.q).toBe('nothing');
+  });
+});
+
+describe('import', () => {
+  const FOLDER: ImportFolder = {
+    name: 'Old mounts', title: 'Old mounts', files: [{ name: 'arm.stl', versions: 2 }],
+    notes: 1, photos: 0, size: 3_000_000, exported: false, job: null,
+  };
+
+  it('shows what a folder becomes, then follows the import', async () => {
+    const job = { state: 'done', done: 3, total: 3, project_id: 'p1', error: null, left: ['fake.stl'] };
+    let folders = [FOLDER];
+    const requests = serve({
+      'GET /imports': () => folders,
+      'POST /imports': () => {
+        folders = [{ ...FOLDER, job } as ImportFolder];
+        return folders[0];
+      },
+    });
+    const wrapper = await open(ImportPage);
+    expect(wrapper.text()).toContain('1 file, 1 note, 3 MB');
+    await click('Import Old mounts');
+    const dialog = page.get('[role="dialog"]');
+    expect(dialog.text()).toContain('arm.stl (2 versions)');
+    await dialog.get('input').setValue('Mounts');
+    await dialog.get('form').trigger('submit');
+    await flushPromises();
+    expect(requests.find(({ route }) => route === 'POST /imports')?.body).toEqual({
+      name: 'Old mounts', title: 'Mounts', remove: false,
+    });
+    expect(wrapper.text()).toContain('Imported.');
+    expect(wrapper.text()).toContain('fake.stl');
+    expect(wrapper.get('a').attributes('href')).toBe('/projects/p1');
+  });
+});

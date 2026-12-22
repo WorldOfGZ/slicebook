@@ -1,0 +1,224 @@
+"""Search, tags, export and import."""
+
+import io
+import time
+import zipfile
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import pytest
+from conftest import Browser
+from library import CUBE, TALLER, add_version, folder, new_project, picture, reload, upload
+
+from slicebook.core.config import get_settings
+from slicebook.services import search
+
+
+def _find(browser: Browser, words: str) -> list[tuple[str, str]]:
+    found = browser.http.get("/api/v1/search", params={"q": words}).json()
+    return [(hit["kind"], hit["title"]) for hit in found]
+
+
+def test_search_finds_every_text(admin: Browser, invite: Callable[..., Browser]) -> None:
+    """Whatever the case and the accents, in what the account can see."""
+    project = new_project(admin, "Étagère d'angle", description="Pour la cuisine", tags=["PETG"])
+    path = f"/projects/{project['id']}"
+    file = add_version(admin, project, "support.stl", comment="Plus épais").json()
+    admin.send("POST", f"{path}/notes", {"title": "Colle", "content": "x " * 200 + "Néoprène."})
+    admin.send("POST", f"{path}/links", {"title": "Vis", "url": "https://example.com/inox"})
+    new_project(admin, "Vase")
+    assert _find(admin, "etagere")[0] == ("project", "Étagère d'angle")
+    assert _find(admin, "CUISINE petg") == [("project", "Étagère d'angle")]
+    assert _find(admin, "epais") == [("file", "support.stl")]
+    assert _find(admin, "angle support") == [("file", "support.stl")]
+    assert _find(admin, "neoprene") == [("note", "Colle")]
+    assert _find(admin, "inox") == [("link", "Vis")]
+    assert _find(admin, "nothing") == []
+    assert _find(admin, " ") == []
+    hits = admin.http.get("/api/v1/search", params={"q": "neoprene"}).json()
+    assert hits[0]["excerpt"].startswith("...")
+    assert hits[0]["excerpt"].endswith("Néoprène.")
+    named = admin.http.get("/api/v1/search", params={"q": "support"}).json()
+    assert named[0]["file_id"] == file["id"]
+    assert _find(invite("bob"), "etagere") == []
+
+
+def test_letters_keep_their_place() -> None:
+    """Excerpts are cut from the original with the places found in the simple text."""
+    for text in ("Étagère", "\ufb01n", "\u1e9e", "\u0130stanbul", "\u6a21\u578b", "a\u0301"):
+        assert len(search.plain(text)) == len(text)
+
+
+def test_tags(admin: Browser) -> None:
+    """In lower case, once each."""
+    project = new_project(admin, tags=["PETG", " Cuisine ", "petg", ""])
+    assert project["tags"] == ["petg", "cuisine"]
+    path = f"/projects/{project['id']}"
+    changed = admin.send("PATCH", path, {"tags": ["maison"]}).json()
+    assert changed["tags"] == ["maison"]
+    assert admin.send("PATCH", path, {"title": "Lamp"}).json()["tags"] == ["maison"]
+    assert admin.send("GET", "/projects").json()[0]["tags"] == ["maison"]
+    assert admin.send("PATCH", path, {"tags": ["x"] * 21}).status_code == 422
+
+
+def _waiting() -> Path:
+    path = get_settings().library_dir / "_import"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def _import(admin: Browser, name: str, title: str, **fields: object) -> dict[str, Any]:
+    """Import a folder and wait for the end."""
+    answer = admin.send("POST", "/imports", {"name": name, "title": title, **fields})
+    assert answer.status_code == 202, answer.text
+    for _ in range(300):
+        folders = {one["name"]: one for one in admin.send("GET", "/imports").json()}
+        job = folders.get(name, {}).get("job")
+        if job is None or job["state"] in {"done", "failed"}:
+            return job or {}
+        time.sleep(0.02)
+    raise AssertionError("never finished")
+
+
+def _project_named(admin: Browser, title: str) -> dict[str, Any]:
+    found = next(one for one in admin.send("GET", "/projects").json() if one["title"] == title)
+    return reload(admin, found)
+
+
+def _rich(admin: Browser) -> dict[str, Any]:
+    """A project with something of everything, and a hole in its versions."""
+    project = new_project(admin, description="On the desk", status="done", tags=["petg"])
+    path = f"/projects/{project['id']}"
+    arm = add_version(admin, project, "arm.stl", comment="First").json()
+    add_version(admin, project, "arm.stl", TALLER)
+    add_version(admin, project, "arm.stl", CUBE + b" ")
+    admin.send("DELETE", f"{path}/files/{arm['id']}/versions/2")
+    admin.send("PUT", f"{path}/files/{arm['id']}/color", {"color": "#2f6f8f"})
+    plate = add_version(admin, project, "plate.gcode", b"G28\n").json()
+    sources = {"sources": [{"file_id": arm["id"], "number": 1}]}
+    admin.send("PUT", f"{path}/files/{plate['id']}/versions/1/sources", sources)
+    admin.send("POST", f"{path}/notes", {"title": "Assembly", "content": "Glue it"})
+    admin.send("POST", f"{path}/links", {"title": "Model", "url": "https://example.com"})
+    printed = {"file_id": plate["id"], "number": 1}
+    body = {"result": "partial", "cause": "clog", "version": printed, "seconds": 60, "notes": "Hm"}
+    written = admin.send("POST", f"{path}/prints", body).json()
+    photo = {"upload_id": upload(admin, project, picture()), "print_id": written["id"]}
+    admin.send("POST", f"{path}/photos", photo)
+    return reload(admin, project)
+
+
+def test_an_export_comes_back_whole(admin: Browser) -> None:
+    """Files, history, notes, photos, prints, colours, origins and tags."""
+    before = _rich(admin)
+    answer = admin.send_raw(f"/projects/{before['id']}/export")
+    assert "desk-lamp.zip" in answer.headers["Content-Disposition"]
+    with zipfile.ZipFile(io.BytesIO(answer.content)) as archive:
+        assert archive.testzip() is None
+        archive.extractall(_waiting())
+    (found,) = admin.send("GET", "/imports").json()
+    assert (found["name"], found["title"], found["exported"]) == ("desk-lamp", "Desk lamp", True)
+    assert found["files"] == [
+        {"name": "arm.stl", "versions": 2},
+        {"name": "plate.gcode", "versions": 1},
+    ]
+    assert _import(admin, "desk-lamp", "Copy", remove=True) == {}, "the folder is gone"
+    after = _project_named(admin, "Copy")
+    for same in ("description", "status", "tags"):
+        assert after[same] == before[same]
+    for old, new in zip(before["files"], after["files"], strict=True):
+        assert (old["name"], old["role"], old["color"]) == (new["name"], new["role"], new["color"])
+        for a, b in zip(old["versions"], new["versions"], strict=True):
+            for same in ("number", "sha256", "comment"):
+                assert a[same] == b[same]
+            assert a["created_at"][:19] == b["created_at"][:19]
+    copied = {file["name"]: file["id"] for file in after["files"]}
+    origin = after["files"][1]["versions"][0]["sources"]
+    assert origin == [{"file_id": copied["arm.stl"], "number": 1}]
+    (entry,) = after["prints"]
+    assert (entry["result"], entry["cause"], entry["notes"]) == ("partial", "clog", "Hm")
+    assert entry["version"] == {"file_id": copied["plate.gcode"], "number": 1}
+    assert entry["photos"] == [after["photos"][0]["id"]]
+    assert [note["title"] for note in after["notes"]] == ["Assembly"]
+
+
+def test_an_old_folder_becomes_a_project(admin: Browser) -> None:
+    """Numbered names become versions. The originals stay unless one asks otherwise."""
+    root = _waiting() / "camera_mount"
+    (root / "old" / ".git").mkdir(parents=True)
+    (root / "arm_v1.stl").write_bytes(CUBE)
+    (root / "arm v10.stl").write_bytes(CUBE + b"  ")
+    (root / "arm_v2.stl").write_bytes(TALLER)
+    (root / "foot.stl").write_bytes(CUBE)
+    (root / "old" / "foot.stl").write_bytes(TALLER)
+    (root / "old" / "broken.3mf").write_bytes(b"not an archive")
+    (root / "old" / ".git" / "config").write_bytes(b"x")
+    (root / "Thumbs.db").write_bytes(b"x")
+    (root / "readme.txt").write_text("Print it flat", encoding="utf-8")
+    (root / "photo.jpg").write_bytes(picture())
+    (found,) = admin.send("GET", "/imports").json()
+    assert (found["title"], found["exported"]) == ("camera mount", False)
+    assert (found["notes"], found["photos"], found["job"]) == (1, 1, None)
+    assert {file["name"]: file["versions"] for file in found["files"]} == {
+        "arm.stl": 3,
+        "foot.stl": 1,
+        "old-foot.stl": 1,
+        "broken.3mf": 1,
+    }
+    job = _import(admin, "camera_mount", "Camera mount")
+    assert (job["state"], job["done"], job["total"]) == ("done", 8, 8)
+    assert job["left"] == ["old/broken.3mf"]
+    project = _project_named(admin, "Camera mount")
+    assert project["id"] == job["project_id"]
+    arm = next(file for file in project["files"] if file["name"] == "arm.stl")
+    sizes = [version["size"] for version in arm["versions"]]
+    assert sizes == [len(CUBE), len(TALLER), len(CUBE) + 2]
+    assert project["notes"][0]["content"] == "Print it flat"
+    assert (root / "arm_v1.stl").exists()
+    assert (folder(project) / "arm.stl" / "v001_arm.stl").read_bytes() == CUBE
+
+
+def test_only_what_waits_can_be_imported(
+    admin: Browser, invite: Callable[..., Browser], tmp_path: Path
+) -> None:
+    """Never another folder of the server, and only by an administrator."""
+    assert admin.send("GET", "/imports").json() == []
+    (tmp_path / "elsewhere").mkdir()
+    _waiting()
+    for name in ("../data", "..", ".", "nowhere", str(tmp_path / "elsewhere"), "a/b"):
+        answer = admin.send("POST", "/imports", {"name": name, "title": "X"})
+        assert answer.status_code == 404, name
+    bob = invite("bob")
+    assert bob.send("GET", "/imports").status_code == 403
+    assert bob.send("POST", "/imports", {"name": "x", "title": "X"}).status_code == 403
+
+
+def test_a_manifest_cannot_reach_other_files(admin: Browser) -> None:
+    """It comes from anywhere, like the rest of the folder."""
+    root = _waiting() / "trap"
+    root.mkdir()
+    (get_settings().data_dir / "stolen.txt").write_bytes(b"secret")
+    manifest = """{"format": 1, "title": "Trap", "files": [{"name": "../../../data",
+        "versions": [{"number": 1, "file": "stolen.txt"}]}],
+        "links": [], "notes": [{"title": "x", "file": "../../../data/secret.key"}]}"""
+    (root / "_slicebook.json").write_text(manifest, encoding="utf-8")
+    (found,) = admin.send("GET", "/imports").json()
+    assert (found["exported"], found["files"], found["notes"]) == (True, [], 0)
+    (root / "_slicebook.json").write_text("{", encoding="utf-8")
+    assert admin.send("GET", "/imports").json()[0]["exported"] is False
+
+
+def test_a_failure_is_told(admin: Browser, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The folder is still there to try again."""
+    root = _waiting() / "lamp"
+    root.mkdir()
+    (root / "arm.stl").write_bytes(CUBE)
+
+    def fail(*_parts: object) -> None:
+        raise OSError(28, "full")
+
+    with monkeypatch.context() as broken:
+        broken.setattr(Path, "rename", fail)
+        job = _import(admin, "lamp", "Lamp")
+    assert (job["state"], job["error"]) == ("failed", "disk_full")
+    assert _import(admin, "lamp", "Lamp again")["state"] == "done"

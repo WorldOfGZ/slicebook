@@ -9,10 +9,12 @@ const { t } = useI18n();
 const session = useSession();
 const pages = computed(() => [
   { to: '/settings', name: 'account' },
+  { to: '/settings/shares', name: 'shares' },
   { to: '/settings/tokens', name: 'tokens' },
   ...(session.isAdmin
     ? [
         { to: '/settings/people', name: 'people' },
+        { to: '/settings/import', name: 'import' },
         { to: '/settings/server', name: 'server' },
         { to: '/settings/activity', name: 'activity' },
       ]

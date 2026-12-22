@@ -20,6 +20,7 @@ const pages = computed(() => [
   ...(session.journal === 'used'
     ? [{ to: '/prints', name: 'prints', icon: 'prints' as const }]
     : []),
+  { to: '/search', name: 'search', icon: 'search' as const },
   { to: '/settings', name: 'settings', icon: 'settings' as const },
 ]);
 </script>

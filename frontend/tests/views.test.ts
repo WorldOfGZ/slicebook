@@ -1,10 +1,7 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createI18n } from 'vue-i18n';
 
-import ShareApp from '../share/ShareApp.vue';
-import shareEn from '../share/locales/en.json';
 import { router } from '@/router';
 import { useSession } from '@/stores/session';
 import JoinView from '@/views/JoinView.vue';
@@ -143,15 +140,6 @@ describe('one-time links', () => {
     const wrapper = await openLink('/join#s3cret', JoinView);
     expect(wrapper.text()).toContain('This link does not work');
     expect(wrapper.find('form').exists()).toBe(false);
-  });
-});
-
-describe('public share page', () => {
-  it('says nothing about why a link does not work', () => {
-    const i18n = createI18n({ legacy: false, locale: 'en', messages: { en: shareEn } });
-    const wrapper = mount(ShareApp, { global: { plugins: [i18n] } });
-    expect(wrapper.get('h1').text()).toBe('This link leads nowhere');
-    expect(document.title).toBe('This link leads nowhere - Slicebook');
   });
 });
 

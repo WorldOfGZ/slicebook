@@ -23,6 +23,11 @@ def plate(version_id: uuid.UUID, number: int) -> Path:
     return folder(version_id) / f"plate_{number}.webp"
 
 
+def public(version_id: uuid.UUID) -> Path:
+    """The copy without personal data that public links give (services/shares.py)."""
+    return folder(version_id) / "public"
+
+
 def prepare(version_id: uuid.UUID) -> Path:
     """Make the folder of a version."""
     path = folder(version_id)
@@ -34,3 +39,9 @@ def prepare(version_id: uuid.UUID) -> Path:
 def forget(version_id: uuid.UUID) -> None:
     """Delete the pictures of a version."""
     shutil.rmtree(folder(version_id), ignore_errors=True)
+
+
+def all_public() -> list[Path]:
+    """Every copy made for public links."""
+    root = get_settings().pictures_dir
+    return list(root.glob("*/public")) if root.is_dir() else []

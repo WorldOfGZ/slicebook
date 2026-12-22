@@ -7,6 +7,7 @@ import { useAction } from '@/api/action';
 import { api, type Project, type ProjectFile, unwrap } from '@/api/client';
 import type { Difference, Shown } from '@/components/ObjectViewer.vue';
 import ProjectPicture from '@/components/ProjectPicture.vue';
+import TagList from '@/components/TagList.vue';
 import UiButton from '@/components/UiButton.vue';
 import UiConfirm from '@/components/UiConfirm.vue';
 import UiEmpty from '@/components/UiEmpty.vue';
@@ -24,6 +25,7 @@ import NotesSection from './NotesSection.vue';
 import PhotosSection from './PhotosSection.vue';
 import PrintsSection from './PrintsSection.vue';
 import ProjectDialog from './ProjectDialog.vue';
+import ShareDialog from './ShareDialog.vue';
 import UploadDialog from './UploadDialog.vue';
 import VersionBand from './VersionBand.vue';
 
@@ -108,6 +110,16 @@ const view = computed({
   set: (value) => (comparing.value = value === 'compared'),
 });
 
+/** The object on the whole screen is a place of its own, so that "back" leaves it. */
+const large = computed({
+  get: () => route.query.view === 'object',
+  set: (value) => {
+    if (value) void router.push({ query: { ...route.query, view: 'object' } });
+    else if (window.history.state?.back) router.back();
+    else void router.replace({ query: {} });
+  },
+});
+
 const shown = shallowRef<Shown>();
 const difference = shallowRef<Difference>();
 const failed = ref(false);
@@ -183,17 +195,24 @@ watch(
   { immediate: true },
 );
 
+const shareVisible = ref(false);
 const editing = ref(false);
 const sharing = ref(false);
 const deleting = ref(false);
 const menu = computed(() => [
   ...(canEdit.value ? [{ label: t('project.edit'), act: () => (editing.value = true) }] : []),
   { label: t('members.title'), act: () => (sharing.value = true) },
+  { label: t('project.export'), act: exportAll },
   ...(canEdit.value ? [{ label: t('trash.title'), act: () => void router.push('/trash') }] : []),
   ...(isOwner.value
     ? [{ label: t('project.delete'), danger: true, act: () => (deleting.value = true) }]
     : []),
 ]);
+
+/** The browser saves the archive while the server writes it. */
+function exportAll(): void {
+  window.location.assign(`/api/v1/projects/${id.value}/export`);
+}
 
 async function remove(): Promise<void> {
   const done = await removal.run(() =>
@@ -251,11 +270,13 @@ onBeforeUnmount(() => {
         <h1>{{ project.title }}</h1>
         <p class="muted">{{ t(`status.${project.status}`) }}</p>
         <p v-if="project.description" class="description">{{ project.description }}</p>
+        <TagList v-if="project.tags.length" :tags="project.tags" />
       </header>
 
       <div class="object">
         <ObjectViewer
           v-if="file && version && source && !failed && !heavy"
+          v-model:large="large"
           :name="t('files.name_version', { name: file.name, number: version.number })"
           :source="source"
           :previous="previous"
@@ -321,6 +342,7 @@ onBeforeUnmount(() => {
         >
           {{ t('common.download') }}
         </UiButton>
+        <UiButton v-if="file && isOwner" @click="shareVisible = true">{{ t('shares.share') }}</UiButton>
         <UiButton v-if="file && canWrite" @click="printing = true">{{ t('prints.add') }}</UiButton>
         <p v-if="!file" class="muted">{{ t(canEdit ? 'files.empty' : 'files.empty_viewer') }}</p>
       </div>
@@ -345,6 +367,7 @@ onBeforeUnmount(() => {
     </div>
 
     <ProjectDialog v-model:open="editing" :project="project" @saved="project = $event" />
+    <ShareDialog v-if="isOwner" v-model:open="shareVisible" :project="project" :chosen="chosen" />
     <MembersDialog v-model:open="sharing" :project="project" @changed="project = $event" />
     <UploadDialog
       v-model:open="uploading"

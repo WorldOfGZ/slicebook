@@ -32,6 +32,10 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - Large files are sent in pieces that adapt to the proxy, and go on after a lost connection.
 - Photos lose their position and every other trace of the camera before they leave the browser.
 - An API token can be limited to one project.
+- Public links to a project or a version, with an end date, a password and a number of downloads. Files
+  are given without what they say about people, and a link that stopped answers like an unknown one.
+- Search in titles, tags, files, comments, notes and links. Projects have tags.
+- Export of a project as a zip, and import of existing folders, whose `_v1` and `_v2` become versions.
 - Commands in the container: `setup-code` and `new-password`.
 
 ### Fixes

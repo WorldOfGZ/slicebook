@@ -15,12 +15,22 @@ from slicebook.schemas.accounts import (
     PasswordChange,
     PasswordConfirmation,
     RecoveryCodes,
+    SharedProject,
     Token,
     TokenRequest,
     TwoStepActivation,
     TwoStepSecret,
 )
-from slicebook.services import accounts, audit, passwords, projects, sessions, tokens, two_step
+from slicebook.services import (
+    accounts,
+    audit,
+    passwords,
+    projects,
+    sessions,
+    shares,
+    tokens,
+    two_step,
+)
 
 router = APIRouter(prefix="/me", tags=["me"])
 _DONE = status.HTTP_204_NO_CONTENT
@@ -84,6 +94,15 @@ def export_me(db: Db, caller: BrowserDep) -> AccountExport:
         projects=[
             Membership(title=project.title, role=member.role, since=member.created_at)
             for project, member in projects.memberships(db, caller.user)
+        ],
+        shares=[
+            SharedProject(
+                project=project.title,
+                name=share.name,
+                created_at=share.created_at,
+                expires_at=share.expires_at,
+            )
+            for project, share in shares.created_by(db, caller.user)
         ],
         activity=[describe(entry) for entry in audit.of_account(db, caller.user)],
     )

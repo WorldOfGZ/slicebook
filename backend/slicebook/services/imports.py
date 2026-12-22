@@ -1,0 +1,460 @@
+"""Turning the folders that people already have into projects.
+
+Folders wait in ``/library/_import``, put there by hand. Each one becomes a project, once someone
+has checked the proposal. Files are copied, and the originals only go away when that was asked.
+A folder that Slicebook exported comes back with its history.
+"""
+
+import json
+import os
+import re
+import uuid
+from collections import defaultdict
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from enum import StrEnum
+from pathlib import Path
+from threading import Lock, Thread
+from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, StringConstraints, ValidationError
+from sqlalchemy.orm import Session
+
+from slicebook.core.database import open_database
+from slicebook.core.errors import AppError, ErrorCode
+from slicebook.core.logging import get_logger
+from slicebook.models import (
+    Cause,
+    FileRole,
+    FileVersion,
+    ProjectFile,
+    ProjectStatus,
+    Result,
+    User,
+)
+from slicebook.services import changes, files, notes, photos, prints, projects
+from slicebook.storage import disk, library, names
+
+logger = get_logger(__name__)
+
+FOLDER = "_import"
+_MOST = 5000
+_NOTES = {".md", ".txt"}
+_PHOTOS = {".jpg", ".jpeg", ".png", ".webp"}
+_LONGEST_NOTE = 200_000
+_IGNORED = {"thumbs.db", "desktop.ini"}
+# "arm_v2", "arm v3", "arm-version 4": what people write when they have no versions.
+_NUMBERED = re.compile(r"^(?P<base>.*[^ _.-])[ _.-]+(?:v|version ?)(?P<number>\d{1,3})$", re.I)
+_OURS = re.compile(r"^v(?P<number>\d{3,})_")
+
+
+class State(StrEnum):
+    """How far an import is."""
+
+    WAITING = "waiting"
+    RUNNING = "running"
+    DONE = "done"
+    FAILED = "failed"
+
+
+@dataclass
+class Job:
+    """An import that was asked for. Kept in memory: after a restart, the folder is still there."""
+
+    state: State = State.WAITING
+    done: int = 0
+    total: int = 0
+    project_id: uuid.UUID | None = None
+    # Files that were left where they are.
+    left: list[str] = field(default_factory=list)
+    error: ErrorCode | None = None
+
+
+@dataclass
+class _Copy:
+    path: Path
+    comment: str = ""
+    number: int | None = None
+    created_at: datetime | None = None
+
+
+@dataclass
+class _Plan:
+    files: dict[str, list[_Copy]] = field(default_factory=dict)
+    notes: list[tuple[str, Path]] = field(default_factory=list)
+    photos: list[tuple[str, Path]] = field(default_factory=list)
+    manifest: _Manifest | None = None
+
+    @property
+    def paths(self) -> Iterator[Path]:
+        """Every file it takes."""
+        for copies in self.files.values():
+            yield from (copy.path for copy in copies)
+        yield from (path for _title, path in self.notes)
+        yield from (path for _caption, path in self.photos)
+
+
+@dataclass(frozen=True)
+class Candidate:
+    """A folder that can become a project."""
+
+    name: str
+    title: str
+    files: dict[str, int]
+    notes: int
+    photos: int
+    size: int
+    # Exported by Slicebook, with its history.
+    exported: bool
+    job: Job | None
+
+
+_jobs: dict[str, Job] = {}
+_one_by_one = Lock()
+
+
+# What an export says. Lenient: a missing piece must not lose the rest.
+
+
+class _Known(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+
+type _Text = Annotated[str, StringConstraints(max_length=5000)]
+type _Name = Annotated[str, StringConstraints(min_length=1, max_length=255)]
+
+
+class _Source(_Known):
+    name: _Name
+    number: int
+
+
+class _Version(_Known):
+    number: int
+    file: _Name
+    comment: _Text = ""
+    created_at: datetime | None = None
+    sources: list[_Source] = []
+
+
+class _File(_Known):
+    name: _Name
+    role: FileRole | None = None
+    color: str | None = None
+    versions: list[_Version] = []
+
+
+class _Document(_Known):
+    title: Annotated[str, StringConstraints(max_length=120)] = ""
+    caption: Annotated[str, StringConstraints(max_length=200)] = ""
+    file: _Name
+
+
+class _Link(_Known):
+    title: Annotated[str, StringConstraints(max_length=120)]
+    url: Annotated[str, StringConstraints(max_length=2000, pattern=r"^https?://\S+$")]
+
+
+class _Print(_Known):
+    printed_at: datetime
+    result: Result
+    cause: Cause | None = None
+    file: str | None = None
+    number: int | None = None
+    plate: int | None = None
+    printer: Annotated[str, StringConstraints(max_length=100)] = ""
+    seconds: int | None = None
+    grams: float | None = None
+    notes: _Text = ""
+    photos: list[str] = []
+
+
+class _Manifest(_Known):
+    format: int
+    title: Annotated[str, StringConstraints(min_length=1, max_length=120)]
+    description: _Text = ""
+    status: ProjectStatus = ProjectStatus.ACTIVE
+    tags: list[Annotated[str, StringConstraints(max_length=40)]] = []
+    files: list[_File] = []
+    notes: list[_Document] = []
+    photos: list[_Document] = []
+    links: list[_Link] = []
+    prints: list[_Print] = []
+
+
+# Looking at what waits
+
+
+def look() -> list[Candidate]:
+    """The folders that wait, with what they would become."""
+    root = library.locate(FOLDER)
+    with disk.reported():
+        if not root.is_dir():
+            return []
+        folders = sorted(path for path in root.iterdir() if _plain_folder(path))
+        return [_describe(path) for path in folders]
+
+
+def _plain_folder(path: Path) -> bool:
+    return path.is_dir() and not path.is_symlink() and not path.name.startswith(".")
+
+
+def _describe(folder: Path) -> Candidate:
+    plan = _plan(folder)
+    return Candidate(
+        name=folder.name,
+        title=plan.manifest.title if plan.manifest else _title(folder.name),
+        files={name: len(copies) for name, copies in plan.files.items()},
+        notes=len(plan.notes),
+        photos=len(plan.photos),
+        size=sum(path.stat().st_size for path in plan.paths),
+        exported=plan.manifest is not None,
+        job=_jobs.get(folder.name),
+    )
+
+
+def _title(name: str) -> str:
+    """ "support_camera" is better read as "support camera"."""
+    return " ".join(re.sub(r"[_-]+", " ", name).split())[:120] or name[:120]
+
+
+def _plan(folder: Path) -> _Plan:
+    manifest = _manifest(folder)
+    return _exported(folder, manifest) if manifest else _guessed(folder)
+
+
+def _manifest(folder: Path) -> _Manifest | None:
+    path = folder / library.MANIFEST
+    if not path.is_file() or path.is_symlink():
+        return None
+    try:
+        return _Manifest.model_validate(json.loads(path.read_bytes()))
+    except ValidationError, ValueError:
+        return None
+
+
+def _exported(folder: Path, manifest: _Manifest) -> _Plan:
+    def inside(*parts: str) -> Path | None:
+        """A file that the manifest names, if it is really in the folder."""
+        path = folder.joinpath(*parts)
+        real = path.is_file() and path.resolve().is_relative_to(folder.resolve())
+        return path if real else None
+
+    plan = _Plan(manifest=manifest)
+    for file in manifest.files:
+        copies = [
+            _Copy(path, version.comment, version.number, version.created_at)
+            for version in sorted(file.versions, key=lambda one: one.number)
+            if (path := inside(file.name, version.file))
+        ]
+        if copies:
+            plan.files[names.clean(file.name, "file")] = copies
+    for note in manifest.notes:
+        if path := inside(library.NOTES, note.file):
+            plan.notes.append((note.title or path.stem, path))
+    for photo in manifest.photos:
+        if path := inside(library.PHOTOS, photo.file):
+            plan.photos.append((photo.caption, path))
+    return plan
+
+
+def _walk(folder: Path) -> Iterator[Path]:
+    """Every file, whatever the depth, without following links that lead elsewhere."""
+    count = 0
+    for root, folders, found in os.walk(folder, followlinks=False):
+        folders[:] = sorted(name for name in folders if not name.startswith((".", "__MACOSX")))
+        for name in sorted(found):
+            path = Path(root, name)
+            if name.startswith(".") or name.lower() in _IGNORED or path.is_symlink():
+                continue
+            count += 1
+            if count > _MOST:
+                return
+            yield path
+
+
+def _guessed(folder: Path) -> _Plan:
+    plan = _Plan()
+    grouped: defaultdict[tuple[str, str], list[tuple[int, Path]]] = defaultdict(list)
+    for path in _walk(folder):
+        stem, extension = names.split(path.name)
+        kind = extension.lower()
+        if kind in _NOTES and path.stat().st_size <= _LONGEST_NOTE:
+            plan.notes.append((stem[:120], path))
+        elif kind in _PHOTOS:
+            plan.photos.append(("", path))
+        else:
+            number, base = 0, stem
+            if ours := _OURS.match(path.name):
+                number, base = int(ours["number"]), stem[ours.end() :]
+            elif numbered := _NUMBERED.match(stem):
+                number, base = int(numbered["number"]), numbered["base"]
+            grouped[names.key(base), kind].append((number, path))
+    for copies in grouped.values():
+        copies.sort(key=lambda one: (one[0], one[1].stat().st_mtime))
+        _group(folder, plan, copies)
+    return plan
+
+
+def _group(folder: Path, plan: _Plan, copies: list[tuple[int, Path]]) -> None:
+    """Files that only differ by a number are the versions of one. Otherwise each is a file."""
+    numbers = [number for number, _path in copies]
+    versions = len(copies) > 1 and len(set(numbers)) == len(numbers)
+    groups = [copies] if versions else [[copy] for copy in copies]
+    for group in groups:
+        first = group[0][1]
+        name = first.name
+        if versions:
+            stem, extension = names.split(name)
+            numbered = _NUMBERED.match(stem)
+            ours = _OURS.match(name)
+            stem = stem[ours.end() :] if ours else numbered["base"] if numbered else stem
+            name = stem + extension
+        # Two folders may hold the same name: the folder tells them apart.
+        parents = first.relative_to(folder).parts[:-1]
+        name = names.clean(name, "file")
+        known = {names.key(one) for one in plan.files}
+        if names.key(name) in known and parents:
+            name = names.clean("-".join((*parents, name)), "file")
+        name = names.free(name, lambda one: names.key(one) in {names.key(n) for n in plan.files})
+        plan.files[name] = [
+            _Copy(path, created_at=datetime.fromtimestamp(path.stat().st_mtime, UTC))
+            for _number, path in group
+        ]
+
+
+# Doing it
+
+
+def start(user: User, name: str, title: str, *, remove: bool) -> Job:
+    """Begin to turn a folder into a project. It goes on without the browser."""
+    root = library.locate(FOLDER)
+    folder = root / name
+    if name != Path(name).name or folder.parent != root or not _plain_folder(folder):
+        raise AppError(ErrorCode.NOT_FOUND, "Unknown folder", 404)
+    current = _jobs.get(name)
+    if current and current.state in {State.WAITING, State.RUNNING}:
+        return current
+    job = _jobs[name] = Job()
+    arguments = (job, user.id, folder, title, remove)
+    Thread(target=_run, args=arguments, name="import", daemon=True).start()
+    return job
+
+
+def _run(job: Job, user_id: uuid.UUID, folder: Path, title: str, remove: bool) -> None:
+    with _one_by_one, open_database() as db:
+        job.state = State.RUNNING
+        try:
+            _import(db, job, db.get_one(User, user_id), folder, title, remove=remove)
+            job.state = State.DONE
+        except AppError as exc:
+            job.state, job.error = State.FAILED, exc.code
+        except Exception as exc:
+            logger.error("import failed", error=type(exc).__name__)
+            job.state, job.error = State.FAILED, ErrorCode.INTERNAL
+
+
+def _import(  # noqa: PLR0913 - what was asked
+    db: Session, job: Job, user: User, folder: Path, title: str, *, remove: bool
+) -> None:
+    plan = _plan(folder)
+    job.total = sum(1 for _path in plan.paths)
+    about = plan.manifest
+    project = projects.create(
+        db,
+        user,
+        title,
+        about.description if about else "",
+        about.status if about else ProjectStatus.ACTIVE,
+    )
+    job.project_id = project.id
+    taken: list[Path] = []
+
+    def attempt(path: Path, work: Callable[[], object]) -> None:
+        """Leave aside what cannot be taken, and go on."""
+        try:
+            work()
+            taken.append(path)
+        except AppError as exc:
+            if exc.code in {ErrorCode.DISK_FULL, ErrorCode.LIBRARY_UNAVAILABLE}:
+                raise
+            job.left.append(path.relative_to(folder).as_posix())
+        job.done += 1
+
+    for name, copies in plan.files.items():
+        for copy in copies:
+            label = files.Label(name, copy.comment, None, copy.number, copy.created_at)
+            attempt(copy.path, lambda c=copy, k=label: files.adopt(db, project.id, user, c.path, k))
+    for note_title, path in plan.notes:
+        text = path.read_bytes().decode(errors="replace")
+        attempt(
+            path,
+            lambda t=note_title, x=text: notes.add(db, project.id, user, t.strip() or "Note", x),
+        )
+    kept: dict[str, uuid.UUID] = {}
+    for caption, path in plan.photos:
+
+        def keep(at: Path = path, words: str = caption) -> None:
+            kept[at.name] = photos.adopt(db, project.id, user, at, words).id
+
+        attempt(path, keep)
+    if about:
+        _bring_history(db, project.id, user, about, kept)
+    if remove:
+        _remove(folder, taken)
+
+
+def _bring_history(
+    db: Session, project_id: uuid.UUID, user: User, about: _Manifest, kept: dict[str, uuid.UUID]
+) -> None:
+    """What an export knows beyond its files: roles, colours, origins, links, tags and prints."""
+    for link in about.links:
+        notes.add_link(db, project_id, user, link.title, link.url)
+    with changes.to(db, project_id) as project:
+        project.tags = projects.clean_tags(about.tags)
+        found = {names.key(file.name): file for file in project.files}
+        for described in about.files:
+            file = found.get(names.key(names.clean(described.name, "file")))
+            if file is None:
+                continue
+            file.role = described.role or file.role
+            if described.color and re.fullmatch("#[0-9a-f]{6}", described.color):
+                file.color = described.color
+            for version in described.versions:
+                _trace(found, file, version)
+        for one in about.prints:
+            printed = _version(found, one.file, one.number)
+            entry = prints.restore(project, user, one.model_dump(exclude={"file", "photos"}))
+            entry.file_name = one.file[:120] if one.file else None
+            entry.version_id = printed.id if printed else None
+            for photo in project.photos:
+                if photo.id in {kept.get(name) for name in one.photos}:
+                    photo.print_id = entry.id
+
+
+def _version(
+    found: dict[str, ProjectFile], name: str | None, number: int | None
+) -> FileVersion | None:
+    file = found.get(names.key(name)) if name else None
+    versions = file.versions if file else []
+    return next((version for version in versions if version.number == number), None)
+
+
+def _trace(found: dict[str, ProjectFile], file: ProjectFile, described: _Version) -> None:
+    version = _version(found, file.name, described.number)
+    if version is None:
+        return
+    origins = (_version(found, source.name, source.number) for source in described.sources)
+    version.sources = [str(origin.id) for origin in origins if origin]
+
+
+def _remove(folder: Path, taken: list[Path]) -> None:
+    """Delete the originals that were copied, and the folders they leave empty."""
+    with disk.reported():
+        for path in taken:
+            path.unlink(missing_ok=True)
+        (folder / library.MANIFEST).unlink(missing_ok=True)
+        for root, _folders, _files in os.walk(folder, topdown=False):
+            if not any(Path(root).iterdir()):
+                Path(root).rmdir()

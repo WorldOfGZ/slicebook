@@ -23,6 +23,8 @@ Slicebook is meant to be reachable from the internet, but does not require it.
 - The container runs as an ordinary user, without any privilege and with a read-only system.
 - A project is only visible to its people and to administrators. For anyone else it does not exist.
   A token can be limited to one project.
+- Public links hold a random secret, last 30 days by default, and give copies of files without
+  personal data. One that does not work answers exactly like one that never existed.
 - Uploaded files are not trusted: names are rewritten, every path is checked, sizes are limited, and
   recognisable formats must match their extension. Files are always downloaded, never opened as a
   page of the site. Sliced files are read by a process of its own, with little memory and time. Notes cannot contain HTML, scripts or pictures from elsewhere.

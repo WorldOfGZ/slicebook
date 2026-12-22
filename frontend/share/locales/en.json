@@ -1,6 +1,53 @@
 {
+  "common": {
+    "close": "Close",
+    "retry": "Try again",
+    "show": "Show"
+  },
+  "errors": {
+    "internal": "Something went wrong on the server. Try again, then check the container logs.",
+    "invalid_request": "Some information is missing or not valid.",
+    "network": "The server does not answer. Check that the container is running.",
+    "not_found": "This item does not exist or has been deleted.",
+    "password_required": "This link needs a password.",
+    "too_many_attempts": "Too many attempts. Wait a few minutes, then try again.",
+    "wrong_password": "This is not your current password."
+  },
   "share": {
+    "download": "Download",
+    "download_all": "Download everything",
+    "download_one": "Download {name}",
+    "failed_text": "Check your connection, then try again.",
+    "failed_title": "The page does not answer",
+    "files": "Files",
+    "links": "Links",
+    "locked_text": "Ask the person who sent it for the password.",
+    "locked_title": "This link is protected",
+    "made_with": "Shared with Slicebook",
     "missing_text": "It may have expired, been withdrawn, or been copied incompletely. Ask the person who sent it for a new one.",
-    "missing_title": "This link leads nowhere"
+    "missing_title": "This link leads nowhere",
+    "open": "Open",
+    "password": "Password",
+    "photo": "Photo",
+    "photos": "Photos",
+    "plate": "Plate {number}"
+  },
+  "units": {
+    "cm3": "{value} cm³",
+    "g": "{value} g",
+    "hours": "{hours} h {minutes} min",
+    "minutes": "{minutes} min",
+    "mm": "{value} mm"
+  },
+  "viewer": {
+    "comparing": "Comparing, {percent} %",
+    "enlarge": "Enlarge",
+    "failed": "This object cannot be shown here.",
+    "gave_up": "The comparison did not finish on this device.",
+    "gestures": "Drag to turn, pinch or use the wheel to zoom.",
+    "label": "{name}, in three dimensions",
+    "loading": "Loading the object...",
+    "reset": "Reset the view",
+    "show": "Show the object ({size})"
   }
 }

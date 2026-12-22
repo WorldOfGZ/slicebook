@@ -1,0 +1,124 @@
+"""Search, and import of folders."""
+
+import uuid
+from typing import Annotated
+
+from fastapi import APIRouter, Query, status
+from pydantic import BaseModel, Field, StringConstraints
+
+from slicebook.api.access import AdminDep, CallerDep, Db
+from slicebook.core.errors import ErrorCode
+from slicebook.schemas.projects import Title
+from slicebook.services import imports, search
+from slicebook.services.imports import State
+from slicebook.services.search import HitKind
+
+router = APIRouter()
+
+
+class Hit(BaseModel):
+    """Something that was found."""
+
+    kind: HitKind
+    project_id: uuid.UUID
+    project: str
+    title: str
+    excerpt: str
+    file_id: uuid.UUID | None
+
+
+@router.get("/search", operation_id="search", tags=["search"])
+def find(
+    db: Db,
+    caller: CallerDep,
+    q: Annotated[str, Query(min_length=1, max_length=200, description="Every word must match")],
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+) -> list[Hit]:
+    """Projects, files, notes and links that hold every word, whatever the case and accents."""
+    return [
+        Hit(
+            kind=hit.kind,
+            project_id=hit.project.id,
+            project=hit.project.title,
+            title=hit.title,
+            excerpt=hit.excerpt,
+            file_id=hit.file_id,
+        )
+        for hit in search.find(db, caller.user, q, limit)
+    ]
+
+
+class ImportJob(BaseModel):
+    """How far an import is."""
+
+    state: State
+    done: int
+    total: int
+    project_id: uuid.UUID | None
+    left: list[str] = Field(description="Files that could not be taken, and stay where they are")
+    error: ErrorCode | None
+
+
+class ImportFile(BaseModel):
+    """A file that a folder would give."""
+
+    name: str
+    versions: int
+
+
+class ImportFolder(BaseModel):
+    """A folder that can become a project."""
+
+    name: str
+    title: str
+    files: list[ImportFile]
+    notes: int
+    photos: int
+    size: int
+    exported: bool = Field(description="Exported by Slicebook: its history comes with it")
+    job: ImportJob | None
+
+
+class NewImport(BaseModel):
+    """Turn a folder into a project."""
+
+    name: Annotated[str, StringConstraints(min_length=1, max_length=255)]
+    title: Title
+    remove: bool = Field(default=False, description="Delete the originals once they are copied")
+
+
+def _job(job: imports.Job) -> ImportJob:
+    return ImportJob(
+        state=job.state,
+        done=job.done,
+        total=job.total,
+        project_id=job.project_id,
+        left=job.left[:100],
+        error=job.error,
+    )
+
+
+@router.get("/imports", operation_id="listImports", tags=["imports"])
+def list_imports(_caller: AdminDep) -> list[ImportFolder]:
+    """The folders that wait in the _import folder of the library, and what they would become."""
+    return [
+        ImportFolder(
+            name=found.name,
+            title=found.title,
+            files=[ImportFile(name=name, versions=count) for name, count in found.files.items()],
+            notes=found.notes,
+            photos=found.photos,
+            size=found.size,
+            exported=found.exported,
+            job=_job(found.job) if found.job else None,
+        )
+        for found in imports.look()
+    ]
+
+
+@router.post(
+    "/imports", operation_id="startImport", status_code=status.HTTP_202_ACCEPTED, tags=["imports"]
+)
+def start_import(caller: AdminDep, body: NewImport) -> ImportJob:
+    """Turn a folder into a project. It goes on by itself: ask for the list to follow it."""
+    return _job(imports.start(caller.user, body.name, body.title, remove=body.remove))

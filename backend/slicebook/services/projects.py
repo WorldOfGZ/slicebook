@@ -1,6 +1,7 @@
 """Projects, and who may do what in them."""
 
 import uuid
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from sqlalchemy import func, select
@@ -137,12 +138,19 @@ def create(db: Session, user: User, title: str, description: str, status: Projec
     return project
 
 
-def change(
+def clean_tags(tags: Iterable[str]) -> list[str]:
+    """In lower case, each one once, in the order they were given."""
+    return list(dict.fromkeys(" ".join(tag.lower().split()) for tag in tags if tag.strip()))
+
+
+def change(  # noqa: PLR0913 - the fields of a project
     db: Session,
     project_id: uuid.UUID,
+    *,
     title: str | None,
     description: str | None,
     status: ProjectStatus | None,
+    tags: list[str] | None = None,
 ) -> Project:
     """Change what is said about a project. A new title renames its folder."""
     with changes.to(db, project_id) as project:
@@ -152,7 +160,14 @@ def change(
             project.description = description
         if status is not None:
             project.status = status
+        if tags is not None:
+            project.tags = clean_tags(tags)
     return project
+
+
+def tag(db: Session, project_id: uuid.UUID, tags: list[str]) -> Project:
+    """Choose the tags of a project."""
+    return change(db, project_id, title=None, description=None, status=None, tags=tags)
 
 
 def _rename(db: Session, project: Project, title: str) -> None:

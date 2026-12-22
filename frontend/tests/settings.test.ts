@@ -41,8 +41,10 @@ describe('settings menu', () => {
   it('shows an administrator more than a member', async () => {
     const names = async (role: 'admin' | 'member') =>
       (await open(SettingsView, { role })).findAll('nav a').map((link) => link.text());
-    expect(await names('admin')).toEqual(['Account', 'API tokens', 'People', 'Server', 'Activity']);
-    expect(await names('member')).toEqual(['Account', 'API tokens']);
+    expect(await names('admin')).toEqual([
+      'Account', 'Public links', 'API tokens', 'People', 'Import', 'Server', 'Activity',
+    ]);
+    expect(await names('member')).toEqual(['Account', 'Public links', 'API tokens']);
   });
 });
 

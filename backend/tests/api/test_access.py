@@ -19,7 +19,13 @@ OPEN = {
 
 def _routes(client: TestClient) -> set[tuple[str, str]]:
     paths = client.get("/api/v1/openapi.json").json()["paths"]
-    return {(method, path.removeprefix("/api/v1")) for path in paths for method in paths[path]}
+    # What is under /s/ has tests of its own: test_shares.py.
+    return {
+        (method, path.removeprefix("/api/v1"))
+        for path in paths
+        for method in paths[path]
+        if not path.startswith("/s/")
+    }
 
 
 def test_a_stranger_only_reaches_the_open_routes(client: TestClient) -> None:

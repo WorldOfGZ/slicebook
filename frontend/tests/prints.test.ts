@@ -30,14 +30,14 @@ const plate = (number: number, seconds: number, grams: number) => ({
   number, name: '', seconds, grams, layers: null, filaments: [], objects: [], picture: false,
 });
 const PROJECT: Project = {
-  id: 'p1', title: 'Camera mount', description: '', status: 'active', role: 'owner',
+  id: 'p1', title: 'Camera mount', description: '', status: 'active', role: 'owner', tags: [],
   folder: 'camera-mount', created_at: '2026-12-21T18:00:00Z', updated_at: '2026-12-21T18:00:00Z',
   notes: [], links: [], prints: [PRINT],
   photos: [{ id: 'ph1', caption: '', width: 8, height: 6, print_id: 'pr1' }],
   members: [{ user_id: 'owner-id', username: 'owner', role: 'owner' }],
   files: [
     {
-      id: 'plate', name: 'plate.gcode.3mf', role: 'sliced', color: null,
+      id: 'plate', name: 'plate.gcode.3mf', role: 'sliced', color: null, cleaned: true,
       versions: [
         {
           number: 1, size: 1000, sha256: 'x', comment: '', created_at: '2026-12-21T18:00:00Z',

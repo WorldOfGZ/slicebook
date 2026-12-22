@@ -29,6 +29,7 @@ class ErrorCode(StrEnum):
     METHOD_NOT_ALLOWED = "method_not_allowed"
     NAME_TAKEN = "name_taken"
     NOT_FOUND = "not_found"
+    PASSWORD_REQUIRED = "password_required"  # noqa: S105 - the name of an error
     SIGNED_OUT = "signed_out"
     TOO_LARGE = "too_large"
     TOO_MANY_ATTEMPTS = "too_many_attempts"

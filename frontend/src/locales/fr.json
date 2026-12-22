@@ -54,6 +54,8 @@
       "recovery_code_used": "Code de secours utilisé",
       "role_changed": "Rôle changé",
       "settings_changed": "Réglages du serveur changés",
+      "share_created": "Lien public créé",
+      "share_revoked": "Lien public retiré",
       "sign_in_failed": "Connexion refusée",
       "signed_in": "Connexion",
       "token_created": "Jeton créé",
@@ -139,6 +141,7 @@
     "name_taken": "Un autre fichier du projet porte déjà ce nom.",
     "network": "Le serveur ne répond pas. Vérifiez que le conteneur est démarré.",
     "not_found": "Cet élément n'existe pas ou a été supprimé.",
+    "password_required": "Ce lien demande un mot de passe.",
     "signed_out": "Vous êtes déconnecté. Reconnectez-vous.",
     "too_large": "Ce fichier dépasse la taille maximale choisie dans les réglages du serveur.",
     "too_many_attempts": "Trop d'essais. Attendez quelques minutes, puis réessayez.",
@@ -215,6 +218,7 @@
   },
   "help": {
     "audit_days": "Le journal contient les adresses depuis lesquelles on se connecte. Gardez-le seulement le temps qu'il vous est utile.",
+    "cleaned": "Le fichier d'origine n'est jamais donné : les visiteurs reçoivent une copie sans auteur, identifiant de compte, dates, dossiers de votre ordinateur ni adresse d'imprimante.",
     "journal": "Rien n'est noté tout seul : seules les impressions que l'on choisit de noter y figurent. Désactivé, ce qui était noté est conservé, sans être affiché.",
     "max_upload": "Les fichiers sont envoyés par morceaux : la limite de votre proxy ne compte pas, seule celle-ci s'applique.",
     "personal": "Certains slicers écrivent ces informations dans leurs fichiers. Votre fichier reste tel quel ; elles seront retirées des copies partagées publiquement.",
@@ -230,6 +234,26 @@
     "files": "Derniers fichiers",
     "no_active": "Aucun projet en cours.",
     "prints": "Dernières impressions"
+  },
+  "imports": {
+    "content": "{files}, {notes}, {photos}",
+    "done": "Importé.",
+    "empty": "Aucun dossier en attente.",
+    "exported": "Export de Slicebook : son historique revient avec lui.",
+    "files": "aucun fichier | {n} fichier | {n} fichiers",
+    "import": "Importer",
+    "import_one": "Importer {name}",
+    "left": "Laissés de côté, car leur contenu ne correspond pas à leur extension : {names}",
+    "notes": "aucune note | {n} note | {n} notes",
+    "open": "Ouvrir le projet",
+    "photos": "aucune photo | {n} photo | {n} photos",
+    "refresh": "Actualiser",
+    "remove": "Effacer les originaux une fois copiés",
+    "remove_text": "Sinon, ils restent dans \"_import\" et prennent deux fois la place.",
+    "running": "Import en cours, {done} sur {total}",
+    "text": "Copiez vos dossiers dans \"_import\", à l'intérieur de votre bibliothèque, puis revenez ici. Chaque dossier devient un projet.",
+    "title": "Importer des dossiers",
+    "versions": "{name} ({n} version) | {name} ({n} versions)"
   },
   "join": {
     "submit": "Créer mon compte",
@@ -252,7 +276,9 @@
     "scale": "Taille des objets",
     "scale_fitted": "Ajustée",
     "scale_same": "Même échelle",
+    "tagged": "Projets avec le mot-clé \"{tag}\"",
     "title": "Projets",
+    "untag": "Voir tous les projets",
     "version": "v{number}"
   },
   "link": {
@@ -287,6 +313,7 @@
     "main": "Principal",
     "prints": "Impressions",
     "projects": "Projets",
+    "search": "Recherche",
     "settings": "Réglages"
   },
   "new_password": {
@@ -409,8 +436,11 @@
     "description": "Description",
     "description_hint": "À quoi il sert, comment l'imprimer.",
     "edit": "Modifier le projet",
+    "export": "Exporter (zip)",
     "menu": "Actions sur le projet",
     "status": "Statut",
+    "tags": "Mots-clés",
+    "tags_hint": "Séparés par des virgules.",
     "title": "Titre",
     "unavailable": "Ce projet ne s'affiche pas"
   },
@@ -421,6 +451,18 @@
     "member_text": "Crée des projets et travaille sur ceux qu'on lui partage.",
     "viewer": "Lecteur",
     "viewer_text": "Consulte seulement les projets qu'on lui partage."
+  },
+  "search": {
+    "field": "Mots à chercher",
+    "file": "Fichier",
+    "found": "{n} résultat | {n} résultats",
+    "hint": "Titres, mots-clés, fichiers, commentaires, notes et liens.",
+    "in": "{kind} de {project}",
+    "link": "Lien",
+    "none": "Rien ne contient tous ces mots.",
+    "note": "Note",
+    "project": "Projet",
+    "title": "Recherche"
   },
   "server": {
     "addresses": "Adresses",
@@ -444,8 +486,10 @@
   "settings": {
     "account": "Compte",
     "activity": "Activité",
+    "import": "Import",
     "people": "Personnes",
     "server": "Serveur",
+    "shares": "Liens publics",
     "tokens": "Jetons d'API"
   },
   "setup": {
@@ -457,6 +501,43 @@
     "title": "Bienvenue",
     "where": "Où trouver le code d'installation ?",
     "why": "Il prouve que ce serveur est le vôtre, pour que personne ne puisse le prendre avant vous. Lisez-le dans les logs du conteneur, ou lancez cette commande sur le serveur :"
+  },
+  "shares": {
+    "cleaned": "Les fichiers sont donnés sans informations personnelles.",
+    "copied": "Je l'ai copié",
+    "create": "Créer le lien",
+    "created": "créé le {date}",
+    "days": "Valable",
+    "days_30": "30 jours",
+    "days_365": "1 an",
+    "days_7": "7 jours",
+    "days_never": "Sans limite",
+    "dead": "ne fonctionne plus",
+    "downloads": "aucun téléchargement | {n} téléchargement | {n} téléchargements",
+    "downloads_of": "{n} sur {max} téléchargements",
+    "empty": "Aucun lien public.",
+    "extras": "Montrer aussi les notes, les photos et les liens",
+    "lasting": "sans date de fin",
+    "link": "Votre lien, affiché seulement maintenant",
+    "local": "Cette adresse ne fonctionne que sur votre réseau. Pour un visiteur extérieur, ouvrez Slicebook à son adresse publique et créez le lien depuis là.",
+    "max_downloads": "Nombre maximal de téléchargements",
+    "more": "Mot de passe et autres options",
+    "name": "Pour qui ?",
+    "name_hint": "Un pense-bête pour vous, jamais montré aux visiteurs.",
+    "never": "Jamais montrés : comptes, dates, commentaires de version, anciennes versions, impressions et imprimantes.",
+    "new": "Créer un lien public",
+    "not_cleaned": "Ces formats ne peuvent pas être nettoyés et sont donnés tels quels : {names}",
+    "password": "Mot de passe (facultatif)",
+    "project": "Tout le projet",
+    "protected": "avec mot de passe",
+    "revoke": "Retirer",
+    "revoke_one": "Retirer le lien : {name}",
+    "share": "Partager",
+    "text": "Toute personne qui a un lien voit le projet, sans compte. Retirez ceux qui ne servent plus.",
+    "title": "Liens publics",
+    "until": "jusqu'au {date}",
+    "version": "Seulement {name}, v{number}",
+    "what": "Ce qui est partagé"
   },
   "sign_in": {
     "code": "Code à usage unique",

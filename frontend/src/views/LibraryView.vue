@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRoute } from 'vue-router';
 
 import { useAction } from '@/api/action';
 import { api, PROJECT_STATUSES, type ProjectStatus, type ProjectSummary, unwrap } from '@/api/client';
@@ -30,9 +31,14 @@ const filters = computed(() =>
     label: t(`library.filter_${value}`),
   })),
 );
+/** In the address, so that a tag can be linked to. */
+const route = useRoute();
+const tag = computed(() => route.query.tag?.toString());
 const shown = computed(() =>
-  projects.value?.filter(({ status }) =>
-    filter.value === 'current' ? status !== 'archived' : status === filter.value,
+  projects.value?.filter(
+    ({ status, tags }) =>
+      (!tag.value || tags.includes(tag.value)) &&
+      (filter.value === 'current' ? status !== 'archived' : status === filter.value),
   ),
 );
 const canCreate = computed(() => session.account?.role !== 'viewer');
@@ -96,6 +102,10 @@ onBeforeUnmount(() => window.removeEventListener('resize', measure));
     </UiButton>
   </header>
 
+  <p v-if="tag" class="tag">
+    <span>{{ t('library.tagged', { tag }) }}</span>
+    <RouterLink to="/projects">{{ t('library.untag') }}</RouterLink>
+  </p>
   <UiNotice v-if="error" kind="danger">{{ t(`errors.${error}`) }}</UiNotice>
   <EmptyLibrary v-if="projects?.length === 0" @create="creating = true" />
   <p v-else-if="shown?.length === 0" class="muted">{{ t('library.none') }}</p>
@@ -154,6 +164,12 @@ h1 {
   height: 50%;
   border-bottom: 1px solid var(--text);
   content: '';
+}
+
+.tag {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
 }
 
 .trash {

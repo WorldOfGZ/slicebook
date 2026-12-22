@@ -12,10 +12,8 @@ from pathlib import Path
 
 from PIL import Image
 
-from slicebook.metadata import bgcode, gcode, threemf
+from slicebook.metadata import bgcode, gcode, limit, threemf
 
-_MEMORY = 1024 * 1024 * 1024
-_SECONDS = 60
 _LARGEST = (800, 800)
 _MAX_PIXELS = 16_000_000
 _READERS = {
@@ -26,15 +24,6 @@ _READERS = {
     ".bgcode": bgcode.read,
 }
 EXTENSIONS = frozenset(_READERS)
-
-
-def _limit() -> None:
-    """Where the system allows it: not on Windows, used for development only."""
-    if sys.platform != "win32":
-        import resource  # noqa: PLC0415 - does not exist everywhere
-
-        resource.setrlimit(resource.RLIMIT_AS, (_MEMORY, _MEMORY))
-        resource.setrlimit(resource.RLIMIT_CPU, (_SECONDS, _SECONDS))
 
 
 def _save(content: bytes, path: Path) -> bool:
@@ -64,5 +53,5 @@ def main(source: Path, extension: str, folder: Path) -> str:
 
 
 if __name__ == "__main__":
-    _limit()
+    limit.apply()
     sys.stdout.write(main(Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3])))

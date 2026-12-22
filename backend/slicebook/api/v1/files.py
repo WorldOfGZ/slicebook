@@ -3,6 +3,7 @@
 import uuid
 from collections.abc import Sequence
 from typing import Annotated
+from urllib.parse import quote
 
 from fastapi import APIRouter, Body, Query, status
 from fastapi.responses import FileResponse
@@ -25,7 +26,7 @@ from slicebook.schemas.projects import (
     VersionUpdate,
 )
 from slicebook.schemas.shapes import Drawing, Picture, Shape
-from slicebook.services import accounts, files, uploads
+from slicebook.services import accounts, files, shares, uploads
 
 router = APIRouter(prefix="/projects/{project_id}", tags=["files"])
 _CREATED = status.HTTP_201_CREATED
@@ -34,6 +35,11 @@ _BYTES = "application/octet-stream"
 _VERSION = "/files/{file_id}/versions/{number}"
 # Kept for a while: showing a library again must be immediate. Asked again after signing out.
 PICTURE_HEADERS = {"Cache-Control": "private, max-age=3600"}
+
+
+def disposition(name: str) -> str:
+    """Tell a browser to save, under a name in any language (RFC 6266)."""
+    return f"attachment; filename*=utf-8''{quote(name)}"
 
 
 def describe_files(db: Db, found: Sequence[ProjectFile]) -> list[File]:
@@ -47,6 +53,7 @@ def describe_files(db: Db, found: Sequence[ProjectFile]) -> list[File]:
             name=file.name,
             role=file.role,
             color=file.color,
+            cleaned=shares.cleaned(file.name),
             versions=[
                 Version(
                     number=version.number,

@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager, suppress
 from fastapi import FastAPI
 
 from slicebook import __version__
-from slicebook.api import v1
+from slicebook.api import share, v1
 from slicebook.api.errors import install_error_handlers
 from slicebook.api.web import install_frontends
 from slicebook.core.config import get_settings
@@ -78,6 +78,7 @@ def create_app() -> FastAPI:
     )
     install_error_handlers(app)
     app.include_router(v1.router)
+    app.include_router(share.router)
     static_dir = get_settings().static_dir
     if static_dir.is_dir():
         install_frontends(app, static_dir)

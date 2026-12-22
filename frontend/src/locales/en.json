@@ -54,6 +54,8 @@
       "recovery_code_used": "Recovery code used",
       "role_changed": "Role changed",
       "settings_changed": "Server settings changed",
+      "share_created": "Public link created",
+      "share_revoked": "Public link withdrawn",
       "sign_in_failed": "Sign-in refused",
       "signed_in": "Signed in",
       "token_created": "Token created",
@@ -139,6 +141,7 @@
     "name_taken": "Another file of the project already has this name.",
     "network": "The server does not answer. Check that the container is running.",
     "not_found": "This item does not exist or has been deleted.",
+    "password_required": "This link needs a password.",
     "signed_out": "You are signed out. Sign in again.",
     "too_large": "This file is larger than the limit chosen in the settings of the server.",
     "too_many_attempts": "Too many attempts. Wait a few minutes, then try again.",
@@ -215,6 +218,7 @@
   },
   "help": {
     "audit_days": "The log holds the addresses people sign in from. Keep it only as long as it is useful to you.",
+    "cleaned": "The original file is never given: visitors get a copy without author, account identifier, dates, folders of your computer nor address of a printer.",
     "journal": "Nothing is written by itself: only the prints that people choose to write down are there. When it is off, what was written is kept, out of sight.",
     "max_upload": "Files are sent in pieces: the limit of your proxy does not matter, only this one applies.",
     "personal": "Some slicers write this in their files. Your file stays as it is; it will be removed from the copies that are shared publicly.",
@@ -230,6 +234,26 @@
     "files": "Last files",
     "no_active": "No project in progress.",
     "prints": "Last prints"
+  },
+  "imports": {
+    "content": "{files}, {notes}, {photos}",
+    "done": "Imported.",
+    "empty": "No folder is waiting.",
+    "exported": "Exported by Slicebook: its history comes back with it.",
+    "files": "no file | {n} file | {n} files",
+    "import": "Import",
+    "import_one": "Import {name}",
+    "left": "Left aside, because their content does not match their extension: {names}",
+    "notes": "no note | {n} note | {n} notes",
+    "open": "Open the project",
+    "photos": "no photo | {n} photo | {n} photos",
+    "refresh": "Refresh",
+    "remove": "Erase the originals once they are copied",
+    "remove_text": "Otherwise they stay in \"_import\" and take twice the room.",
+    "running": "Importing, {done} of {total}",
+    "text": "Copy your folders into \"_import\", inside your library, then come back here. Each folder becomes a project.",
+    "title": "Import folders",
+    "versions": "{name} ({n} version) | {name} ({n} versions)"
   },
   "join": {
     "submit": "Create my account",
@@ -252,7 +276,9 @@
     "scale": "Size of the objects",
     "scale_fitted": "Fitted",
     "scale_same": "Same scale",
+    "tagged": "Projects with the tag \"{tag}\"",
     "title": "Projects",
+    "untag": "See all projects",
     "version": "v{number}"
   },
   "link": {
@@ -287,6 +313,7 @@
     "main": "Main",
     "prints": "Prints",
     "projects": "Projects",
+    "search": "Search",
     "settings": "Settings"
   },
   "new_password": {
@@ -409,8 +436,11 @@
     "description": "Description",
     "description_hint": "What it is for, how to print it.",
     "edit": "Change the project",
+    "export": "Export (zip)",
     "menu": "Project actions",
     "status": "Status",
+    "tags": "Tags",
+    "tags_hint": "Separated by commas.",
     "title": "Title",
     "unavailable": "This project cannot be shown"
   },
@@ -421,6 +451,18 @@
     "member_text": "Creates projects and works on those shared with them.",
     "viewer": "Viewer",
     "viewer_text": "Only looks at the projects shared with them."
+  },
+  "search": {
+    "field": "Words to look for",
+    "file": "File",
+    "found": "{n} result | {n} results",
+    "hint": "Titles, tags, files, comments, notes and links.",
+    "in": "{kind} of {project}",
+    "link": "Link",
+    "none": "Nothing holds all these words.",
+    "note": "Note",
+    "project": "Project",
+    "title": "Search"
   },
   "server": {
     "addresses": "Addresses",
@@ -444,8 +486,10 @@
   "settings": {
     "account": "Account",
     "activity": "Activity",
+    "import": "Import",
     "people": "People",
     "server": "Server",
+    "shares": "Public links",
     "tokens": "API tokens"
   },
   "setup": {
@@ -457,6 +501,43 @@
     "title": "Welcome",
     "where": "Where is the setup code?",
     "why": "It proves that this server is yours, so that nobody else can take it before you. Read it in the container logs, or run this command on the server:"
+  },
+  "shares": {
+    "cleaned": "Files are given without personal information.",
+    "copied": "I copied it",
+    "create": "Create the link",
+    "created": "created on {date}",
+    "days": "Valid for",
+    "days_30": "30 days",
+    "days_365": "1 year",
+    "days_7": "7 days",
+    "days_never": "No limit",
+    "dead": "does not work any more",
+    "downloads": "no download | {n} download | {n} downloads",
+    "downloads_of": "{n} of {max} downloads",
+    "empty": "No public link.",
+    "extras": "Also show notes, photos and links",
+    "lasting": "no end date",
+    "link": "Your link, shown only now",
+    "local": "This address only works on your network. For a visitor from outside, open Slicebook at its public address and create the link from there.",
+    "max_downloads": "Largest number of downloads",
+    "more": "Password and other options",
+    "name": "For whom?",
+    "name_hint": "A reminder for you, never shown to visitors.",
+    "never": "Never shown: accounts, dates, version comments, old versions, prints and printers.",
+    "new": "Create a public link",
+    "not_cleaned": "These formats cannot be cleaned and are given as they are: {names}",
+    "password": "Password (optional)",
+    "project": "The whole project",
+    "protected": "with a password",
+    "revoke": "Withdraw",
+    "revoke_one": "Withdraw the link: {name}",
+    "share": "Share",
+    "text": "Whoever has a link sees the project, without an account. Withdraw those you do not need any more.",
+    "title": "Public links",
+    "until": "until {date}",
+    "version": "Only {name}, v{number}",
+    "what": "What is shared"
   },
   "sign_in": {
     "code": "Two-step code",

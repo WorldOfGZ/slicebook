@@ -392,6 +392,28 @@ export interface paths {
         patch: operations["updateProject"];
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Project
+         * @description Everything about a project in one archive, laid out like the library.
+         *
+         *     It can be imported again, here or in another instance, with its history.
+         */
+        get: operations["exportProject"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/members": {
         parameters: {
             query?: never;
@@ -977,6 +999,114 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/shares": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Shares
+         * @description Every link to the projects that the caller owns, to withdraw those that are not needed.
+         */
+        get: operations["listShares"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/shares": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Project Shares
+         * @description The links to one project.
+         */
+        get: operations["listProjectShares"];
+        put?: never;
+        /**
+         * Create Share
+         * @description Create a public link. Whoever has it sees the project, without an account.
+         */
+        post: operations["createShare"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/shares/{share_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke Share
+         * @description Withdraw a link. It stops working at once.
+         */
+        delete: operations["revokeShare"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find
+         * @description Projects, files, notes and links that hold every word, whatever the case and accents.
+         */
+        get: operations["search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Imports
+         * @description The folders that wait in the _import folder of the library, and what they would become.
+         */
+        get: operations["listImports"];
+        put?: never;
+        /**
+         * Start Import
+         * @description Turn a folder into a project. It goes on by itself: ask for the list to follow it.
+         */
+        post: operations["startImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users": {
         parameters: {
             query?: never;
@@ -1129,6 +1259,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/s/{secret}/data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open Share
+         * @description What the public page shows.
+         */
+        get: operations["openShare"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/s/{secret}/unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unlock Share
+         * @description Exchange the password of a link for a key that goes with every other request.
+         */
+        post: operations["unlockShare"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/s/{secret}/files/{file}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Shared File
+         * @description A copy of a file, without what it says about people.
+         */
+        get: operations["getSharedFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/s/{secret}/picture/{file}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Shared Picture
+         * @description The picture of an object, or of a plate.
+         */
+        get: operations["getSharedPicture"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/s/{secret}/photo/{photo}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Shared Photo
+         * @description A photo.
+         */
+        get: operations["getSharedPhoto"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/s/{secret}/all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Shared Archive
+         * @description Every file in one archive. Counts as one download.
+         */
+        get: operations["getSharedArchive"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1179,6 +1429,8 @@ export interface components {
             tokens: components["schemas"]["Token"][];
             /** Projects */
             projects: components["schemas"]["Membership"][];
+            /** Shares */
+            shares: components["schemas"]["SharedProject"][];
             /** Activity */
             activity: components["schemas"]["Activity"][];
         };
@@ -1247,7 +1499,7 @@ export interface components {
          * @description Every recorded action. The interface translates it: ``activity.actions.<action>``.
          * @enum {string}
          */
-        AuditAction: "access_given" | "access_removed" | "account_created" | "account_deleted" | "account_disabled" | "account_enabled" | "instance_set_up" | "item_deleted" | "item_erased" | "item_restored" | "link_created" | "link_revoked" | "password_changed" | "password_reset" | "project_deleted" | "recovery_code_used" | "role_changed" | "settings_changed" | "signed_in" | "sign_in_failed" | "token_created" | "token_revoked" | "two_step_off" | "two_step_on";
+        AuditAction: "access_given" | "access_removed" | "account_created" | "account_deleted" | "account_disabled" | "account_enabled" | "instance_set_up" | "item_deleted" | "item_erased" | "item_restored" | "link_created" | "link_revoked" | "password_changed" | "password_reset" | "project_deleted" | "recovery_code_used" | "role_changed" | "settings_changed" | "share_created" | "share_revoked" | "signed_in" | "sign_in_failed" | "token_created" | "token_revoked" | "two_step_off" | "two_step_on";
         /**
          * Cause
          * @description Why a print failed, as far as one can tell.
@@ -1290,7 +1542,7 @@ export interface components {
          * @description Every code the API can return.
          * @enum {string}
          */
-        ErrorCode: "already_set_up" | "changed_meanwhile" | "code_required" | "csrf_failed" | "disk_full" | "file_damaged" | "file_missing" | "forbidden" | "internal" | "invalid_request" | "journal_off" | "last_admin" | "last_owner" | "library_unavailable" | "link_unknown" | "method_not_allowed" | "name_taken" | "not_found" | "signed_out" | "too_large" | "too_many_attempts" | "unavailable" | "unknown_account" | "unreadable_photo" | "username_taken" | "wrong_code" | "wrong_content" | "wrong_credentials" | "wrong_extension" | "wrong_password" | "wrong_setup_code";
+        ErrorCode: "already_set_up" | "changed_meanwhile" | "code_required" | "csrf_failed" | "disk_full" | "file_damaged" | "file_missing" | "forbidden" | "internal" | "invalid_request" | "journal_off" | "last_admin" | "last_owner" | "library_unavailable" | "link_unknown" | "method_not_allowed" | "name_taken" | "not_found" | "password_required" | "signed_out" | "too_large" | "too_many_attempts" | "unavailable" | "unknown_account" | "unreadable_photo" | "username_taken" | "wrong_code" | "wrong_content" | "wrong_credentials" | "wrong_extension" | "wrong_password" | "wrong_setup_code";
         /**
          * FieldError
          * @description One invalid field. The rejected value is never repeated back.
@@ -1342,6 +1594,11 @@ export interface components {
              * @description Colour of the filament, as #rrggbb, when chosen
              */
             color: string | null;
+            /**
+             * Cleaned
+             * @description Whether public links give it without personal data
+             */
+            cleaned: boolean;
             /** Versions */
             versions: components["schemas"]["Version"][];
         };
@@ -1384,6 +1641,85 @@ export interface components {
              * @constant
              */
             status: "ok";
+        };
+        /**
+         * Hit
+         * @description Something that was found.
+         */
+        Hit: {
+            kind: components["schemas"]["HitKind"];
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Project */
+            project: string;
+            /** Title */
+            title: string;
+            /** Excerpt */
+            excerpt: string;
+            /** File Id */
+            file_id: string | null;
+        };
+        /**
+         * HitKind
+         * @description What was found.
+         * @enum {string}
+         */
+        HitKind: "project" | "file" | "note" | "link";
+        /**
+         * ImportFile
+         * @description A file that a folder would give.
+         */
+        ImportFile: {
+            /** Name */
+            name: string;
+            /** Versions */
+            versions: number;
+        };
+        /**
+         * ImportFolder
+         * @description A folder that can become a project.
+         */
+        ImportFolder: {
+            /** Name */
+            name: string;
+            /** Title */
+            title: string;
+            /** Files */
+            files: components["schemas"]["ImportFile"][];
+            /** Notes */
+            notes: number;
+            /** Photos */
+            photos: number;
+            /** Size */
+            size: number;
+            /**
+             * Exported
+             * @description Exported by Slicebook: its history comes with it
+             */
+            exported: boolean;
+            job: components["schemas"]["ImportJob"] | null;
+        };
+        /**
+         * ImportJob
+         * @description How far an import is.
+         */
+        ImportJob: {
+            state: components["schemas"]["State"];
+            /** Done */
+            done: number;
+            /** Total */
+            total: number;
+            /** Project Id */
+            project_id: string | null;
+            /**
+             * Left
+             * @description Files that could not be taken, and stay where they are
+             */
+            left: string[];
+            error: components["schemas"]["ErrorCode"] | null;
         };
         /**
          * InstanceSettings
@@ -1432,6 +1768,14 @@ export interface components {
             username: string;
             /** Password */
             password: string;
+        };
+        /**
+         * Key
+         * @description Goes with every request of a link that has a password.
+         */
+        Key: {
+            /** Key */
+            key: string;
         };
         /**
          * Link
@@ -1516,6 +1860,22 @@ export interface components {
              * Format: date-time
              */
             since: string;
+        };
+        /**
+         * NewImport
+         * @description Turn a folder into a project.
+         */
+        NewImport: {
+            /** Name */
+            name: string;
+            /** Title */
+            title: string;
+            /**
+             * Remove
+             * @description Delete the originals once they are copied
+             * @default false
+             */
+            remove: boolean;
         };
         /**
          * NewLink
@@ -1618,6 +1978,11 @@ export interface components {
             description: string;
             /** @default active */
             status: components["schemas"]["ProjectStatus"];
+            /**
+             * Tags
+             * @default []
+             */
+            tags: string[];
         };
         /**
          * NewProjectLink
@@ -1628,6 +1993,48 @@ export interface components {
             title: string;
             /** Url */
             url: string;
+        };
+        /**
+         * NewShare
+         * @description Create a public link.
+         */
+        NewShare: {
+            /** @description Only this version of a file */
+            version?: components["schemas"]["Source"] | null;
+            /**
+             * Name
+             * @description Reminds who it is for. Never shown on the public page
+             * @default
+             */
+            name: string;
+            /**
+             * Days
+             * @description Null for no end
+             * @default 30
+             */
+            days: number | null;
+            /** Password */
+            password?: string | null;
+            /** Max Downloads */
+            max_downloads?: number | null;
+            /**
+             * Extras
+             * @description Whether to show notes, photos and links
+             * @default true
+             */
+            extras: boolean;
+        };
+        /**
+         * NewShareLink
+         * @description A link that was just created.
+         */
+        NewShareLink: {
+            share: components["schemas"]["Share"];
+            /**
+             * Path
+             * @description Add it to the address of the instance. Cannot be read again
+             */
+            path: string;
         };
         /**
          * NewToken
@@ -1953,6 +2360,8 @@ export interface components {
             status: components["schemas"]["ProjectStatus"];
             /** @description What the caller may do in it */
             role: components["schemas"]["ProjectRole"];
+            /** Tags */
+            tags: string[];
             /**
              * Updated At
              * Format: date-time
@@ -1983,6 +2392,8 @@ export interface components {
             /** Description */
             description?: string | null;
             status?: components["schemas"]["ProjectStatus"] | null;
+            /** Tags */
+            tags?: string[] | null;
         };
         /**
          * ProjectView
@@ -2001,6 +2412,8 @@ export interface components {
             status: components["schemas"]["ProjectStatus"];
             /** @description What the caller may do in it */
             role: components["schemas"]["ProjectRole"];
+            /** Tags */
+            tags: string[];
             /**
              * Folder
              * @description Name of its folder in the library
@@ -2031,6 +2444,100 @@ export interface components {
             prints: components["schemas"]["Print"][];
             /** Members */
             members: components["schemas"]["Member"][];
+        };
+        /**
+         * PublicFile
+         * @description A file that a link gives.
+         */
+        PublicFile: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "source" | "mesh" | "sliced" | "other";
+            /** Size */
+            size: number;
+            /** Color */
+            color: string | null;
+            shape: components["schemas"]["Shape"] | null;
+            /** Picture */
+            picture: boolean;
+            /** Plates */
+            plates: components["schemas"]["PublicPlate"][];
+        };
+        /**
+         * PublicLink
+         * @description An address.
+         */
+        PublicLink: {
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+        };
+        /**
+         * PublicNote
+         * @description A note, in Markdown.
+         */
+        PublicNote: {
+            /** Title */
+            title: string;
+            /** Content */
+            content: string;
+        };
+        /**
+         * PublicPhoto
+         * @description A photo of the project.
+         */
+        PublicPhoto: {
+            /** Id */
+            id: string;
+            /** Caption */
+            caption: string;
+            /** Width */
+            width: number;
+            /** Height */
+            height: number;
+        };
+        /**
+         * PublicPlate
+         * @description What a plate takes. The printer is not mentioned.
+         */
+        PublicPlate: {
+            /** Number */
+            number: number;
+            /** Name */
+            name: string;
+            /** Seconds */
+            seconds: number | null;
+            /** Grams */
+            grams: number | null;
+            /** Filaments */
+            filaments: string[];
+            /** Picture */
+            picture: boolean;
+        };
+        /**
+         * PublicView
+         * @description What a public page shows: no account, no print, no date.
+         */
+        PublicView: {
+            /** Title */
+            title: string;
+            /** Description */
+            description: string;
+            /** Files */
+            files: components["schemas"]["PublicFile"][];
+            /** Notes */
+            notes: components["schemas"]["PublicNote"][];
+            /** Photos */
+            photos: components["schemas"]["PublicPhoto"][];
+            /** Links */
+            links: components["schemas"]["PublicLink"][];
         };
         /**
          * RecentFile
@@ -2172,6 +2679,70 @@ export interface components {
             volume: number;
         };
         /**
+         * Share
+         * @description A public link, without its secret.
+         */
+        Share: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Project */
+            project: string;
+            /**
+             * File Name
+             * @description When it shows a single version
+             */
+            file_name: string | null;
+            /** Number */
+            number: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Expires At */
+            expires_at: string | null;
+            /** Has Password */
+            has_password: boolean;
+            /** Downloads */
+            downloads: number;
+            /** Max Downloads */
+            max_downloads: number | null;
+            /** Extras */
+            extras: boolean;
+            /**
+             * Works
+             * @description False once expired or used up
+             */
+            works: boolean;
+        };
+        /**
+         * SharedProject
+         * @description A public link that an account created. Its address cannot be read again.
+         */
+        SharedProject: {
+            /** Project */
+            project: string;
+            /** Name */
+            name: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Expires At */
+            expires_at: string | null;
+        };
+        /**
          * SignIn
          * @description Open a session.
          */
@@ -2207,6 +2778,12 @@ export interface components {
             /** Sources */
             sources: components["schemas"]["Source"][];
         };
+        /**
+         * State
+         * @description How far an import is.
+         * @enum {string}
+         */
+        State: "waiting" | "running" | "done" | "failed";
         /**
          * Token
          * @description A personal token, without its secret.
@@ -2326,6 +2903,14 @@ export interface components {
              * @description otpauth:// address, shown as a QR code
              */
             address: string;
+        };
+        /**
+         * Unlock
+         * @description The password of a link.
+         */
+        Unlock: {
+            /** Password */
+            password: string;
         };
         /**
          * UploadState
@@ -3704,6 +4289,62 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ProjectView"];
                 };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    exportProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Unauthorized */
             401: {
@@ -5958,6 +6599,397 @@ export interface operations {
             };
         };
     };
+    listShares: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Share"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listProjectShares: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Share"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    createShare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewShare"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewShareLink"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    revokeShare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                share_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    search: {
+        parameters: {
+            query: {
+                /** @description Every word must match */
+                q: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Hit"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listImports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportFolder"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    startImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewImport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportJob"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     listUsers: {
         parameters: {
             query?: never;
@@ -6505,6 +7537,210 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    openShare: {
+        parameters: {
+            query?: {
+                /** @description From unlock */
+                key?: string | null;
+            };
+            header?: never;
+            path: {
+                secret: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unlockShare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                secret: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Unlock"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Key"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getSharedFile: {
+        parameters: {
+            query?: {
+                /** @description From unlock */
+                key?: string | null;
+                /** @description To show it on the page: not a download */
+                view?: boolean;
+            };
+            header?: never;
+            path: {
+                secret: string;
+                file: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getSharedPicture: {
+        parameters: {
+            query?: {
+                /** @description From unlock */
+                key?: string | null;
+                plate?: number | null;
+            };
+            header?: never;
+            path: {
+                secret: string;
+                file: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getSharedPhoto: {
+        parameters: {
+            query?: {
+                /** @description From unlock */
+                key?: string | null;
+                small?: boolean;
+            };
+            header?: never;
+            path: {
+                secret: string;
+                photo: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getSharedArchive: {
+        parameters: {
+            query?: {
+                /** @description From unlock */
+                key?: string | null;
+            };
+            header?: never;
+            path: {
+                secret: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

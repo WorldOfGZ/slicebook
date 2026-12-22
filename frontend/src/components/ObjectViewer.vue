@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRoute, useRouter } from 'vue-router';
 
 import UiButton from '@/components/UiButton.vue';
 import UiIcon from '@/components/UiIcon.vue';
@@ -26,6 +25,8 @@ const props = defineProps<{
   /** The colour someone chose. Without it, the one of the file, or the usual one. */
   color?: string | null;
 }>();
+/** The whole screen for the object. */
+const large = defineModel<boolean>('large', { default: false });
 const emit = defineEmits<{ loaded: [object: Shown]; compared: [difference: Difference]; failed: [] }>();
 
 /** White filament, the most common one. */
@@ -136,16 +137,9 @@ watch(() => [props.source.url, props.source.plate, props.previous?.url, props.co
   void show(now[0] === then[0] && now[1] === then[1]);
 });
 
-/** The whole screen for the object. It is a place of its own, so that "back" leaves it. */
-const route = useRoute();
-const router = useRouter();
-const large = computed(() => route.query.view === 'object');
-const enlarge = () => void router.push({ query: { ...route.query, view: 'object' } });
-function reduce(): void {
-  if (window.history.state?.back) router.back();
-  else void router.replace({ query: {} });
-}
-const onEscape = (event: KeyboardEvent) => event.key === 'Escape' && reduce();
+const onEscape = (event: KeyboardEvent) => {
+  if (event.key === 'Escape') large.value = false;
+};
 const viewer = useTemplateRef<HTMLElement>('viewer');
 watch(large, (now) => {
   stage?.setFree(now);
@@ -166,7 +160,7 @@ function onDown(event: PointerEvent): void {
 function onUp(event: PointerEvent): void {
   if (!touched || large.value) return;
   const far = Math.hypot(event.clientX - touched.x, event.clientY - touched.y);
-  if (far < 8 && event.timeStamp - touched.at < 400) enlarge();
+  if (far < 8 && event.timeStamp - touched.at < 400) large.value = true;
 }
 
 function turn(event: KeyboardEvent): void {
@@ -201,7 +195,7 @@ function turn(event: KeyboardEvent): void {
     <!-- eslint-enable vuejs-accessibility/no-static-element-interactions -->
     <div v-if="large" class="top">
       <strong>{{ name }}</strong>
-      <UiButton class="close" @click="reduce"><UiIcon name="close" />{{ t('common.close') }}</UiButton>
+      <UiButton class="close" @click="large = false"><UiIcon name="close" />{{ t('common.close') }}</UiButton>
     </div>
     <div class="bottom">
       <p v-if="busy" role="status">
@@ -216,7 +210,7 @@ function turn(event: KeyboardEvent): void {
         <p class="hint">{{ t('viewer.gestures') }}</p>
         <UiButton @click="stage?.reset()">{{ t('viewer.reset') }}</UiButton>
       </template>
-      <UiButton v-else class="enlarge" @click="enlarge">
+      <UiButton v-else class="enlarge" @click="large = true">
         <UiIcon name="expand" />{{ t('viewer.enlarge') }}
       </UiButton>
     </div>

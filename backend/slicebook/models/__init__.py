@@ -26,6 +26,7 @@ from slicebook.models.project import (
     ProjectRole,
     ProjectStatus,
     Result,
+    Share,
     Upload,
 )
 from slicebook.models.setting import Setting
@@ -55,6 +56,7 @@ __all__ = [
     "Role",
     "Scope",
     "Setting",
+    "Share",
     "TrashEntry",
     "TrashKind",
     "Upload",

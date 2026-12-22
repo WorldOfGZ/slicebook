@@ -18,6 +18,7 @@ declare module 'vue-router' {
 
 const routes: RouteRecordRaw[] = [
   { path: '/', component: HomeView },
+  { path: '/search', component: () => import('@/views/SearchView.vue') },
   { path: '/prints', component: () => import('@/views/PrintsView.vue') },
   {
     path: '/projects',
@@ -45,6 +46,12 @@ const routes: RouteRecordRaw[] = [
     children: [
       { path: '', component: () => import('@/views/settings/AccountPage.vue') },
       { path: 'tokens', component: () => import('@/views/settings/TokensPage.vue') },
+      { path: 'shares', component: () => import('@/views/settings/SharesPage.vue') },
+      {
+        path: 'import',
+        component: () => import('@/views/settings/ImportPage.vue'),
+        meta: { access: 'admin' },
+      },
       {
         path: 'people',
         component: () => import('@/views/settings/PeoplePage.vue'),

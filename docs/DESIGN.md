@@ -53,6 +53,14 @@ Everything else is grey. The yellow is the application's own: it does not follow
 - Writing a print down starts with the result. Everything the file already says is folded, with a
   summary in sight.
 
+## Public page
+
+- What a visitor sees: the title, the object, the files. Notes and photos come after. One yellow
+  button, to download everything.
+- No sign-in, no menu, no banner: only a discreet line at the bottom names Slicebook.
+- The page follows the language and the theme of the browser, since it remembers nothing.
+- The window that creates a link says what is shown and what never is, before the button.
+
 ## Before signing in
 
 - Installation, sign-in and one-time links show one printed object next to the form: above it on a

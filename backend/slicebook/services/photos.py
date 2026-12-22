@@ -41,30 +41,48 @@ def add(  # noqa: PLR0913 - a photo and what it shows
         if done is not None and done.project_id == project_id:
             return done
         _upload, source = uploads.complete(db, project_id, user, upload_id)
-        picture = _clean(source)
-        encoded = _encode(picture)
-        with changes.to(db, project_id) as project:
-            if print_id is not None:
-                changes.child(project.prints, print_id)
-            photo = Photo(
-                id=upload_id,
-                caption=caption,
-                # Not the name it was sent with: phones write the date and the time in it.
-                filename=names.free(
-                    "photo.jpg",
-                    lambda name: library.exists(project.folder, library.PHOTOS, name),
-                ),
-                width=picture.width,
-                height=picture.height,
-                print_id=print_id,
-                created_by=user.id,
-            )
-            library.write(encoded, project.folder, library.PHOTOS, photo.filename)
-            project.photos.append(photo)
-            upload = db.get(Upload, upload_id)
-            if upload is not None:
-                db.delete(upload)
+        photo = _keep(db, project_id, user, source, upload_id, caption, print_id)
         staging.delete(upload_id)
+    return photo
+
+
+def adopt(db: Session, project_id: uuid.UUID, user: User, source: Path, caption: str) -> Photo:
+    """Make a photo from a file that is on the server already."""
+    return _keep(db, project_id, user, source, uuid.uuid7(), caption, None)
+
+
+def _keep(  # noqa: PLR0913, PLR0917 - a photo and what it shows
+    db: Session,
+    project_id: uuid.UUID,
+    user: User,
+    source: Path,
+    photo_id: uuid.UUID,
+    caption: str,
+    print_id: uuid.UUID | None,
+) -> Photo:
+    picture = _clean(source)
+    encoded = _encode(picture)
+    with changes.to(db, project_id) as project:
+        if print_id is not None:
+            changes.child(project.prints, print_id)
+        photo = Photo(
+            id=photo_id,
+            caption=caption,
+            # Not the name it was sent with: phones write the date and the time in it.
+            filename=names.free(
+                "photo.jpg",
+                lambda name: library.exists(project.folder, library.PHOTOS, name),
+            ),
+            width=picture.width,
+            height=picture.height,
+            print_id=print_id,
+            created_by=user.id,
+        )
+        library.write(encoded, project.folder, library.PHOTOS, photo.filename)
+        project.photos.append(photo)
+        upload = db.get(Upload, photo_id)
+        if upload is not None:
+            db.delete(upload)
     return photo
 
 

@@ -2,7 +2,7 @@
 
 from sqlalchemy.orm import Session
 
-from slicebook.services import audit, changes, instance, links, sessions, trash, uploads
+from slicebook.services import audit, changes, instance, links, sessions, shares, trash, uploads
 
 
 def run(db: Session) -> None:
@@ -13,4 +13,5 @@ def run(db: Session) -> None:
     uploads.purge(db)
     db.commit()
     trash.purge(db)
+    shares.purge()
     changes.catch_up(db)

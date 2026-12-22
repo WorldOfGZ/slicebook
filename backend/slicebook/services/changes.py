@@ -136,6 +136,7 @@ def _describe(project: Project) -> dict[str, Any]:
         "title": project.title,
         "description": project.description,
         "status": project.status,
+        "tags": project.tags,
         "created_at": _date(project.created_at),
         "files": [
             {

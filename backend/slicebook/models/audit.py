@@ -31,6 +31,8 @@ class AuditAction(StrEnum):
     RECOVERY_CODE_USED = "recovery_code_used"
     ROLE_CHANGED = "role_changed"
     SETTINGS_CHANGED = "settings_changed"
+    SHARE_CREATED = "share_created"
+    SHARE_REVOKED = "share_revoked"
     SIGNED_IN = "signed_in"
     SIGN_IN_FAILED = "sign_in_failed"
     TOKEN_CREATED = "token_created"  # noqa: S105

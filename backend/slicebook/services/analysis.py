@@ -5,9 +5,6 @@ exhaust a parser only loses its details (metadata/__main__.py).
 """
 
 import json
-import os
-import subprocess
-import sys
 import tempfile
 import uuid
 from pathlib import Path
@@ -22,7 +19,7 @@ from slicebook.core.errors import AppError
 from slicebook.core.logging import get_logger
 from slicebook.metadata.__main__ import EXTENSIONS
 from slicebook.models import Analysis, FileVersion, Project, ProjectFile
-from slicebook.services import changes
+from slicebook.services import changes, isolated
 from slicebook.storage import library, names, pictures
 
 logger = get_logger(__name__)
@@ -113,27 +110,16 @@ def read_next(db: Session) -> bool:
 
 def _read(path: Path, extension: str, version_id: uuid.UUID) -> dict[str, Any] | None:
     with tempfile.TemporaryDirectory() as folder:
-        command = [sys.executable, "-m", "slicebook.metadata", str(path), extension, folder]
         try:
-            done = subprocess.run(  # noqa: S603 - our own module, and no shell
-                command, capture_output=True, timeout=_SECONDS, check=True, env=_environment()
-            )
-            details: dict[str, Any] = json.loads(done.stdout)
-        except subprocess.SubprocessError, ValueError:
+            printed = isolated.run("", str(path), extension, folder, seconds=_SECONDS)
+            details: dict[str, Any] = json.loads(printed)
+        except isolated.Failed, ValueError:
             logger.warning("a file could not be read")
             return None
         kept = pictures.prepare(version_id)
         for picture in Path(folder).iterdir():
             (kept / picture.name).write_bytes(picture.read_bytes())
     return details
-
-
-def _environment() -> dict[str, str]:
-    """Nothing about the instance, only what Python needs to start."""
-    root = str(Path(__file__).resolve().parents[2])
-    # Windows cannot start it without SYSTEMROOT.
-    system = {name: os.environ[name] for name in ("SYSTEMROOT",) if name in os.environ}
-    return {"PYTHONPATH": root, "PYTHONDONTWRITEBYTECODE": "1", **system}
 
 
 def _save(

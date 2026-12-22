@@ -20,6 +20,8 @@ All of it is in `/data`, in the database unless stated otherwise. Files, notes a
 | Sessions: a fingerprint, the date of opening and of last use | Recognise a signed-in browser. Neither its address nor its name is stored. | 30 days after the last use, or until signed out |
 | API tokens: a fingerprint, a name, the rights, the dates of creation, expiry and last use (to the day) | Let a script in, and show which ones still serve | Until revoked, or the account is deleted |
 | One-time links: a fingerprint, their purpose | Invite someone, or replace a forgotten password | Until used or revoked, 7 days at most for an invitation and 1 day for a password |
+| Public links: a fingerprint, the project, a name chosen by their owner, the dates of creation and end, the password as a hash, the number of downloads, and who created them | Share a project, and show what is open. **Nothing is kept about visitors.** | Until withdrawn, or the account of their creator or the project is deleted. An expired link stays in the list until then |
+| Cleaned copies of shared files, in `/data/pictures` | Give them without personal data | 7 days, then made again if they are asked for |
 | Activity log: action, account, date, **address of the client**, titles of deleted projects and files | Notice an intrusion or a mistake. Only administrators see it. | 90 days, adjustable in Settings > Server |
 | People of a project, and their role | Decide who sees it. Its people and the administrators read these names. | Until they are taken out, or the account is deleted |
 | Who sent a version | Tell a team who to ask. Shown with the username of the moment; an identifier without a name is left when the account is deleted. | Until the version is deleted |
@@ -43,6 +45,17 @@ phone never leave the device. The server does it once more, for the photos that 
 and writes the picture alone, under a neutral name. The original is not kept.
 
 `_slicebook.json` and the notes written in the library contain the name of nobody.
+
+### Public links
+
+Whoever has a link sees the project without an account. The page shows titles, the description, the
+current files, and, unless its owner says otherwise, notes, links and photos. It never shows
+accounts, dates, version comments, old versions, prints nor printers.
+
+Files are given as copies without author, account identifier, dates, folders of a computer, nor
+address or key of a printer: 3MF, G-code (text and binary), STEP, STL and OBJ. Other formats are given
+as they are, and the window that creates the link names them. The text of notes, names and
+descriptions is shown as it was written: reread it before sharing.
 
 ### Export and deletion
 

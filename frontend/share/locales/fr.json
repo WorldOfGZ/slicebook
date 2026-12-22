@@ -1,6 +1,53 @@
 {
+  "common": {
+    "close": "Fermer",
+    "retry": "Réessayer",
+    "show": "Afficher"
+  },
+  "errors": {
+    "internal": "Le serveur a rencontré un problème. Réessayez, puis consultez les logs du conteneur.",
+    "invalid_request": "Une information manque ou n'est pas valide.",
+    "network": "Le serveur ne répond pas. Vérifiez que le conteneur est démarré.",
+    "not_found": "Cet élément n'existe pas ou a été supprimé.",
+    "password_required": "Ce lien demande un mot de passe.",
+    "too_many_attempts": "Trop d'essais. Attendez quelques minutes, puis réessayez.",
+    "wrong_password": "Ce n'est pas votre mot de passe actuel."
+  },
   "share": {
+    "download": "Télécharger",
+    "download_all": "Tout télécharger",
+    "download_one": "Télécharger {name}",
+    "failed_text": "Vérifiez votre connexion, puis réessayez.",
+    "failed_title": "La page ne répond pas",
+    "files": "Fichiers",
+    "links": "Liens",
+    "locked_text": "Demandez le mot de passe à la personne qui vous l'a envoyé.",
+    "locked_title": "Ce lien est protégé",
+    "made_with": "Partagé avec Slicebook",
     "missing_text": "Il a peut-être expiré, été retiré, ou été mal copié. Demandez-en un nouveau à la personne qui vous l'a envoyé.",
-    "missing_title": "Ce lien ne mène nulle part"
+    "missing_title": "Ce lien ne mène nulle part",
+    "open": "Ouvrir",
+    "password": "Mot de passe",
+    "photo": "Photo",
+    "photos": "Photos",
+    "plate": "Plaque {number}"
+  },
+  "units": {
+    "cm3": "{value} cm³",
+    "g": "{value} g",
+    "hours": "{hours} h {minutes}",
+    "minutes": "{minutes} min",
+    "mm": "{value} mm"
+  },
+  "viewer": {
+    "comparing": "Comparaison en cours, {percent} %",
+    "enlarge": "Agrandir",
+    "failed": "Cet objet ne peut pas être affiché ici.",
+    "gave_up": "La comparaison n'a pas abouti sur cet appareil.",
+    "gestures": "Glissez pour tourner, pincez ou utilisez la molette pour zoomer.",
+    "label": "{name}, en trois dimensions",
+    "loading": "Chargement de l'objet...",
+    "reset": "Recentrer",
+    "show": "Afficher l'objet ({size})"
   }
 }

@@ -231,10 +231,20 @@ class Membership(BaseModel):
     since: datetime
 
 
+class SharedProject(BaseModel):
+    """A public link that an account created. Its address cannot be read again."""
+
+    project: str
+    name: str
+    created_at: datetime
+    expires_at: datetime | None
+
+
 class AccountExport(BaseModel):
     """Everything the instance knows about an account."""
 
     account: Account
     tokens: list[Token]
     projects: list[Membership]
+    shares: list[SharedProject]
     activity: list[Activity]

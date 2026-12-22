@@ -14,6 +14,10 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 from starlette.types import Scope
 
+from slicebook.api.access import Db
+from slicebook.core.errors import AppError
+from slicebook.services import shares
+
 # Asset names contain a hash of their content, so they never change.
 _IMMUTABLE = {"Cache-Control": "public, max-age=31536000, immutable"}
 # HTML must be revalidated, or browsers keep pointing at assets of the previous version.
@@ -49,10 +53,14 @@ def install_frontends(app: FastAPI, static_dir: Path) -> None:
     pages = APIRouter(include_in_schema=False)
 
     @pages.api_route("/s/{path:path}", methods=["GET", "HEAD"])
-    def share_page(path: str) -> FileResponse:
-        # Share links arrive with milestone 6. Until then every link is unknown, and an unknown
-        # link answers exactly like an expired or revoked one.
-        return FileResponse(share_dir / "index.html", status_code=404, headers=_REVALIDATE)
+    def share_page(db: Db, path: str) -> FileResponse:
+        # The same page for every link: one that does not work only differs by its status.
+        try:
+            shares.find(db, path)
+            status = 200
+        except AppError:
+            status = 404
+        return FileResponse(share_dir / "index.html", status_code=status, headers=_REVALIDATE)
 
     @pages.api_route("/{path:path}", methods=["GET", "HEAD"])
     def interface(path: str) -> FileResponse:

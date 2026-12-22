@@ -32,12 +32,19 @@ Url = Annotated[
 ]
 
 
+Tags = Annotated[
+    list[Annotated[str, StringConstraints(strip_whitespace=True, max_length=40)]],
+    Field(max_length=20),
+]
+
+
 class NewProject(BaseModel):
     """Create a project."""
 
     title: Title
     description: Description = ""
     status: ProjectStatus = ProjectStatus.ACTIVE
+    tags: Tags = []
 
 
 class ProjectUpdate(BaseModel):
@@ -46,6 +53,7 @@ class ProjectUpdate(BaseModel):
     title: Title | None = None
     description: Description | None = None
     status: ProjectStatus | None = None
+    tags: Tags | None = None
 
 
 class ProjectSummary(BaseModel):
@@ -55,6 +63,7 @@ class ProjectSummary(BaseModel):
     title: str
     status: ProjectStatus
     role: ProjectRole = Field(description="What the caller may do in it")
+    tags: list[str]
     updated_at: datetime
     files: int
     version: int | None = Field(description="Current version, when the project has a single file")
@@ -122,6 +131,7 @@ class File(BaseModel):
     name: str
     role: FileRole
     color: str | None = Field(description="Colour of the filament, as #rrggbb, when chosen")
+    cleaned: bool = Field(description="Whether public links give it without personal data")
     versions: list[Version]
 
 
@@ -302,6 +312,7 @@ class ProjectView(BaseModel):
     description: str
     status: ProjectStatus
     role: ProjectRole = Field(description="What the caller may do in it")
+    tags: list[str]
     folder: str = Field(description="Name of its folder in the library")
     created_at: datetime
     updated_at: datetime
