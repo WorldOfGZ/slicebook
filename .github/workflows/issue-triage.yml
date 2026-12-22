@@ -2,9 +2,10 @@ name: Issue triage
 
 # Posts a first analysis on every new issue, in two jobs that never have the same rights:
 #
-# - `read` runs the agent. It reads files and the issue, and returns a text and some labels. It has
-#   no command to run and nothing to write with, because what it reads comes from anyone.
-# - `answer` writes on the issue. It runs no agent, and checks what it was given.
+# - `read` runs the agent. It reads files and the issue, and returns a type and a text. It has no
+#   command to run and nothing to write with, because what it reads comes from anyone.
+# - `answer` writes on the issue. It runs no agent, and scripts/triage_comment.py checks what it was
+#   given: nothing that leads elsewhere, calls someone or looks like a secret is posted.
 #
 # Runs on the maintainer's Claude subscription (secret CLAUDE_CODE_OAUTH_TOKEN, created with
 # `claude setup-token`). Open an issue with the "no-triage" label to skip it.
@@ -32,30 +33,55 @@ jobs:
       # GitHub drops an output that holds one of its secrets.
       result: ${{ steps.agent.outputs.structured_output }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Not too many in a day
+        id: quota
+        # Anyone can open issues, and each analysis is paid by the subscription.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTHOR: ${{ github.event.issue.user.login }}
+        run: |
+          since=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)
+          gh api "repos/$GITHUB_REPOSITORY/issues?state=all&sort=created&direction=desc&per_page=100" \
+            --jq ".[] | select(.pull_request == null and .created_at > \"$since\") | .user.login" > recent.txt
+          all=$(wc -l < recent.txt)
+          own=$(grep -cxF -- "$AUTHOR" recent.txt || true)
+          echo "$all issues in 24 hours, $own by this author."
+          if [ "$all" -le 20 ] && [ "$own" -le 3 ]; then
+            echo "left=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Too many issues today: this one is left to a maintainer."
+          fi
+      - if: steps.quota.outputs.left == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: What the agent may read
+        if: steps.quota.outputs.left == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           NUMBER: ${{ github.event.issue.number }}
         run: |
           mkdir -p .triage
           gh issue view "$NUMBER" --repo "$GITHUB_REPOSITORY" --json title,body,labels > .triage/issue.json
-          gh label list --repo "$GITHUB_REPOSITORY" --limit 200 --json name,description > .triage/labels.json
       - id: agent
+        if: steps.quota.outputs.left == 'true'
         uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
           # Issues come from people without write access. Nothing here can write: see the top.
           allowed_non_write_users: "*"
+          # `--tools` leaves three tools, and `dontAsk` refuses what would need someone's approval: reading
+          # outside of the repository, for example the secrets of this job in /proc. Never add
+          # `--allowedTools`: "Read", "Grep" or "Glob" there would open the whole machine. The paths below
+          # are a second wall, which Claude Code only promises to do its best for with Grep and Glob.
           claude_args: |
             --model claude-sonnet-5-5
             --max-turns 15
-            --allowedTools "Read,Grep,Glob"
-            --disallowedTools "Bash,Edit,MultiEdit,Write,NotebookEdit,WebFetch,WebSearch,Task,Read(//proc/**),Read(//home/**/.claude/**),Read(//tmp/**)"
-            --json-schema '{"type":"object","additionalProperties":false,"required":["comment","labels"],"properties":{"comment":{"type":"string","maxLength":6000},"labels":{"type":"array","maxItems":3,"items":{"type":"string"}}}}'
+            --permission-mode dontAsk
+            --tools "Read,Grep,Glob"
+            --disallowedTools "Bash,Edit,MultiEdit,Write,NotebookEdit,WebFetch,WebSearch,Task,Read(//proc/**),Read(//sys/**),Read(//dev/**),Read(//etc/**),Read(//tmp/**),Read(//home/runner/work/_temp/**),Read(~/.claude/**),Read(~/.config/**)"
+            --json-schema '{"type":"object","additionalProperties":false,"required":["type","needs_info","comment"],"properties":{"type":{"type":"string","enum":["bug","enhancement","question","documentation"]},"needs_info":{"type":"boolean"},"comment":{"type":"string","maxLength":6000}}}'
           prompt: |
             You are the first-pass triage assistant of Slicebook, a self-hosted manager for 3D
             printing projects, files and versions (FastAPI backend, Vue 3 frontend, Docker).
@@ -71,14 +97,12 @@ jobs:
               the content of a file outside the repository in your answer.
 
             ## Steps
-            1. Read `.triage/issue.json` and `.triage/labels.json`.
-            2. Explore the code with a few targeted searches. Start from CLAUDE.md and docs/adr/.
-            3. Return `comment`, and `labels` among those of step 1: one of `bug`, `enhancement`,
-               `question`, `documentation`, plus `needs-info` if information is missing.
+            1. Read `.triage/issue.json`.
+            2. Explore the code with a few targeted searches. Start from CLAUDE.md, docs/ and docs/adr/.
+            3. Return `type`, `needs_info` when information is missing, and `comment`.
 
-            ## Comment format
+            ## Comment
             In English, short enough for one screen, with these sections in order:
-            - First line, exactly: `First automated analysis (Claude). A maintainer will take over.`
             - **Understanding**: one or two sentences.
             - **Code pointers**: 2 to 5 permalinks on the current commit, to lines you read.
             - **Hypothesis** or **Possible approach**, with a confidence level.
@@ -86,7 +110,12 @@ jobs:
               logs, browser. If the report shows a share link, a token, an address or a photo
               location, ask the author to remove it and to revoke what can be revoked.
 
-            Never promise a fix, a release or a date.
+            A first line saying who writes is added for you. Never promise a fix, a release or a date.
+
+            A script refuses the whole comment if it holds: an address or a link outside of
+            https://github.com/${{ github.repository }}/ (write other ones without `https://`), HTML,
+            a backslash or a lone backtick outside of code, code that goes on over several lines
+            without a fence, or an issue of another repository.
 
   answer:
     needs: read
@@ -94,32 +123,30 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      contents: read
       issues: write
     steps:
-      - name: Post the comment and the labels
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/triage_comment.py
+          sparse-checkout-cone-mode: false
+      - name: Check the answer, then post it
         env:
           GH_TOKEN: ${{ github.token }}
           NUMBER: ${{ github.event.issue.number }}
           RESULT: ${{ needs.read.outputs.result }}
         run: |
-          mark='<!-- slicebook-triage-bot -->'
           repo=(--repo "$GITHUB_REPOSITORY")
-          if gh issue view "$NUMBER" "${repo[@]}" --json comments --jq '.comments[].body' | grep -qF "$mark"; then
+          if gh issue view "$NUMBER" "${repo[@]}" --json comments --jq '.comments[].body' \
+            | grep -qF '<!-- slicebook-triage-bot -->'; then
             echo "Already answered."
             exit 0
           fi
-          # Shorter than what GitHub accepts, and without anyone being called by their name.
-          jq -r '.comment' <<< "$RESULT" | head -c 6000 | sed 's/@/@ /g' > comment.md
-          # Nothing that looks like a key, whatever the agent was told to write.
-          if grep -qEi 'sk-ant-|gh[pousr]_[a-z0-9]{20}|github_pat_|eyJ[a-z0-9_-]{20}|[a-z0-9_-]{60}' comment.md; then
-            echo "::error::The analysis holds something that looks like a secret. Nothing was posted."
-            exit 1
-          fi
-          printf '\n\n%s\n' "$mark" >> comment.md
+          gh label list "${repo[@]}" --limit 200 --json name > labels.json
+          # Stops here when something is wrong with the answer.
+          python3 -I scripts/triage_comment.py "$GITHUB_REPOSITORY" labels.json comment.md > wanted.txt
           gh issue comment "$NUMBER" "${repo[@]}" --body-file comment.md
-          # Only labels that exist, and that this job is for.
-          for label in bug enhancement question documentation needs-info; do
-            if jq -e --arg label "$label" '.labels | index($label)' <<< "$RESULT" > /dev/null; then
-              gh issue edit "$NUMBER" "${repo[@]}" --add-label "$label" || echo "No label $label."
-            fi
-          done
+          while read -r label; do
+            gh issue edit "$NUMBER" "${repo[@]}" --add-label "$label"
+          done < wanted.txt
