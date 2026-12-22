@@ -25,6 +25,8 @@ picture, in formats that differ and that anyone can forge.
 
 - A file sent through the API has no picture until someone opens its project.
 - The size and the volume of an object are what a browser of an editor said. Nothing relies on them.
+- Two versions of an object have most of their triangles in common. Those are recognised first, whatever their order, and
+  only the others take a closer look. When all are there, the shape is the same.
 - Added and removed surfaces are found by comparing each version with the other, and volumes by
   sending rays through both. It takes a few seconds, and the volumes are accurate to about 1 %. The
   number of pieces is bounded, the page shows how far the work is, and starts another worker when the
@@ -32,6 +34,10 @@ picture, in formats that differ and that anyone can forge.
 - A project of a slicer easily holds a hundred megabytes of text once unpacked. It is read straight
   from its bytes, and only for the objects of the plate on screen. The last files and the last objects
   stay in the memory of the page, never on the disk of the device.
+- In a 3MF as on a printer, Z goes up. A CAD program where Y does writes objects that stand on their side, and nothing in
+  the file says so: people choose the side that is down, one of six. The server keeps its number and the browser turns
+  what it has read, so that files and light copies stay in the axes of the file. Each version has its side, because the next
+  one may be exported the right way up: they are compared as they lie.
 - three.js, three-mesh-bvh and fflate only load on the page of an object.
 - Some browsers have no graphics card and draw with the processor, as those of the tests on GitHub do. The
   light around an object is nine numbers in the shader, not a picture of a room that takes seconds to prepare,

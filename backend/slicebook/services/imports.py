@@ -33,6 +33,7 @@ from slicebook.models import (
     Result,
     User,
 )
+from slicebook.schemas.shapes import Side
 from slicebook.services import changes, files, notes, photos, prints, projects, spools
 from slicebook.storage import disk, library, names
 
@@ -137,6 +138,7 @@ class _Version(_Known):
     file: _Name
     comment: _Text = ""
     sent_as: _Name | None = None
+    side: Side = 0
     created_at: datetime | None = None
     sources: list[_Source] = []
 
@@ -497,6 +499,7 @@ def _trace(found: dict[str, ProjectFile], file: ProjectFile, described: _Version
         return
     origins = (_version(found, source.name, source.number) for source in described.sources)
     version.sources = [str(origin.id) for origin in origins if origin]
+    version.side = described.side
 
 
 def _remove(folder: Path, taken: list[Path]) -> None:

@@ -159,6 +159,7 @@ def _describe(project: Project) -> dict[str, Any]:
                         "number": version.number,
                         "file": version.filename,
                         "sent_as": version.sent_as,
+                        "side": version.side,
                         "size": version.size,
                         "sha256": version.sha256,
                         "comment": version.comment,

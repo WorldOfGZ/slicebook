@@ -16,7 +16,8 @@ address that nothing uses is personal data collected for nothing (ADR 0011).
 - The secret of a link comes after a `#`. Browsers do not send that part, so it reaches no log. The
   page sends it in the body of a request, and removes it from the address bar.
 - An administrator who is locked out runs a command in the container, which prints such a link:
-  `docker exec slicebook python -m slicebook new-password <username> [--two-step-off]`.
+  `docker exec slicebook python -m slicebook new-password [username] [--two-step-off]`. `two-step-off [username]` is for a
+  phone that was lost with its recovery codes. The sign-in page shows both: whoever can run them owns the server.
 
 ## Consequences
 

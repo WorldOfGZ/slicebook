@@ -25,6 +25,7 @@ from slicebook.schemas.projects import (
     Sources,
     UploadState,
     Version,
+    VersionSide,
     VersionUpdate,
 )
 from slicebook.schemas.shapes import Drawing, Picture, Shape
@@ -72,6 +73,7 @@ def describe_files(db: Db, found: Sequence[ProjectFile]) -> list[File]:
                     details=Details.model_validate(version.details) if version.details else None,
                     shape=Shape.model_validate(version.shape) if version.shape else None,
                     picture=Picture.model_validate(version.picture) if version.picture else None,
+                    side=version.side,
                     cost=Cost.model_validate(cost) if (cost := estimate(version)) else None,
                     light=pictures.lights(version.id),
                     sources=[
@@ -209,6 +211,18 @@ def delete_version(db: Db, access: EditorDep, file_id: uuid.UUID, number: int) -
 def paint_file(db: Db, access: EditorDep, file_id: uuid.UUID, body: FileColor) -> File:
     """Choose the colour an object is shown in."""
     file = files.paint(db, access.project.id, file_id, body.color)
+    return describe_files(db, [file])[0]
+
+
+@router.put(f"{_VERSION}/side", operation_id="turnVersion")
+def turn_version(
+    db: Db, access: EditorDep, file_id: uuid.UUID, number: int, body: VersionSide
+) -> File:
+    """Lay an object on another side, for those who look at it. The file stays as it is.
+
+    A new version starts on the side of the one before.
+    """
+    file = files.turn(db, access.project.id, file_id, number, body.side)
     return describe_files(db, [file])[0]
 
 

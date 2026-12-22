@@ -49,6 +49,7 @@ def test_a_version_is_in_the_library_with_its_name_and_its_hash(admin: Browser) 
         "number": 1,
         "file": "v001_bracket.stl",
         "sent_as": None,
+        "side": 0,
         "size": len(CUBE),
         "sha256": sha256(CUBE),
         "comment": "First try",

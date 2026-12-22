@@ -11,6 +11,8 @@ export const useSession = defineStore('session', () => {
   const account = ref<Account>();
   /** Whether prints can be written down here, and whether any was. */
   const journal = ref<SessionState['journal']>('off');
+  /** Whether nobody else has an account: nothing then speaks of other people. */
+  const alone = ref(false);
   /** Whether this browser stays signed in once Slicebook is closed. */
   const kept = ref(false);
   /** Where visitors reach this instance, when an administrator said so. */
@@ -39,6 +41,7 @@ export const useSession = defineStore('session', () => {
     account.value = next.account ?? undefined;
     journal.value = next.journal ?? 'off';
     kept.value = next.kept ?? false;
+    alone.value = next.alone ?? false;
     features.value = next.features ?? [];
     publicAddress.value = next.public_address ?? undefined;
     version.value = next.version ?? undefined;
@@ -94,6 +97,7 @@ export const useSession = defineStore('session', () => {
     account,
     journal,
     kept,
+    alone,
     publicAddress,
     features,
     version,

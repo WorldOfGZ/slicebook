@@ -818,6 +818,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/files/{file_id}/versions/{number}/side": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Turn Version
+         * @description Lay an object on another side, for those who look at it. The file stays as it is.
+         *
+         *     A new version starts on the side of the one before.
+         */
+        put: operations["turnVersion"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/files/{file_id}/versions/{number}/sources": {
         parameters: {
             query?: never;
@@ -2825,6 +2847,12 @@ export interface components {
             /** Color */
             color: string;
             /**
+             * Side
+             * @description The side that was down
+             * @default 0
+             */
+            side: number;
+            /**
              * Tag
              * @description Changes with the picture
              */
@@ -3219,6 +3247,11 @@ export interface components {
             size: number;
             /** Color */
             color: string | null;
+            /**
+             * Side
+             * @description The side that is down. 0 is as in the file
+             */
+            side: number;
             shape: components["schemas"]["Shape"] | null;
             /** Picture */
             picture: boolean;
@@ -3416,6 +3449,12 @@ export interface components {
              * @default false
              */
             kept: boolean;
+            /**
+             * Alone
+             * @description Whether nobody else has an account
+             * @default false
+             */
+            alone: boolean;
             /**
              * Journal
              * @description Whether prints can be written down, and whether any was
@@ -3760,8 +3799,16 @@ export interface components {
              */
             id: string;
             kind: components["schemas"]["TrashKind"];
-            /** Title */
+            /**
+             * Title
+             * @description Empty for a print without a file: its date names it
+             */
             title: string;
+            /**
+             * Printed At
+             * @description For a print
+             */
+            printed_at: string | null;
             /**
              * Project
              * @description Title of the project it was in
@@ -3971,6 +4018,11 @@ export interface components {
             /** @description Null until a browser showed the object once */
             shape: components["schemas"]["Shape"] | null;
             picture: components["schemas"]["Picture"] | null;
+            /**
+             * Side
+             * @description The side that is down when it is shown. 0 is as in the file
+             */
+            side: number;
             /** @description For a sliced file, when the integration is on */
             cost: components["schemas"]["Cost"] | null;
             /**
@@ -3983,6 +4035,17 @@ export interface components {
              * @description What it was made from
              */
             sources: components["schemas"]["Source"][];
+        };
+        /**
+         * VersionSide
+         * @description Lay the object of a version on another side.
+         */
+        VersionSide: {
+            /**
+             * Side
+             * @description 0 is as in the file
+             */
+            side: number;
         };
         /**
          * VersionState
@@ -6900,6 +6963,70 @@ export interface operations {
             };
         };
     };
+    turnVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+                number: number;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionSide"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["File"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     setSources: {
         parameters: {
             query?: never;
@@ -7037,6 +7164,7 @@ export interface operations {
                 /** @description Size of a pixel, in mm */
                 scale: number;
                 color: string;
+                side?: number;
             };
             header?: never;
             path: {

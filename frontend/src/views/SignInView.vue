@@ -10,6 +10,7 @@ import UiButton from '@/components/UiButton.vue';
 import UiField from '@/components/UiField.vue';
 import UiForm from '@/components/UiForm.vue';
 import UiNotice from '@/components/UiNotice.vue';
+import UiSecret from '@/components/UiSecret.vue';
 import UiSwitch from '@/components/UiSwitch.vue';
 import { useSession } from '@/stores/session';
 
@@ -18,6 +19,8 @@ const route = useRoute();
 const router = useRouter();
 const session = useSession();
 const { busy, error, run } = useAction();
+/** For whoever runs the server. Useless to anyone else. */
+const COMMAND = 'docker exec slicebook python -m slicebook';
 const username = ref('');
 const password = ref('');
 const code = ref('');
@@ -93,6 +96,27 @@ function back(): void {
         <UiButton variant="quiet" @click="back">{{ t('common.back') }}</UiButton>
       </template>
     </UiForm>
-    <p class="muted">{{ t('sign_in.forgotten') }}</p>
+    <details :key="String(second)">
+      <summary>{{ t(second ? 'sign_in.lost_phone' : 'sign_in.forgotten') }}</summary>
+      <!-- Most instances have a single account: whoever reads this runs the server. -->
+      <p v-if="second">{{ t('sign_in.lost_phone_codes') }}</p>
+      <p>{{ t(second ? 'sign_in.lost_phone_text' : 'sign_in.forgotten_text') }}</p>
+      <UiSecret :label="t('sign_in.command')" :value="`${COMMAND} ${second ? 'two-step-off' : 'new-password'}`" />
+      <p class="muted hint">{{ t(second ? 'sign_in.lost_phone_others' : 'sign_in.forgotten_others') }}</p>
+    </details>
   </EntryLayout>
 </template>
+
+<style scoped>
+details {
+  max-width: 24rem;
+}
+
+details > * + * {
+  margin-block: var(--space-3) 0;
+}
+
+.hint {
+  font-size: var(--text-sm);
+}
+</style>

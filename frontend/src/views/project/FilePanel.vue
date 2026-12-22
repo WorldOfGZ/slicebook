@@ -6,6 +6,8 @@ import { useAction } from '@/api/action';
 import { api, FILE_ROLES, type FileRole, type Project, type ProjectFile, unwrap, type Version } from '@/api/client';
 import type { Difference, Shown } from '@/components/ObjectViewer.vue';
 import FileName from '@/components/FileName.vue';
+import HelpTip from '@/components/HelpTip.vue';
+import ProjectPicture from '@/components/ProjectPicture.vue';
 import UiConfirm from '@/components/UiConfirm.vue';
 import UiDialog from '@/components/UiDialog.vue';
 import UiField from '@/components/UiField.vue';
@@ -15,9 +17,10 @@ import UiNotice from '@/components/UiNotice.vue';
 import UiSegments from '@/components/UiSegments.vue';
 import UiSelect from '@/components/UiSelect.vue';
 import UiTextArea from '@/components/UiTextArea.vue';
+import { nextSide } from '@/three/turn';
 
 import ColorDialog from './ColorDialog.vue';
-import { before, find } from './files';
+import { before, find, pictureOf } from './files';
 import PlateList from './PlateList.vue';
 import SourcesDialog from './SourcesDialog.vue';
 import VersionDetails from './VersionDetails.vue';
@@ -55,7 +58,19 @@ const view = computed({
   get: () => (comparing.value ? 'compared' : 'alone'),
   set: (value) => (comparing.value = value === 'compared'),
 });
+/** What the numbers of a comparison do not say. */
+const told = computed(() => {
+  const { same, recolored } = props.difference ?? {};
+  if (same) return recolored ? 'recolored' : 'same';
+  return recolored ? 'colors_too' : undefined;
+});
 const plates = computed(() => props.version.details?.plates ?? []);
+/** A CAD program also puts a picture in its files. It is not a plate: nothing is known about it. */
+const preview = computed(() => {
+  const [only, ...others] = plates.value;
+  const known = !only || only.seconds || only.grams || only.filaments.length || only.objects.length;
+  return known || others.length || props.version.details?.slicer ? undefined : pictureOf(chosen.value, only.number);
+});
 const origins = computed(() =>
   props.version.sources.flatMap(({ file_id, number }) => find(props.project, file_id, number) ?? []),
 );
@@ -72,6 +87,14 @@ const ofFile = computed(() => ({
 const ofVersion = computed(() => ({
   path: { ...ofFile.value.path, number: props.version.number },
 }));
+
+/** Lay the object on another side. It turns at once, and its picture follows. */
+function lay(side: number): void {
+  if (busy.value) return;
+  void run(async () => {
+    emit('replaced', await unwrap(api.PUT(`${BASE}/versions/{number}/side`, { params: ofVersion.value, body: { side } })));
+  });
+}
 
 type Task = 'comment' | 'file' | 'delete_version' | 'delete_file';
 const task = ref<Task>();
@@ -152,6 +175,7 @@ const remove = () =>
       <UiNotice v-if="error && !task" kind="danger">{{ t(`errors.${error}`) }}</UiNotice>
       <p v-if="version.comment" class="comment">{{ version.comment }}</p>
       <UiSegments v-if="previous" v-model="view" :label="t('compare.title')" :options="views" />
+      <p v-if="comparing && told" role="status">{{ t(`compare.${told}`) }}</p>
     </section>
 
     <VersionDetails
@@ -172,6 +196,13 @@ const remove = () =>
           </button>
         </dd>
       </div>
+      <div v-if="shown && canEdit">
+        <dt>{{ t('side.title') }} <HelpTip topic="side" :subject="t('side.title')" /></dt>
+        <dd class="origins">
+          <button type="button" @click="lay(nextSide(version.side))">{{ t(version.side ? 'side.other' : 'side.next') }}</button>
+          <button v-if="version.side" type="button" @click="lay(0)">{{ t('side.reset') }}</button>
+        </dd>
+      </div>
       <div v-if="file.role === 'sliced' && (canEdit || origins.length)">
         <dt>{{ t('sources.row') }}</dt>
         <dd class="origins">
@@ -189,10 +220,14 @@ const remove = () =>
         </dd>
       </div>
     </VersionDetails>
+    <!-- Its preview shows while it loads: without a word, the colours seem to get lost here. -->
+    <p v-if="shown?.plain && preview" class="muted missing">{{ t('color.missing') }}</p>
 
-    <section v-if="plates.length" class="plates" :aria-label="t('files.plates')">
-      <h3>{{ t('files.plates') }}</h3>
+    <section v-if="plates.length" class="plates" :aria-label="t(preview ? 'files.preview' : 'files.plates')">
+      <h3>{{ t(preview ? 'files.preview' : 'files.plates') }}</h3>
+      <ProjectPicture v-if="preview" class="preview" :project-id="project.id" :object="preview" />
       <PlateList
+        v-else
         :project-id="project.id"
         :chosen="chosen"
         :plates="plates"
@@ -261,8 +296,17 @@ section {
   display: contents;
 }
 
-.known {
+.known,
+.missing {
   order: 1;
+}
+
+.missing {
+  font-size: var(--text-sm);
+}
+
+.preview {
+  max-width: 14rem;
 }
 
 /* What changed is then what matters: right under the object */

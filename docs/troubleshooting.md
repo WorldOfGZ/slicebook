@@ -6,12 +6,15 @@ Start with the logs. They hold no address, no username and no file name, so that
 docker logs --tail 50 slicebook
 ```
 
+Their times are in UTC, like everything that the server keeps. The interface shows dates in the time zone of your browser.
+
 ## It does not start
 
 | In the logs | What to do |
 | --- | --- |
-| `/library is not writable by 1000:1000` | `PUID` and `PGID` in `compose.yaml` must be allowed to write there. Change them, or the owner of the folder: `sudo chown -R 1000:1000 library` |
+| `/library is not writable by 1000:1000` | `PUID` and `PGID` in `compose.yaml` must be allowed to write there. Change them, or the owner of the folder: `sudo chown -R 1000:1000 library`. On a Synology, [the group counts](install.md#on-a-synology-nas) |
 | `/data is not writable` | The same, with `data` |
+| `Bind mount failed`, `does not exist` | The folders must exist first, on a Synology above all: `mkdir -p data library` next to `compose.yaml` |
 | `PUID=0 would run the application as root, which is refused` | Give the number of an ordinary user |
 | `Can't locate revision` | The database was changed by a newer version than this one: [Go back](update.md#go-back) |
 | `port is already allocated` | Something else uses 8020: [choose another port](install.md#another-port) |
@@ -43,6 +46,7 @@ docker logs --tail 50 slicebook
 | --- | --- |
 | This object cannot be shown here | The browser has no three-dimensional graphics (WebGL), or they are switched off. The file is intact |
 | A large object takes long to open | Only the first time: a light copy is then kept. Open it once from a computer |
+| A 3MF shows its colours, then turns white | Only its preview has them: the program that made it did not write them with the shape. Export it again with its colours. In SolidWorks: File > Save As, the 3MF type, Options, then "Include appearances" and "Include materials". A slicer would show it white too. **Colour** gives it a single one |
 | A G-code shows pictures and not an object | It holds movements and not a shape. Add the mesh next to it |
 
 ## Public links

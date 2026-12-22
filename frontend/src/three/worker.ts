@@ -4,6 +4,7 @@ import { canLighten, Lightener } from './lighten';
 import { boundsOf, centring, measure, type Mesh, move, type Shape } from './mesh';
 import { type Format, read } from './read';
 import { lightsOf, normalsOf, palettedLights, type Surface } from './surface';
+import { turnPositions } from './turn';
 
 export interface Source {
   url: string;
@@ -11,6 +12,8 @@ export interface Source {
   plate?: number;
   /** Where its light copy is, when there is one. */
   light?: string;
+  /** The side it lies on. What is read stays in the axes of the file, except to be compared. */
+  side?: number;
 }
 export interface Loaded extends Surface {
   shape: Shape;
@@ -28,6 +31,9 @@ export interface Compared {
   removed: number;
   before: Shape;
   after: Shape;
+  /** Nothing changed in the shape, and whether the colours of what stayed did. */
+  same: boolean;
+  recolored: boolean;
 }
 export type Question =
   | { kind: 'load'; source: Source }
@@ -142,13 +148,15 @@ export async function answer(
   if (question.kind === 'load') return load(question.source, tell);
   // Both on their way at once. Whole: a light copy differs a little everywhere.
   open(question.previous.url).catch(() => undefined);
-  const { positions: raw } = await mesh(question.source);
+  const now = await mesh(question.source);
+  // Each one as it lies: the new version may have been exported the right way up.
+  const raw = turnPositions(now.positions, question.source.side);
   const middle = centring(boundsOf(raw));
   const positions = move(raw, middle);
-  const previous = await mesh(question.previous);
-  const { current, gone, ...rest } = compare(
-    positions, move(previous.positions, middle), tell,
-  );
+  const then = await mesh(question.previous);
+  const previous = turnPositions(then.positions, question.previous.side);
+  const codes = [now, then].map((one) => codesOf(one.positions.length / 9, one.colors, one.color));
+  const { current, gone, ...rest } = compare(positions, move(previous, middle), tell, [codes[0], codes[1]]);
   return {
     ...rest,
     marks: current.outside,

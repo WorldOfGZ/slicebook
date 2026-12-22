@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 
 import { useAction } from '@/api/action';
 import { api, PROJECT_STATUSES, type ProjectStatus, type ProjectSummary, unwrap } from '@/api/client';
 import ProjectTiles from '@/components/ProjectTiles.vue';
 import UiButton from '@/components/UiButton.vue';
+import UiMenu from '@/components/UiMenu.vue';
 import UiNotice from '@/components/UiNotice.vue';
 import UiSegments from '@/components/UiSegments.vue';
 import UiSelect from '@/components/UiSelect.vue';
@@ -42,6 +43,13 @@ const shown = computed(() =>
   ),
 );
 const canCreate = computed(() => session.account?.role !== 'viewer');
+
+/** What one rarely needs. As on the page of a project, whose menu also leads to the trash. */
+const router = useRouter();
+const menu = computed(() => [
+  ...(session.isAdmin ? [{ label: t('library.import'), act: () => void router.push('/settings/import') }] : []),
+  ...(canCreate.value ? [{ label: t('trash.title'), act: () => void router.push('/trash') }] : []),
+]);
 
 void run(async () => {
   projects.value = await unwrap(api.GET('/api/v1/projects'));
@@ -82,7 +90,10 @@ onBeforeUnmount(() => window.removeEventListener('resize', measure));
 
 <template>
   <header>
-    <h1>{{ t('library.title') }}</h1>
+    <div class="title">
+      <h1>{{ t('library.title') }}</h1>
+      <UiMenu v-if="projects && menu.length" :label="t('library.menu')" :items="menu" />
+    </div>
     <UiSelect
       v-if="projects?.length"
       v-model="filter"
@@ -113,8 +124,6 @@ onBeforeUnmount(() => window.removeEventListener('resize', measure));
     <ProjectTiles :projects="shown" :share-of="shareOf" />
   </div>
 
-  <RouterLink v-if="canCreate && projects" to="/trash" class="trash">{{ t('trash.title') }}</RouterLink>
-
   <ProjectDialog v-model:open="creating" @saved="$router.push(`/projects/${$event.id}`)" />
 </template>
 
@@ -126,8 +135,11 @@ header {
   gap: var(--space-3);
 }
 
-h1 {
+.title {
+  display: flex;
   flex: 1 1 100%;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .filter {
@@ -172,16 +184,8 @@ h1 {
   gap: var(--space-2) var(--space-4);
 }
 
-.trash {
-  align-self: start;
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--touch);
-  margin-top: auto;
-}
-
 @media (width >= 40rem) {
-  h1 {
+  .title {
     flex: 1;
   }
 

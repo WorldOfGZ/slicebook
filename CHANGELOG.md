@@ -9,6 +9,9 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 
 - Choose what stands for a project in lists and in the search: one of its objects, plates or photos, from the menu of
   the project. An object that is chosen also opens first, there and on public links.
+- **Lay it down**, for objects that stand on their side because their CAD program, such as SolidWorks, has another idea of
+  what is up. Each click lays a version on another side, in its picture, its size and public links too. Files do not
+  change, and two versions are compared as they lie.
 - Notes are written in a large window, with buttons for bold, italic, headings, lists, quotes and links, and what they
   become next to the text. Enter goes on with a list, and Ctrl+B, Ctrl+I and Ctrl+K do what they usually do.
 - **Stay signed in**, a choice when signing in: 30 days after the last visit, 90 at most. Without it, closing Slicebook
@@ -23,6 +26,17 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - A click next to a window no longer closes it when it holds a form, which lost what was typed and stopped the files
   being sent. The cross and Escape still do, and ask first while files are being sent.
 - Forms take the whole width of their window, instead of leaving a gap on the right.
+- The sign-in page says what to do when the only administrator lost a password or a phone: a command on the server, which
+  needs no username any more. `two-step-off` is new, and a new password ends the wait after too many attempts.
+- On a Synology NAS: the guide says which user and which group to give, and the container writes for real before it starts.
+  When it cannot, it says why. The commands of the container run as that user too.
+- Comparing two versions looks only at what changed: 0.3 second instead of 22 for the same detailed shape, and 1.5 instead
+  of 24 when a detail changed. When only the colours did, it says so and keeps them on screen.
+- A 3MF that lost its colours when it was exported says so, with its preview next to it. The colours seemed to vanish once
+  the object was loaded.
+- The date of a print in the trash is the one of your time zone, and no longer of the server.
+- The menu of a project no longer offers to give access to people when nobody else has an account.
+- The trash is in a menu next to the title of the projects, with the import of folders, and no longer below the list.
 - Long file names go to the next line after a sign, and no longer in a word, on public pages too.
 - When the sign-in in front of Slicebook has ended, such as Cloudflare Access or Authelia, the page says so and offers to
   sign in again, without losing what was being typed. It said that the server did not answer.

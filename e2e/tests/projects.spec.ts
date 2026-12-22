@@ -298,7 +298,9 @@ test('notes and links live with the project, which can be deleted', async ({ pag
   await page.getByRole('button', { name: 'Delete the project' }).click();
   await expect(page).toHaveURL('/projects');
 
-  await page.getByRole('link', { name: 'Trash' }).click();
+  await page.getByRole('button', { name: 'Actions on projects' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Import folders' })).toBeVisible();
+  await page.getByRole('menuitem', { name: 'Trash' }).click();
   await checkAccessibility();
   await fitsEveryWidth(page);
   await page.getByRole('button', { name: `Restore: ${title}` }).click();

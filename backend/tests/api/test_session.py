@@ -75,6 +75,16 @@ def test_signing_in_and_out(admin: Browser, browser: Callable[..., Browser]) -> 
     assert admin.send("GET", "/me").status_code == 200
 
 
+def test_someone_knows_whether_they_are_alone(
+    admin: Browser, invite: Callable[..., Browser]
+) -> None:
+    """What is about other people then stays out of the way."""
+    assert admin.send("GET", "/session").json()["alone"] is True
+    guest = invite("guest")
+    for browser in (admin, guest):
+        assert browser.send("GET", "/session").json()["alone"] is False
+
+
 def test_a_refusal_does_not_tell_which_accounts_exist(
     admin: Browser, browser: Callable[..., Browser], invite: Callable[..., Browser]
 ) -> None:

@@ -6,6 +6,7 @@ import UiButton from '@/components/UiButton.vue';
 import UiIcon from '@/components/UiIcon.vue';
 import { compare, load } from '@/three/reader';
 import { type Look, type Snapshot, Stage } from '@/three/stage';
+import { turnObject } from '@/three/turn';
 import type { Compared, Loaded, Source } from '@/three/worker';
 
 /** An object in three dimensions, alone or compared with another version. */
@@ -14,11 +15,15 @@ export interface Shown {
   color: string;
   /** The file gives several colours. */
   colored: boolean;
+  /** Whether its file says nothing about its colour. */
+  plain: boolean;
+  /** The side it lies on. */
+  side: number;
   /** A light copy made on the way, for the next time (docs/adr/0019). */
   light?: Uint8Array;
   draw: () => Promise<Snapshot>;
 }
-export type Difference = Pick<Compared, 'added' | 'removed' | 'before' | 'after'>;
+export type Difference = Pick<Compared, 'added' | 'removed' | 'before' | 'after' | 'same' | 'recolored'>;
 
 const props = defineProps<{
   name: string;
@@ -76,9 +81,11 @@ async function show(same = false): Promise<void> {
   share.value = 0;
   if (!keepView) there.value = false;
   try {
-    const object = await load(props.source, (done) => {
+    const { side = 0 } = props.source;
+    const read = await load(props.source, (done) => {
       if (turn === asked) share.value = done;
     });
+    const object = turnObject(read, side);
     if (turn !== asked || !stage) return;
     loaded.value = object;
     restyle();
@@ -88,6 +95,8 @@ async function show(same = false): Promise<void> {
       shape: object.shape,
       color: colorOf(object),
       colored: !!object.colors,
+      plain: !object.colors && !object.color,
+      side,
       light: object.light,
       draw: () => (stage as Stage).snapshot(),
     });
@@ -99,7 +108,8 @@ async function show(same = false): Promise<void> {
       });
       if (turn !== asked) return;
       const { current, gone, marks, ...numbers } = found;
-      stage.set(current, { marks, gone, keepView: true });
+      // The same shape keeps its colours: they are all there is to see.
+      if (!numbers.same) stage.set(current, { marks, gone, keepView: true });
       emit('compared', numbers);
     } catch {
       // The object itself is still worth seeing.
@@ -147,8 +157,9 @@ onBeforeUnmount(() => {
 
 // One by one: a list made each time would always be another one, and draw everything again.
 watch(
-  [() => props.source.url, () => props.source.plate, () => props.previous?.url, () => props.color],
-  ([url, plate], [oldUrl, oldPlate]) => void show(url === oldUrl && plate === oldPlate),
+  [() => props.source.url, () => props.source.plate, () => props.source.side, () => props.previous?.side, () => props.previous?.url, () => props.color],
+  ([url, plate, side], [oldUrl, oldPlate, oldSide]) =>
+    void show(url === oldUrl && plate === oldPlate && side === oldSide),
 );
 
 const onEscape = (event: KeyboardEvent) => {

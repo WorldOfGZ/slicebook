@@ -19,6 +19,9 @@ const { t } = useI18n();
 const session = useSession();
 const { busy, error, run } = useAction();
 
+/** With so few recovery codes, one more lost phone could be one too many. */
+const FEW = 2;
+
 /** The window in use: turning on, then reading the recovery codes, or turning off. */
 const step = ref<'scan' | 'codes' | 'off'>();
 const secret = ref<TwoStepSecret>();
@@ -71,8 +74,8 @@ async function turnOff(): Promise<void> {
     @act="session.account?.two_step ? (step = 'off') : prepare()"
   >
     <template #help><HelpTip topic="two_step" :subject="t('two_step.title')" /></template>
-    <UiStatus v-if="session.account?.two_step" kind="success">
-      {{ t('two_step.on', { count: session.account.recovery_codes_left }) }}
+    <UiStatus v-if="session.account?.two_step" :kind="session.account.recovery_codes_left > FEW ? 'success' : 'warning'">
+      {{ t(session.account.recovery_codes_left > FEW ? 'two_step.on' : 'two_step.few', { count: session.account.recovery_codes_left }) }}
     </UiStatus>
     <template v-else>{{ t('two_step.off') }}</template>
     <template v-if="session.account?.two_step" #actions>

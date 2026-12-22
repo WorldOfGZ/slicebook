@@ -85,11 +85,23 @@ describe('signing in', () => {
     expect(requests.at(-1)?.body).toEqual({ username: 'owner', password: PASSWORD, code: '123456', stay: true });
   });
 
+  it('says how to get back in without the password, or without the phone', async () => {
+    serve({ 'POST /session': fail(401, 'code_required') });
+    const wrapper = show(SignInView);
+    const help = () => ({ about: wrapper.get('summary').text(), command: wrapper.get('details textarea').element });
+    expect(help().about).toBe('Forgotten password?');
+    expect(help().command).toHaveProperty('value', 'docker exec slicebook python -m slicebook new-password');
+    await fill(wrapper, 'owner', PASSWORD);
+    expect(help().about).toBe('Lost phone?');
+    expect(wrapper.get('details').text()).toContain('recovery codes');
+    expect(help().command).toHaveProperty('value', 'docker exec slicebook python -m slicebook two-step-off');
+  });
+
   it('lets one go back from the code', async () => {
     serve({ 'POST /session': fail(401, 'code_required') });
     const wrapper = show(SignInView);
     await fill(wrapper, 'owner', PASSWORD);
-    await wrapper.findAll('button').at(-1)?.trigger('click');
+    await wrapper.findAll('button').find((one) => one.text() === 'Back')?.trigger('click');
     expect(wrapper.get('label').text()).toBe('Username');
   });
 

@@ -6,11 +6,20 @@ from datetime import timedelta
 from fastapi import APIRouter, status
 
 from slicebook.api.access import CallerDep, Db
+from slicebook.models import TrashEntry, TrashKind
 from slicebook.schemas.projects import Restored, TrashItem
 from slicebook.services import accounts, instance, trash
 
 router = APIRouter(prefix="/trash", tags=["trash"])
 _DONE = status.HTTP_204_NO_CONTENT
+
+
+def _title(entry: TrashEntry) -> str:
+    """Its name. A print is named after its date as well, which depends on where the reader is."""
+    if entry.kind != TrashKind.PRINT:
+        return entry.title
+    printed = entry.content["prints"][0]
+    return f"{printed['file_name']}, v{printed['number']}" if printed["file_name"] else ""
 
 
 @router.get("", operation_id="listTrash")
@@ -23,7 +32,10 @@ def list_trash(db: Db, caller: CallerDep) -> list[TrashItem]:
         TrashItem(
             id=entry.id,
             kind=entry.kind,
-            title=entry.title,
+            title=_title(entry),
+            printed_at=entry.content["prints"][0]["printed_at"]
+            if entry.kind == TrashKind.PRINT
+            else None,
             project=project,
             size=entry.size,
             deleted_at=entry.created_at,

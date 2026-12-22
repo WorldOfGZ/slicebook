@@ -4107,6 +4107,117 @@
         }
       }
     },
+    "/api/v1/projects/{project_id}/files/{file_id}/versions/{number}/side": {
+      "put": {
+        "tags": [
+          "files"
+        ],
+        "summary": "Turn Version",
+        "description": "Lay an object on another side, for those who look at it. The file stays as it is.\n\nA new version starts on the side of the one before.",
+        "operationId": "turnVersion",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "File Id"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Number"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersionSide"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/File"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/projects/{project_id}/files/{file_id}/versions/{number}/sources": {
       "put": {
         "tags": [
@@ -4333,6 +4444,18 @@
               "type": "string",
               "pattern": "^#[0-9a-f]{6}$",
               "title": "Color"
+            }
+          },
+          {
+            "name": "side",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 5,
+              "minimum": 0,
+              "default": 0,
+              "title": "Side"
             }
           }
         ],
@@ -11134,6 +11257,12 @@
             "type": "string",
             "title": "Color"
           },
+          "side": {
+            "type": "integer",
+            "title": "Side",
+            "description": "The side that was down",
+            "default": 0
+          },
           "tag": {
             "type": "string",
             "title": "Tag",
@@ -12080,6 +12209,11 @@
             ],
             "title": "Color"
           },
+          "side": {
+            "type": "integer",
+            "title": "Side",
+            "description": "The side that is down. 0 is as in the file"
+          },
           "shape": {
             "anyOf": [
               {
@@ -12117,6 +12251,7 @@
           "role",
           "size",
           "color",
+          "side",
           "shape",
           "picture",
           "light",
@@ -12537,6 +12672,12 @@
             "type": "boolean",
             "title": "Kept",
             "description": "Whether this browser stays signed in",
+            "default": false
+          },
+          "alone": {
+            "type": "boolean",
+            "title": "Alone",
+            "description": "Whether nobody else has an account",
             "default": false
           },
           "journal": {
@@ -13287,7 +13428,21 @@
           },
           "title": {
             "type": "string",
-            "title": "Title"
+            "title": "Title",
+            "description": "Empty for a print without a file: its date names it"
+          },
+          "printed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printed At",
+            "description": "For a print"
           },
           "project": {
             "anyOf": [
@@ -13335,6 +13490,7 @@
           "id",
           "kind",
           "title",
+          "printed_at",
           "project",
           "size",
           "deleted_at",
@@ -13755,6 +13911,11 @@
               }
             ]
           },
+          "side": {
+            "type": "integer",
+            "title": "Side",
+            "description": "The side that is down when it is shown. 0 is as in the file"
+          },
           "cost": {
             "anyOf": [
               {
@@ -13796,12 +13957,30 @@
           "details",
           "shape",
           "picture",
+          "side",
           "cost",
           "light",
           "sources"
         ],
         "title": "Version",
         "description": "A version of a file. Its content never changes."
+      },
+      "VersionSide": {
+        "properties": {
+          "side": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "Side",
+            "description": "0 is as in the file"
+          }
+        },
+        "type": "object",
+        "required": [
+          "side"
+        ],
+        "title": "VersionSide",
+        "description": "Lay the object of a version on another side."
       },
       "VersionState": {
         "properties": {

@@ -139,7 +139,7 @@ describe('two-step sign-in', () => {
     const requests = serve({
       'POST /me/two-step/secret': { secret: SECRET, address: `otpauth://totp/a?secret=${SECRET}` },
       'POST /me/two-step': { recovery_codes: ['AAAA-BBBB-CCCC', 'DDDD-EEEE-FFFF'] },
-      'GET /session': signedIn({ two_step: true, recovery_codes_left: 2 }),
+      'GET /session': signedIn({ two_step: true, recovery_codes_left: 10 }),
     });
     const wrapper = await open(TwoStepSetting);
     await click('Turn on: Two-step sign-in');
@@ -153,7 +153,11 @@ describe('two-step sign-in', () => {
     );
     await click('I saved them', dialog());
     expect(page.find('[role="dialog"]').exists()).toBe(false);
-    expect(wrapper.text()).toContain('On, 2 recovery codes left');
+    expect(wrapper.text()).toContain('On, 10 recovery codes left');
+    // Before it is too late, and not after.
+    useSession().apply(signedIn({ two_step: true, recovery_codes_left: 2 }));
+    await flushPromises();
+    expect(wrapper.get('.warning').text()).toBe('On, but only 2 recovery codes left. "Change application" gives new ones.');
   });
 
   it('is turned off with the password', async () => {

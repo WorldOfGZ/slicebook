@@ -41,7 +41,7 @@ const PROJECT: Project = {
       versions: [
         {
           number: 1, size: 1000, sha256: 'x', comment: '', sent_as: null, created_at: '2026-12-21T18:00:00Z',
-          author: 'owner', analysis: 'done', shape: null, picture: null, light: [], cost: null, sources: [],
+          author: 'owner', analysis: 'done', shape: null, picture: null, light: [], cost: null, side: 0, sources: [],
           details: {
             slicer: 'OrcaSlicer', printer: 'Bambu Lab A1 mini', nozzle: 0.4, layer_height: 0.2,
             plates: [plate(1, 9360, 41.2), plate(2, 1800, 5)], personal: [],

@@ -123,7 +123,11 @@ def test_a_deleted_print_comes_back_with_its_photos(admin: Browser) -> None:
         assert not (folder(project) / "_attachments").exists()
         entry = admin.send("GET", "/trash").json()[0]
         if entry["kind"] == "print":
-            assert entry["title"].startswith("bracket.stl, v1, 20")
+            assert entry["title"] == "bracket.stl, v1"
+            # The browser writes the date: the day depends on where one is.
+            assert entry["printed_at"].startswith("20")
+        else:
+            assert entry["printed_at"] is None
         admin.send("POST", f"/trash/{entry['id']}/restore")
         after = reload(admin, project)
         assert (after["prints"], after["photos"]) == (before["prints"], before["photos"])

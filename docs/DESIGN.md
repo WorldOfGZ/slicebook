@@ -121,6 +121,8 @@ Everything else is grey. The yellow is the application's own: it does not follow
 
 - One line per setting: its name, its value, and the button that changes it. The page tells the
   state of things at a glance.
+- What one rarely needs goes in the menu next to the title of the page, such as the trash and the import on the list of
+  projects. Chosen by the maintainer in December 2026: a link below the list was too much in sight.
 - A form opens in a window, one at a time. A short choice such as the language stays on its line.
 - A click next to a window closes it when there is only something to read. A form stays, whatever was typed: the
   cross and Escape close it, and ask first when that would stop files on their way.

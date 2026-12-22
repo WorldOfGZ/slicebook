@@ -59,6 +59,9 @@ async function erase(): Promise<void> {
   await load();
 }
 
+const nameOf = (item: TrashItem) =>
+  [item.title, item.printed_at && day(item.printed_at)].filter(Boolean).join(', ');
+
 function describe(item: TrashItem): string {
   const kind = item.project
     ? t('trash.in_project', { kind: t(`trash.${item.kind}`), project: item.project })
@@ -77,21 +80,21 @@ function describe(item: TrashItem): string {
   <div v-else-if="items" class="content">
     <UiRows :rows="items" empty="">
       <template #default="{ row }">
-        <strong>{{ row.title }}</strong>
+        <strong>{{ nameOf(row) }}</strong>
         <span class="muted">{{ describe(row) }}</span>
         <span class="muted">{{ t('trash.dates', { deleted: day(row.deleted_at), erased: day(row.erased_at) }) }}</span>
       </template>
       <template #actions="{ row }">
         <UiButton
           :busy="list.busy.value"
-          :aria-label="t('common.action_on', { action: t('trash.restore'), subject: row.title })"
+          :aria-label="t('common.action_on', { action: t('trash.restore'), subject: nameOf(row) })"
           @click="restore(row)"
         >
           {{ t('trash.restore') }}
         </UiButton>
         <UiButton
           variant="danger-quiet"
-          :aria-label="t('common.action_on', { action: t('trash.erase'), subject: row.title })"
+          :aria-label="t('common.action_on', { action: t('trash.erase'), subject: nameOf(row) })"
           @click="ask(row)"
         >
           {{ t('trash.erase') }}
@@ -103,7 +106,7 @@ function describe(item: TrashItem): string {
 
   <UiConfirm
     :open="!!condemned"
-    :title="one ? t('trash.erase_title', { title: one.title }) : t('trash.erase_all_title')"
+    :title="one ? t('trash.erase_title', { title: nameOf(one) }) : t('trash.erase_all_title')"
     :text="t('trash.erase_text')"
     :action="t(one ? 'trash.erase' : 'trash.erase_all')"
     :busy="removal.busy.value"

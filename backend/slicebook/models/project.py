@@ -160,6 +160,9 @@ class FileVersion(Base):
     # Measured and drawn by a browser, the only one that reads geometry (schemas/shapes.py).
     shape: Mapped[dict[str, Any] | None] = mapped_column(JSON, default=None)
     picture: Mapped[dict[str, Any] | None] = mapped_column(JSON, default=None)
+    # Which side of the object is down: 0 as in the file, then those of frontend/src/three/turn.ts.
+    # Of each version: the next one may be exported the right way up.
+    side: Mapped[int] = mapped_column(default=0)
     # The versions it was made from, by identifier: a plate gathers several meshes. One of them
     # may be deleted.
     sources: Mapped[list[str]] = mapped_column(JSON, default=list)

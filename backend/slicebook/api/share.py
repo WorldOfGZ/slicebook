@@ -44,6 +44,7 @@ def _describe(share: Entry, file: ProjectFile, version: FileVersion) -> PublicFi
         role=file.role.value,
         size=version.size,
         color=file.color,
+        side=version.side,
         shape=Shape.model_validate(version.shape) if version.shape else None,
         picture=version.picture is not None,
         light=pictures.lights(version.id),

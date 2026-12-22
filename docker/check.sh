@@ -38,8 +38,16 @@ expect "accepts an identity given with --user" "1500" "$(run --user 1500:1500 "$
 docker volume create "$NAME" >/dev/null
 docker run --rm -v "$NAME:/library" --entrypoint sh "$IMAGE" -c 'touch /library/mine' >/dev/null
 expect "explains a library it cannot write to" "/library is not writable" "$(run -v "$NAME:/library" "$IMAGE" true)"
+expect "gives the reason" "Permission denied" "$(run -v "$NAME:/library" "$IMAGE" true)"
 expect "leaves the owner of a filled library alone" "0:0" "$(docker run --rm -v "$NAME:/library" \
   --entrypoint stat "$IMAGE" -c %u:%g /library)"
+
+# A shared folder of a NAS, that a group may write to and nobody else.
+docker run --rm -v "$NAME:/library" --entrypoint sh "$IMAGE" -c 'chown 0:101 /library && chmod 770 /library' >/dev/null
+expect "refuses a group that may not write" "not writable by 1026:100" "$(run -e PUID=1026 -e PGID=100 \
+  -v "$NAME:/library" "$IMAGE" true)"
+expect "writes as the group that may, and leaves nothing behind" "1026:101 mine note" "$(run -e PUID=1026 -e PGID=101 \
+  -v "$NAME:/library" "$IMAGE" sh -c 'touch /library/note && echo "$(stat -c %u:%g /library/note)" $(ls -A /library)')"
 
 # shellcheck disable=SC2086
 docker run -d --name "$NAME" $HARDENING "$IMAGE" >/dev/null

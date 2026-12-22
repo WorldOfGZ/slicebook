@@ -5,7 +5,9 @@ import hashlib
 import io
 import json
 import struct
+import time
 import zipfile
+from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
@@ -31,7 +33,13 @@ def folder(project: dict[str, Any]) -> Path:
 
 def manifest(project: dict[str, Any]) -> dict[str, Any]:
     """What _slicebook.json says."""
-    return json.loads((folder(project) / "_slicebook.json").read_text(encoding="utf-8"))
+    path = folder(project) / "_slicebook.json"
+    for _ in range(50):
+        # The server may be writing it again in the background, and Windows then refuses to open it.
+        with suppress(PermissionError):
+            return json.loads(path.read_text(encoding="utf-8"))
+        time.sleep(0.02)
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def new_project(browser: Browser, title: str = "Desk lamp", **fields: object) -> dict[str, Any]:

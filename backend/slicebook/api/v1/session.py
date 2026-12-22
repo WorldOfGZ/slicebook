@@ -49,6 +49,7 @@ def _signed_in(
         account=Account.of(user),
         csrf_token=sessions.csrf_token(session),
         kept=session.kept,
+        alone=accounts.only_one(db),
         journal=journal,
         features=integrations.features(db),
         public_address=settings.public_address,

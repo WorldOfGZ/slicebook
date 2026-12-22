@@ -34,6 +34,11 @@ size accepted, 500 MB, can be changed in **Settings > Server**.
 
 ![A G-code: its time, its weight, its cost, its plate, and the version that it was made from](images/sliced-file.webp)
 
+An object stands on its side? Some CAD programs, such as SolidWorks, have another idea of what is up. **Lay it down** turns
+it by a quarter, and **Another side** tries the others, for everyone who looks at this version. **As in the file** comes
+back. The next version starts the same way. The file itself does not change: lay the object down in your slicer as well,
+or give SolidWorks an output coordinate system whose Z goes up, in the options of the export.
+
 The three dots next to a file rename it, correct its role, or delete it. **Colour** is the one of the filament that
 the object is meant for.
 
@@ -45,7 +50,7 @@ name it was sent with.
 
 - **Restore this version** makes an old one the current one again. It becomes a new version, and nothing is lost.
 - **Compared with v1** shows on the object what was added, in red, and what was removed, as a red ghost. The volume,
-  the size, the time and the weight are compared next to it.
+  the size, the time and the weight are compared next to it. When only the colours changed, it says so and shows them.
 
   ![A comparison: what was added is red, what was removed is a red ghost](images/comparison.webp)
 
@@ -82,7 +87,8 @@ The same pages, with the menu at the bottom. A tap on the object gives it the wh
 
 ## Work with others
 
-**People**, in the menu of the project, gives access to someone who has an [account](accounts.md):
+**People**, in the menu of the project, gives access to someone who has an [account](accounts.md). It is only there once
+you have invited someone:
 
 | Role | May |
 | --- | --- |
@@ -94,7 +100,7 @@ Nobody else sees the project, except administrators.
 
 ## The trash
 
-What you delete goes to the trash for 30 days, then is erased from the disk. **Trash**, at the bottom of the list of
-projects and in the menu of each one, brings it back or erases it at once. **Settings > Server** changes the duration.
+What you delete goes to the trash for 30 days, then is erased from the disk. **Trash**, in the menu next to the title
+of the list and of each project, brings it back or erases it at once. **Settings > Server** changes the duration.
 
 Files in the trash still take room on the disk.

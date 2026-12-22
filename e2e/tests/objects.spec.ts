@@ -150,6 +150,15 @@ test('an object is shown, kept as a picture, and compared', async ({ page, check
   expect(await picture.evaluate((image: HTMLImageElement) => image.decode().then(() => image.naturalWidth))).toBe(800);
   await checkAccessibility();
 
+  // As a CAD program where Y goes up writes it: one click lays it down, and its picture follows.
+  const turned = page.waitForResponse((answer) => answer.request().method() === 'PUT' && answer.url().includes('/picture?') && answer.url().includes('side=1'), { timeout: 60_000 });
+  await page.getByRole('button', { name: 'Lay it down' }).click();
+  await expect(page.getByText('40 x 10 x 30 mm')).toBeVisible();
+  await turned;
+  await checkAccessibility();
+  await page.getByRole('button', { name: 'As in the file' }).click();
+  await expect(page.getByText('40 x 30 x 10 mm')).toBeVisible();
+
   await send(page, 'Add a version', 'box.stl', box(40, 30, 14));
   await page.getByRole('radio', { name: 'Compared with v1' }).check();
   await expect(page.getByText('4.8 cm³')).toBeVisible({ timeout: 30_000 });

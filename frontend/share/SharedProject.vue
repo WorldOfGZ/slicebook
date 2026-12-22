@@ -37,7 +37,7 @@ const source = computed(() => {
   const at = String(plate ?? 0);
   const light = file.light.includes(Number(at)) ? address(`light/${file.id}`, { plate: at }) : undefined;
   if (!light && file.size > HEAVY) return undefined;
-  return { url: address(`files/${file.id}`, { view: '1' }), format, plate, light };
+  return { url: address(`files/${file.id}`, { view: '1' }), format, plate, light, side: file.side };
 });
 
 function pictureOf(file: PublicFile): string | undefined {

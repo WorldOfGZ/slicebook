@@ -11,7 +11,8 @@ services:
       # Your 3D files, readable without Slicebook. May be on a NAS.
       - ./library:/library
     environment:
-      # Owner of the files on the host: `id -u` and `id -g`.
+      # Owner of the files on the host: `id -u` and `id -g`. On a Synology NAS, PGID is often 101:
+      # https://github.com/WorldOfGZ/slicebook/blob/main/docs/install.md#on-a-synology-nas
       PUID: 1000
       PGID: 1000
     restart: unless-stopped

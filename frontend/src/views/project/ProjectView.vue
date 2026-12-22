@@ -253,7 +253,8 @@ async function onLoaded(object: Shown): Promise<void> {
   const now = chosen.value;
   if (now && object.light && !now.version.light.includes(source.value?.plate ?? 0)) void keepLight(now, source.value?.plate, object.light);
   if (!now || !canEdit.value || comparing.value || (plate.value ?? 1) !== 1) return;
-  if (now.version.picture?.color === object.color) return;
+  const known = now.version.picture;
+  if (known?.color === object.color && known.side === object.side) return;
   // Not while the object appears, and only if it is still there.
   await new Promise((resolve) => setTimeout(resolve, 400));
   if (shown.value !== object || comparing.value) return;
@@ -265,7 +266,7 @@ async function onLoaded(object: Shown): Promise<void> {
       api.PUT('/api/v1/projects/{project_id}/files/{file_id}/versions/{number}/picture', {
         params: {
           path: at,
-          query: { ...object.shape, scale, color: object.color },
+          query: { ...object.shape, scale, color: object.color, side: object.side },
         },
         // Described as text by the API, sent as it is.
         body: image as unknown as string,
@@ -347,7 +348,8 @@ const menu = computed(() => [
   ...(canEdit.value && project.value && standIns(project.value).length > 1
     ? [{ label: t('project.cover'), act: () => (covering.value = true) }]
     : []),
-  { label: t('members.title'), act: () => (sharing.value = true) },
+  // Nobody to give access to, on most instances.
+  ...(session.alone && (project.value?.members.length ?? 0) < 2 ? [] : [{ label: t('members.title'), act: () => (sharing.value = true) }]),
   { label: t('project.export'), act: exportAll },
   ...(canEdit.value ? [{ label: t('trash.title'), act: () => void router.push('/trash') }] : []),
   ...(isOwner.value

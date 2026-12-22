@@ -28,7 +28,8 @@ your own are left alone.
 To bring in what you already have, without sending files one by one:
 
 1. Copy your folders into `library/_import`, one for each project.
-2. As an administrator, open **Settings > Import**. Each folder is listed with what it would become.
+2. As an administrator, open **Settings > Import**, or **Import folders** in the menu of the list of projects. Each
+   folder is listed with what it would become.
 3. Choose **Import**, check the title, and start. It goes on without you.
 
 ![Folders that wait to be imported, with what each one would become](images/import.webp)

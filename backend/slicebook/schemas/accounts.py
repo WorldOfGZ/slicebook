@@ -67,6 +67,7 @@ class SessionState(BaseModel):
         default=None, description="Send it back in X-CSRF-Token with every change"
     )
     kept: bool = Field(default=False, description="Whether this browser stays signed in")
+    alone: bool = Field(default=False, description="Whether nobody else has an account")
     journal: Literal["off", "unused", "used"] = Field(
         default="off", description="Whether prints can be written down, and whether any was"
     )

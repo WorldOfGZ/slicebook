@@ -8,8 +8,9 @@ Slicebook is one container. It needs [Docker](https://docs.docker.com/get-docker
 1. Make a folder, and get `compose.yaml`:
 
    ```bash
-   # A folder of its own, with the file that describes the container
+   # A folder of its own, with the two that Slicebook uses, and the file that describes the container
    mkdir slicebook && cd slicebook
+   mkdir data && mkdir library
    curl -O https://raw.githubusercontent.com/WorldOfGZ/slicebook/main/compose.yaml
    ```
 
@@ -67,6 +68,49 @@ Mount the share on the machine first, with the tools of your system, then give i
   says so, and goes on when the share is back.
 
 If Slicebook runs on the NAS itself, both folders are local.
+
+## On a Synology NAS
+
+With Container Manager installed, and over SSH. Four things differ from any other machine.
+
+1. The two folders must exist before the first start: DSM does not make them. As in the first step above:
+
+   ```bash
+   cd /volume1/docker
+   mkdir slicebook && cd slicebook
+   mkdir data && mkdir library
+   curl -O https://raw.githubusercontent.com/WorldOfGZ/slicebook/main/compose.yaml
+   ```
+
+2. Slicebook must be one of your users. Shared folders have access rights of their own, which only know the users
+   and the groups of the NAS. Ask who you are, and who may write in the folder:
+
+   ```bash
+   id
+   sudo synoacltool -get library
+   ```
+
+   ```text
+   uid=1026(me) gid=100(users) groups=100(users),101(administrators)
+   [0] group:administrators:allow:rwxpdDaARWc--:fd--  (level:2)
+   ```
+
+3. `PGID` is one of your groups that may write there: the second answer shows it, with `allow:rwx`. By default, it is
+   `administrators`, 101, and not `users`, 100. Slicebook only gets that group, and not your others. In `compose.yaml`:
+
+   ```yaml
+         PUID: 1026
+         PGID: 101
+   ```
+
+4. Docker commands start with `sudo`, those of these pages included:
+
+   ```bash
+   sudo docker compose up -d
+   sudo docker exec slicebook python -m slicebook setup-code
+   ```
+
+If the container starts again and again, `sudo docker logs slicebook` says which folder it cannot write to, and why.
 
 ## Another port
 

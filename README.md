@@ -42,8 +42,9 @@ lists every piece of data, why it is there, and for how long.
 Docker is the only requirement.
 
 ```bash
-# A folder of its own, with the file that describes the container
+# A folder of its own, with the two that Slicebook uses, and the file that describes the container
 mkdir slicebook && cd slicebook
+mkdir data && mkdir library
 curl -O https://raw.githubusercontent.com/WorldOfGZ/slicebook/main/compose.yaml
 
 # Download Slicebook and start it
@@ -53,8 +54,9 @@ docker compose up -d
 docker exec slicebook python -m slicebook setup-code
 ```
 
-Then open <http://localhost:8020>, give the code, and create your account. [Install](docs/install.md) says the rest, and
-[Your first project](docs/first-project.md) goes from there to a link that you can send.
+Then open <http://localhost:8020>, give the code, and create your account. [Install](docs/install.md) says the rest,
+on a [Synology NAS](docs/install.md#on-a-synology-nas) too, and [Your first project](docs/first-project.md) goes from
+there to a link that you can send.
 
 Slicebook works on a home network as is, or behind the [proxy or tunnel](docs/proxy.md) of your choice. Everything else is
 set in the interface.

@@ -16,7 +16,7 @@ import LibraryView from '@/views/LibraryView.vue';
 import TrashView from '@/views/TrashView.vue';
 import ProjectView from '@/views/project/ProjectView.vue';
 
-import { fail, open, serve } from './server';
+import { fail, open, serve, signedIn } from './server';
 
 const Blob = SendableBlob as typeof globalThis.Blob;
 const file = (name: string) => Object.assign(new Blob(['solid']), { name }) as File;
@@ -39,7 +39,7 @@ const version = (number: number, more = {}) => ({
   details: null,
   shape: null,
   picture: null,
-  light: [], cost: null,
+  light: [], cost: null, side: 0,
   sources: [],
   ...more,
 });
@@ -185,6 +185,20 @@ describe('library', () => {
     expect(push).toHaveBeenCalledWith('/projects/p1');
   });
 
+  it.each<['admin' | 'member', string[]]>([
+    ['admin', ['Import folders', 'Trash']],
+    ['member', ['Trash']],
+  ])('keeps what one rarely needs in a menu, for a %s', async (role, names) => {
+    serve({ 'GET /projects': [] });
+    const push = vi.spyOn(router, 'push');
+    const wrapper = await open(LibraryView, { role });
+    await wrapper.get('[aria-label="Actions on projects"]').trigger('click');
+    const items = () => page.findAll('[role="menuitem"]');
+    await vi.waitFor(() => expect(items().map((one) => one.text())).toEqual(names), PATIENCE);
+    await items().at(-1)?.trigger('click');
+    expect(push).toHaveBeenLastCalledWith('/trash');
+  });
+
   it('offers a viewer nothing to create', async () => {
     serve({ 'GET /projects': [] });
     const wrapper = await open(LibraryView, { role: 'viewer' });
@@ -194,6 +208,20 @@ describe('library', () => {
 });
 
 describe('project', () => {
+  it.each([
+    ['nobody else has an account', true, 1, false],
+    ['someone could be let in', false, 1, true],
+    ['someone is in it', true, 2, true],
+  ])('speaks of other people when there are some: %s', async (_, alone, count, offered) => {
+    await openProject({}, { members: PROJECT.members.slice(0, count) });
+    useSession().apply({ ...signedIn(), alone });
+    await page.get('[aria-label="Project actions"]').trigger('keydown', { key: 'Enter' });
+    await vi.waitFor(() => expect(page.find('[role="menuitem"]').exists()).toBe(true), PATIENCE);
+    const names = page.findAll('[role="menuitem"]').map((one) => one.text());
+    expect(names.includes('People')).toBe(offered);
+    expect(names).toContain('Export (zip)');
+  });
+
   it('shows the current version of the first file, then any other', async () => {
     const { wrapper } = await openProject();
     expect(wrapper.get('h2').text()).toBe('arm.stl, v2');
@@ -817,7 +845,17 @@ describe('trash', () => {
     deleted_at: '2026-12-21T12:00:00Z',
     deleted_by: 'owner',
     erased_at: '2027-01-20T12:00:00Z',
+    printed_at: null,
     ...more,
+  });
+
+  it('names a print after its date', async () => {
+    const printed = { kind: 'print', printed_at: '2026-12-20T12:00:00Z', size: 0 };
+    serve({ 'GET /trash': [item('a', { ...printed, title: 'arm.stl, v1' }), item('b', { ...printed, title: '' })] });
+    const wrapper = await open(TrashView);
+    expect(wrapper.findAll('li strong').map((one) => one.text())).toEqual(['arm.stl, v1, Dec 20, 2026', 'Dec 20, 2026']);
+    await click('Erase: Dec 20, 2026');
+    expect(dialog().get('h2').text()).toContain('Dec 20, 2026');
   });
 
   it('gives things back', async () => {

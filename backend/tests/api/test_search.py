@@ -132,6 +132,7 @@ def _rich(admin: Browser) -> dict[str, Any]:
     add_version(admin, project, "arm.stl", CUBE + b" ")
     admin.send("DELETE", f"{path}/files/{arm['id']}/versions/2")
     admin.send("PUT", f"{path}/files/{arm['id']}/color", {"color": "#2f6f8f"})
+    admin.send("PUT", f"{path}/files/{arm['id']}/versions/1/side", {"side": 1})
     plate = add_version(admin, project, "plate.gcode", b"G28\n").json()
     sources = {"sources": [{"file_id": arm["id"], "number": 1}]}
     admin.send("PUT", f"{path}/files/{plate['id']}/versions/1/sources", sources)
@@ -164,9 +165,10 @@ def test_an_export_comes_back_whole(admin: Browser) -> None:
     for same in ("description", "status", "tags"):
         assert after[same] == before[same]
     for old, new in zip(before["files"], after["files"], strict=True):
-        assert (old["name"], old["role"], old["color"]) == (new["name"], new["role"], new["color"])
+        for same in ("name", "role", "color"):
+            assert old[same] == new[same]
         for a, b in zip(old["versions"], new["versions"], strict=True):
-            for same in ("number", "sha256", "comment"):
+            for same in ("number", "sha256", "comment", "side"):
                 assert a[same] == b[same]
             assert a["created_at"][:19] == b["created_at"][:19]
     copied = {file["name"]: file["id"] for file in after["files"]}

@@ -31,8 +31,8 @@ const version = (number: number, more: Partial<Version> = {}): Version => ({
   analysis: 'none',
   details: null,
   shape: SHAPE,
-  picture: { width: 800, height: 600, scale: 0.2, color: '#e8e6e0', tag: `t${number}` },
-  light: [], cost: null,
+  picture: { width: 800, height: 600, scale: 0.2, color: '#e8e6e0', side: 0, tag: `t${number}` },
+  light: [], cost: null, side: 0,
   sources: [],
   ...more,
 });
@@ -79,7 +79,7 @@ beforeEach(() => {
   vi.mocked(load).mockResolvedValue({ ...surface, shape: SHAPE });
   vi.mocked(compare).mockResolvedValue({
     marks: new Uint8Array(3), current: surface, gone: surface, added: 7700, removed: 3100,
-    before: { ...SHAPE, volume: 35_300 }, after: SHAPE,
+    before: { ...SHAPE, volume: 35_300 }, after: SHAPE, same: false, recolored: false,
   });
 });
 afterEach(() => vi.clearAllMocks());
@@ -268,6 +268,77 @@ describe('an object', () => {
     const sent = requests.filter(({ route }) => route.endsWith('/picture')).map(({ route }) => route);
     expect(sent).toEqual(['PUT /projects/p1/files/arm/versions/1/picture']);
     expect(wrapper.text()).not.toContain('arm.stl');
+  });
+
+  it('is laid on another side at once, and its picture follows', async () => {
+    let side = 0;
+    const lying = () => ({ ...ARM, versions: [version(1, { side, picture: { width: 4, height: 3, scale: 0.25, color: '#e8e6e0', side: 0, tag: 't1' } })] });
+    vi.mocked(load).mockResolvedValue({ ...surface, shape: { x: 60, y: 7, z: 16, volume: 100 } });
+    const requests = serve({
+      'GET /projects/p1': project(lying()),
+      'PUT /projects/p1/files/arm/versions/1/side': (body: { side: number }) => {
+        ({ side } = body);
+        return lying();
+      },
+      'PUT /projects/p1/files/arm/versions/1/picture': () => lying(),
+    });
+    await router.push('/projects/p1');
+    const wrapper = await open(ProjectView);
+    await vi.waitFor(() => expect(wrapper.text()).toContain('60 x 7 x 16 mm'), PATIENCE);
+    const drawings = () => requests.filter(({ route }) => route.endsWith('/picture')).length;
+    expect(wrapper.text()).not.toContain('As in the file');
+    await click('Lay it down');
+    await vi.waitFor(() => expect(wrapper.text()).toContain('60 x 16 x 7 mm'), PATIENCE);
+    await vi.waitFor(() => expect(drawings()).toBe(1), PATIENCE);
+    // The file is not sent again: the page has it.
+    expect(vi.mocked(load).mock.calls.every(([source]) => source.url.endsWith('/content'))).toBe(true);
+    expect(wrapper.text()).toContain('Another side');
+    await click('As in the file');
+    await vi.waitFor(() => expect(wrapper.text()).toContain('60 x 7 x 16 mm'), PATIENCE);
+    expect(requests.filter(({ route }) => route.endsWith('/side')).map(({ body }) => body)).toEqual([{ side: 1 }, { side: 0 }]);
+  });
+
+  it('says when only its colours changed, and keeps them on screen', async () => {
+    const unchanged = { marks: new Uint8Array(3), current: surface, gone: surface, added: 0, removed: 0, before: SHAPE, after: SHAPE, same: true };
+    vi.mocked(load).mockResolvedValue({ ...surface, shape: SHAPE, colors: new Uint8Array(12) });
+    vi.mocked(compare).mockResolvedValue({ ...unchanged, recolored: true });
+    const { wrapper } = await show([{ ...ARM, versions: [version(1), version(2, { side: 1 })] }]);
+    await vi.waitFor(() => expect(wrapper.find('canvas').exists()).toBe(true), PATIENCE);
+    await wrapper.get('input[value="compared"]').setValue();
+    await vi.waitFor(() => expect(wrapper.text()).toContain('only its colours changed'), PATIENCE);
+    // Each version as it lies.
+    expect(vi.mocked(compare).mock.calls.at(-1)?.slice(0, 2)).toMatchObject([{ side: 1 }, { side: 0 }]);
+    // What is on screen is the object with its colours, and not one painted for a comparison.
+    expect(stage.set.mock.calls.every(([object]) => (object as { colors?: Uint8Array }).colors)).toBe(true);
+
+    await wrapper.get('input[value="alone"]').setValue();
+    vi.mocked(compare).mockResolvedValue({ ...unchanged, recolored: false });
+    await wrapper.get('input[value="compared"]').setValue();
+    await vi.waitFor(() => expect(wrapper.text()).toContain('The shape is exactly the same.'), PATIENCE);
+
+    await wrapper.get('input[value="alone"]').setValue();
+    vi.mocked(compare).mockResolvedValue({ ...unchanged, same: false, added: 7700, recolored: true });
+    await wrapper.get('input[value="compared"]').setValue();
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Some colours changed as well.'), PATIENCE);
+  });
+
+  it('says when its file lost its colours, whose preview still shows them', async () => {
+    // As a CAD program writes it: a picture, and nothing about plates nor filaments.
+    const bare = plate(1, { seconds: null, grams: null, layers: null, objects: [], filaments: [] });
+    const details = { slicer: null, printer: null, nozzle: null, layer_height: null, plates: [bare], personal: [] };
+    const cad = { ...ARM, name: 'rug.3MF', versions: [version(1, { details })] };
+    const { wrapper } = await show([cad]);
+    await vi.waitFor(() => expect(wrapper.text()).toContain('does not hold the colours of its object'), PATIENCE);
+    const preview = wrapper.get('[aria-label="Preview held by the file"]');
+    expect(preview.get('img').attributes('src')).toContain('/arm/versions/1/picture?plate=1');
+    expect(wrapper.text()).not.toContain('Plate 1');
+
+    // One colour for the whole object is a colour, and a slicer has plates.
+    wrapper.unmount();
+    vi.mocked(load).mockResolvedValue({ ...surface, shape: SHAPE, color: '#b3202c' });
+    const again = await show([cad]);
+    await vi.waitFor(() => expect(again.wrapper.text()).toContain('Colour'), PATIENCE);
+    expect(again.wrapper.text()).not.toContain('does not hold the colours');
   });
 
   it('stands for its project when it was chosen, and opens first', async () => {

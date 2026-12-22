@@ -31,17 +31,36 @@ Keep the 10 recovery codes somewhere other than your phone. Each one lets you in
 
 ## Forgotten password
 
-- An administrator makes a **Link for a new password**, from **Manage**. It works for a day.
-- The only administrator is locked out? This command, on the server, shows a link. Open it after the address of your
-  instance:
+On the server, this command shows a link to choose a new one. The sign-in page gives it too, under **Forgotten
+password?**.
+
+```bash
+# Add a username at the end when there are several administrators, or for someone else
+docker exec slicebook python -m slicebook new-password
+```
+
+For the other people of your instance, there is no need for the server: an administrator makes a **Link for a new
+password**, from **Manage** in **Settings > People**. It works for a day.
+
+After 5 wrong passwords, a username waits for 15 minutes. Browsers that are already signed in are not affected, and a new
+password ends the wait.
+
+### Lost phone
+
+With two-step sign-in, a lost phone does not mean a lost account:
+
+- Type one of your recovery codes in place of the code of the application. Ten of them were shown when you turned
+  two-step sign-in on: keep them away from the phone, on paper or with your passwords. The account says how many are left.
+- The codes are lost too? On the server:
 
   ```bash
-  docker exec slicebook python -m slicebook new-password <username>
+  # Add a username at the end when there are several administrators, or for someone else
+  docker exec slicebook python -m slicebook two-step-off
   ```
 
-  Add `--two-step-off` at the end if the phone is lost too.
+- For the other people of your instance, an administrator turns it off from **Manage**.
 
-After 5 wrong passwords, a username waits for 15 minutes. Browsers that are already signed in are not affected.
+Whoever can run commands on the server can therefore get in: that is what makes you its owner.
 
 ## Stay signed in
 

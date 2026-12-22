@@ -93,6 +93,8 @@ def set_password(db: Session, secret: str, password: str) -> None:
     db.delete(link)
     audit.record(db, AuditAction.PASSWORD_RESET, user)
     db.commit()
+    # Whoever forgot it probably tried a few.
+    sessions.forget_failures(user.username)
 
 
 def purge(db: Session) -> None:

@@ -67,6 +67,7 @@ class PublicFile(BaseModel):
     role: Literal["source", "mesh", "sliced", "other"]
     size: int
     color: str | None
+    side: int = Field(description="The side that is down. 0 is as in the file")
     shape: Shape | None
     picture: bool
     light: list[int] = Field(description="Plates with a light copy. 0 is the whole object")

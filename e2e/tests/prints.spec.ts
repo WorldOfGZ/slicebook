@@ -58,3 +58,36 @@ test('a print is written down from the home page in seconds, with a photo', asyn
   await expect(page.getByRole('link', { name: title })).toBeVisible();
   await checkAccessibility();
 });
+
+test('a print has the day of whoever looks at it, in the trash too', async ({ browser, baseURL }) => {
+  const title = `Clock ${Date.now()} ${test.info().project.name}`;
+  const open = async (timezoneId: string) => (await browser.newContext({ baseURL, storageState: OWNER_STATE, timezoneId, locale: 'en-US' })).newPage();
+  const [tokyo, montreal] = [await open('Asia/Tokyo'), await open('America/Montreal')];
+  /** Half past nine in the evening in Montreal is the next morning in Tokyo. */
+  const { project, print } = await tokyo.goto('/').then(() =>
+    tokyo.evaluate(async (title) => {
+      const { csrf_token } = await (await fetch('/api/v1/session')).json();
+      const post = async (path: string, body: object) => {
+        const headers = { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf_token };
+        return (await fetch(`/api/v1${path}`, { method: 'POST', headers, body: JSON.stringify(body) })).json();
+      };
+      const project = await post('/projects', { title });
+      const print = await post(`/projects/${project.id}/prints`, { result: 'success', printed_at: '2026-11-10T02:30:00Z', notes: title });
+      return { project: project.id as string, print: print.id as string };
+    }, title),
+  );
+  const days = { tokyo: 'Nov 10, 2026', montreal: 'Nov 9, 2026' };
+  for (const [page, day] of [[tokyo, days.tokyo], [montreal, days.montreal]] as const) {
+    await page.goto(`/projects/${project}`);
+    await expect(page.getByText(day).first()).toBeVisible();
+  }
+  await tokyo.evaluate(async ([project, print]) => {
+    const { csrf_token } = await (await fetch('/api/v1/session')).json();
+    await fetch(`/api/v1/projects/${project}/prints/${print}`, { method: 'DELETE', headers: { 'X-CSRF-Token': csrf_token } });
+  }, [project, print]);
+  for (const [page, day] of [[tokyo, days.tokyo], [montreal, days.montreal]] as const) {
+    await page.goto('/trash');
+    await expect(page.getByRole('listitem').filter({ hasText: title }).locator('strong')).toHaveText(day);
+    await page.context().close();
+  }
+});

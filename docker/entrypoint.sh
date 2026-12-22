@@ -27,8 +27,15 @@ chown -R "$PUID:$PGID" /data 2>/dev/null || true
 if [ -z "$(ls -A /library)" ]; then
   chown "$PUID:$PGID" /library 2>/dev/null || true
 fi
+# By writing for real: a NAS such as a Synology has access rights of its own, which only know its users
+# and its groups, and which the owner of a folder says nothing about.
 for dir in /data /library; do
-  as_user test -w "$dir" || fail "$dir is not writable by $PUID:$PGID. Change its owner on the host, or set PUID and PGID to match it."
+  # shellcheck disable=SC2016
+  reason="$(as_user sh -c ': > "$1/.slicebook-test" && rm -f "$1/.slicebook-test"' sh "$dir" 2>&1)" ||
+    fail "$dir is not writable by $PUID:$PGID ($reason).
+  Set PUID and PGID in compose.yaml to someone who can write there, or change the owner of the folder.
+  Only the group of PGID counts, and not the other groups of that person.
+  On a Synology: https://github.com/WorldOfGZ/slicebook/blob/main/docs/install.md#on-a-synology-nas"
 done
 
 export HOME=/tmp

@@ -3,6 +3,7 @@ import { MeshBVH } from 'three-mesh-bvh';
 
 import { boundsOf, centring, measure, move, type Offset, type Shape } from './mesh';
 import { Numbers } from './numbers';
+import { shareOf } from './shared';
 
 /** Closer than this, in mm, two surfaces are the same. */
 const SAME = 0.05;
@@ -32,6 +33,9 @@ export interface Difference {
   removed: number;
   before: Shape;
   after: Shape;
+  /** Nothing changed in the shape, and whether the colours of what stayed did. */
+  same: boolean;
+  recolored: boolean;
 }
 
 /** Edges where two triangles do not lie flat, each as a triangle without surface. */
@@ -178,9 +182,9 @@ class Solid {
   }
 }
 
-/** Paint the surface of a version, cut finely where the change starts. */
+/** Paint the surface of a version, cut finely where the change starts. What both have is on both. */
 function mark(
-  positions: Float32Array, other: Solid, reach: number, tell: (share: number) => void,
+  positions: Float32Array, other: Solid, shared: Uint8Array, reach: number, tell: (share: number) => void,
 ): Marked {
   const numbers = new Numbers();
   const flags: number[] = [];
@@ -228,7 +232,10 @@ function mark(
 
   const corner = (i: number) => new Vector3().fromArray(positions, i);
   for (let i = 0; i < positions.length; i += 9) {
-    visit(corner(i), corner(i + 3), corner(i + 6), 0);
+    if (shared[i / 9]) {
+      numbers.push(...positions.subarray(i, i + 9));
+      flags.push(0);
+    } else visit(corner(i), corner(i + 3), corner(i + 6), 0);
     if (i % 1800 === 0) tell(i / positions.length);
   }
   return { positions: numbers.done(), outside: Uint8Array.from(flags) };
@@ -274,14 +281,19 @@ function volumes(
  * Some programs move a part when they save it again. Try the place it was saved at, then the same
  * corner and the same middle, and keep the one with the least difference.
  */
-function align(current: Float32Array, previous: Float32Array, solid: Solid): Offset {
+function placesOf(current: Float32Array, previous: Float32Array): Offset[] {
   const [now, then] = [boundsOf(current), boundsOf(previous)];
   const [a, b] = [centring(now), centring(then)];
-  const candidates: Offset[] = [
+  return [
     [0, 0, 0],
     [now.min[0] - then.min[0], now.min[1] - then.min[1], now.min[2] - then.min[2]],
     [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
   ];
+}
+
+function align(
+  current: Float32Array, previous: Float32Array, solid: Solid, candidates: readonly Offset[],
+): Offset {
   const whole = measure(current).volume;
   let best: { offset: Offset; change: number } | undefined;
   for (const offset of candidates) {
@@ -294,17 +306,29 @@ function align(current: Float32Array, previous: Float32Array, solid: Solid): Off
   return best?.offset ?? [0, 0, 0];
 }
 
-/** Compare two versions of an object. */
+/** Compare two versions of an object, and their colours when there is one for each triangle. */
 export function compare(
   current: Float32Array, original: Float32Array, tell: (share: number) => void = () => undefined,
+  [codes, others]: [current?: Uint32Array, original?: Uint32Array] = [],
 ): Difference {
+  const places = placesOf(current, original);
+  const shared = shareOf([current, codes], [original, others], places);
+  if (shared.same) {
+    const outside = new Uint8Array(current.length / 9);
+    const shape = measure(current);
+    const { recolored } = shared;
+    return { current: { positions: current, outside }, gone: new Float32Array(), added: 0, removed: 0, before: shape, after: shape, same: true, recolored };
+  }
   const now = new Solid(current);
-  const previous = move(original, align(current, original, now));
+  // Most of it is where it was: there is no better place.
+  const settled = shared.part > 0.5;
+  const previous = move(original, settled ? shared.offset : align(current, original, now, places));
+  const { current: mine, previous: theirs, recolored } = settled ? shared : shareOf([current, codes], [previous, others], [[0, 0, 0]]);
   const then = new Solid(previous);
   const after = measure(current);
   const before = measure(previous);
   const reach = Math.hypot(after.x, after.y, after.z);
-  const { positions, outside } = mark(previous, now, reach, (share) => tell(share * 0.4));
+  const { positions, outside } = mark(previous, now, theirs, reach, (share) => tell(share * 0.4));
   const gone = new Numbers();
   for (const [triangle, flag] of outside.entries()) {
     if (flag) gone.push(...positions.subarray(triangle * 9, triangle * 9 + 9));
@@ -315,11 +339,13 @@ export function compare(
   const gap = (after.volume - before.volume - (found.added - found.removed)) / 2;
   const missed = Math.abs(gap) < 0.1 * (found.added + found.removed) ? gap : 0;
   return {
-    current: mark(current, then, reach, (share) => tell(0.5 + share * 0.5)),
+    current: mark(current, then, mine, reach, (share) => tell(0.5 + share * 0.5)),
     gone: gone.done(),
     added: Math.max(0, found.added + missed),
     removed: Math.max(0, found.removed - missed),
     before,
     after,
+    same: false,
+    recolored,
   };
 }

@@ -50,7 +50,7 @@ async function click(text: string): Promise<void> {
 }
 
 const file = (id: string, name: string, more: Partial<PublicFile> = {}): PublicFile => ({
-  id, name, role: 'mesh', size: 1_200_000, color: null, shape: null, picture: false, light: [], plates: [], ...more,
+  id, name, role: 'mesh', size: 1_200_000, color: null, side: 0, shape: null, picture: false, light: [], plates: [], ...more,
 });
 const VIEW: PublicView = {
   title: 'Camera mount',
@@ -286,7 +286,7 @@ describe('search', () => {
     kind: 'project', project_id: 'p1', project: 'Camera mount', title: 'Camera mount', excerpt: '', file_id: null, object: null, cover: null, ...more,
   });
 
-  const FOUND = [hit({}), hit({ kind: 'file', title: 'arm.stl', excerpt: 'Stronger', file_id: 'arm', object: { file_id: 'arm', number: 2, plate: null, picture: { width: 8, height: 6, scale: 1, color: '#e8e6e0', tag: 't2' } } })];
+  const FOUND = [hit({}), hit({ kind: 'file', title: 'arm.stl', excerpt: 'Stronger', file_id: 'arm', object: { file_id: 'arm', number: 2, plate: null, picture: { width: 8, height: 6, scale: 1, color: '#e8e6e0', side: 0, tag: 't2' } } })];
 
   it('shows everything that holds the words of the address', async () => {
     serve({ 'GET /search': FOUND });

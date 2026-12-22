@@ -21,6 +21,11 @@ def any_account(db: Session) -> bool:
     return db.scalar(select(User.id).limit(1)) is not None
 
 
+def only_one(db: Session) -> bool:
+    """Whether nobody else has an account, which is how most instances are."""
+    return len(db.scalars(select(User.id).limit(2)).all()) == 1
+
+
 def list_all(db: Session) -> Sequence[User]:
     """Every account, by name."""
     return db.scalars(select(User).order_by(User.username)).all()

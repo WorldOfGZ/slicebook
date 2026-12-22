@@ -9,6 +9,7 @@ import { formatOf, read } from '@/three/read';
 import { readStl } from '@/three/stl';
 import { lightsOf, normalsOf, paint } from '@/three/surface';
 import { readThreeMf } from '@/three/threemf';
+import { nextSide, turnObject } from '@/three/turn';
 import { answer, type Compared, type Loaded } from '@/three/worker';
 
 type Size = [number, number, number];
@@ -35,6 +36,66 @@ function binaryStl(positions: number[], header = ''): Uint8Array<ArrayBuffer> {
 }
 
 const rounded = (positions: Float32Array) => [...positions].map((value) => Math.round(value * 100) / 100);
+
+describe('an object lying on another side', () => {
+  const objectOf = (numbers: number[]): Loaded => {
+    const raw = new Float32Array(numbers);
+    const positions = move(raw, centring(boundsOf(raw)));
+    return { positions, normals: normalsOf(positions), shape: measure(positions) };
+  };
+  /** A mat as SolidWorks draws it: 60 wide, 16 deep, and its 7 mm along Y. */
+  const mat = objectOf([...box([60, 7, 16]), ...box([5, 2, 5], [0, 7, 0])]);
+
+  it.each([0, 1, 2, 3, 4, 5])('is turned, and never seen in a mirror: side %i', (side) => {
+    const before = mat.positions.slice();
+    const turned = turnObject(mat, side);
+    const { min, max } = boundsOf(turned.positions);
+    // In the middle of the plate, and on it.
+    expect(min[2]).toBeCloseTo(0);
+    expect(min[0]).toBeCloseTo(-max[0]);
+    expect(min[1]).toBeCloseTo(-max[1]);
+    const measured = measure(turned.positions);
+    for (const size of ['x', 'y', 'z', 'volume'] as const) expect(turned.shape[size]).toBeCloseTo(measured[size], 3);
+    // In a mirror, the outside would be the inside: normals would point the other way.
+    const [given, wanted] = [turned.normals, normalsOf(turned.positions)];
+    for (const [i, value] of wanted.entries()) if (i % 4 < 3) expect(Math.abs((given[i] as number) - value)).toBeLessThan(3);
+    // What is kept for the next time did not move.
+    expect(mat.positions).toEqual(before);
+  });
+
+  it('goes down at the first click when Y was up', () => {
+    const { shape, positions } = turnObject(mat, nextSide(0));
+    expect([shape.x, shape.y, shape.z]).toEqual([60, 16, 9]);
+    // What stood on the mat is on top, and not underneath: 5 mm wide up there, and 60 on the plate.
+    const wide = (height: number) => {
+      const at = [...positions].filter((_, i) => i % 3 === 0 && Math.abs((positions[i + 2] as number) - height) < 0.01);
+      return Math.round(Math.max(...at) - Math.min(...at));
+    };
+    expect([wide(9), wide(0)]).toEqual([5, 60]);
+    // Each click gives another side, then it starts again.
+    const sides = [0, 1, 2, 3, 4].reduce((all) => [...all, nextSide(all.at(-1) ?? 0)], [0]);
+    expect(sides).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(nextSide(5)).toBe(0);
+    expect(new Set(sides.map((side) => turnObject(mat, side).positions.join())).size).toBe(6);
+    // One that this page does not know is shown as in the file.
+    expect(turnObject(mat, 9)).toBe(mat);
+  });
+
+  it('is compared as it lies, when the next version was exported the right way up', async () => {
+    const fetch = vi.fn(async (url: string) => {
+      // The same mat with Y up, then with Z up and a little higher.
+      const [standing, lying] = [box([60, 7, 16]), box([60, 16, 8])];
+      return new Response(binaryStl(url === '/standing' ? standing : lying));
+    });
+    vi.stubGlobal('fetch', fetch);
+    const [previous, source] = [{ url: '/standing', format: 'stl' as const, side: 1 }, { url: '/lying', format: 'stl' as const, side: 0 }];
+    const found = (await answer({ kind: 'compare', source, previous })) as Compared;
+    expect(found.before).toMatchObject({ x: 60, y: 16, z: 7 });
+    expect(found.added).toBeCloseTo(60 * 16, -2);
+    expect(found.removed).toBeLessThan(10);
+    vi.unstubAllGlobals();
+  });
+});
 
 describe('meshes', () => {
   it('are measured in mm', () => {
@@ -186,6 +247,60 @@ describe('3MF', () => {
   it('is still shown when its settings cannot be read', () => {
     const files = { ...project, 'Metadata/project_settings.config': 'not json' };
     expect(read(pack(files) as Uint8Array<ArrayBuffer>, '3mf', 1).positions).toHaveLength(27);
+  });
+});
+
+describe('what two versions share', () => {
+  const part = [...box([20, 20, 10]), ...box([5, 5, 5], [2, 2, 10])];
+  const moved = (numbers: number[], by: number) => new Float32Array(numbers.map((value, i) => (i % 3 ? value : value + by)));
+  /** The same surface, written by another program: other first corners, another order, and rounding. */
+  const rewritten = (numbers: number[]) => {
+    const triangles = Array.from({ length: numbers.length / 9 }, (_, i) => numbers.slice(i * 9, i * 9 + 9));
+    return new Float32Array(triangles.reverse().flatMap((one) => [...one.slice(3), ...one.slice(0, 3)]).map((value) => value + 1e-4));
+  };
+  const codes = (color: number) => new Uint32Array(part.length / 9).fill(color);
+
+  it('is everything when only the colours changed', () => {
+    const now = new Float32Array(part);
+    for (const old of [now.slice(), moved(part, 30), rewritten(part)]) {
+      const found = compare(now, old, undefined, [codes(5), codes(5)]);
+      expect(found).toMatchObject({ same: true, recolored: false, added: 0, removed: 0 });
+      expect(found.current.outside.some(Boolean)).toBe(false);
+      expect(found.gone).toHaveLength(0);
+    }
+    expect(compare(now, moved(part, 30), undefined, [codes(5)])).toMatchObject({ same: true, recolored: true });
+    const one = codes(5);
+    one[3] = 9;
+    expect(compare(now, now.slice(), undefined, [one, codes(5)]).recolored).toBe(true);
+  });
+
+  it('is not everything when a surface is inside out, nor when something is gone', () => {
+    const inside = Array.from({ length: part.length / 9 }, (_, i) => part.slice(i * 9, i * 9 + 9)).flatMap((one) => [...one.slice(3, 6), ...one.slice(0, 3), ...one.slice(6)]);
+    expect(compare(new Float32Array(part), new Float32Array(inside)).same).toBe(false);
+    const less = compare(new Float32Array(box([20, 20, 10])), new Float32Array(part));
+    expect(less.same).toBe(false);
+    expect(less.removed).toBeCloseTo(125, -1);
+    // The colours of what stayed are told as well.
+    expect(less.recolored).toBe(false);
+    const [now, old] = [new Float32Array(box([20, 20, 10])), new Float32Array(part)];
+    expect(compare(now, old, undefined, [new Uint32Array(12).fill(5), codes(5)]).recolored).toBe(false);
+    expect(compare(now, old, undefined, [new Uint32Array(12).fill(9), codes(5)])).toMatchObject({ same: false, recolored: true });
+    expect(less.gone.length).toBeGreaterThan(0);
+  });
+
+  it('leaves the change as it was found before, whatever is shared', () => {
+    // A long plate, most of which is the same: a step appears at one end.
+    const plate = Array.from({ length: 12 }, (_, i) => box([10, 10, 5], [i * 10.5, 0, 0])).flat();
+    const step = box([10, 10, 3], [0, 0, 5]);
+    const found = compare(new Float32Array([...plate, ...step]), new Float32Array(plate));
+    expect(found.added).toBeCloseTo(300, -1);
+    expect(found.removed).toBeLessThan(5);
+    const reds = [...found.current.outside.entries()].filter(([, flag]) => flag).map(([triangle]) => triangle);
+    expect(reds.length).toBeGreaterThan(0);
+    for (const triangle of reds) {
+      const corners = found.current.positions.subarray(triangle * 9, triangle * 9 + 9);
+      expect(Math.max(...[0, 3, 6].map((at) => corners[at] as number))).toBeLessThanOrEqual(10.01);
+    }
   });
 });
 

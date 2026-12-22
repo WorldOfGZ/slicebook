@@ -45,9 +45,14 @@ def sign_in(
             raise AppError(ErrorCode.CODE_REQUIRED, "Two-step code required", 401)
         if not two_step.check(db, user, code):
             _refuse(db, user, ErrorCode.WRONG_CODE, "Wrong two-step code")
-    limits.accounts.reset(f"sign-in:{username}")
+    forget_failures(username)
     audit.record(db, AuditAction.SIGNED_IN, user)
     return open_session(db, user, kept=kept)
+
+
+def forget_failures(username: str) -> None:
+    """Let someone in who proved who they are in another way, without the wait."""
+    limits.accounts.reset(f"sign-in:{username}")
 
 
 def _refuse(db: Session, user: User | None, code: ErrorCode, message: str) -> NoReturn:

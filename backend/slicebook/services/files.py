@@ -41,6 +41,8 @@ class Label:
     number: int | None = None
     created_at: datetime | None = None
     sent_as: str | None = None
+    # The side that is down. Without it, the same as for the version before.
+    side: int | None = None
 
 
 def add_version(
@@ -117,6 +119,8 @@ def _add(
             number += 1
         library.place(sent, project.folder, file.name, _filename(number, file.name))
         file.last_number = number
+        # The same program writes them the same way.
+        side = file.versions[-1].side if file.versions and label.side is None else label.side or 0
         file.versions.append(
             FileVersion(
                 id=sent.key,
@@ -127,6 +131,7 @@ def _add(
                 sha256=sent.sha256,
                 comment=label.comment,
                 analysis=analysis.needed(file.name),
+                side=side,
                 sources=[],
                 created_by=user.id,
                 created_at=label.created_at or utc_now(),
@@ -140,7 +145,9 @@ def _add(
 
 
 def _again(file: ProjectFile, version: FileVersion) -> Label:
-    return Label(file.name, version.comment, file_id=file.id, sent_as=version.sent_as)
+    return Label(
+        file.name, version.comment, file_id=file.id, sent_as=version.sent_as, side=version.side
+    )
 
 
 def _other_name(file: ProjectFile, label: Label) -> str | None:
@@ -251,6 +258,16 @@ def paint(db: Session, project_id: uuid.UUID, file_id: uuid.UUID, color: str | N
     return file
 
 
+def turn(
+    db: Session, project_id: uuid.UUID, file_id: uuid.UUID, number: int, side: int
+) -> ProjectFile:
+    """Lay the object on another side: some CAD programs have another idea of what is up."""
+    with changes.to(db, project_id) as project:
+        file, version = _version(project, file_id, number)
+        version.side = side
+    return file
+
+
 def trace(
     db: Session,
     project_id: uuid.UUID,
@@ -282,7 +299,12 @@ def draw(  # noqa: PLR0913, PLR0917 - one object, and what the browser says of i
     version.shape = Shape.model_validate(drawing, from_attributes=True).model_dump()
     tag = hashlib.sha256(image).hexdigest()[:16]
     version.picture = Picture(
-        width=width, height=height, scale=drawing.scale, color=drawing.color, tag=tag
+        width=width,
+        height=height,
+        scale=drawing.scale,
+        color=drawing.color,
+        side=drawing.side,
+        tag=tag,
     ).model_dump()
     # Nothing that someone changed: neither the date of the project nor its copies move.
     db.commit()

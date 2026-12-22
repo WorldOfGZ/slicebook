@@ -195,6 +195,39 @@ def test_the_browser_gives_the_picture_of_an_object(
         assert _draw(admin, project, file, **wrong).status_code == 422
 
 
+def test_an_object_is_laid_on_another_side(admin: Browser, invite: Callable[..., Browser]) -> None:
+    """For everyone who looks at it. The file does not change, and its picture says how it lay."""
+    project = new_project(admin)
+    file = add_version(admin, project).json()
+    path = f"/projects/{project['id']}/files/{file['id']}"
+
+    def sides(answer: httpx2.Response) -> list[int]:
+        assert answer.status_code < 300, answer.text
+        return [version["side"] for version in answer.json()["versions"]]
+
+    assert file["versions"][0]["side"] == 0
+    assert _draw(admin, project, file).json()["versions"][0]["picture"]["side"] == 0
+    assert sides(admin.send("PUT", f"{path}/versions/1/side", {"side": 1})) == [1]
+    assert _draw(admin, project, file, side=1).json()["versions"][0]["picture"]["side"] == 1
+    # The next one comes from the same program, until someone exports it the right way up.
+    assert sides(add_version(admin, project, content=CUBE + b" ")) == [1, 1]
+    turned = admin.send("PUT", f"{path}/versions/2/side", {"side": 0})
+    assert sides(turned) == [1, 0]
+    assert turned.json()["versions"][0]["sha256"] == file["versions"][0]["sha256"]
+    kept = manifest(project)["files"][0]["versions"]
+    assert [version["side"] for version in kept] == [1, 0]
+    # An old one that is restored lies as it did.
+    assert sides(admin.send("POST", f"{path}/versions/1/restore")) == [1, 0, 1]
+    for wrong in (-1, 6):
+        assert admin.send("PUT", f"{path}/versions/1/side", {"side": wrong}).status_code == 422
+        assert _draw(admin, project, file, side=wrong).status_code == 422
+    assert admin.send("PUT", f"{path}/versions/9/side", {"side": 1}).status_code == 404
+    guest = invite("guest")
+    member = {"username": "guest", "role": "viewer"}
+    admin.send("PUT", f"/projects/{project['id']}/members", member)
+    assert guest.send("PUT", f"{path}/versions/1/side", {"side": 2}).status_code == 403
+
+
 def test_someone_chooses_what_stands_for_a_project(
     admin: Browser, invite: Callable[..., Browser]
 ) -> None:

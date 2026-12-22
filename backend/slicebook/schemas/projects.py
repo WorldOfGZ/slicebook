@@ -17,7 +17,7 @@ from slicebook.models import (
     TrashKind,
 )
 from slicebook.schemas.accounts import Username
-from slicebook.schemas.shapes import Color, Picture, Shape
+from slicebook.schemas.shapes import Color, Picture, Shape, Side
 
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 Description = Annotated[str, StringConstraints(strip_whitespace=True, max_length=5000)]
@@ -119,6 +119,7 @@ class Version(BaseModel):
     details: Details | None = Field(description="What a sliced file says about itself")
     shape: Shape | None = Field(description="Null until a browser showed the object once")
     picture: Picture | None
+    side: int = Field(description="The side that is down when it is shown. 0 is as in the file")
     cost: Cost | None = Field(description="For a sliced file, when the integration is on")
     light: list[int] = Field(
         description="Plates that have a light copy, for the screen. 0 is the whole object"
@@ -161,6 +162,12 @@ class FileColor(BaseModel):
     """Choose the colour of the filament."""
 
     color: Color | None
+
+
+class VersionSide(BaseModel):
+    """Lay the object of a version on another side."""
+
+    side: Side = Field(description="0 is as in the file")
 
 
 class NewUpload(BaseModel):
@@ -401,7 +408,8 @@ class TrashItem(BaseModel):
 
     id: uuid.UUID
     kind: TrashKind
-    title: str
+    title: str = Field(description="Empty for a print without a file: its date names it")
+    printed_at: datetime | None = Field(description="For a print")
     project: str | None = Field(description="Title of the project it was in")
     size: int = Field(description="Of its files, in bytes")
     deleted_at: datetime

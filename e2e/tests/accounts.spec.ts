@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process';
+
 import { expect, join, OWNER, OWNER_STATE, readLink, signIn, test, totp } from './fixtures';
 
 const PASSWORD = 'a password for the tests';
@@ -75,7 +77,7 @@ test('an invited person gets an account with fewer rights', async ({ page, brows
   await expect(page.getByRole('main').getByText(`${username}-2`)).toBeVisible();
 });
 
-test('two-step sign-in asks for a code, or a recovery code', async ({ page, browser }) => {
+test('two-step sign-in asks for a code, or a recovery code', async ({ page, browser, checkAccessibility }) => {
   const username = await join(browser, page, PASSWORD);
   await page.getByRole('link', { name: 'Turn on two-step sign-in' }).click();
   await page.getByRole('button', { name: 'Turn on: Two-step sign-in' }).click();
@@ -101,6 +103,19 @@ test('two-step sign-in asks for a code, or a recovery code', async ({ page, brow
     await expect(page.getByText('recovery codes left')).toBeVisible();
   }
   await expect(page.getByText('On, 9 recovery codes left')).toBeVisible();
+
+  // The phone and the codes are lost: the page gives a command, for whoever runs the server.
+  await signOut.click();
+  await signIn(page, username, PASSWORD);
+  await page.getByText('Lost phone?').click();
+  await checkAccessibility();
+  const command = await page.getByLabel('On the server').inputValue();
+  const [program = '', ...options] = command.replace('slicebook', process.env.CONTAINER ?? 'slicebook-e2e').split(' ');
+  expect(execFileSync(program, [...options, username], { encoding: 'utf8' })).toContain(`Two-step sign-in is off for ${username}`);
+  await page.getByRole('button', { name: 'Back' }).click();
+  await signIn(page, username, PASSWORD);
+  await expect(page.getByText('recovery codes left')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Turn on: Two-step sign-in' })).toBeVisible();
 });
 
 test('a forgotten password is replaced with a link', async ({ page, browser }) => {
