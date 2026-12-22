@@ -49,6 +49,7 @@ export default tseslint.config(
       'vue/singleline-html-element-content-newline': 'off',
       'vue/html-self-closing': ['error', { html: { void: 'always' } }],
       // Labels are tied to their control by id.
+      'vuejs-accessibility/heading-has-content': ['error', { accessibleChildren: ['FileName'] }],
       'vuejs-accessibility/label-has-for': ['error', { required: { some: ['nesting', 'id'] } }],
     },
   },

@@ -30,7 +30,10 @@ folder.mkdir(parents=True)
 
   await page.getByRole('button', { name: 'Project actions' }).click();
   await page.getByRole('menuitem', { name: 'Change the project' }).click();
-  await page.getByLabel('Tags').fill('light, petg');
+  await page.getByLabel('Tags').fill('light');
+  await page.getByLabel('Tags').press('Enter');
+  await page.getByLabel('Tags').fill('petg');
+  await checkAccessibility();
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('list', { name: 'Tags' })).toContainText('petg');
   await checkAccessibility();
@@ -40,15 +43,29 @@ folder.mkdir(parents=True)
   await page.getByRole('menuitem', { name: 'Export (zip)' }).click();
   expect((await download).suggestedFilename()).toMatch(/^lamp-.*\.zip$/i);
 
-  await page.getByRole('link', { name: 'Search' }).first().click();
-  await page.getByLabel('Words to look for').fill(`marmalade`);
-  const hit = page.getByRole('link').filter({ hasText: `Note of ${name}` });
+  // Always there on a computer, behind a magnifier on a phone.
+  const field = page.getByRole('combobox', { name: 'Words to look for' });
+  const look = async (words: string) => {
+    if (!(await field.isVisible())) await page.getByRole('button', { name: 'Search' }).click();
+    await field.fill(words);
+  };
+  await page.goto('/projects');
+  await look('marmalade');
+  const hit = page.getByRole('option').filter({ hasText: `Note of ${name}` });
   await expect(hit).toContainText('Use the marmalade glue');
   await checkAccessibility();
   await hit.click();
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+
+  await look('marmalade');
+  await field.press('Enter');
+  const result = page.getByRole('link').filter({ hasText: `Note of ${name}` });
+  await expect(result).toBeVisible();
+  await checkAccessibility();
+  await result.click();
+  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
   await page.goBack();
-  await expect(page.getByLabel('Words to look for')).toHaveValue('marmalade');
+  await expect(result).toBeVisible();
 
   for (const width of [320, 390, 844, 1024, 1440]) {
     await page.setViewportSize({ width, height: 800 });

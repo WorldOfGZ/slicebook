@@ -46,6 +46,14 @@ h3 {
   font-weight: var(--weight-title);
 }
 
+/* Names chosen by people, or given by a program: a single word can be wider than a phone. */
+h1,
+h2,
+h3,
+strong {
+  overflow-wrap: anywhere;
+}
+
 a {
   color: inherit;
   text-underline-offset: 0.2em;

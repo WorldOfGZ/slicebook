@@ -20,6 +20,7 @@ import UiSelect from '@/components/UiSelect.vue';
 import UiSetting from '@/components/UiSetting.vue';
 import UiStatus from '@/components/UiStatus.vue';
 import UiSwitch from '@/components/UiSwitch.vue';
+import UiTags from '@/components/UiTags.vue';
 import UiTextArea from '@/components/UiTextArea.vue';
 
 const COLOURS = [
@@ -39,6 +40,7 @@ const ROWS = [
 const LINK = 'https://slicebook.example/join#7Qm2vX9cR4tLw8Kp';
 
 const name = ref('Support camera');
+const tags = ref(['camera']);
 const material = ref('pla');
 const journal = ref(true);
 const password = ref('');
@@ -87,6 +89,7 @@ const dialog = ref(false);
         <UiField label="Password" type="password" model-value="correct horse battery" />
         <NewPasswordField v-model="password" label="New password" username="owner" />
         <UiField label="Short name" error="This name is already used." model-value="support" />
+        <UiTags v-model="tags" label="Tags" hint="Type a word, then Enter." :known="['camera', 'lamp', 'petg']" />
         <UiSelect v-model="material" label="Material" :options="MATERIALS" />
         <UiSwitch v-model="journal" label="Keep a print journal" />
         <UiSwitch label="Not available" disabled />

@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n';
 import { useAction } from '@/api/action';
 import { api, FILE_ROLES, type FileRole, type Project, type ProjectFile, unwrap, type Version } from '@/api/client';
 import type { Difference, Shown } from '@/components/ObjectViewer.vue';
-import UiButton from '@/components/UiButton.vue';
+import FileName from '@/components/FileName.vue';
 import UiConfirm from '@/components/UiConfirm.vue';
 import UiDialog from '@/components/UiDialog.vue';
 import UiField from '@/components/UiField.vue';
@@ -15,7 +15,6 @@ import UiNotice from '@/components/UiNotice.vue';
 import UiSegments from '@/components/UiSegments.vue';
 import UiSelect from '@/components/UiSelect.vue';
 import UiTextArea from '@/components/UiTextArea.vue';
-import { useSizes } from '@/i18n/format';
 
 import ColorDialog from './ColorDialog.vue';
 import { before, find } from './files';
@@ -23,7 +22,7 @@ import PlateList from './PlateList.vue';
 import SourcesDialog from './SourcesDialog.vue';
 import VersionDetails from './VersionDetails.vue';
 
-/** The version shown, what can be done with it, and the other files of the project. */
+/** The version shown, and what can be done with it. */
 const props = defineProps<{
   project: Project;
   file: ProjectFile;
@@ -40,15 +39,12 @@ const emit = defineEmits<{
   replaced: [file: ProjectFile];
   select: [file?: ProjectFile, number?: number];
   plate: [number: number];
-  add: [];
 }>();
 const { t } = useI18n();
-const size = useSizes();
 const { busy, error, run } = useAction();
 
 const canEdit = computed(() => props.project.role !== 'viewer');
 const isCurrent = computed(() => props.version === props.file.versions.at(-1));
-const others = computed(() => props.project.files.filter((one) => one.id !== props.file.id));
 const chosen = computed(() => ({ file: props.file, version: props.version }));
 const previous = computed(() => before(chosen.value));
 const views = computed(() => [
@@ -90,6 +86,8 @@ function start(next?: Task): void {
   name.value = props.file.name;
   role.value = props.file.role;
 }
+
+defineExpose({ start });
 
 const menu = computed(() => [
   { label: t('files.edit_comment'), act: () => start('comment') },
@@ -148,7 +146,7 @@ const remove = () =>
   <div class="files">
     <section :aria-label="file.name">
       <div class="name">
-        <h2>{{ t('files.name_version', { name: file.name, number: version.number }) }}</h2>
+        <h2><FileName :name="t('files.name_version', { name: file.name, number: version.number })" /></h2>
         <UiMenu v-if="canEdit" :label="t('files.menu', { name: file.name })" :items="menu" />
       </div>
       <UiNotice v-if="error && !task" kind="danger">{{ t(`errors.${error}`) }}</UiNotice>
@@ -201,19 +199,6 @@ const remove = () =>
         :current="plate"
         @select="emit('plate', $event)"
       />
-    </section>
-
-    <section v-if="others.length || canEdit" class="others" :aria-label="t('files.others')">
-      <h3 v-if="others.length">{{ t('files.others') }}</h3>
-      <ul v-if="others.length">
-        <li v-for="other in others" :key="other.id">
-          <button type="button" @click="emit('select', other)">
-            <strong>{{ t('files.name_version', { name: other.name, number: other.versions.at(-1)?.number }) }}</strong>
-            <span class="muted">{{ [t(`files.role_${other.role}`), size(other.versions.at(-1)?.size ?? 0)].join(', ') }}</span>
-          </button>
-        </li>
-      </ul>
-      <UiButton v-if="canEdit" @click="emit('add')">{{ t('files.add') }}</UiButton>
     </section>
 
     <ColorDialog
@@ -289,24 +274,12 @@ section {
   order: 2;
 }
 
-.others {
-  order: 3;
-}
-
 @media (width >= 64rem) {
   .files {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     align-content: start;
     gap: var(--space-4);
-  }
-
-  .others {
-    margin-top: var(--space-4);
-  }
-
-  .others > .button {
-    justify-self: start;
   }
 }
 
@@ -364,37 +337,5 @@ dd button:disabled {
 .origins {
   display: grid;
   justify-items: end;
-}
-
-ul {
-  display: grid;
-  gap: var(--space-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-li button {
-  display: grid;
-  width: calc(100% + 2 * var(--space-3));
-  margin-inline: calc(var(--space-3) * -1);
-  padding: var(--space-2) var(--space-3);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
-  text-align: left;
-  cursor: pointer;
-}
-
-li button:hover {
-  background: var(--surface-hover);
-}
-
-li strong {
-  font-weight: var(--weight-strong);
-}
-
-li .muted {
-  font-size: var(--text-sm);
 }
 </style>

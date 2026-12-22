@@ -1,7 +1,8 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, type Intersection, Ray, Vector3 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 
-import { boundsOf, centring, measure, move, Numbers, type Offset, type Shape } from './mesh';
+import { boundsOf, centring, measure, move, type Offset, type Shape } from './mesh';
+import { Numbers } from './numbers';
 
 /** Closer than this, in mm, two surfaces are the same. */
 const SAME = 0.05;

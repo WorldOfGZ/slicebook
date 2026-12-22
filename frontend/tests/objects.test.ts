@@ -24,6 +24,7 @@ const version = (number: number, more: Partial<Version> = {}): Version => ({
   number,
   size: 1_200_000,
   sha256: `hash-${number}`,
+  sent_as: null,
   comment: '',
   created_at: `2026-12-2${number}T18:00:00Z`,
   author: 'owner',
@@ -66,7 +67,7 @@ const stage = {
   // The pretend browser cannot send its own files.
   snapshot: vi.fn(async () => ({ image: 'drawn' as unknown as Blob, scale: 0.25 })),
 };
-const surface = { positions: new Float32Array(9), normals: new Float32Array(9) };
+const surface = { positions: new Float32Array(9), normals: new Int16Array(12) };
 
 beforeEach(() => {
   setActivePinia(createPinia());

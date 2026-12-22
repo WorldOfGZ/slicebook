@@ -4,12 +4,13 @@ import { useI18n } from 'vue-i18n';
 
 import { useSession } from '@/stores/session';
 
+import SearchBox from './SearchBox.vue';
 import UiButton from './UiButton.vue';
 import UiIcon from './UiIcon.vue';
 
 /**
- * Main navigation: at the top of a computer screen, under the thumb on a phone. Signing out stays
- * at the top, out of reach of a hurried thumb.
+ * Main navigation: at the top of a computer screen, under the thumb on a phone. Search and signing
+ * out stay at the top, the latter out of reach of a hurried thumb.
  */
 const { t } = useI18n();
 const session = useSession();
@@ -20,7 +21,6 @@ const pages = computed(() => [
   ...(session.journal === 'used'
     ? [{ to: '/prints', name: 'prints', icon: 'prints' as const }]
     : []),
-  { to: '/search', name: 'search', icon: 'search' as const },
   { to: '/settings', name: 'settings', icon: 'settings' as const },
 ]);
 </script>
@@ -33,6 +33,7 @@ const pages = computed(() => [
         <UiIcon :name="page.icon" />{{ t(`nav.${page.name}`) }}
       </RouterLink>
     </nav>
+    <SearchBox />
     <UiButton variant="quiet" class="leave" @click="session.signOut">
       {{ t('account.sign_out') }}
     </UiButton>
@@ -41,9 +42,12 @@ const pages = computed(() => [
 
 <style scoped>
 header {
+  position: relative;
+  /* The results of a search come over the page. */
+  z-index: 2;
   display: flex;
   align-items: center;
-  gap: var(--space-8);
+  gap: var(--space-2);
   padding: var(--space-3) var(--gutter) 0;
 }
 
@@ -53,7 +57,7 @@ a {
 
 /* The text, not the button around it, lines up with the edge of the page. */
 .leave {
-  margin-inline: auto calc(var(--space-3) * -1);
+  margin-right: calc(var(--space-3) * -1);
   padding-inline: var(--space-3);
 }
 
@@ -96,6 +100,10 @@ nav a.router-link-active .icon {
 }
 
 @media (width >= 64rem) {
+  header {
+    gap: var(--space-8);
+  }
+
   nav {
     position: static;
     display: flex;

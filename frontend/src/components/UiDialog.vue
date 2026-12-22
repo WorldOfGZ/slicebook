@@ -94,6 +94,7 @@ footer {
 
   footer {
     display: flex;
+    flex-wrap: wrap;
     justify-content: end;
   }
 }

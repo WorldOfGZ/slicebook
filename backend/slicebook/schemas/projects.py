@@ -102,6 +102,9 @@ class Version(BaseModel):
     size: int = Field(description="In bytes")
     sha256: str
     comment: str
+    sent_as: str | None = Field(
+        description="The name it was sent with, when it is not the one of the file"
+    )
     created_at: datetime
     author: str | None = Field(description="Null when the account was deleted")
     analysis: Analysis

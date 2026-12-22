@@ -48,6 +48,7 @@ def test_a_version_is_in_the_library_with_its_name_and_its_hash(admin: Browser) 
     assert manifest(project)["files"][0]["versions"][0] == {
         "number": 1,
         "file": "v001_bracket.stl",
+        "sent_as": None,
         "size": len(CUBE),
         "sha256": sha256(CUBE),
         "comment": "First try",
@@ -75,7 +76,13 @@ def test_a_version_of_a_chosen_file_may_have_another_name(admin: Browser) -> Non
     project = new_project(admin)
     file = add_version(admin, project).json()
     sent = add_version(admin, project, "bracket final.stl", TALLER, file_id=file["id"]).json()
-    assert (sent["id"], len(sent["versions"])) == (file["id"], 2)
+    assert (sent["id"], sent["name"], len(sent["versions"])) == (file["id"], "bracket.stl", 2)
+    # The name it had is not lost: it is shown, searched, and follows a restoration.
+    assert [version["sent_as"] for version in sent["versions"]] == [None, "bracket final.stl"]
+    restored = admin.send("POST", f"{_path(project, file)}/versions/2/restore").json()
+    assert restored["versions"][-1]["sent_as"] == "bracket final.stl"
+    (hit,) = admin.send("GET", "/search?q=final").json()
+    assert (hit["title"], hit["excerpt"]) == ("bracket.stl", "bracket final.stl bracket final.stl")
     wrong = add_version(admin, project, "bracket.gcode", b"G28\n", file_id=file["id"])
     assert (wrong.status_code, wrong.json()["code"]) == (409, "wrong_extension")
     unknown = add_version(admin, project, file_id=str(uuid.uuid7()))

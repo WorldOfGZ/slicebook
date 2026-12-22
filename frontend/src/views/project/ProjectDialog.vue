@@ -8,6 +8,7 @@ import UiDialog from '@/components/UiDialog.vue';
 import UiField from '@/components/UiField.vue';
 import UiForm from '@/components/UiForm.vue';
 import UiSelect from '@/components/UiSelect.vue';
+import UiTags from '@/components/UiTags.vue';
 import UiTextArea from '@/components/UiTextArea.vue';
 
 /** Creates a project, or changes the one it is given. */
@@ -20,17 +21,34 @@ const { busy, error, run } = useAction();
 const title = ref('');
 const description = ref('');
 const status = ref<ProjectStatus>('active');
-const tags = ref('');
+const tags = ref<string[]>([]);
+const known = ref<string[]>([]);
 const statuses = computed(() =>
   PROJECT_STATUSES.map((value) => ({ value, label: t(`library.filter_${value}`) })),
 );
 
-watch(open, () => {
+/** The tags of the other projects, the most common first. */
+async function learn(): Promise<void> {
+  try {
+    const counts = new Map<string, number>();
+    for (const project of await unwrap(api.GET('/api/v1/projects'))) {
+      for (const tag of project.tags) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+    }
+    known.value = [...counts]
+      .sort(([a, one], [b, other]) => other - one || a.localeCompare(b))
+      .map(([tag]) => tag);
+  } catch {
+    // Tags can still be typed.
+  }
+}
+
+watch(open, (now) => {
+  if (now) void learn();
   error.value = undefined;
   title.value = props.project?.title ?? '';
   description.value = props.project?.description ?? '';
   status.value = props.project?.status ?? 'active';
-  tags.value = props.project?.tags.join(', ') ?? '';
+  tags.value = [...(props.project?.tags ?? [])];
 });
 
 async function save(): Promise<void> {
@@ -38,7 +56,7 @@ async function save(): Promise<void> {
     title: title.value,
     description: description.value,
     status: status.value,
-    tags: tags.value.split(',').map((tag) => tag.trim()).filter(Boolean),
+    tags: tags.value,
   };
   await run(async () => {
     const saved = await unwrap(
@@ -70,7 +88,7 @@ async function save(): Promise<void> {
         :hint="t('project.description_hint')"
         maxlength="5000"
       />
-      <UiField v-model="tags" :label="t('project.tags')" :hint="t('project.tags_hint')" maxlength="400" autocomplete="off" />
+      <UiTags v-model="tags" :label="t('project.tags')" :hint="t('project.tags_hint')" :known="known" :max="20" />
       <UiSelect v-model="status" :label="t('project.status')" :options="statuses" />
     </UiForm>
   </UiDialog>

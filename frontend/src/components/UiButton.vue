@@ -1,7 +1,7 @@
 <script setup lang="ts">
 withDefaults(
   defineProps<{
-    variant?: 'primary' | 'secondary' | 'quiet' | 'danger' | 'danger-quiet';
+    variant?: 'primary' | 'secondary' | 'muted' | 'quiet' | 'danger' | 'danger-quiet';
     type?: 'button' | 'submit';
     /** Work in progress: the button stays focusable but ignores clicks. */
     busy?: boolean;
@@ -66,6 +66,13 @@ const emit = defineEmits<{ click: [event: MouseEvent] }>();
 
 .danger:hover {
   background: var(--danger-hover);
+}
+
+/* Greyed, but it answers: with the reason, and what to do about it. */
+.muted {
+  background: color-mix(in srgb, var(--surface-control) 45%, transparent);
+  color: var(--text-muted);
+  font-weight: normal;
 }
 
 .quiet,

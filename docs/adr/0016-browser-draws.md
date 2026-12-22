@@ -29,6 +29,9 @@ picture, in formats that differ and that anyone can forge.
   sending rays through both. It takes a few seconds, and the volumes are accurate to about 1 %. The
   number of pieces is bounded, the page shows how far the work is, and starts another worker when the
   first one gives no news: phones stop them without a word.
+- A project of a slicer easily holds a hundred megabytes of text once unpacked. It is read straight
+  from its bytes, and only for the objects of the plate on screen. The last files and the last objects
+  stay in the memory of the page, never on the disk of the device.
 - three.js, three-mesh-bvh and fflate only load on the page of an object.
 
 ## Alternatives

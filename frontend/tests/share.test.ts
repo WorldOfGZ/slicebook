@@ -6,6 +6,7 @@ import shareEn from '../share/locales/en.json';
 import type { PublicFile, PublicView } from '../share/link';
 import type { ImportFolder, Project, SearchHit, Share } from '@/api/client';
 import { isLocal } from '@/browser';
+import SearchBox from '@/components/SearchBox.vue';
 import { router } from '@/router';
 import ShareDialog from '@/views/project/ShareDialog.vue';
 import SearchView from '@/views/SearchView.vue';
@@ -231,26 +232,106 @@ describe('search', () => {
     kind: 'project', project_id: 'p1', project: 'Camera mount', title: 'Camera mount', excerpt: '', file_id: null, ...more,
   });
 
-  it('starts with the words of the address and leads to what it finds', async () => {
-    serve({ 'GET /search': [hit({}), hit({ kind: 'file', title: 'arm.stl', excerpt: 'Stronger', file_id: 'arm' })] });
+  const FOUND = [hit({}), hit({ kind: 'file', title: 'arm.stl', excerpt: 'Stronger', file_id: 'arm' })];
+
+  it('shows everything that holds the words of the address', async () => {
+    serve({ 'GET /search': FOUND });
     await router.push('/search?q=arm');
     const wrapper = await open(SearchView);
-    expect(wrapper.get('[role="status"]').text()).toBe('2 results');
+    expect(wrapper.get('[role="status"]').text()).toBe('2 results for "arm"');
     const links = wrapper.findAll('li a');
     expect(links.map((link) => link.attributes('href'))).toEqual(['/projects/p1', '/projects/p1?file=arm']);
     expect(links[1]?.text()).toContain('File of Camera mount');
   });
 
-  it('looks while one types, and says when nothing fits', async () => {
+  it('says where to type, and when nothing fits', async () => {
     const requests = serve({ 'GET /search': [] });
     await router.push('/search');
     const wrapper = await open(SearchView);
+    expect(wrapper.text()).toContain('Type in the search bar at the top');
     expect(requests).toHaveLength(0);
-    await wrapper.get('input').setValue('no');
-    await wrapper.get('input').setValue('nothing');
-    await vi.waitFor(() => expect(wrapper.text()).toContain('Nothing holds all these words.'));
+    await router.push('/search?q=nothing');
+    await flushPromises();
+    expect(wrapper.text()).toContain('Nothing holds all these words: nothing');
+  });
+
+  async function openBox() {
+    await router.push('/projects');
+    const wrapper = await open(SearchBox);
+    const input = wrapper.get('input');
+    const type = async (text: string) => {
+      await input.trigger('focus');
+      await input.setValue(text);
+    };
+    const press = (key: string) => input.trigger('keydown', { key });
+    const lines = () => wrapper.findAll('[role="option"]');
+    const chosen = () => lines().map((one) => one.attributes('aria-selected')).indexOf('true');
+    return { wrapper, input, type, press, lines, chosen };
+  }
+
+  it('finds while one types, from any page', async () => {
+    const requests = serve({ 'GET /search': FOUND });
+    const { wrapper, input, type, press, lines, chosen } = await openBox();
+    await type('a');
+    await type('arm');
+    await vi.waitFor(() => expect(lines()).toHaveLength(3));
+    // Once for the last word, not for each letter.
     expect(requests).toHaveLength(1);
-    expect(router.currentRoute.value.query.q).toBe('nothing');
+    expect(input.attributes('aria-expanded')).toBe('true');
+    expect(lines()[2]?.text()).toBe('Show the 2 results');
+    await press('ArrowDown');
+    await press('ArrowDown');
+    expect(chosen()).toBe(1);
+    expect(input.attributes('aria-activedescendant')).toBe(lines()[1]?.attributes('id'));
+    for (const at of [2, -1, 0]) {
+      await press('ArrowDown');
+      expect(chosen()).toBe(at);
+    }
+    await press('ArrowUp');
+    expect(chosen()).toBe(-1);
+    await press('ArrowUp');
+    await press('ArrowUp');
+    const push = vi.spyOn(router, 'push').mockResolvedValue(undefined);
+    await wrapper.get('form').trigger('submit');
+    expect(push).toHaveBeenLastCalledWith({ path: '/projects/p1', query: { file: 'arm' } });
+    push.mockRestore();
+  });
+
+  it('leads to the page of results with Enter, which keeps the words', async () => {
+    serve({ 'GET /search': [] });
+    const { wrapper, input, type } = await openBox();
+    await type('  arm ');
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    expect(router.currentRoute.value.fullPath).toBe('/search?q=arm');
+    expect(input.element.value).toBe('arm');
+    await router.push('/projects');
+    await flushPromises();
+    expect(input.element.value).toBe('');
+  });
+
+  it('says when nothing fits, and closes with Escape', async () => {
+    serve({ 'GET /search': [] });
+    const { wrapper, input, type, press } = await openBox();
+    await type('nothing');
+    await vi.waitFor(() => expect(wrapper.get('[role="status"]').text()).toBe('Nothing holds all these words.'));
+    expect(input.attributes('aria-expanded')).toBe('false');
+    await press('Escape');
+    expect(wrapper.get('[role="status"]').text()).toBe('');
+  });
+
+  it('unfolds on a small screen, then gives the header back', async () => {
+    serve({});
+    const { wrapper, input } = await openBox();
+    const magnifier = wrapper.findAll('button').find((one) => one.attributes('aria-label') === 'Search');
+    await magnifier?.trigger('click');
+    await flushPromises();
+    expect(wrapper.find('form.unfolded').exists()).toBe(true);
+    expect(document.activeElement).toBe(input.element);
+    await wrapper.get('.cancel').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('form.unfolded').exists()).toBe(false);
+    expect(document.activeElement).toBe(magnifier?.element);
   });
 });
 

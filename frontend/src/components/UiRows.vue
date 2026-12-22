@@ -33,6 +33,7 @@ li {
 
 .text {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   flex: 1 1 14rem;
   gap: var(--space-1);
   min-width: 0;

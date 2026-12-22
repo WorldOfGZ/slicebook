@@ -17,6 +17,9 @@ class PretendWorker extends EventTarget {
   }
 }
 const SOURCE = { url: '/1', format: 'stl' as const };
+const OTHER = { url: '/2', format: 'stl' as const };
+/** An object that takes this much memory, in millions of bytes. */
+const object = (size = 0) => ({ positions: { byteLength: size * 1e6 }, normals: { byteLength: 0 } });
 const first = () => PretendWorker.all[0] as PretendWorker;
 
 beforeEach(() => {
@@ -33,9 +36,9 @@ afterEach(() => {
 it('passes answers and refusals on', async () => {
   const { load } = await import('@/three/reader');
   const good = load(SOURCE);
-  first().say({ result: 'object' });
-  expect(await good).toBe('object');
-  const bad = load(SOURCE);
+  first().say({ result: object() });
+  expect(await good).toEqual(object());
+  const bad = load(OTHER);
   first().say({ error: 'nothing to show' });
   await expect(bad).rejects.toThrow('nothing to show');
   expect(PretendWorker.all).toHaveLength(1);
@@ -45,7 +48,7 @@ it('tries again when a phone stops the worker without a word, then gives up', as
   const { compare, load } = await import('@/three/reader');
   // This worker has proved that it works.
   void load(SOURCE);
-  first().say({ result: 'object' });
+  first().say({ result: object() });
   const tell = vi.fn();
   const result = compare(SOURCE, SOURCE, tell).catch((cause: Error) => cause.message);
   await vi.advanceTimersByTimeAsync(2_000);
@@ -64,12 +67,12 @@ it('tries again when a phone stops the worker without a word, then gives up', as
 it('knows within seconds that a worker is gone', async () => {
   const { load } = await import('@/three/reader');
   void load(SOURCE);
-  first().say({ result: 'object' });
-  const second = load(SOURCE);
+  first().say({ result: object() });
+  const second = load(OTHER);
   await vi.advanceTimersByTimeAsync(3_500);
   expect(PretendWorker.all).toHaveLength(2);
-  PretendWorker.all[1]?.say({ result: 'object' });
-  expect(await second).toBe('object');
+  PretendWorker.all[1]?.say({ result: object() });
+  expect(await second).toEqual(object());
 });
 
 it('does not count the time spent in the background', async () => {
@@ -80,8 +83,8 @@ it('does not count the time spent in the background', async () => {
   hidden.mockReturnValue(false);
   document.dispatchEvent(new Event('visibilitychange'));
   await vi.advanceTimersByTimeAsync(9_000);
-  first().say({ result: 'object' });
-  expect(await result).toBe('object');
+  first().say({ result: object() });
+  expect(await result).toEqual(object());
   expect(PretendWorker.all).toHaveLength(1);
 });
 
@@ -90,6 +93,31 @@ it('starts another worker after a failure', async () => {
   const result = load(SOURCE);
   first().dispatchEvent(new Event('error'));
   await vi.advanceTimersByTimeAsync(0);
-  PretendWorker.all[1]?.say({ result: 'object' });
-  expect(await result).toBe('object');
+  PretendWorker.all[1]?.say({ result: object() });
+  expect(await result).toEqual(object());
+});
+
+it('keeps the objects shown a moment ago, as long as they fit', async () => {
+  const { load } = await import('@/three/reader');
+  const show = async (url: string, size: number) => {
+    const result = load({ url, format: 'stl' });
+    first().say({ result: object(size) });
+    return result;
+  };
+  await show('/1', 150);
+  await show('/2', 150);
+  expect(first().asked).toHaveLength(2);
+  // Neither the network nor the worker has anything to do.
+  expect(await load(SOURCE)).toEqual(object(150));
+  expect(first().asked).toHaveLength(2);
+  // One too many: the one that was not seen for the longest time goes.
+  await show('/3', 150);
+  await load(SOURCE);
+  expect(first().asked).toHaveLength(3);
+  void load(OTHER);
+  expect(first().asked).toHaveLength(4);
+  // Larger than all the room: it is on screen all the same.
+  await show('/4', 900);
+  await load({ url: '/4', format: 'stl' });
+  expect(first().asked).toHaveLength(5);
 });

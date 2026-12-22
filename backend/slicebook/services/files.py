@@ -39,6 +39,7 @@ class Label:
     # Known when an older library is imported.
     number: int | None = None
     created_at: datetime | None = None
+    sent_as: str | None = None
 
 
 def add_version(
@@ -89,7 +90,7 @@ def restore(
     with library.parcel(source, uuid.uuid7()) as sent:
         if sent.sha256 != version.sha256:
             raise AppError(ErrorCode.FILE_DAMAGED, "The file changed since it was sent", 409)
-        return _add(db, project_id, user, sent, Label(file.name, version.comment, file_id=file_id))
+        return _add(db, project_id, user, sent, _again(file, version))
 
 
 def _add(
@@ -120,6 +121,7 @@ def _add(
                 id=sent.key,
                 number=number,
                 filename=_filename(number, file.name),
+                sent_as=_other_name(file, label),
                 size=sent.size,
                 sha256=sent.sha256,
                 comment=label.comment,
@@ -134,6 +136,16 @@ def _add(
             db.delete(upload)
     analysis.wake()
     return file
+
+
+def _again(file: ProjectFile, version: FileVersion) -> Label:
+    return Label(file.name, version.comment, file_id=file.id, sent_as=version.sent_as)
+
+
+def _other_name(file: ProjectFile, label: Label) -> str | None:
+    """The name of a version, when the one of its file does not say it."""
+    name = names.clean(label.sent_as or label.name, _FALLBACK)
+    return None if names.key(name) == names.key(file.name) else name
 
 
 def _filename(number: int, name: str) -> str:

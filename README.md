@@ -58,6 +58,16 @@ docker exec slicebook python -m slicebook new-password <username>
 To back up an instance, stop it and copy the whole `data` folder: the database is of little use
 without `secret.key`. Your files are in the `library` folder.
 
+Before an update that changes the database, Slicebook keeps a small compressed copy of it in
+`data/backups` (the last 3, for 30 days). To go back to one: stop the container, delete
+`data/slicebook.db-wal` and `data/slicebook.db-shm`, and unpack the copy over `data/slicebook.db`:
+
+```bash
+gunzip -c data/backups/slicebook-<date>.db.gz > data/slicebook.db
+```
+
+Then start the version of Slicebook that made it, or a newer one that has the fix.
+
 ## Contributing
 
 [CONTRIBUTING.md](CONTRIBUTING.md) explains the setup, [docs/adr/](docs/adr/README.md) the choices

@@ -48,6 +48,9 @@ function shareProject(browser: Browser, title: string, fill?: (dialog: Page) => 
     await page.getByRole('button', { name: 'Send' }).click();
     await expect(page.getByRole('heading', { name: 'arm.stl, v1' })).toBeVisible();
     await page.getByRole('button', { name: 'Share', exact: true }).click();
+    // The tests use plain HTTP, where a link rarely suits a visitor: the page says so first.
+    await expect(page.getByRole('dialog')).toContainText('To share, move to HTTPS');
+    await page.getByRole('button', { name: 'Share on my network' }).click();
     await fill?.(page);
     await page.getByRole('button', { name: 'Create the link' }).click();
     const link = page.getByLabel('Your link, shown only now');

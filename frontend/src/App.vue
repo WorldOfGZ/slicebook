@@ -7,9 +7,7 @@ import AppNav from '@/components/AppNav.vue';
 import PreferencesBar from '@/components/PreferencesBar.vue';
 import UiEmpty from '@/components/UiEmpty.vue';
 import UiButton from '@/components/UiButton.vue';
-import UiNotice from '@/components/UiNotice.vue';
 import { useSession } from '@/stores/session';
-import { isPlainHttp } from '@/browser';
 
 const { t } = useI18n();
 const route = useRoute();
@@ -42,9 +40,6 @@ watch(
     <PreferencesBar compact />
   </header>
   <main>
-    <UiNotice v-if="session.isAdmin && isPlainHttp()" kind="warning">
-      {{ t('app.plain_http') }}
-    </UiNotice>
     <UiEmpty v-if="unreachable" :title="t('app.unreachable')" :text="t(`errors.${session.error}`)">
       <UiButton variant="primary" :busy="session.busy" @click="retry">
         {{ t('common.retry') }}

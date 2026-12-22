@@ -29,6 +29,7 @@ const version = (number: number, more = {}) => ({
   number,
   size: 1_200_000,
   sha256: `hash-${number}`,
+  sent_as: null,
   comment: `Change ${number}`,
   created_at: '2026-12-21T18:00:00Z',
   author: 'owner',
@@ -270,6 +271,86 @@ describe('project', () => {
   });
 });
 
+describe('sharing', () => {
+  const FILES = { 'GET /projects/p1/shares': [] };
+  const secure = () => {
+    const { location } = window;
+    vi.stubGlobal('location', { ...location, protocol: 'https:', hostname: 'prints.example.com', href: location.href, origin: location.origin });
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('says why it is greyed over plain HTTP, and is still possible', async () => {
+    await openProject(FILES);
+    const button = page.findAll('.actions button').find((one) => one.text() === 'Share');
+    expect(button?.classes()).toContain('muted');
+    await click('Share');
+    expect(dialog().text()).toContain('To share, move to HTTPS');
+    await click('Got it', dialog());
+    expect(page.find('[role="dialog"]').exists()).toBe(false);
+    await click('Share');
+    await click('Share on my network', dialog());
+    expect(dialog().text()).toContain('Create a public link');
+  });
+
+  it('is direct over HTTPS', async () => {
+    secure();
+    await openProject(FILES);
+    await click('Share');
+    expect(dialog().text()).toContain('Create a public link');
+  });
+});
+
+describe('the files of a project', () => {
+  const many = Array.from({ length: 9 }, (_, i) => ({ ...ARM, id: `f${i}`, name: `part_${i}.stl` }));
+
+  it('stay in the same order, and say which one is shown', async () => {
+    await openProject({}, { files: many });
+    const list = page.get('section[aria-label="Files of the project"]');
+    expect(list.get('h2').text()).toBe('9 files');
+    const current = () => list.findAll('li .file').map((one) => one.attributes('aria-current')).indexOf('true');
+    expect(current()).toBe(0);
+    await list.findAll('li .file')[3]?.trigger('click');
+    expect(current()).toBe(3);
+    expect(list.findAll('li')).toHaveLength(9);
+    // A name goes to the next line after a sign.
+    expect(list.findAll('strong .breakable > span').slice(0, 3).map((one) => one.text())).toEqual(['part_', '0.', 'stl']);
+  });
+
+  it('say how many plates and objects they hold', async () => {
+    const plate = (number: number, ...objects: string[]) => ({
+      number, name: '', seconds: null, grams: null, layers: null, objects, picture: false, filaments: [],
+    });
+    const holding = (id: string, ...plates: ReturnType<typeof plate>[]) => ({
+      ...ARM, id, name: `${id}.3mf`,
+      versions: [version(1, { details: { slicer: 'Orca', printer: null, nozzle: null, layer_height: null, personal: [], plates } })],
+    });
+    const files = [ARM, holding('game', plate(1, 'a', 'b'), plate(2, 'c')), holding('lone', plate(1)), holding('one', plate(1, 'a'))];
+    await openProject({}, { files: files as ProjectFile[] });
+    const labels = page.findAll('.list li').map((one) => one.findAll('.label').map((label) => label.text()));
+    expect(labels).toEqual([[], ['2 plates', '3 objects'], [], ['1 plate', '1 object']]);
+  });
+
+  it('are changed and deleted from the list', async () => {
+    const { requests } = await openProject({ 'DELETE /projects/p1/files/plate': undefined });
+    await choose('Change or delete plate.gcode', 'Delete the file');
+    expect(dialog().text()).toContain('Delete plate.gcode?');
+    await click('Delete', dialog());
+    expect(requests.at(-2)?.route).toBe('DELETE /projects/p1/files/plate');
+  });
+
+  it('have no menu for someone who can only look', async () => {
+    await openProject({}, { role: 'viewer' });
+    expect(page.find('[aria-label="Change or delete arm.stl"]').exists()).toBe(false);
+  });
+
+  it('unfold on a phone', async () => {
+    await openProject({}, { files: many });
+    expect(page.find('ul.folded').exists()).toBe(true);
+    await click('Show all 9 files');
+    expect(page.find('ul.folded').exists()).toBe(false);
+  });
+});
+
 describe('sending files', () => {
   const UPLOAD = { id: 'u1', size: 5, received: 0 };
 
@@ -281,7 +362,8 @@ describe('sending files', () => {
     });
     await click('Add a version');
     await pick(dialog().get('input[type="file"]'), file('arm final.stl'));
-    expect(dialog().text()).toContain('new version of arm.stl');
+    // Another name is not another file.
+    expect(fate('arm final.stl').element.value).toBe('arm');
     await submit('Stronger');
     await vi.waitFor(() => expect(page.find('[role="dialog"]').exists()).toBe(false), PATIENCE);
     expect(requests.find(({ route }) => route === 'POST /projects/p1/files')?.body).toEqual({
@@ -292,6 +374,80 @@ describe('sending files', () => {
     });
   });
 
+  const drop = async (...files: File[]) => {
+    const [over, end] = ['dragover', 'drop'].map((name) =>
+      Object.assign(new Event(name, { cancelable: true }), {
+        dataTransfer: { types: ['Files'], files, dropEffect: '' },
+      }),
+    ) as unknown as [Event, Event];
+    window.dispatchEvent(over);
+    await flushPromises();
+    const told = page.find('.drop p').exists() && page.text().includes('Drop the files to add them');
+    window.dispatchEvent(end);
+    await flushPromises();
+    expect(end.defaultPrevented).toBe(true);
+    return told;
+  };
+  /** What someone chose for a file. */
+  const fate = (name: string) =>
+    dialog().findAll('select')[listed().indexOf(name)] as DOMWrapper<HTMLSelectElement>;
+
+  it('asks what each file becomes, and proposes the obvious', async () => {
+    const { requests } = await openProject({
+      'POST /projects/p1/uploads': UPLOAD,
+      'PUT /projects/p1/uploads/u1': { ...UPLOAD, received: 5 },
+      'POST /projects/p1/files': ARM,
+    });
+    await drop(file('arm_v10.stl'), file('arm_v9.stl'), file('elbow.stl'));
+    // In the order of their numbers.
+    expect(listed()).toEqual(['arm_v9.stl', 'arm_v10.stl', 'elbow.stl']);
+    expect(['arm_v9.stl', 'arm_v10.stl', 'elbow.stl'].map((name) => fate(name).element.value)).toEqual(['arm', 'arm', '']);
+    await fate('elbow.stl').setValue('arm');
+    await fate('arm_v9.stl').setValue('');
+    await submit();
+    await vi.waitFor(() => expect(page.find('[role="dialog"]').exists()).toBe(false), PATIENCE);
+    const sent = requests.filter(({ route }) => route === 'POST /projects/p1/files');
+    expect(sent.map(({ body }) => (body as { file_id?: string }).file_id)).toEqual([undefined, 'arm', 'arm']);
+  });
+
+  it('says that another format cannot be a version', async () => {
+    await openProject();
+    await click('Add a version');
+    await pick(dialog().get('input[type="file"]'), file('arm.step'));
+    expect(dialog().text()).toContain('This is not the same format as arm.stl.');
+    expect(fate('arm.step').element.value).toBe('');
+  });
+
+  const listed = () => dialog().findAll('li').map((one) => one.get('strong').text());
+
+  it('takes files dropped anywhere, then on the window that sends them', async () => {
+    await openProject();
+    expect(await drop(file('hook.stl'))).toBe(true);
+    expect(listed()).toEqual(['hook.stl']);
+    await drop(file('base.stl'), file('hook.stl'));
+    expect(listed()).toEqual(['base.stl', 'hook.stl']);
+    await pick(dialog().get('input[type="file"]'), file('lid.stl'));
+    await click('Take base.stl off the list', dialog());
+    expect(listed()).toEqual(['hook.stl', 'lid.stl']);
+  });
+
+  it('takes a single file for a new version', async () => {
+    await openProject();
+    await click('Add a version');
+    await drop(file('one.stl'), file('two.stl'));
+    expect(listed()).toEqual(['one.stl']);
+  });
+
+  it('refuses the files of someone who can only look', async () => {
+    await openProject({}, { role: 'viewer' });
+    expect(page.find('.drop').exists()).toBe(false);
+    window.dispatchEvent(
+      Object.assign(new Event('drop', { cancelable: true }), { dataTransfer: { types: ['Files'], files: [file('a.stl')] } }),
+    );
+    await flushPromises();
+    expect(page.find('[role="dialog"]').exists()).toBe(false);
+  });
+
   it('keeps only what did not arrive after a failure', async () => {
     let sent = 0;
     await openProject({
@@ -299,15 +455,10 @@ describe('sending files', () => {
       'PUT /projects/p1/uploads/u1': { ...UPLOAD, received: 5 },
       'POST /projects/p1/files': () => ((sent += 1) === 1 ? ARM : fail(422, 'wrong_content')),
     });
-    const files = [file('ARM.stl'), file('new.stl')];
-    const drop = Object.assign(new Event('drop', { cancelable: true }), {
-      dataTransfer: { types: ['Files'], files },
-    });
-    window.dispatchEvent(drop);
-    await flushPromises();
-    expect(drop.defaultPrevented).toBe(true);
-    expect(dialog().text()).toContain('new version of arm.stl');
-    expect(dialog().text()).toContain('new file');
+    await drop(file('ARM.stl'), file('new.stl'));
+    // Two files cannot have the same name: there is no choice of a new one.
+    expect(fate('ARM.stl').findAll('option').map((one) => one.text())).toEqual(['New version of arm.stl']);
+    expect(fate('new.stl').element.value).toBe('');
     await submit();
     await vi.waitFor(() => expect(dialog().find('[role="alert"]').exists()).toBe(true), PATIENCE);
     expect(dialog().text()).toContain('The content does not match the extension');

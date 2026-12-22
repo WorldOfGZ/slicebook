@@ -86,6 +86,30 @@ async function insist<T>(question: Question, tell?: Tell): Promise<T> {
   }
 }
 
-export const load = (source: Source) => insist<Loaded>({ kind: 'load', source });
+/** Objects ready to be drawn, the last one shown at the end. */
+const ready = new Map<string, Loaded>();
+/** Memory for them, in bytes. A phone closes a page that takes too much. */
+const room = () => (window.matchMedia('(pointer: coarse)').matches ? 100e6 : 400e6);
+const weigh = ({ positions, normals, colors }: Loaded) =>
+  positions.byteLength + normals.byteLength + (colors?.byteLength ?? 0);
+
+function keep(key: string, object: Loaded): void {
+  ready.delete(key);
+  ready.set(key, object);
+  let total = [...ready.values()].reduce((sum, one) => sum + weigh(one), 0);
+  for (const [old, one] of ready) {
+    if (total <= room() || old === key) return;
+    ready.delete(old);
+    total -= weigh(one);
+  }
+}
+
+/** An object of a file, at once when it was shown a moment ago. */
+export async function load(source: Source): Promise<Loaded> {
+  const key = `${source.url}#${source.plate ?? ''}`;
+  const object = ready.get(key) ?? (await insist<Loaded>({ kind: 'load', source }));
+  keep(key, object);
+  return object;
+}
 export const compare = (source: Source, previous: Source, tell: Tell) =>
   insist<Compared>({ kind: 'compare', source, previous }, tell);

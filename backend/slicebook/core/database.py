@@ -7,9 +7,12 @@ from typing import Any
 
 from alembic import command
 from alembic.config import Config
+from alembic.runtime.migration import MigrationContext
+from alembic.script import ScriptDirectory
 from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 
+from slicebook.core import backups
 from slicebook.core.config import get_settings
 
 MIGRATIONS_DIR = Path(__file__).resolve().parents[2] / "migrations"
@@ -57,6 +60,18 @@ def alembic_config() -> Config:
 
 
 def upgrade_database() -> None:
-    """Bring the schema to the latest version. Runs at every startup."""
-    get_settings().data_dir.mkdir(parents=True, exist_ok=True)
+    """Bring the schema to the latest version, after a copy. Runs at every startup."""
+    settings = get_settings()
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
+    revision = _revision(settings.database_path)
+    if revision and revision != ScriptDirectory.from_config(alembic_config()).get_current_head():
+        backups.make(settings.database_path, settings.backups_dir, revision)
     command.upgrade(alembic_config(), "head")
+
+
+def _revision(database: Path) -> str | None:
+    """The version of the schema on the disk, or nothing before the first start."""
+    if not database.exists():
+        return None
+    with get_engine().connect() as connection:
+        return MigrationContext.configure(connection).get_current_revision()

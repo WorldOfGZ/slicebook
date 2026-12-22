@@ -84,10 +84,12 @@ def _read(db: Session) -> defaultdict[uuid.UUID, _Content]:
     """The texts of every project. Which ones may be seen is decided by the caller."""
     contents: defaultdict[uuid.UUID, _Content] = defaultdict(_Content)
     comments: defaultdict[uuid.UUID, list[str]] = defaultdict(list)
-    for file_id, comment in db.execute(
-        select(FileVersion.file_id, FileVersion.comment).order_by(FileVersion.number.desc())
+    for file_id, comment, sent_as in db.execute(
+        select(FileVersion.file_id, FileVersion.comment, FileVersion.sent_as).order_by(
+            FileVersion.number.desc()
+        )
     ):
-        comments[file_id].append(comment)
+        comments[file_id] += filter(None, (comment, sent_as))
     files = select(ProjectFile.project_id, ProjectFile.id, ProjectFile.name)
     for project_id, file_id, name in db.execute(files.order_by(ProjectFile.id)):
         contents[project_id].files.append((file_id, name, comments[file_id]))

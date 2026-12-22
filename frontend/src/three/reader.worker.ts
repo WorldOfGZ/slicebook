@@ -1,4 +1,5 @@
-import { answer, type Question, type Surface } from './worker';
+import type { Surface } from './surface';
+import { answer, type Question } from './worker';
 
 /** The memory of a phone is small: hand the results over rather than copying them. */
 function buffersOf(result: object): ArrayBuffer[] {

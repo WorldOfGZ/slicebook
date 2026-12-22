@@ -62,6 +62,83 @@ test('a file keeps all its versions', async ({ page, checkAccessibility }) => {
   await fitsEveryWidth(page);
 });
 
+test('files are dropped on the page, whatever their names', async ({ page, checkAccessibility }) => {
+  const title = `Game ${Date.now()}`;
+  await newProject(page, title);
+  const names = Array.from({ length: 2 }, (_, i) => `Four_in_Orbit_${i}_back_grid_with_a_very_long_name.stl`);
+  // What the browser tells the page while someone holds files over it, then lets them go.
+  await page.evaluate((all) => {
+    const dataTransfer = new DataTransfer();
+    for (const name of all) dataTransfer.items.add(new File([`solid ${name}\nendsolid`], name));
+    for (const type of ['dragover', 'drop']) {
+      document.body.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer }));
+    }
+  }, names);
+  await expect(page.getByRole('dialog').getByRole('listitem')).toHaveCount(2);
+  await checkAccessibility();
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden({ timeout: 20_000 });
+
+  // As many as a real project has, without filling the home page of the other tests.
+  await page.route(/\/api\/v1\/projects\/[^/]+$/, async (route) => {
+    const response = await route.fetch();
+    const project = await response.json();
+    const more = Array.from({ length: 10 }, (_, i) => ({
+      ...project.files[0], id: `more-${i}`, name: `Four_in_Orbit_${i + 2}_back_grid_with_a_very_long_name.stl`,
+    }));
+    project.files.push(...more);
+    await route.fulfill({ response, json: project });
+  });
+  await page.reload();
+  const files = page.getByRole('region', { name: 'Files of the project' });
+  await expect(files.getByRole('heading', { name: '12 files' })).toBeVisible();
+  await checkAccessibility();
+  await fitsEveryWidth(page);
+  // However many there are, the list leaves the versions in sight.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  expect((await files.getByRole('list').boundingBox())?.height).toBeLessThan(400);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(files.getByRole('listitem')).toHaveCount(5);
+  await files.getByRole('button', { name: 'Show all 12 files' }).click();
+  await files.getByRole('button', { name: /^Four.*_11_back/ }).click();
+  await expect(page.getByRole('heading', { name: /_11_back.*, v1/ })).toBeInViewport();
+
+  await files.getByRole('button', { name: /^Four.*_1_back/ }).click();
+  await files.getByRole('button', { name: /^Change or delete Four_in_Orbit_1_/ }).click();
+  await page.getByRole('menuitem', { name: 'Delete the file' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  await expect(files.getByRole('heading', { name: '11 files' })).toBeVisible();
+  // The other tests send files at the same moment, and the home page only has the last ones.
+  await page.route('**/api/v1/recent-files*', async (route) => {
+    const response = await route.fetch();
+    const recent = await response.json();
+    await route.fulfill({ response, json: recent.map((one: object) => ({ ...one, name: names[0] })) });
+  });
+  for (const path of ['/', '/projects', '/search?q=orbit', '/trash']) {
+    await page.goto(path);
+    await expect(page.getByText(path === '/projects' ? title : /Four_in_Orbit/).first()).toBeVisible();
+    await fitsEveryWidth(page);
+  }
+});
+
+test('a new version may come with another name', async ({ page, checkAccessibility }) => {
+  await newProject(page, `Hook ${Date.now()}`);
+  await send(page, 'Add files', 'First try', 'hook.stl', cube('first'));
+  await expect(page.getByRole('heading', { name: 'hook.stl, v1' })).toBeVisible();
+  await page.getByRole('button', { name: 'Add files' }).first().click();
+  const files = ['hook_v2.stl', 'hook plate.stl'].map((name) => ({ name, mimeType: 'model/stl', buffer: cube(name) }));
+  await page.getByRole('dialog').getByLabel('Choose').first().setInputFiles(files);
+  await expect(page.getByLabel('What becomes of hook_v2.stl')).toHaveValue(/.+/);
+  await expect(page.getByLabel('What becomes of hook plate.stl')).toHaveValue('');
+  await checkAccessibility();
+  await fitsEveryWidth(page);
+  await page.getByLabel('What becomes of hook plate.stl').selectOption('New version of hook.stl');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(page.getByRole('heading', { name: 'hook.stl, v3' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '1 file' })).toBeVisible();
+  await expect(page.getByText('hook_v2.stl')).toBeVisible();
+});
+
 test('a photo does not say where it was taken', async ({ page }) => {
   const path = await newProject(page, `Shelf ${Date.now()}`);
   const drawn = await page.evaluate(() => {

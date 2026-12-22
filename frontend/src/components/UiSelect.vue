@@ -33,6 +33,7 @@ const id = useId();
 <style scoped>
 .select {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-1);
 }
 
@@ -45,7 +46,9 @@ const id = useId();
 }
 
 select {
+  min-width: 0;
   min-height: var(--touch);
+  text-overflow: ellipsis;
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--line-control);
   border-radius: var(--radius-sm);

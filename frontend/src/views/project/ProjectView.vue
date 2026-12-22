@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
 import { useAction } from '@/api/action';
 import { api, type Project, type ProjectFile, unwrap } from '@/api/client';
+import { connection } from '@/browser';
 import type { Difference, Shown } from '@/components/ObjectViewer.vue';
+import DropZone from '@/components/DropZone.vue';
 import ProjectPicture from '@/components/ProjectPicture.vue';
 import TagList from '@/components/TagList.vue';
 import UiButton from '@/components/UiButton.vue';
@@ -17,6 +19,7 @@ import UiSegments from '@/components/UiSegments.vue';
 import { useSizes } from '@/i18n/format';
 import { useSession } from '@/stores/session';
 
+import FileList from './FileList.vue';
 import FilePanel from './FilePanel.vue';
 import { before, contentOf, pictureOf, sourceOf } from './files';
 import LinksSection from './LinksSection.vue';
@@ -26,6 +29,7 @@ import PhotosSection from './PhotosSection.vue';
 import PrintsSection from './PrintsSection.vue';
 import ProjectDialog from './ProjectDialog.vue';
 import ShareDialog from './ShareDialog.vue';
+import ShareGate from './ShareGate.vue';
 import UploadDialog from './UploadDialog.vue';
 import VersionBand from './VersionBand.vue';
 
@@ -71,6 +75,22 @@ const chosen = computed(
 function select(next?: ProjectFile, nextNumber?: number): void {
   fileId.value = next?.id;
   number.value = nextNumber;
+}
+
+/** On a phone, the list is far below the object that it changes. */
+const object = useTemplateRef<HTMLElement>('object');
+function look(next: ProjectFile): void {
+  select(next);
+  const { top = 0, bottom = 0 } = object.value?.getBoundingClientRect() ?? {};
+  if (bottom < (bottom - top) / 2) object.value?.scrollIntoView({ block: 'center' });
+}
+
+/** What the list asks for a file, done where the file is shown: one sees what one deletes. */
+const panel = useTemplateRef<InstanceType<typeof FilePanel>>('panel');
+async function act(file: ProjectFile, task: 'file' | 'delete_file'): Promise<void> {
+  if (file.id !== chosen.value?.file.id) select(file);
+  await nextTick();
+  panel.value?.start(task);
 }
 
 /** The plate shown. Those of a slicer project stand far from each other: one at a time. */
@@ -196,6 +216,9 @@ watch(
 );
 
 const shareVisible = ref(false);
+/** Over plain HTTP, a link rarely works for a visitor: say why before. */
+const gated = connection() !== 'encrypted';
+const gateVisible = ref(false);
 const editing = ref(false);
 const sharing = ref(false);
 const deleting = ref(false);
@@ -237,18 +260,11 @@ async function added(last: ProjectFile): Promise<void> {
   select(last);
 }
 
-/** Files can be dropped anywhere on the page. */
-function onDrag(event: DragEvent): void {
-  if (!canEdit.value || !event.dataTransfer?.types.includes('Files')) return;
-  event.preventDefault();
-  if (event.type === 'drop' && !uploading.value) upload(undefined, [...event.dataTransfer.files]);
+/** Files can be dropped anywhere on the page, or on the window that sends them. */
+function drop(files: File[]): void {
+  if (uploading.value) dropped.value = files;
+  else upload(undefined, files);
 }
-window.addEventListener('dragover', onDrag);
-window.addEventListener('drop', onDrag);
-onBeforeUnmount(() => {
-  window.removeEventListener('dragover', onDrag);
-  window.removeEventListener('drop', onDrag);
-});
 </script>
 
 <template>
@@ -263,17 +279,17 @@ onBeforeUnmount(() => {
   <template v-if="project">
     <div class="stage" :class="{ bare: !file }">
       <header>
+        <RouterLink to="/projects" class="back"><UiIcon name="back" />{{ t('library.title') }}</RouterLink>
         <div class="top">
-          <RouterLink to="/projects" class="back"><UiIcon name="back" />{{ t('library.title') }}</RouterLink>
+          <h1>{{ project.title }}</h1>
           <UiMenu :label="t('project.menu')" :items="menu" />
         </div>
-        <h1>{{ project.title }}</h1>
         <p class="muted">{{ t(`status.${project.status}`) }}</p>
         <p v-if="project.description" class="description">{{ project.description }}</p>
         <TagList v-if="project.tags.length" :tags="project.tags" />
       </header>
 
-      <div class="object">
+      <div ref="object" class="object">
         <ObjectViewer
           v-if="file && version && source && !failed && !heavy"
           v-model:large="large"
@@ -308,6 +324,7 @@ onBeforeUnmount(() => {
 
       <FilePanel
         v-if="file && version"
+        ref="panel"
         v-model:comparing="comparing"
         class="panel"
         :project="project"
@@ -320,6 +337,17 @@ onBeforeUnmount(() => {
         @replaced="replace"
         @select="select"
         @plate="plate = $event"
+      />
+
+      <FileList
+        v-if="file"
+        :key="project.id"
+        class="list"
+        :project="project"
+        :current="file.id"
+        :editable="canEdit"
+        @select="look"
+        @act="act"
         @add="upload()"
       />
 
@@ -342,9 +370,17 @@ onBeforeUnmount(() => {
         >
           {{ t('common.download') }}
         </UiButton>
-        <UiButton v-if="file && isOwner" @click="shareVisible = true">{{ t('shares.share') }}</UiButton>
+        <UiButton
+          v-if="file && isOwner"
+          :variant="gated ? 'muted' : 'secondary'"
+          :aria-haspopup="gated ? 'dialog' : undefined"
+          @click="gated ? (gateVisible = true) : (shareVisible = true)"
+        >
+          {{ t('shares.share') }}
+        </UiButton>
         <UiButton v-if="file && canWrite" @click="printing = true">{{ t('prints.add') }}</UiButton>
         <p v-if="!file" class="muted">{{ t(canEdit ? 'files.empty' : 'files.empty_viewer') }}</p>
+        <p v-if="!file && canEdit" class="muted pointer">{{ t('files.drop_anywhere') }}</p>
       </div>
     </div>
 
@@ -366,7 +402,9 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
+    <DropZone v-if="canEdit" :text="t('files.drop', { title: project.title })" @files="drop" />
     <ProjectDialog v-model:open="editing" :project="project" @saved="project = $event" />
+    <ShareGate v-if="isOwner" v-model:open="gateVisible" @proceed="shareVisible = true" />
     <ShareDialog v-if="isOwner" v-model:open="shareVisible" :project="project" :chosen="chosen" />
     <MembersDialog v-model:open="sharing" :project="project" @changed="project = $event" />
     <UploadDialog
@@ -404,14 +442,24 @@ header {
 
 .top {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-right: calc(var(--space-3) * -1);
+  align-items: start;
+  gap: var(--space-2);
+}
+
+h1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* In the middle of the first line of the title, whatever its size */
+.top :deep(.trigger) {
+  margin-top: calc((var(--text-display) - var(--touch)) / 2);
 }
 
 .back {
   display: inline-flex;
   align-items: center;
+  justify-self: start;
   gap: var(--space-2);
   min-height: var(--touch);
   text-decoration: none;
@@ -461,6 +509,17 @@ header {
   gap: var(--space-10);
 }
 
+.list {
+  order: 3;
+}
+
+/* Nothing can be dropped with a finger. */
+@media (pointer: coarse) {
+  .pointer {
+    display: none;
+  }
+}
+
 @media (width >= 40rem) {
   .actions > .primary {
     flex: none;
@@ -470,11 +529,13 @@ header {
 @media (width >= 64rem) {
   .stage {
     grid-template:
-      'header object panel' 1fr
+      'header object panel' auto
+      'list object panel' 1fr
       'actions object panel' auto
-      'band band band' auto / minmax(21rem, 1fr) minmax(0, 1.6fr) minmax(16rem, 20rem);
+      'band band band' auto / minmax(20rem, 24rem) minmax(0, 1fr) minmax(16rem, 20rem);
     column-gap: var(--space-10);
-    min-height: min(44rem, 85dvh);
+    /* The object takes the height of a large screen, and leaves the versions in sight. */
+    min-height: clamp(32rem, 78dvh, 64rem);
   }
 
   .stage.bare {
@@ -505,6 +566,10 @@ header {
 
   .panel {
     grid-area: panel;
+  }
+
+  .list {
+    grid-area: list;
   }
 
   .actions {

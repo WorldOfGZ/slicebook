@@ -34,8 +34,12 @@ Everything else is grey. The yellow is the application's own: it does not follow
 
 ## Projects
 
-- The title and the main action stand at the left of the object, the file on screen at its right, its
-  versions side by side below. A yellow bar marks the version shown.
+- The title, the files and the main action stand at the left of the object, the file on screen at its
+  right, its versions side by side below. A yellow bar marks the file, the plate and the version
+  shown. The object takes all the width that is left.
+- A list next to the object keeps its height whatever it holds, and scrolls. On a phone it unfolds.
+- What a file holds, such as its plates and its objects, is in small outlined labels. Tags are filled
+  and round, because they lead somewhere.
 - In the page, a finger that goes sideways turns the object and any other scrolls. A tap gives the
   object the whole screen, where every gesture is for it.
 - On a phone: title, object, file, versions, buttons, and the details after them.
@@ -45,6 +49,13 @@ Everything else is grey. The yellow is the application's own: it does not follow
   maintainer in December 2026.
 - What is not done often is behind three dots, next to what it is about. Deleting asks, and says
   that the trash keeps it.
+
+## Navigation
+
+- Search is a bar at the top of every page on a computer, and a magnifier on a smaller screen, which
+  opens the bar over the header. The first results come under it. Chosen by the maintainer in
+  December 2026.
+- A warning about the installation stays in the settings. It does not follow people from page to page.
 
 ## Home
 
@@ -60,6 +71,8 @@ Everything else is grey. The yellow is the application's own: it does not follow
 - No sign-in, no menu, no banner: only a discreet line at the bottom names Slicebook.
 - The page follows the language and the theme of the browser, since it remembers nothing.
 - The window that creates a link says what is shown and what never is, before the button.
+- Over plain HTTP the button that shares is greyed, and answers with the reason. It does not refuse: a
+  home may have nothing else.
 
 ## Before signing in
 

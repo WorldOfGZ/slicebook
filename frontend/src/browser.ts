@@ -2,9 +2,13 @@
 
 const THIS_DEVICE = ['localhost', '127.0.0.1', '[::1]'];
 
-/** Whether passwords travel in clear on the network. The browser knows, whatever the proxy. */
-export function isPlainHttp(location: Pick<Location, 'protocol' | 'hostname'> = window.location) {
-  return location.protocol === 'http:' && !THIS_DEVICE.includes(location.hostname);
+/** How the page came here. The browser knows, whatever the proxy says to the server. */
+export function connection(
+  location: Pick<Location, 'protocol' | 'hostname'> = window.location,
+): 'encrypted' | 'device' | 'clear' {
+  if (location.protocol === 'https:') return 'encrypted';
+  // Nothing leaves the computer: nobody can listen.
+  return THIS_DEVICE.includes(location.hostname) ? 'device' : 'clear';
 }
 
 /** Whether an address only works at home. A public link to it would lead visitors nowhere. */

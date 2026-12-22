@@ -173,6 +173,11 @@ def test_an_old_folder_becomes_a_project(admin: Browser) -> None:
     arm = next(file for file in project["files"] if file["name"] == "arm.stl")
     sizes = [version["size"] for version in arm["versions"]]
     assert sizes == [len(CUBE), len(TALLER), len(CUBE) + 2]
+    assert [version["sent_as"] for version in arm["versions"]] == [
+        "arm_v1.stl",
+        "arm_v2.stl",
+        "arm v10.stl",
+    ]
     assert project["notes"][0]["content"] == "Print it flat"
     assert (root / "arm_v1.stl").exists()
     assert (folder(project) / "arm.stl" / "v001_arm.stl").read_bytes() == CUBE

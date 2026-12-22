@@ -1,78 +1,49 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRoute, useRouter } from 'vue-router';
+import { useRoute } from 'vue-router';
 
 import { useAction } from '@/api/action';
-import { api, type SearchHit, unwrap } from '@/api/client';
-import UiField from '@/components/UiField.vue';
+import type { SearchHit } from '@/api/client';
+import FileName from '@/components/FileName.vue';
 import UiNotice from '@/components/UiNotice.vue';
+import { addressOf, find, useDescription } from '@/search';
 
-/** Looks everywhere at once. The words are in the address, so that "back" finds them again. */
-const PAUSE = 250;
-
+/** Everything that holds the words of the address. They are typed in the bar at the top. */
 const { t } = useI18n();
 const route = useRoute();
-const router = useRouter();
+const describe = useDescription();
 const { error, run } = useAction();
 
-const words = ref(route.query.q?.toString() ?? '');
+const words = computed(() => route.query.q?.toString().trim() ?? '');
 const hits = ref<SearchHit[]>();
-let asked = 0;
 
-async function search(): Promise<void> {
-  const q = words.value.trim();
-  asked += 1;
-  const turn = asked;
-  void router.replace({ query: q ? { q } : {} });
-  if (!q) {
+watch(
+  words,
+  async (q) => {
     hits.value = undefined;
-    return;
-  }
-  await run(async () => {
-    const found = await unwrap(api.GET('/api/v1/search', { params: { query: { q } } }));
-    // An answer that comes late must not replace the one of the last words.
-    if (turn === asked) hits.value = found;
-  });
-}
-
-let waiting = 0;
-watch(words, () => {
-  clearTimeout(waiting);
-  waiting = window.setTimeout(search, PAUSE);
-});
-onMounted(() => {
-  if (words.value) void search();
-});
-
-const addressOf = ({ project_id, file_id }: SearchHit) => ({
-  path: `/projects/${project_id}`,
-  query: file_id ? { file: file_id } : {},
-});
-const describe = ({ kind, project }: SearchHit) =>
-  kind === 'project' ? t('search.project') : t('search.in', { kind: t(`search.${kind}`), project });
+    if (!q) return;
+    await run(async () => {
+      const found = await find(q);
+      if (q === words.value) hits.value = found;
+    });
+  },
+  { immediate: true },
+);
 </script>
 
 <template>
   <h1>{{ t('search.title') }}</h1>
-  <form role="search" @submit.prevent="search">
-    <UiField
-      v-model="words"
-      :label="t('search.field')"
-      :hint="t('search.hint')"
-      type="search"
-      maxlength="200"
-      autocomplete="off"
-      enterkeyhint="search"
-    />
-  </form>
+  <p v-if="!words" class="muted">{{ t('search.hint') }}</p>
   <UiNotice v-if="error" kind="danger">{{ t(`errors.${error}`) }}</UiNotice>
-  <div v-if="hits" class="results">
-    <p class="muted" role="status">{{ hits.length ? t('search.found', hits.length) : t('search.none') }}</p>
+  <div v-if="words && hits" class="results">
+    <p role="status">
+      {{ hits.length ? t('search.found_for', { q: words }, hits.length) : t('search.none_for', { q: words }) }}
+    </p>
     <ul>
       <li v-for="(hit, index) in hits" :key="index">
         <RouterLink :to="addressOf(hit)">
-          <strong>{{ hit.title }}</strong>
+          <strong><FileName :name="hit.title" /></strong>
           <span class="muted">{{ describe(hit) }}</span>
           <span v-if="hit.excerpt" class="excerpt">{{ hit.excerpt }}</span>
         </RouterLink>
@@ -82,7 +53,6 @@ const describe = ({ kind, project }: SearchHit) =>
 </template>
 
 <style scoped>
-form,
 .results {
   max-width: 44rem;
 }

@@ -75,6 +75,7 @@ class Job:
 class _Copy:
     path: Path
     comment: str = ""
+    sent_as: str | None = None
     number: int | None = None
     created_at: datetime | None = None
 
@@ -134,6 +135,7 @@ class _Version(_Known):
     number: int
     file: _Name
     comment: _Text = ""
+    sent_as: _Name | None = None
     created_at: datetime | None = None
     sources: list[_Source] = []
 
@@ -244,7 +246,7 @@ def _exported(folder: Path, manifest: _Manifest) -> _Plan:
     plan = _Plan(manifest=manifest)
     for file in manifest.files:
         copies = [
-            _Copy(path, version.comment, version.number, version.created_at)
+            _Copy(path, version.comment, version.sent_as, version.number, version.created_at)
             for version in sorted(file.versions, key=lambda one: one.number)
             if (path := inside(file.name, version.file))
         ]
@@ -319,7 +321,11 @@ def _group(folder: Path, plan: _Plan, copies: list[tuple[int, Path]]) -> None:
             name = names.clean("-".join((*parents, name)), "file")
         name = names.free(name, lambda one: names.key(one) in {names.key(n) for n in plan.files})
         plan.files[name] = [
-            _Copy(path, created_at=datetime.fromtimestamp(path.stat().st_mtime, UTC))
+            _Copy(
+                path,
+                sent_as=path.name,
+                created_at=datetime.fromtimestamp(path.stat().st_mtime, UTC),
+            )
             for _number, path in group
         ]
 
@@ -384,7 +390,9 @@ def _import(  # noqa: PLR0913 - what was asked
 
     for name, copies in plan.files.items():
         for copy in copies:
-            label = files.Label(name, copy.comment, None, copy.number, copy.created_at)
+            label = files.Label(
+                name, copy.comment, None, copy.number, copy.created_at, copy.sent_as
+            )
             attempt(copy.path, lambda c=copy, k=label: files.adopt(db, project.id, user, c.path, k))
     for note_title, path in plan.notes:
         text = path.read_bytes().decode(errors="replace")

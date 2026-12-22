@@ -10529,6 +10529,18 @@
             "type": "string",
             "title": "Comment"
           },
+          "sent_as": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent As",
+            "description": "The name it was sent with, when it is not the one of the file"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -10596,6 +10608,7 @@
           "size",
           "sha256",
           "comment",
+          "sent_as",
           "created_at",
           "author",
           "analysis",

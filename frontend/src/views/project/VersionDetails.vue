@@ -46,7 +46,7 @@ const uses = computed(() =>
     .join(', '),
 );
 const known = computed<Row[]>(() => {
-  const { details, author, size: bytes, created_at } = version.value;
+  const { details, author, size: bytes, created_at, sent_as } = version.value;
   const { seconds, grams: weight } = totals(version.value);
   const shape = props.shape ?? version.value.shape;
   return [
@@ -61,6 +61,7 @@ const known = computed<Row[]>(() => {
     ...row('role', t(`files.role_${props.chosen.file.role}`)),
     ...row('size', size(bytes)),
     ...row('sent', moment(created_at)),
+    ...row('sent_as', sent_as),
     ...row('sender', props.project.members.length > 1 && author),
     ...row('content', !!twin.value && t('files.same_as', { number: twin.value.number })),
   ];

@@ -1,4 +1,5 @@
-import { type Mesh, Numbers } from './mesh';
+import type { Mesh } from './mesh';
+import { Numbers } from './numbers';
 
 /** Read the shape of an OBJ. Its materials are in another file, which nobody sends. */
 export function readObj(bytes: Uint8Array): Mesh {

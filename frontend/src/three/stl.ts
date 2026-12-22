@@ -1,4 +1,5 @@
-import { type Mesh, Numbers } from './mesh';
+import type { Mesh } from './mesh';
+import { Numbers } from './numbers';
 
 const HEADER = 84;
 const TRIANGLE = 50;

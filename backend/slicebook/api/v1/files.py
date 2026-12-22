@@ -60,6 +60,7 @@ def describe_files(db: Db, found: Sequence[ProjectFile]) -> list[File]:
                     size=version.size,
                     sha256=version.sha256,
                     comment=version.comment,
+                    sent_as=version.sent_as,
                     created_at=version.created_at,
                     author=authors.get(version.created_by),
                     analysis=version.analysis,

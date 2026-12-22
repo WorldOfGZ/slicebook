@@ -147,6 +147,8 @@ class FileVersion(Base):
     number: Mapped[int]
     # Its name in the folder of the file. Stays the same when the file is renamed.
     filename: Mapped[str] = mapped_column(String(140))
+    # The name it was sent with, when it is another one: a new version often has a name of its own.
+    sent_as: Mapped[str | None] = mapped_column(String(120), default=None)
     size: Mapped[int]
     sha256: Mapped[str] = mapped_column(String(64))
     comment: Mapped[str] = mapped_column(Text, default="")

@@ -31,6 +31,11 @@ class Settings(BaseSettings):
         return self.data_dir / "slicebook.db"
 
     @property
+    def backups_dir(self) -> Path:
+        """Copies of the database made before an update (core/backups.py)."""
+        return self.data_dir / "backups"
+
+    @property
     def key_path(self) -> Path:
         """Generated at the first start, and as precious as the database (core/crypto.py)."""
         return self.data_dir / "secret.key"

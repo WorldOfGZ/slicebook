@@ -20,33 +20,17 @@ export interface Bounds {
   max: [number, number, number];
 }
 
-/** A list of numbers that grows without copying itself for each triangle. */
-export class Numbers {
-  private data = new Float32Array(9 * 4096);
-  length = 0;
-
-  push(...values: number[]): void {
-    if (this.length + values.length > this.data.length) {
-      const larger = new Float32Array(this.data.length * 2);
-      larger.set(this.data);
-      this.data = larger;
-    }
-    for (const value of values) this.data[this.length++] = value;
-  }
-
-  done(): Float32Array {
-    return this.data.slice(0, this.length);
-  }
-}
-
 export function boundsOf(positions: Float32Array): Bounds {
   const min: Bounds['min'] = [Infinity, Infinity, Infinity];
   const max: Bounds['max'] = [-Infinity, -Infinity, -Infinity];
-  for (let i = 0; i < positions.length; i += 1) {
-    const axis = i % 3;
-    const value = positions[i] as number;
-    if (value < (min[axis] as number)) min[axis] = value;
-    if (value > (max[axis] as number)) max[axis] = value;
+  for (let axis = 0; axis < 3; axis += 1) {
+    let [low, high] = [Infinity, -Infinity];
+    for (let i = axis; i < positions.length; i += 3) {
+      const value = positions[i] as number;
+      if (value < low) low = value;
+      if (value > high) high = value;
+    }
+    [min[axis], max[axis]] = [low, high];
   }
   return { min, max };
 }
@@ -80,10 +64,12 @@ export function centring({ min, max }: Bounds): Offset {
   return [-(min[0] + max[0]) / 2, -(min[1] + max[1]) / 2, -min[2]];
 }
 
-export function move(positions: Float32Array, offset: Offset): Float32Array {
+export function move(positions: Float32Array, [x, y, z]: Offset): Float32Array {
   const moved = new Float32Array(positions.length);
-  for (let i = 0; i < positions.length; i += 1) {
-    moved[i] = (positions[i] as number) + (offset[i % 3] as number);
+  for (let i = 0; i < positions.length; i += 3) {
+    moved[i] = (positions[i] as number) + x;
+    moved[i + 1] = (positions[i + 1] as number) + y;
+    moved[i + 2] = (positions[i + 2] as number) + z;
   }
   return moved;
 }

@@ -13,6 +13,7 @@ import UiSection from '@/components/UiSection.vue';
 import UiSelect from '@/components/UiSelect.vue';
 import UiSetting from '@/components/UiSetting.vue';
 import UiSwitch from '@/components/UiSwitch.vue';
+import { connection } from '@/browser';
 import { useSession } from '@/stores/session';
 
 const { t } = useI18n();
@@ -87,6 +88,10 @@ async function save(): Promise<void> {
   <UiSection :title="t('server.title')" :text="t('server.text')" rows>
     <UiNotice v-if="loading.error.value" kind="danger">{{ t(`errors.${loading.error.value}`) }}</UiNotice>
     <template v-if="settings">
+      <UiSetting :name="t('server.connection')">
+        <template #help><HelpTip topic="connection" :subject="t('server.connection')" /></template>
+        {{ t(`server.connection_${connection()}`) }}
+      </UiSetting>
       <UiSetting :name="t('server.proxies')" :action="t('common.change')" @act="edit('proxies')">
         <template #help><HelpTip topic="proxies" :subject="t('server.proxies')" /></template>
         {{ settings.trusted_proxies.join(', ') || t('server.no_proxy') }}

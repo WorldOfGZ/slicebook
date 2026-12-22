@@ -1,16 +1,21 @@
 <script setup lang="ts">
-import { ref, useTemplateRef, watch } from 'vue';
+import { computed, ref, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { useAction } from '@/api/action';
 import { api, type Project, type ProjectFile, unwrap } from '@/api/client';
 import { patiently, sendFile } from '@/api/upload';
+import FileName from '@/components/FileName.vue';
 import UiButton from '@/components/UiButton.vue';
 import UiDialog from '@/components/UiDialog.vue';
 import UiForm from '@/components/UiForm.vue';
+import UiIcon from '@/components/UiIcon.vue';
 import UiProgress from '@/components/UiProgress.vue';
+import UiSelect from '@/components/UiSelect.vue';
 import UiTextArea from '@/components/UiTextArea.vue';
 import { useSizes } from '@/i18n/format';
+
+import { destinations } from './names';
 
 /** Sends files: a new version of `target`, or anything, where a known name adds a version. */
 const props = defineProps<{ project: Project; target?: ProjectFile; dropped: File[] }>();
@@ -21,6 +26,9 @@ const size = useSizes();
 const { busy, error, run } = useAction();
 
 const files = ref<File[]>([]);
+/** Where each file goes: a file of the project, by its identifier, or nothing for a new one. */
+const NEW = '';
+const goes = ref(new Map<File, string>());
 const comment = ref('');
 const progress = ref(0);
 const picker = useTemplateRef<HTMLInputElement>('picker');
@@ -33,20 +41,55 @@ watch(open, (now) => {
   }
   error.value = undefined;
   comment.value = '';
-  files.value = props.dropped;
+  files.value = [];
+  add(props.dropped);
 });
+watch(
+  () => props.dropped,
+  (more) => {
+    if (open.value) add(more);
+  },
+);
 
-function pick(event: Event): void {
-  files.value = [...((event.target as HTMLInputElement).files ?? [])];
+/** One file for a new version, or all of them. The last one with a name replaces the others. */
+function add(more: File[]): void {
+  if (busy.value) return;
   error.value = undefined;
+  if (props.target) files.value = more.length ? more.slice(0, 1) : files.value;
+  else {
+    const names = new Set(more.map(({ name }) => name));
+    files.value = [...files.value.filter(({ name }) => !names.has(name)), ...more]
+      // Several versions sent at once keep their order.
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  }
+  for (const file of more) goes.value.set(file, propose(file));
 }
 
-/** What the server will do with a file, said before it is sent. */
-function fate(file: File): string {
-  const name = file.name.toLocaleLowerCase();
-  const known =
-    props.target ?? props.project.files.find((one) => one.name.toLocaleLowerCase() === name);
-  return known ? t('files.becomes_version', { name: known.name }) : t('files.becomes_file');
+function pick(event: Event): void {
+  const input = event.target as HTMLInputElement;
+  add([...(input.files ?? [])]);
+  // So that the same file can be chosen again.
+  input.value = '';
+}
+
+const forget = (file: File) => (files.value = files.value.filter((one) => one !== file));
+
+/** What can become of a file, said before it is sent: a new version often has a name of its own. */
+const rows = computed(() =>
+  files.value.map((file) => {
+    const { files: fitting, same } = destinations(file.name, props.project.files);
+    const fates = fitting.map(({ id, name }) => ({ value: id, label: t('files.becomes_version', { name }) }));
+    // Two files cannot have the same name.
+    if (!same) fates.unshift({ value: NEW, label: t('files.becomes_file') });
+    const misfit = props.target && !fitting.some(({ id }) => id === props.target?.id);
+    return { file, fates, misfit };
+  }),
+);
+
+function propose(file: File): string {
+  const { files: fitting, likely } = destinations(file.name, props.project.files);
+  const wanted = props.target && fitting.find(({ id }) => id === props.target?.id);
+  return (wanted ?? likely)?.id ?? NEW;
 }
 
 async function send(): Promise<void> {
@@ -68,7 +111,7 @@ async function send(): Promise<void> {
       const body = {
         upload_id: uploadId,
         name: file.name,
-        file_id: props.target?.id,
+        file_id: goes.value.get(file) || undefined,
         comment: comment.value,
       };
       const params = { path: { project_id: props.project.id } };
@@ -99,16 +142,36 @@ async function send(): Promise<void> {
         @change="pick"
       />
       <ul v-if="files.length">
-        <li v-for="file in files" :key="file.name">
-          <strong>{{ file.name }}</strong>
-          <span class="muted">{{ [size(file.size), fate(file)].join(', ') }}</span>
+        <li v-for="{ file, fates, misfit } in rows" :key="file.name">
+          <div class="file">
+            <strong><FileName :name="file.name" /></strong>
+            <span class="muted">{{ size(file.size) }}</span>
+            <span v-if="misfit" class="muted">{{ t('files.other_format', { name: target?.name }) }}</span>
+            <UiSelect
+              :model-value="goes.get(file) ?? NEW"
+              :label="t('files.goes', { name: file.name })"
+              :options="fates"
+              bare
+              @update:model-value="goes.set(file, $event)"
+            />
+          </div>
+          <button
+            v-if="!busy"
+            type="button"
+            class="forget"
+            :aria-label="t('files.forget', { name: file.name })"
+            @click="forget(file)"
+          >
+            <UiIcon name="close" />
+          </button>
         </li>
       </ul>
-      <p v-else class="muted">{{ t(target ? 'files.choose_version' : 'files.choose_any') }}</p>
-      <div>
-        <UiButton :busy="busy" @click="picker?.click()">
-          {{ t(files.length ? 'files.choose_other' : 'files.choose') }}
+      <div v-if="!busy" class="drop">
+        <p class="pointer">{{ t(target ? 'files.drop_version' : 'files.drop_here') }}</p>
+        <UiButton @click="picker?.click()">
+          {{ t(files.length && target ? 'files.choose_other' : files.length ? 'files.choose_more' : 'files.choose') }}
         </UiButton>
+        <p v-if="!files.length" class="muted">{{ t(target ? 'files.choose_version' : 'files.choose_any') }}</p>
       </div>
       <UiTextArea
         v-model="comment"
@@ -124,15 +187,76 @@ async function send(): Promise<void> {
 <style scoped>
 ul {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
+  max-height: 50dvh;
   margin: 0;
+  overflow-y: auto;
   padding: 0;
   list-style: none;
 }
 
 li {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+/* A line apart: each file has its own choice. */
+li + li {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+.file {
   display: grid;
-  overflow-wrap: anywhere;
+  flex: 1;
+  gap: var(--space-1);
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+.forget {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--touch);
+  height: var(--touch);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+.forget:hover {
+  background: var(--surface-hover);
+}
+
+.drop {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-4);
+  border: 2px dashed var(--line-control);
+  border-radius: var(--radius-sm);
+  text-align: center;
+}
+
+.pointer {
+  font-weight: var(--weight-strong);
+}
+
+.drop .muted {
+  font-size: var(--text-sm);
+}
+
+/* Nothing can be dropped with a finger. */
+@media (pointer: coarse) {
+  .pointer {
+    display: none;
+  }
 }
 
 li .muted {

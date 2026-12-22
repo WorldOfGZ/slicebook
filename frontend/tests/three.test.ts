@@ -7,6 +7,7 @@ import { readObj } from '@/three/obj';
 import { unpaint } from '@/three/paint';
 import { formatOf, read } from '@/three/read';
 import { readStl } from '@/three/stl';
+import { lightsOf, normalsOf, paint } from '@/three/surface';
 import { readThreeMf } from '@/three/threemf';
 import { answer, type Compared, type Loaded } from '@/three/worker';
 
@@ -164,6 +165,24 @@ describe('3MF', () => {
     expect(colorsOf(readThreeMf(pack({ '3D/3dmodel.model': model })).colors)).toEqual(['445566', '778899']);
   });
 
+  it('is read whatever the way it is written', () => {
+    const model = `<?xml version="1.0"?>\n<!-- a > b --><m:model unit='inch'><m:object id='1'><m:mesh><m:vertices>
+      <m:vertex\n x='1e0' y="+.5" z = "-0.123456789012345678"/><m:vertex z="0" x="1" y="0" extra="9"></m:vertex><m:vertex x="0" y="1" z="0"/>
+      </m:vertices><m:triangles><m:triangle v3='2' v2='1' v1='0'/><m:triangle v1="0" v2="1" v3="99"/></m:triangles></m:mesh></m:object>
+      <m:build><m:item objectid='1'/><m:item objectid="7"/></m:build></m:model`;
+    const mesh = readThreeMf(pack({ '3D/3dmodel.model': model }));
+    expect(rounded(mesh.positions)).toEqual([
+      25.4, 12.7, -3.14, 25.4, 0, 0, 0, 25.4, 0,
+      25.4, 12.7, -3.14, 25.4, 0, 0, 0, 0, 0,
+    ]);
+  });
+
+  it('only unpacks the objects of the plate', () => {
+    const broken = { ...project, '3D/Objects/b.model': '<model><resources/></model>' };
+    expect(readThreeMf(pack(broken), 1).positions).toHaveLength(27);
+    expect(readThreeMf(pack(broken), 2).positions).toHaveLength(0);
+  });
+
   it('is still shown when its settings cannot be read', () => {
     const files = { ...project, 'Metadata/project_settings.config': 'not json' };
     expect(read(pack(files) as Uint8Array<ArrayBuffer>, '3mf', 1).positions).toHaveLength(27);
@@ -208,6 +227,44 @@ describe('comparing', () => {
   });
 });
 
+describe('surfaces', () => {
+  const directions = (positions: number[]) => {
+    const normals = normalsOf(new Float32Array(positions));
+    return Array.from({ length: normals.length / 4 }, (_, i) =>
+      [...normals.subarray(i * 4, i * 4 + 3)].map((value) => Math.round((value / 32_767) * 100) / 100),
+    );
+  };
+
+  it('stay sharp on the edges of a box', () => {
+    for (const direction of directions(box([10, 20, 30]))) {
+      expect(direction.map(Math.abs).sort()).toEqual([0, 0, 1]);
+    }
+  });
+
+  it('are smooth on a curve', () => {
+    // Two strips that make a small angle share the direction of their common side.
+    const [a, b, c, d, e] = [[0, 0, 0], [0, 9, 0], [10, 0, 0], [10, 9, 0], [20, 0, 2]];
+    const found = directions([a, c, b, b, c, d, c, e, d].flat() as number[]);
+    expect(found[0]).toEqual([0, 0, 1]);
+    const [x = 0, , z = 0] = found[4] ?? [];
+    expect(x).toBeLessThan(0);
+    expect(z).toBeGreaterThan(0.9);
+    expect(found[6]).toEqual(found[4]);
+    // A triangle without surface has no direction, and breaks nothing.
+    expect(directions([...(a ?? []), ...(a ?? []), ...(a ?? [])])).toEqual([[0, 0, 0], [0, 0, 0], [0, 0, 0]]);
+  });
+
+  it('have the colours of the file, as light', () => {
+    const lights = lightsOf(new Uint8Array([255, 0, 0, 0, 0, 0]));
+    expect([...lights.subarray(0, 4)]).toEqual([255, 0, 0, 255]);
+    expect(lights).toHaveLength(24);
+    // Black filament is drawn dark grey.
+    expect([...lights.subarray(12, 16)]).toEqual([20, 20, 20, 255]);
+    const marked = paint(new Uint8Array([0, 1]), '#000000', '#ff0000');
+    expect([...marked.subarray(8, 16)]).toEqual([0, 0, 0, 255, 255, 0, 0, 255]);
+  });
+});
+
 describe('the worker', () => {
   afterEach(() => vi.unstubAllGlobals());
 
@@ -221,12 +278,12 @@ describe('the worker', () => {
     if (!first || !second) throw new Error('unreachable');
     const loaded = (await answer({ kind: 'load', source: second })) as Loaded;
     expect(loaded.shape).toMatchObject({ x: 10, y: 10, z: 8 });
-    expect(loaded.normals).toHaveLength(loaded.positions.length);
+    expect(loaded.normals).toHaveLength((loaded.positions.length / 3) * 4);
     expect(boundsOf(loaded.positions).min).toEqual([-5, -5, 0]);
 
     const compared = (await answer({ kind: 'compare', source: second, previous: first })) as Compared;
     expect(compared.added).toBeCloseTo(300, -2);
-    expect(compared.marks).toHaveLength(compared.current.positions.length / 3);
+    expect(compared.marks).toHaveLength(compared.current.positions.length / 9);
     expect(fetch).toHaveBeenCalledTimes(2);
     for (const url of ['/lost', '/empty']) {
       await expect(answer({ kind: 'load', source: { url, format: 'stl' } })).rejects.toThrow();

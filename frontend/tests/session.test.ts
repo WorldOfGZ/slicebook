@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api, ApiFailure, connection, unwrap } from '@/api/client';
 import App from '@/App.vue';
-import { copyField, isPlainHttp, takeSecret } from '@/browser';
+import { connection as howItCame, copyField, takeSecret } from '@/browser';
 import { redirect, router } from '@/router';
 import { useSession } from '@/stores/session';
 
@@ -96,8 +96,8 @@ describe('App', () => {
   it('signs out from any page', async () => {
     const requests = serve({ 'GET /session': signedIn(), 'DELETE /session': undefined });
     const wrapper = await start('/');
-    expect(wrapper.get('header button').text()).toBe('Sign out');
-    await wrapper.get('header button').trigger('click');
+    const [leave] = wrapper.findAll('header button').filter((one) => one.text() === 'Sign out');
+    await leave?.trigger('click');
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/sign-in'));
     expect(requests.at(-1)?.route).toBe('DELETE /session');
   });
@@ -112,11 +112,11 @@ describe('App', () => {
 
 describe('browser', () => {
   it.each([
-    ['http:', 'nas.local', true],
-    ['http:', 'localhost', false],
-    ['https:', 'nas.local', false],
-  ])('%s//%s travels in clear: %s', (protocol, hostname, expected) => {
-    expect(isPlainHttp({ protocol, hostname })).toBe(expected);
+    ['http:', 'nas.local', 'clear'],
+    ['http:', 'localhost', 'device'],
+    ['https:', 'nas.local', 'encrypted'],
+  ])('%s//%s: %s', (protocol, hostname, expected) => {
+    expect(howItCame({ protocol, hostname })).toBe(expected);
   });
 
   it('takes the secret out of the address bar', () => {

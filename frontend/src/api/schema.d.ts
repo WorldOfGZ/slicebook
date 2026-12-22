@@ -2960,6 +2960,11 @@ export interface components {
             /** Comment */
             comment: string;
             /**
+             * Sent As
+             * @description The name it was sent with, when it is not the one of the file
+             */
+            sent_as: string | null;
+            /**
              * Created At
              * Format: date-time
              */

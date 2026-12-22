@@ -1,9 +1,61 @@
 """Database settings and migrations."""
 
-from alembic import command
-from sqlalchemy import inspect, text
+import uuid
+from datetime import UTC, datetime
+from itertools import pairwise
 
+import pytest
+from alembic import command
+from alembic.script import ScriptDirectory
+from sqlalchemy import JSON, Boolean, Connection, DateTime, MetaData, String, inspect, text
+
+from slicebook.core.config import get_settings
 from slicebook.core.database import alembic_config, get_engine, upgrade_database
+
+REVISIONS = [
+    one.revision for one in ScriptDirectory.from_config(alembic_config()).walk_revisions()
+][::-1]
+ONE = uuid.uuid4().hex
+
+
+def _start_from(revision: str) -> None:
+    get_settings().data_dir.mkdir(parents=True)
+    command.upgrade(alembic_config(), revision)
+
+
+def _fill(connection: Connection) -> set[str]:
+    """Put a row in every empty table, each one referring to those of the others."""
+    schema = MetaData()
+    schema.reflect(connection)
+    tables = [table for table in schema.sorted_tables if table.name != "alembic_version"]
+    for table in tables:
+        if connection.scalar(table.select().limit(1)) is not None:
+            continue
+        row: dict[str, object] = {}
+        for column in table.columns:
+            if column.name == "id" or column.foreign_keys:
+                row[column.name] = ONE
+            elif isinstance(column.type, DateTime):
+                row[column.name] = datetime.now(UTC).replace(tzinfo=None)
+            elif isinstance(column.type, JSON):
+                row[column.name] = []
+            elif isinstance(column.type, String):
+                row[column.name] = "text"
+            else:
+                row[column.name] = isinstance(column.type, Boolean) or 1
+        connection.execute(table.insert().values(row))
+    connection.commit()
+    return {table.name for table in tables}
+
+
+def _filled(connection: Connection) -> set[str]:
+    schema = MetaData()
+    schema.reflect(connection)
+    return {
+        name
+        for name, table in schema.tables.items()
+        if name != "alembic_version" and connection.execute(table.select()).first()
+    }
 
 
 def test_migrations_match_the_models() -> None:
@@ -20,6 +72,42 @@ def test_migrations_can_be_undone_and_replayed() -> None:
     upgrade_database()
     upgrade_database()
     assert "settings" in inspect(get_engine()).get_table_names()
+
+
+@pytest.mark.parametrize(("before", "after"), list(pairwise(REVISIONS)))
+def test_migrations_keep_every_row(before: str, after: str) -> None:
+    """Rebuilding a table once deleted the files of every project, through the foreign keys."""
+    _start_from(before)
+    with get_engine().connect() as connection:
+        old = _fill(connection)
+    command.upgrade(alembic_config(), after)
+    with get_engine().connect() as connection:
+        assert _filled(connection) >= old
+        _fill(connection)
+    command.downgrade(alembic_config(), before)
+    with get_engine().connect() as connection:
+        assert _filled(connection) == old
+        assert connection.exec_driver_sql("PRAGMA foreign_key_check").fetchall() == []
+
+
+def test_a_migration_that_fails_changes_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The next start finds the database as it was, not half changed."""
+    # The next one rebuilds a table that others refer to.
+    _start_from("0006")
+    with get_engine().connect() as connection:
+        old = _fill(connection)
+        columns = inspect(connection).get_columns("projects")
+
+    def fail(self: object, *args: object, **options: object) -> None:
+        raise RuntimeError("no more space")
+
+    monkeypatch.setattr("alembic.operations.batch.BatchOperationsImpl.flush", fail)
+    with pytest.raises(RuntimeError, match="no more space"):
+        upgrade_database()
+    with get_engine().connect() as connection:
+        assert _filled(connection) == old
+        assert set(inspect(connection).get_table_names()) == old | {"alembic_version"}
+        assert len(inspect(connection).get_columns("projects")) == len(columns)
 
 
 def test_connections_use_the_expected_sqlite_settings() -> None:

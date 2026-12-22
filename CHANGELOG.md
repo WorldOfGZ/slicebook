@@ -34,12 +34,28 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - An API token can be limited to one project.
 - Public links to a project or a version, with an end date, a password and a number of downloads. Files
   are given without what they say about people, and a link that stopped answers like an unknown one.
-- Search in titles, tags, files, comments, notes and links. Projects have tags.
+- Search in titles, tags, files, comments, notes and links, from a bar at the top of every page. Projects
+  have tags.
+- A file that is sent can become a version of another one, whatever its name, which is kept. The obvious
+  is proposed: `arm_v2.stl` goes to `arm.stl`.
+- A small copy of the database is kept before an update that changes it, never more than 3.
 - Export of a project as a zip, and import of existing folders, whose `_v1` and `_v2` become versions.
 - Commands in the container: `setup-code` and `new-password`.
 
 ### Fixes
 
+- An update of the database could delete the files, notes and members of every project from it (never
+  from the library folder). Updates now keep every row, and one that fails changes nothing.
+- Large objects appear several times faster, only the plate on screen is read, and what was shown a
+  moment ago comes back at once. The graphics card has far less to do.
+- The files of a project have their own list, which no longer grows with their number, and long names
+  no longer make a page wider than the screen.
+- Files can be dropped on a project page and on the window that sends them, and the page says so.
+- The list of files says how many plates and objects each one holds, and has a menu to change or delete
+  it.
+- The warning about plain HTTP is in Settings > Server, no longer on every page. Sharing over HTTP
+  explains first what it means.
+- Tags are added and removed one by one, and those of other projects are offered.
 - An object can take the whole screen, where every gesture is for it: turn, zoom, move.
 - Comparing two versions is faster, shows how far it is, and starts again when a phone stops it.
 - Help texts open in a small panel, instead of running across the page.

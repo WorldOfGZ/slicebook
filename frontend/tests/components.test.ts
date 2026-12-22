@@ -9,6 +9,7 @@ import UiDialog from '@/components/UiDialog.vue';
 import UiEmpty from '@/components/UiEmpty.vue';
 import UiField from '@/components/UiField.vue';
 import UiSwitch from '@/components/UiSwitch.vue';
+import UiTags from '@/components/UiTags.vue';
 import * as strength from '@/strength';
 
 const page = new DOMWrapper(document.body);
@@ -93,6 +94,77 @@ describe('NewPasswordField', () => {
     await flushPromises();
     expect(wrapper.get('[role="status"]').text()).toBe('');
     expect(wrapper.find('.filled').exists()).toBe(false);
+  });
+});
+
+describe('UiTags', () => {
+  const render = (more = {}) => {
+    const wrapper = mount(UiTags, {
+      attachTo: document.body,
+      props: {
+        label: 'Tags',
+        modelValue: ['camera'],
+        'onUpdate:modelValue': (modelValue: string[]) => wrapper.setProps({ modelValue }),
+        ...more,
+      },
+    });
+    const type = async (text: string, key?: string) => {
+      const input = wrapper.get('input');
+      await input.setValue(text);
+      if (key) await input.trigger('keydown', { key });
+    };
+    return { wrapper, type, tags: () => wrapper.props('modelValue') };
+  };
+
+  it('adds a word with Enter, a comma, or on leaving', async () => {
+    const { wrapper, type, tags } = render();
+    await type('  Black  PETG', 'Enter');
+    expect(tags()).toEqual(['camera', 'black petg']);
+    expect(wrapper.get('input').element.value).toBe('');
+    expect(wrapper.get('[role="status"]').text()).toBe('black petg added');
+    await type('lamp, camera,');
+    expect(tags()).toEqual(['camera', 'black petg', 'lamp']);
+    await type('gift');
+    await wrapper.get('input').trigger('blur');
+    expect(tags()).toEqual(['camera', 'black petg', 'lamp', 'gift']);
+  });
+
+  it('sends the form with Enter once nothing is being typed', async () => {
+    const { wrapper } = render();
+    const enter = async () => {
+      const event = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true });
+      wrapper.get('input').element.dispatchEvent(event);
+      await nextTick();
+      return event.defaultPrevented;
+    };
+    await wrapper.get('input').setValue('lamp');
+    expect(await enter()).toBe(true);
+    expect(await enter()).toBe(false);
+  });
+
+  it('removes one word, or the last one with Backspace', async () => {
+    const { wrapper, type, tags } = render({ modelValue: ['camera', 'petg', 'lamp'] });
+    await wrapper.get('[aria-label="Remove petg"]').trigger('click');
+    expect(tags()).toEqual(['camera', 'lamp']);
+    expect(document.activeElement).toBe(wrapper.get('input').element);
+    await type('x', 'Backspace');
+    expect(tags()).toEqual(['camera', 'lamp']);
+    await type('', 'Backspace');
+    expect(tags()).toEqual(['camera']);
+  });
+
+  it('offers the words used elsewhere', async () => {
+    const { wrapper, type, tags } = render({ known: ['petg', 'camera', 'lamp', 'desk lamp'], max: 3 });
+    const offers = () => wrapper.findAll('.offer').map((one) => one.text());
+    expect(offers()).toEqual(['petg', 'lamp', 'desk lamp']);
+    await type('LAM');
+    expect(offers()).toEqual(['lamp', 'desk lamp']);
+    await wrapper.findAll('.offer')[1]?.trigger('click');
+    // Without the letters typed to find it.
+    expect(tags()).toEqual(['camera', 'desk lamp']);
+    await type('a, b, c,');
+    expect(tags()).toEqual(['camera', 'desk lamp', 'a']);
+    expect(offers()).toEqual([]);
   });
 });
 

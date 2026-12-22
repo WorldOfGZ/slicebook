@@ -1,5 +1,5 @@
 import {
-  AddEquation, BufferAttribute, BufferGeometry, Color, ConstantAlphaFactor, CustomBlending,
+  AddEquation, BufferAttribute, BufferGeometry, ConstantAlphaFactor, CustomBlending,
   DirectionalLight, DoubleSide, Group, HalfFloatType, LineBasicMaterial, LineSegments, type Material,
   Mesh, MeshStandardMaterial, NeutralToneMapping, OneMinusConstantAlphaFactor, OrthographicCamera,
   PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, ShaderMaterial,
@@ -8,7 +8,7 @@ import {
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-import type { Surface } from './worker';
+import { paint, type Surface, visible } from './surface';
 
 /** The same angle and the same light for every object: docs/DESIGN.md. */
 const VIEW = new Vector3(1, -1, 0.82).normalize();
@@ -19,12 +19,16 @@ const SAMPLES = 40;
 /** A slow device stops earlier: longest time spent on a picture, in ms, and fewest lights. */
 const PATIENCE = 1500;
 const FEWEST = 6;
+/** Fewest lights for a heavy object: with less, its shadows show their steps. */
+const HEAVY = 12;
 /** Time between two drawings that tells a slow device, in ms. */
 const SLOW = 200;
 const GRID = 10;
 const PICTURE = { width: 800, height: 600 };
-/** Black filament is drawn dark grey, to stay visible on the dark theme. */
-const DARKEST = 0.08;
+/** Triangles that a picture may draw. A heavy object gets fewer lights, not a graphics card at work. */
+const EFFORT = 60e6;
+/** Each light draws the object again, for its shadow, and once more what it lights. */
+const PASSES = 3;
 
 export interface Look {
   /** Colour of the object, as #rrggbb. */
@@ -59,11 +63,14 @@ export class Stage {
   private readonly quad = new Mesh(new PlaneGeometry(2, 2));
   private readonly flat = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private drawn = 0;
-  /** Fewer lights once the device has shown that it is slow. */
+  /** Fewer lights for a heavy object, or once the device has shown that it is slow. */
   private lights = SAMPLES;
+  private slow = false;
   private last = 0;
   /** The place of the object changes: show it whole again once the new size is known. */
   private reframe = false;
+  /** Someone chose the angle: it stays when the window changes. */
+  private moved = false;
   private timer = 0;
 
   constructor(
@@ -96,7 +103,10 @@ export class Stage {
     // Not under the plate.
     this.controls.maxPolarAngle = Math.PI / 2 - 0.02;
     this.controls.addEventListener('change', () => this.redraw());
-    this.controls.addEventListener('start', () => this.hurry(true));
+    this.controls.addEventListener('start', () => {
+      this.moved = true;
+      this.hurry(true);
+    });
     this.controls.addEventListener('end', () => this.hurry(false));
     this.setFree(false);
   }
@@ -132,13 +142,12 @@ export class Stage {
     this.clear(this.objects);
     const geometry = geometryOf(surface);
     const { marks, gone } = options;
-    if (marks) geometry.setAttribute('color', new BufferAttribute(this.paint(marks), 3));
-    else if (surface.colors) {
-      geometry.setAttribute('color', new BufferAttribute(linear(surface.colors), 3));
-    }
+    // Pale grey for what did not change, because red would be lost on a red filament.
+    const colors = marks ? paint(marks, '#cdd1d2', this.look.change) : surface.colors;
+    if (colors) geometry.setAttribute('color', new BufferAttribute(colors, 4, true));
     geometry.computeBoundingSphere();
     this.sphere.copy(geometry.boundingSphere ?? this.sphere);
-    const painted = !!marks || !!surface.colors;
+    const painted = !!colors;
     const material = new MeshStandardMaterial({
       color: painted ? '#ffffff' : visible(this.look.color),
       vertexColors: painted,
@@ -162,6 +171,9 @@ export class Stage {
       shape.renderOrder = 1;
       this.objects.add(shape);
     }
+    const triangles = (surface.positions.length + (gone?.positions.length ?? 0)) / 9;
+    const wanted = Math.max(HEAVY, Math.floor(EFFORT / PASSES / triangles));
+    this.lights = this.slow ? FEWEST : Math.min(SAMPLES, wanted);
     this.grid();
     if (!options.keepView) this.frameObject();
     this.redraw();
@@ -182,13 +194,14 @@ export class Stage {
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
-    if (this.reframe && this.objects.children.length) this.frameObject();
+    if ((this.reframe || !this.moved) && this.objects.children.length) this.frameObject();
     this.reframe = false;
     this.redraw();
   }
 
   /** Turn around the object, for those who do not use a pointer. */
   turn(angle: number): void {
+    this.moved = true;
     const { target } = this.controls;
     this.camera.position.sub(target).applyAxisAngle(new Vector3(0, 0, 1), angle).add(target);
     this.controls.update();
@@ -214,7 +227,7 @@ export class Stage {
     this.renderer.setSize(width * 2, height * 2, false);
     this.drawn = 0;
     const start = performance.now();
-    while (this.drawn < SAMPLES) {
+    while (this.drawn < this.lights) {
       this.sample(camera);
       if (this.drawn >= FEWEST && performance.now() - start > PATIENCE) break;
     }
@@ -242,16 +255,6 @@ export class Stage {
     this.renderer.forceContextLoss();
   }
 
-  private paint(marks: Uint8Array): Float32Array {
-    // Pale grey, because red would be lost on a red filament.
-    const [plain, changed] = [new Color('#cdd1d2'), new Color(this.look.change)];
-    const colors = new Float32Array(marks.length * 3);
-    for (const [corner, mark] of marks.entries()) {
-      (mark ? changed : plain).toArray(colors, corner * 3);
-    }
-    return colors;
-  }
-
   private grid(): void {
     this.clear(this.plate);
     const reach = Math.ceil((this.sphere.radius * 2.2) / GRID) * GRID;
@@ -273,6 +276,7 @@ export class Stage {
   }
 
   private frameObject(): void {
+    this.moved = false;
     const { center, radius } = this.sphere;
     const half = (FIELD * Math.PI) / 360;
     const narrow = Math.min(1, this.camera.aspect);
@@ -330,7 +334,10 @@ export class Stage {
 
   private next(time: number): void {
     this.timer = 0;
-    if (this.last && time - this.last > SLOW) this.lights = FEWEST;
+    if (this.last && time - this.last > SLOW) {
+      this.slow = true;
+      this.lights = FEWEST;
+    }
     this.last = time;
     if (!this.objects.children.length) return;
     this.sample(this.camera);
@@ -412,28 +419,8 @@ const sharpness = () => Math.min(2, window.devicePixelRatio);
 function geometryOf({ positions, normals }: Surface): BufferGeometry {
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(positions, 3));
-  geometry.setAttribute('normal', new BufferAttribute(normals, 3));
+  geometry.setAttribute('normal', new BufferAttribute(normals, 4, true));
   return geometry;
-}
-
-/** Colours of a file, as light: what the materials work with. */
-function linear(colors: Uint8Array): Float32Array {
-  const result = new Float32Array(colors.length);
-  const color = new Color();
-  for (let i = 0; i < colors.length; i += 3) {
-    const [r = 0, g = 0, b = 0] = colors.subarray(i, i + 3);
-    lighten(color.setRGB(r / 255, g / 255, b / 255, 'srgb')).toArray(result, i);
-  }
-  return result;
-}
-
-const visible = (color: string) => lighten(new Color(color));
-
-function lighten(color: Color): Color {
-  const light = 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b;
-  if (light >= DARKEST) return color;
-  const missing = DARKEST - light;
-  return color.setRGB(color.r + missing, color.g + missing, color.b + missing);
 }
 
 /** A trace of the layers on the sides, as on a real print. */

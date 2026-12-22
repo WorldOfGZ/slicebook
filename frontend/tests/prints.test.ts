@@ -40,7 +40,7 @@ const PROJECT: Project = {
       id: 'plate', name: 'plate.gcode.3mf', role: 'sliced', color: null, cleaned: true,
       versions: [
         {
-          number: 1, size: 1000, sha256: 'x', comment: '', created_at: '2026-12-21T18:00:00Z',
+          number: 1, size: 1000, sha256: 'x', comment: '', sent_as: null, created_at: '2026-12-21T18:00:00Z',
           author: 'owner', analysis: 'done', shape: null, picture: null, sources: [],
           details: {
             slicer: 'OrcaSlicer', printer: 'Bambu Lab A1 mini', nozzle: 0.4, layer_height: 0.2,
@@ -217,7 +217,8 @@ describe('home', () => {
   });
   const recent = (role: string) => ({
     project_id: 'Lamp', project: 'Lamp', file_id: role, name: `${role}.x`, role, number: 2,
-    comment: '', created_at: '2026-12-21T18:00:00Z', object: null,
+    sent_as: null,
+  comment: '', created_at: '2026-12-21T18:00:00Z', object: null,
   });
   const routes = {
     'GET /projects': [summary('Lamp', 'active'), summary('Vase', 'done')],
