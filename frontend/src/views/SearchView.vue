@@ -5,14 +5,13 @@ import { useRoute } from 'vue-router';
 
 import { useAction } from '@/api/action';
 import type { SearchHit } from '@/api/client';
-import FileName from '@/components/FileName.vue';
+import SearchResult from '@/components/SearchResult.vue';
 import UiNotice from '@/components/UiNotice.vue';
-import { addressOf, find, useDescription } from '@/search';
+import { addressOf, find } from '@/search';
 
 /** Everything that holds the words of the address. They are typed in the bar at the top. */
 const { t } = useI18n();
 const route = useRoute();
-const describe = useDescription();
 const { error, run } = useAction();
 
 const words = computed(() => route.query.q?.toString().trim() ?? '');
@@ -43,9 +42,7 @@ watch(
     <ul>
       <li v-for="(hit, index) in hits" :key="index">
         <RouterLink :to="addressOf(hit)">
-          <strong><FileName :name="hit.title" /></strong>
-          <span class="muted">{{ describe(hit) }}</span>
-          <span v-if="hit.excerpt" class="excerpt">{{ hit.excerpt }}</span>
+          <SearchResult :hit="hit" />
         </RouterLink>
       </li>
     </ul>
@@ -72,17 +69,8 @@ a {
   text-decoration: none;
 }
 
-a:hover strong {
+a:hover :deep(strong) {
   text-decoration: underline;
   text-underline-offset: 0.2em;
-}
-
-strong {
-  font-weight: var(--weight-strong);
-}
-
-.muted,
-.excerpt {
-  font-size: var(--text-sm);
 }
 </style>

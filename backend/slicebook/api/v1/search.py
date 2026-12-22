@@ -7,8 +7,9 @@ from fastapi import APIRouter, Query, status
 from pydantic import BaseModel, Field, StringConstraints
 
 from slicebook.api.access import AdminDep, CallerDep, Db
+from slicebook.api.v1.files import describe_picture
 from slicebook.core.errors import ErrorCode
-from slicebook.schemas.projects import Title
+from slicebook.schemas.projects import ObjectPicture, Title
 from slicebook.services import imports, search
 from slicebook.services.imports import State
 from slicebook.services.search import HitKind
@@ -25,6 +26,8 @@ class Hit(BaseModel):
     title: str
     excerpt: str
     file_id: uuid.UUID | None
+    object: ObjectPicture | None = Field(description="Of the file, or else of the project")
+    cover: uuid.UUID | None = Field(description="First photo of the project")
 
 
 @router.get("/search", operation_id="search", tags=["search"])
@@ -43,6 +46,8 @@ def find(
             title=hit.title,
             excerpt=hit.excerpt,
             file_id=hit.file_id,
+            object=describe_picture(*hit.object) if hit.object else None,
+            cover=hit.cover,
         )
         for hit in search.find(db, caller.user, q, limit)
     ]

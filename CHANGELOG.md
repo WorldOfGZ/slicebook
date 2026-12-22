@@ -34,8 +34,8 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - An API token can be limited to one project.
 - Public links to a project or a version, with an end date, a password and a number of downloads. Files
   are given without what they say about people, and a link that stopped answers like an unknown one.
-- Search in titles, tags, files, comments, notes and links, from a bar at the top of every page. Projects
-  have tags.
+- Search in titles, tags, files, comments, notes and links, from a bar at the top of every page, with
+  their pictures. Projects have tags.
 - A file that is sent can become a version of another one, whatever its name, which is kept. The obvious
   is proposed: `arm_v2.stl` goes to `arm.stl`.
 - A public address in the settings, for links that are made at home and opened elsewhere.
@@ -57,6 +57,7 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
   it.
 - The warning about plain HTTP is in Settings > Server, no longer on every page. Sharing over HTTP
   explains first what it means.
+- A photo that is not 4:3 no longer covers the title of its project in lists.
 - Tags are added and removed one by one, and those of other projects are offered.
 - An object can take the whole screen, where every gesture is for it: turn, zoom, move.
 - Comparing two versions is faster, shows how far it is, and starts again when a phone stops it.

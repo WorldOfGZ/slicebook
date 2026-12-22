@@ -50,14 +50,14 @@ folder.mkdir(parents=True)
     await field.fill(words);
   };
   await page.goto('/projects');
-  await look('marmalade');
+  await look(`marmalade ${name}`);
   const hit = page.getByRole('option').filter({ hasText: `Note of ${name}` });
   await expect(hit).toContainText('Use the marmalade glue');
   await checkAccessibility();
   await hit.click();
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
 
-  await look('marmalade');
+  await look(`marmalade ${name}`);
   await field.press('Enter');
   const result = page.getByRole('link').filter({ hasText: `Note of ${name}` });
   await expect(result).toBeVisible();

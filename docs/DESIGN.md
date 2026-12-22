@@ -57,7 +57,7 @@ Everything else is grey. The yellow is the application's own: it does not follow
 ## Navigation
 
 - Search is a bar at the top of every page on a computer, and a magnifier on a smaller screen, which
-  opens the bar over the header. The first results come under it. Chosen by the maintainer in
+  opens the bar over the header. The first results come under it, with their pictures. Chosen by the maintainer in
   December 2026.
 - A warning about the installation stays in the settings. It does not follow people from page to page.
 

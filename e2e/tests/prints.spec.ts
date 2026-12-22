@@ -23,7 +23,8 @@ test('a print is written down from the home page in seconds, with a photo', asyn
   const file = { name, mimeType: 'text/plain', buffer: Buffer.from(GCODE) };
   await page.getByRole('dialog').getByLabel('Choose').first().setInputFiles(file);
   await page.getByRole('button', { name: 'Send' }).click();
-  await expect(page.getByText('2 h 36 min').first()).toBeVisible();
+  // The server reads files one at a time, those of the other tests too.
+  await expect(page.getByText('2 h 36 min').first()).toBeVisible({ timeout: 20_000 });
   const photo = await page.evaluate(() => {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 300;

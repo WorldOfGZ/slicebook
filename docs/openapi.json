@@ -8045,6 +8045,30 @@
               }
             ],
             "title": "File Id"
+          },
+          "object": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ObjectPicture"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of the file, or else of the project"
+          },
+          "cover": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover",
+            "description": "First photo of the project"
           }
         },
         "type": "object",
@@ -8054,7 +8078,9 @@
           "project",
           "title",
           "excerpt",
-          "file_id"
+          "file_id",
+          "object",
+          "cover"
         ],
         "title": "Hit",
         "description": "Something that was found."

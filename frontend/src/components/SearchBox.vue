@@ -4,9 +4,9 @@ import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
 import type { SearchHit } from '@/api/client';
-import { addressOf, find, useDescription } from '@/search';
+import { addressOf, find } from '@/search';
 
-import FileName from './FileName.vue';
+import SearchResult from './SearchResult.vue';
 import UiIcon from './UiIcon.vue';
 
 /**
@@ -19,7 +19,6 @@ const FIRST = 6;
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
-const describe = useDescription();
 const id = useId();
 
 const words = ref('');
@@ -172,9 +171,7 @@ watch(
           :to="addressOf(hit)"
           @click="close"
         >
-          <strong><FileName :name="hit.title" /></strong>
-          <span class="muted">{{ describe(hit) }}</span>
-          <span v-if="hit.excerpt" class="muted excerpt">{{ hit.excerpt }}</span>
+          <SearchResult :hit="hit" />
         </RouterLink>
         <RouterLink
           v-if="first.length"
@@ -308,16 +305,6 @@ input::placeholder {
   background: var(--surface-hover);
 }
 
-.results .muted {
-  font-size: var(--text-sm);
-}
-
-.excerpt {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .results .all {
   align-items: center;
   min-height: var(--touch);
@@ -326,6 +313,7 @@ input::placeholder {
 }
 
 .none {
+  font-size: var(--text-sm);
   padding: var(--space-3);
 }
 

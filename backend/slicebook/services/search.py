@@ -7,7 +7,7 @@ import unicodedata
 import uuid
 from collections import defaultdict
 from collections.abc import Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 
 from sqlalchemy import select
@@ -23,6 +23,7 @@ from slicebook.models import (
     Role,
     User,
 )
+from slicebook.services import projects
 
 _AROUND = 60
 _LONGEST = 160
@@ -46,6 +47,9 @@ class Hit:
     title: str
     excerpt: str
     file_id: uuid.UUID | None = None
+    # What stands for the file, or for the project of the rest.
+    object: tuple[FileVersion, int | None] | None = None
+    cover: uuid.UUID | None = None
 
 
 @dataclass
@@ -67,17 +71,33 @@ def find(db: Session, user: User, query: str, limit: int) -> list[Hit]:
     words = plain(query).split()
     if not words:
         return []
-    projects = select(Project).order_by(Project.updated_at.desc())
+    visible = select(Project).order_by(Project.updated_at.desc())
     if user.role != Role.ADMIN:
-        projects = projects.join(ProjectMember).where(ProjectMember.user_id == user.id)
+        visible = visible.join(ProjectMember).where(ProjectMember.user_id == user.id)
     contents = _read(db)
     hits: list[Hit] = []
-    for project in db.scalars(projects):
+    for project in db.scalars(visible):
         hits += _in_project(project, contents[project.id], words)
     order = list(HitKind)
     # The words in a title first, then projects before what is in them.
     hits.sort(key=lambda hit: (not _holds(hit.title, words), order.index(hit.kind)))
-    return hits[:limit]
+    return _illustrated(db, hits[:limit])
+
+
+def _illustrated(db: Session, hits: list[Hit]) -> list[Hit]:
+    if not hits:
+        return []
+    files, all_projects = (
+        projects.drawn(db, ProjectFile.id),
+        projects.drawn(db, ProjectFile.project_id),
+    )
+    covers = projects.first_photos(db)
+    return [
+        replace(hit, object=files.get(hit.file_id))
+        if hit.file_id
+        else replace(hit, object=all_projects.get(hit.project.id), cover=covers.get(hit.project.id))
+        for hit in hits
+    ]
 
 
 def _read(db: Session) -> defaultdict[uuid.UUID, _Content]:

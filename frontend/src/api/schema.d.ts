@@ -1707,6 +1707,13 @@ export interface components {
             excerpt: string;
             /** File Id */
             file_id: string | null;
+            /** @description Of the file, or else of the project */
+            object: components["schemas"]["ObjectPicture"] | null;
+            /**
+             * Cover
+             * @description First photo of the project
+             */
+            cover: string | null;
         };
         /**
          * HitKind

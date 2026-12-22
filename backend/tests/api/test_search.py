@@ -44,6 +44,35 @@ def test_search_finds_every_text(admin: Browser, invite: Callable[..., Browser])
     assert _find(invite("bob"), "etagere") == []
 
 
+def test_results_have_a_picture(admin: Browser) -> None:
+    """The one of the file, and for the rest what stands for the project."""
+    project = new_project(admin, "Lamp")
+    path = f"/projects/{project['id']}"
+    arm = add_version(admin, project, "arm.stl").json()
+    foot = add_version(admin, project, "foot.stl").json()
+    admin.send("POST", f"{path}/notes", {"title": "Glue", "content": ""})
+    admin.http.put(
+        f"/api/v1{path}/files/{arm['id']}/versions/1/picture",
+        params={"x": 1, "y": 1, "z": 1, "volume": 1, "scale": 1, "color": "#f0b010"},
+        content=picture((640, 480), "PNG"),
+        headers={"Content-Type": "application/octet-stream"},
+    )
+    photo = {"upload_id": upload(admin, project, picture())}
+    cover = admin.send("POST", f"{path}/photos", photo).json()["id"]
+
+    def drawn(words: str) -> list[tuple[str, str | None, str | None]]:
+        hits = admin.http.get("/api/v1/search", params={"q": words}).json()
+        return [
+            (hit["title"], hit["object"] and hit["object"]["file_id"], hit["cover"]) for hit in hits
+        ]
+
+    assert drawn("lamp") == [("Lamp", arm["id"], cover)]
+    assert drawn("glue") == [("Glue", arm["id"], cover)]
+    assert drawn("arm") == [("arm.stl", arm["id"], None)]
+    assert drawn("foot") == [("foot.stl", None, None)]
+    assert foot["versions"][0]["picture"] is None
+
+
 def test_letters_keep_their_place() -> None:
     """Excerpts are cut from the original with the places found in the simple text."""
     for text in ("Étagère", "\ufb01n", "\u1e9e", "\u0130stanbul", "\u6a21\u578b", "a\u0301"):

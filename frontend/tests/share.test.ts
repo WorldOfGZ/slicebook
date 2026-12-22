@@ -242,10 +242,10 @@ describe('sharing', () => {
 
 describe('search', () => {
   const hit = (more: Partial<SearchHit>): SearchHit => ({
-    kind: 'project', project_id: 'p1', project: 'Camera mount', title: 'Camera mount', excerpt: '', file_id: null, ...more,
+    kind: 'project', project_id: 'p1', project: 'Camera mount', title: 'Camera mount', excerpt: '', file_id: null, object: null, cover: null, ...more,
   });
 
-  const FOUND = [hit({}), hit({ kind: 'file', title: 'arm.stl', excerpt: 'Stronger', file_id: 'arm' })];
+  const FOUND = [hit({}), hit({ kind: 'file', title: 'arm.stl', excerpt: 'Stronger', file_id: 'arm', object: { file_id: 'arm', number: 2, plate: null, picture: { width: 8, height: 6, scale: 1, color: '#e8e6e0', tag: 't2' } } })];
 
   it('shows everything that holds the words of the address', async () => {
     serve({ 'GET /search': FOUND });
@@ -255,6 +255,9 @@ describe('search', () => {
     const links = wrapper.findAll('li a');
     expect(links.map((link) => link.attributes('href'))).toEqual(['/projects/p1', '/projects/p1?file=arm']);
     expect(links[1]?.text()).toContain('File of Camera mount');
+    // Its picture, or an empty plate.
+    expect(links[1]?.get('img').attributes('src')).toContain('/files/arm/versions/2/picture?tag=t2');
+    expect(links[0]?.find('svg').exists()).toBe(true);
   });
 
   it('says where to type, and when nothing fits', async () => {

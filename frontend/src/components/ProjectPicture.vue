@@ -51,6 +51,8 @@ const LINES = [1, 2, 3, 4, 5].flatMap((step) => {
 <style scoped>
 .picture {
   display: grid;
+  /* A photo of another shape is cut to this one, and does not cover the title below. */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   aspect-ratio: 4 / 3;
   min-height: 0;
@@ -69,6 +71,7 @@ const LINES = [1, 2, 3, 4, 5].flatMap((step) => {
 }
 
 .full {
+  grid-template: auto / auto;
   aspect-ratio: auto;
 }
 
