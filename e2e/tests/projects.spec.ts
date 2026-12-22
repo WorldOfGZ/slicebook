@@ -225,9 +225,29 @@ test('notes and links live with the project, which can be deleted', async ({ pag
   await newProject(page, title);
   await page.getByRole('button', { name: 'New note' }).click();
   await page.getByLabel('Title').fill('Assembly');
-  await page.getByLabel('Text').fill('Glue it **well**.');
-  await page.getByRole('button', { name: 'Preview' }).click();
-  await expect(page.getByRole('dialog').locator('strong')).toHaveText('well');
+  const text = page.getByLabel('Text', { exact: true });
+  await text.fill('Glue it well');
+  await text.press('ControlOrMeta+Shift+ArrowLeft');
+  await page.getByRole('button', { name: 'Bold' }).click();
+  await expect(text).toHaveValue('Glue it **well**');
+  // The browser undoes a button like anything that was typed.
+  await text.press('ControlOrMeta+z');
+  await expect(text).toHaveValue('Glue it well');
+  await text.press('ControlOrMeta+b');
+  await text.press('ControlOrMeta+End');
+  await text.press('Enter');
+  await page.getByRole('button', { name: 'Numbered list' }).click();
+  await text.pressSequentially('Drill');
+  await text.press('Enter');
+  await text.pressSequentially('Screw');
+  await expect(text).toHaveValue('Glue it **well**\n1. Drill\n2. Screw');
+  await checkAccessibility();
+  await fitsEveryWidth(page);
+  // Next to the text on a computer, in its place on a phone.
+  const preview = page.getByRole('region', { name: 'Preview' });
+  if ((page.viewportSize()?.width ?? 0) < 1024) await page.getByRole('button', { name: 'Preview' }).click();
+  await expect(preview.locator('strong')).toHaveText('well');
+  await expect(preview.getByRole('listitem')).toHaveText(['Drill', 'Screw']);
   await checkAccessibility();
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('heading', { name: 'Assembly' })).toBeVisible();

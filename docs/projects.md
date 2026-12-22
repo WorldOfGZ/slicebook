@@ -64,7 +64,8 @@ The slicer gets an address that works for 5 minutes, for that file only.
 
 ## Notes, photos and links
 
-- **Notes** are written in Markdown. They are also files of your [library](library.md).
+- **Notes** are written in Markdown, with buttons for those who do not know it. What they become shows next to the text,
+  or behind **Preview** on a small screen. They are also files of your [library](library.md).
 - **Photos** are drawn again by your browser before they leave it: the position, the date and the model of your phone
   stay on the device.
 - **Links** keep the page a model comes from. Slicebook never visits them.

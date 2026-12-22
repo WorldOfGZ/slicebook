@@ -9,6 +9,8 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 
 - Choose what stands for a project in lists and in the search: one of its objects, plates or photos, from the menu of
   the project. An object that is chosen also opens first, there and on public links.
+- Notes are written in a large window, with buttons for bold, italic, headings, lists, quotes and links, and what they
+  become next to the text. Enter goes on with a list, and Ctrl+B, Ctrl+I and Ctrl+K do what they usually do.
 
 ### Fixes
 

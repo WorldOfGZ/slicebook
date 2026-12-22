@@ -11,12 +11,16 @@ const id = useId();
 <template>
   <div class="area">
     <label :for="id">{{ label }}</label>
-    <textarea
-      :id="id"
-      v-model="value"
-      v-bind="$attrs"
-      :aria-describedby="hint ? `${id}-hint` : undefined"
-    />
+    <div>
+      <!-- Buttons that act on the text -->
+      <slot />
+      <textarea
+        :id="id"
+        v-model="value"
+        v-bind="$attrs"
+        :aria-describedby="hint ? `${id}-hint` : undefined"
+      />
+    </div>
     <p v-if="hint" :id="`${id}-hint`" class="hint">{{ hint }}</p>
   </div>
 </template>
@@ -33,6 +37,7 @@ label {
 }
 
 textarea {
+  display: block;
   width: 100%;
   min-height: 5.5rem;
   max-height: 50dvh;

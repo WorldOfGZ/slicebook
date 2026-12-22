@@ -415,17 +415,26 @@
     "title": "Page not found"
   },
   "notes": {
+    "bold": "Bold",
     "content": "Text",
     "content_hint": "Markdown works: **bold**, - list, # title.",
     "delete_text": "It goes to the trash. You can bring it back until the trash empties itself.",
     "delete_title": "Delete the note {title}?",
     "edit": "Change the note",
     "empty": "Settings, assembly, ideas: what one forgets in six months.",
+    "heading": "Heading",
+    "italic": "Italic",
+    "link": "Link",
+    "list": "List",
     "menu": "Actions on the note {title}",
     "name": "Title",
     "new": "New note",
+    "numbers": "Numbered list",
     "preview": "Preview",
+    "preview_empty": "What you write shows here.",
+    "quote": "Quote",
     "title": "Notes",
+    "tools": "Layout of the text",
     "write": "Write"
   },
   "people": {

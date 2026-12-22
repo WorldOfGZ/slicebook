@@ -415,17 +415,26 @@
     "title": "Page introuvable"
   },
   "notes": {
+    "bold": "Gras",
     "content": "Texte",
     "content_hint": "Le Markdown est accepté : **gras**, - liste, # titre.",
     "delete_text": "Elle part à la corbeille. Vous pourrez l'y retrouver, jusqu'à ce qu'elle se vide.",
     "delete_title": "Supprimer la note {title} ?",
     "edit": "Modifier la note",
     "empty": "Réglages, assemblage, idées : ce qu'on oublie en six mois.",
+    "heading": "Titre de partie",
+    "italic": "Italique",
+    "link": "Lien",
+    "list": "Liste",
     "menu": "Actions sur la note {title}",
     "name": "Titre",
     "new": "Nouvelle note",
+    "numbers": "Liste numérotée",
     "preview": "Aperçu",
+    "preview_empty": "Ce que vous écrivez s'affiche ici.",
+    "quote": "Citation",
     "title": "Notes",
+    "tools": "Mise en forme",
     "write": "Écrire"
   },
   "people": {

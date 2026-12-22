@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n';
 import { useAction } from '@/api/action';
 import { api, type Note, type Project, unwrap } from '@/api/client';
 import MarkdownText from '@/components/MarkdownText.vue';
+import NoteEditor from '@/components/NoteEditor.vue';
 import UiButton from '@/components/UiButton.vue';
 import UiConfirm from '@/components/UiConfirm.vue';
 import UiDialog from '@/components/UiDialog.vue';
@@ -12,7 +13,6 @@ import UiField from '@/components/UiField.vue';
 import UiForm from '@/components/UiForm.vue';
 import UiMenu from '@/components/UiMenu.vue';
 import UiSection from '@/components/UiSection.vue';
-import UiTextArea from '@/components/UiTextArea.vue';
 
 const props = defineProps<{ project: Project; editable: boolean }>();
 const emit = defineEmits<{ changed: [] }>();
@@ -102,7 +102,7 @@ const actions = (note: Note) => [
     </article>
   </UiSection>
 
-  <UiDialog v-model:open="writing" :title="t(draft.note ? 'notes.edit' : 'notes.new')">
+  <UiDialog v-model:open="writing" :title="t(draft.note ? 'notes.edit' : 'notes.new')" wide>
     <UiForm
       :submit="t('common.save')"
       :busy="saving.busy.value"
@@ -110,17 +110,15 @@ const actions = (note: Note) => [
       @submit="save"
     >
       <UiField v-model="draft.title" :label="t('notes.name')" maxlength="120" required autocomplete="off" />
-      <div v-if="preview" class="preview"><MarkdownText :text="draft.content" /></div>
-      <UiTextArea
-        v-else
+      <NoteEditor
         v-model="draft.content"
         :label="t('notes.content')"
         :hint="t('notes.content_hint')"
+        :previewed="preview"
         maxlength="200000"
-        rows="8"
       />
       <template #actions>
-        <UiButton @click="preview = !preview">{{ t(preview ? 'notes.write' : 'notes.preview') }}</UiButton>
+        <UiButton class="switch" @click="preview = !preview">{{ t(preview ? 'notes.write' : 'notes.preview') }}</UiButton>
       </template>
     </UiForm>
   </UiDialog>
@@ -156,9 +154,10 @@ h3 {
   font-size: var(--text-md);
 }
 
-.preview {
-  min-height: 12rem;
-  max-height: 50dvh;
-  overflow-y: auto;
+/* The text and its preview are then side by side. */
+@media (width >= 64rem) {
+  .switch {
+    display: none;
+  }
 }
 </style>

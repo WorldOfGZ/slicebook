@@ -124,6 +124,8 @@ Everything else is grey. The yellow is the application's own: it does not follow
 - A form opens in a window, one at a time. A short choice such as the language stays on its line.
 - A click next to a window closes it when there is only something to read. A form stays, whatever was typed: the
   cross and Escape close it, and ask first when that would stop files on their way.
+- A note gets the wide window: its text and what it becomes are side by side from 64rem, one or the other below.
+  Its buttons are above the text, in its frame. They only write Markdown: nothing is hidden from those who know it.
 - What needs an explanation gets a help button, not a paragraph.
 - An integration that does not work says why on its line, and in its window, which stays open. It is never
   switched off by itself.

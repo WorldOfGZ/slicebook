@@ -18,7 +18,7 @@ const props = withDefaults(
   defineProps<{
     title: string;
     text?: string;
-    /** For something to read, rather than a form. */
+    /** For something to read or to write at length. */
     wide?: boolean;
     /** Whether a click next to the window leaves it open. Without a word, a form does. */
     kept?: boolean;
