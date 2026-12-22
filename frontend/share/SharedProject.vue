@@ -29,9 +29,12 @@ watch(chosen, () => (failed.value = false));
 const source = computed(() => {
   const file = chosen.value;
   const format = file && formatOf(file.name);
-  if (!file || !format || file.size > HEAVY || failed.value) return undefined;
+  if (!file || !format || failed.value) return undefined;
   const plate = file.plates.length > 1 ? 1 : undefined;
-  return { url: address(`files/${file.id}`, { view: '1' }), format, plate };
+  const at = String(plate ?? 0);
+  const light = file.light.includes(Number(at)) ? address(`light/${file.id}`, { plate: at }) : undefined;
+  if (!light && file.size > HEAVY) return undefined;
+  return { url: address(`files/${file.id}`, { view: '1' }), format, plate, light };
 });
 
 function pictureOf(file: PublicFile): string | undefined {
@@ -88,7 +91,9 @@ onBeforeUnmount(() => window.removeEventListener('popstate', onBack));
           :color="chosen.color"
           @update:large="enlarge"
           @failed="failed = true"
-        />
+        >
+          <template v-if="picture" #waiting><img :src="picture" alt="" /></template>
+        </ObjectViewer>
         <img v-else :src="picture" alt="" />
       </div>
 
@@ -197,7 +202,8 @@ h1 {
   height: min(26rem, 60dvh);
 }
 
-.object > img {
+.object > img,
+.object :deep(.waiting img) {
   width: 100%;
   height: 100%;
   min-height: 0;

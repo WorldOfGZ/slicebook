@@ -7,6 +7,9 @@ export interface Mesh {
   color?: string;
 }
 
+/** What a file leaves without a colour, next to parts that have one. */
+export const UNPAINTED = '#b0b7b9';
+
 export interface Shape {
   x: number;
   y: number;

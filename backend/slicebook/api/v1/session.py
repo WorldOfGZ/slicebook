@@ -26,14 +26,16 @@ def _signed_in(
     request: Request, response: Response, db: Db, user: User, secret: str
 ) -> SessionState:
     set_cookie(request, response, secret)
+    settings = instance.read(db)
     journal = "off"
-    if instance.read(db).print_journal:
+    if settings.print_journal:
         journal = "used" if prints.any_visible(db, user) else "unused"
     return SessionState(
         state="signed_in",
         account=Account.of(user),
         csrf_token=sessions.csrf_token(secret),
         journal=journal,
+        public_address=settings.public_address,
     )
 
 

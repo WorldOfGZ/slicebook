@@ -46,7 +46,7 @@
     "gave_up": "La comparaison n'a pas abouti sur cet appareil.",
     "gestures": "Glissez pour tourner, pincez ou utilisez la molette pour zoomer.",
     "label": "{name}, en trois dimensions",
-    "loading": "Chargement de l'objet...",
+    "loading": "Chargement de l'objet, {percent} %",
     "reset": "Recentrer",
     "show": "Afficher l'objet ({size})"
   }

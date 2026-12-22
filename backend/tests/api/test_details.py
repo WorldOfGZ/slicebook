@@ -1,5 +1,6 @@
 """Details, pictures, colours and origins of files."""
 
+import gzip
 import time
 import uuid
 from collections.abc import Callable
@@ -9,7 +10,17 @@ from typing import Any
 import httpx2
 import pytest
 from conftest import Browser
-from library import CUBE, add_version, archive, folder, manifest, new_project, picture, reload
+from library import (
+    CUBE,
+    add_version,
+    archive,
+    folder,
+    light,
+    manifest,
+    new_project,
+    picture,
+    reload,
+)
 from metadata.test_readers import _bambu
 
 from slicebook.core.config import get_settings
@@ -39,6 +50,11 @@ def _draw(
     headers = {"Content-Type": "application/octet-stream"}
     content = picture((640, 480), "PNG")
     return browser.http.put(path, params=query, content=content, headers=headers)
+
+
+def _put(browser: Browser, path: str, content: bytes) -> httpx2.Response:
+    headers = {"Content-Type": "application/octet-stream"}
+    return browser.http.put(f"/api/v1{path}", content=content, headers=headers)
 
 
 def test_a_sliced_file_gives_its_time_and_its_weight(admin: Browser) -> None:
@@ -98,6 +114,52 @@ def test_files_sent_before_are_read_too(admin: Browser) -> None:
             pass
     kinds = [file["versions"][0]["analysis"] for file in reload(admin, project)["files"]]
     assert kinds == ["none", "failed"]
+
+
+def test_a_large_object_has_a_light_copy(admin: Browser) -> None:
+    """Made by a browser, then given to those that cannot afford the file."""
+    project = new_project(admin)
+    file = add_version(admin, project, "plate.gcode.3mf", _bambu()).json()
+    _read(admin, project)
+    path = f"/projects/{project['id']}/files/{file['id']}/versions/1/light"
+    assert file["versions"][0]["light"] == []
+    assert admin.send("GET", path).status_code == 404
+    for plate, content in ((0, light()), (2, light(4, 2, colors=3))):
+        kept = _put(admin, f"{path}?plate={plate}", content)
+        assert kept.status_code == 200, kept.text
+        given = admin.http.get(f"/api/v1{path}?plate={plate}")
+        assert gzip.decompress(given.content) == gzip.decompress(content)
+    (version,) = reload(admin, project)["files"][0]["versions"]
+    assert version["light"] == [0, 2]
+    assert _put(admin, f"{path}?plate=9", light()).status_code == 404
+
+
+@pytest.mark.parametrize(
+    "wrong",
+    [
+        b"not compressed",
+        gzip.compress(b"short"),
+        gzip.compress(b"x" * 200),
+        light() + b"more",
+        gzip.compress(gzip.decompress(light()) + b"more"),
+        gzip.compress(gzip.decompress(light(points=2))),
+        light(colors=300),
+        # A point that is not a number.
+        gzip.compress(
+            gzip.decompress(light())[:16] + b"\x00\x00\xc0\x7f" + gzip.decompress(light())[20:]
+        ),
+        # It would fill the memory of the server.
+        gzip.compress(bytes(40_000_000)),
+    ],
+)
+def test_nothing_else_passes_for_a_light_copy(admin: Browser, wrong: bytes) -> None:
+    """It is given to other people, on public pages too."""
+    project = new_project(admin)
+    file = add_version(admin, project).json()
+    path = f"/projects/{project['id']}/files/{file['id']}/versions/1/light"
+    answer = _put(admin, path, wrong)
+    assert (answer.status_code, answer.json()["code"]) == (422, "wrong_content")
+    assert reload(admin, project)["files"][0]["versions"][0]["light"] == []
 
 
 def test_the_browser_gives_the_picture_of_an_object(

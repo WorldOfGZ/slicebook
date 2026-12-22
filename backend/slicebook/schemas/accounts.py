@@ -60,6 +60,7 @@ class SessionState(BaseModel):
     journal: Literal["off", "unused", "used"] = Field(
         default="off", description="Whether prints can be written down, and whether any was"
     )
+    public_address: str | None = Field(default=None, description="Where public links lead")
 
 
 class SetupRequest(BaseModel):

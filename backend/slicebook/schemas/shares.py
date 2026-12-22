@@ -69,6 +69,7 @@ class PublicFile(BaseModel):
     color: str | None
     shape: Shape | None
     picture: bool
+    light: list[int] = Field(description="Plates with a light copy. 0 is the whole object")
     plates: list[PublicPlate]
 
 

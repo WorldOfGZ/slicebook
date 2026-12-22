@@ -37,6 +37,12 @@ CONTENT_SECURITY_POLICY = "; ".join(
     )
 )
 
+# Only for the script that reads objects, which is alone in its worker: it may compile the program
+# that makes light copies (docs/adr/0019). Nothing else may, and no text ever becomes a script.
+READER_SECURITY_POLICY = CONTENT_SECURITY_POLICY.replace(
+    "script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'"
+)
+
 SECURITY_HEADERS = {
     "Content-Security-Policy": CONTENT_SECURITY_POLICY,
     "X-Content-Type-Options": "nosniff",

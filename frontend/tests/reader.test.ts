@@ -114,10 +114,34 @@ it('keeps the objects shown a moment ago, as long as they fit', async () => {
   await show('/3', 150);
   await load(SOURCE);
   expect(first().asked).toHaveLength(3);
-  void load(OTHER);
+  await show('/2', 1);
   expect(first().asked).toHaveLength(4);
   // Larger than all the room: it is on screen all the same.
   await show('/4', 900);
   await load({ url: '/4', format: 'stl' });
   expect(first().asked).toHaveLength(5);
+});
+
+it('forgets the object that nobody waits for any more', async () => {
+  const { load } = await import('@/three/reader');
+  const old = load(SOURCE).catch((cause: Error) => cause.message);
+  const plate = load({ ...SOURCE, plate: 2 }).catch((cause: Error) => cause.message);
+  // Another plate of the same file goes on with what is there.
+  expect(first().terminate).not.toHaveBeenCalled();
+  const next = load(OTHER);
+  expect(first().terminate).toHaveBeenCalled();
+  expect(await old).toBe('something else is asked for');
+  expect(await plate).toBe('something else is asked for');
+  expect(PretendWorker.all).toHaveLength(2);
+  PretendWorker.all[1]?.say({ result: object() });
+  expect(await next).toEqual(object());
+});
+
+it('makes light copies without keeping the objects', async () => {
+  const { load, prepare } = await import('@/three/reader');
+  const copy = prepare(SOURCE);
+  first().say({ result: { ...object(), light: new Uint8Array([1]) } });
+  expect(await copy).toEqual(new Uint8Array([1]));
+  void load(SOURCE);
+  expect(first().asked).toHaveLength(2);
 });

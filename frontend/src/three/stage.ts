@@ -1,6 +1,7 @@
 import {
-  AddEquation, BufferAttribute, BufferGeometry, ConstantAlphaFactor, CustomBlending,
-  DirectionalLight, DoubleSide, Group, HalfFloatType, LineBasicMaterial, LineSegments, type Material,
+  AddEquation, BufferAttribute, BufferGeometry, Color, ConstantAlphaFactor, CustomBlending,
+  DirectionalLight, DoubleSide, Group, HalfFloatType, HemisphereLight, LinearMipmapLinearFilter,
+  LineBasicMaterial, LineSegments, type Material,
   Mesh, MeshStandardMaterial, NeutralToneMapping, OneMinusConstantAlphaFactor, OrthographicCamera,
   PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, ShaderMaterial,
   ShadowMaterial, Sphere, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget,
@@ -14,15 +15,24 @@ import { paint, type Surface, visible } from './surface';
 const VIEW = new Vector3(1, -1, 0.82).normalize();
 const LIGHT = new Vector3(-0.55, -0.8, 1.15).normalize();
 const FIELD = 20;
-/** Lights drawn one after the other, to soften the shadows once nothing moves. */
+/** Lights drawn one after the other, to soften what they show of the object once nothing moves. */
 const SAMPLES = 40;
+/** The same for the shadow on the ground, which is drawn once for each object. */
+const GROUND_SAMPLES = 64;
+const GROUND_PIXELS = 1024;
+/** Lights of the shadow before the object appears. */
+const FIRST = 3;
+/** Time without a move before the object is drawn with care, then to pass to that picture, in ms. */
+const REST = 160;
+const FADE = 220;
 /** A slow device stops earlier: longest time spent on a picture, in ms, and fewest lights. */
-const PATIENCE = 1500;
+const PATIENCE = 1200;
 const FEWEST = 6;
 /** Fewest lights for a heavy object: with less, its shadows show their steps. */
 const HEAVY = 12;
-/** Time between two drawings that tells a slow device, in ms. */
-const SLOW = 200;
+/** Time given to the lights of the object, and to those of the ground, in ms. */
+const OBJECT_TIME = 500;
+const GROUND_TIME = 350;
 const GRID = 10;
 const PICTURE = { width: 800, height: 600 };
 /** Triangles that a picture may draw. A heavy object gets fewer lights, not a graphics card at work. */
@@ -52,21 +62,40 @@ export class Stage {
   private readonly controls: OrbitControls;
   private readonly key = new DirectionalLight('#ffffff', 2.1);
   private readonly sky = new DirectionalLight('#ffffff', 1.5);
-  private readonly ground = new ShadowMaterial({ color: '#000000' });
+  /** The whole sky at once, while something moves. Works out like the average of the light above. */
+  private readonly dome = new HemisphereLight(new Color(1, 1, 1), new Color(-0.36, -0.36, -0.36), 1);
+  /** Only there while the shadow is drawn, then the picture of the shadow takes its place. */
+  private readonly ground = new Mesh(
+    new PlaneGeometry(1, 1), new ShadowMaterial({ color: '#000000', opacity: 1 }),
+  );
+  private readonly shadow = new Mesh(new PlaneGeometry(1, 1), lying());
+  private readonly fallen = new WebGLRenderTarget(GROUND_PIXELS, GROUND_PIXELS, {
+    type: HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter,
+  });
   private readonly objects = new Group();
   private readonly plate = new Group();
   private readonly sphere = new Sphere();
   private readonly frame = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });
   private readonly sum = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
+  private readonly scratch = new WebGLRenderTarget(GROUND_PIXELS, GROUND_PIXELS, { type: HalfFloatType });
+  private readonly above = new OrthographicCamera();
+  /** Lights that the shadow on the ground has so far. */
+  private cast = 0;
+  /** What is on screen while something moves: one light, one drawing. */
+  private readonly quick = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });
   private readonly add = screen({ share: false });
   private readonly show = screen({ share: true });
   private readonly quad = new Mesh(new PlaneGeometry(2, 2));
   private readonly flat = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private drawn = 0;
-  /** Fewer lights for a heavy object, or once the device has shown that it is slow. */
+  /** Fewer lights for a heavy object, or on a slow device. */
   private lights = SAMPLES;
-  private slow = false;
-  private last = 0;
+  private groundLights = GROUND_SAMPLES;
+  /** How long one of the object takes, once it was measured. */
+  private cost = 0;
+  /** When the last move was, and when the careful picture was ready. */
+  private stirred = 0;
+  private settled = 0;
   /** The place of the object changes: show it whole again once the new size is known. */
   private reframe = false;
   /** Someone chose the angle: it stays when the window changes. */
@@ -93,21 +122,18 @@ export class Stage {
       light.shadow.bias = -0.0006;
       this.scene.add(light, light.target);
     }
-    const ground = new Mesh(new PlaneGeometry(20_000, 20_000), this.ground);
-    ground.receiveShadow = true;
-    ground.position.z = -0.05;
-    this.scene.add(ground, this.plate, this.objects);
+    this.ground.receiveShadow = true;
+    this.ground.visible = false;
+    this.ground.position.z = this.shadow.position.z = -0.05;
+    this.dome.position.set(0, 0, 1);
+    this.scene.add(this.dome, this.ground, this.shadow, this.plate, this.objects);
 
     this.camera.up.set(0, 0, 1);
     this.controls = new OrbitControls(this.camera, canvas);
     // Not under the plate.
     this.controls.maxPolarAngle = Math.PI / 2 - 0.02;
     this.controls.addEventListener('change', () => this.redraw());
-    this.controls.addEventListener('start', () => {
-      this.moved = true;
-      this.hurry(true);
-    });
-    this.controls.addEventListener('end', () => this.hurry(false));
+    this.controls.addEventListener('start', () => (this.moved = true));
     this.setFree(false);
   }
 
@@ -125,15 +151,6 @@ export class Stage {
   reset(): void {
     if (!this.objects.children.length) return;
     this.frameObject();
-    this.redraw();
-  }
-
-  /** Fewer pixels while a finger moves the object: it must follow at once. */
-  private hurry(moving: boolean): void {
-    const wanted = moving ? Math.min(1, window.devicePixelRatio) : sharpness();
-    if (this.renderer.getPixelRatio() === wanted) return;
-    if (moving && !window.matchMedia('(pointer: coarse)').matches) return;
-    this.renderer.setPixelRatio(wanted);
     this.redraw();
   }
 
@@ -173,8 +190,10 @@ export class Stage {
     }
     const triangles = (surface.positions.length + (gone?.positions.length ?? 0)) / 9;
     const wanted = Math.max(HEAVY, Math.floor(EFFORT / PASSES / triangles));
-    this.lights = this.slow ? FEWEST : Math.min(SAMPLES, wanted);
+    this.lights = Math.min(SAMPLES, wanted);
+    this.cost = 0;
     this.grid();
+    this.castShadow();
     if (!options.keepView) this.frameObject();
     this.redraw();
   }
@@ -227,8 +246,10 @@ export class Stage {
     this.renderer.setSize(width * 2, height * 2, false);
     this.drawn = 0;
     const start = performance.now();
+    while (this.cast < this.groundLights) this.castMore(1);
     while (this.drawn < this.lights) {
       this.sample(camera);
+      this.finish();
       if (this.drawn >= FEWEST && performance.now() - start > PATIENCE) break;
     }
     // At once: the browser forgets the content of the canvas afterwards.
@@ -249,8 +270,7 @@ export class Stage {
     this.controls.dispose();
     this.clear(this.objects);
     this.clear(this.plate);
-    this.frame.dispose();
-    this.sum.dispose();
+    for (const target of [this.frame, this.sum, this.quick, this.fallen, this.scratch]) target.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
   }
@@ -272,7 +292,7 @@ export class Stage {
     const grid = new LineSegments(geometry, lines);
     grid.position.z = -0.12;
     this.plate.add(grid);
-    this.ground.opacity = this.look.dark ? 0.75 : 0.55;
+    (this.shadow.material as ShaderMaterial).uniforms.strength = { value: this.look.dark ? 0.75 : 0.55 };
   }
 
   private frameObject(): void {
@@ -328,23 +348,67 @@ export class Stage {
 
   private redraw(): void {
     this.drawn = 0;
-    this.last = 0;
-    if (!this.timer) this.timer = requestAnimationFrame((time) => this.next(time));
+    this.stirred = performance.now();
+    if (!this.timer) this.timer = requestAnimationFrame(() => this.next());
   }
 
-  private next(time: number): void {
+  private next(): void {
     this.timer = 0;
-    if (this.last && time - this.last > SLOW) {
-      this.slow = true;
-      this.lights = FEWEST;
-    }
-    this.last = time;
     if (!this.objects.children.length) return;
-    this.sample(this.camera);
-    this.present();
-    if (this.drawn < this.lights) {
-      this.timer = requestAnimationFrame((later) => this.next(later));
+    let more = true;
+    if (!this.drawn && performance.now() - this.stirred < REST) {
+      // Something moves, or did a moment ago: one drawing, always with the same light.
+      if (this.stirred > this.settled) this.rush();
+      this.settled = this.stirred;
+    } else if (this.drawn < this.lights) {
+      if (this.cast < this.groundLights) {
+        this.castMore(this.lights === SAMPLES ? 2 : 1);
+        this.timer = requestAnimationFrame(() => this.next());
+        return;
+      }
+      if (this.drawn && !this.cost) {
+        this.cost = this.timed(() => this.sample(this.camera));
+        this.lights = Math.min(this.lights, Math.max(FEWEST, Math.round(OBJECT_TIME / this.cost)));
+      } else this.sample(this.camera);
+      // A small object is done twice as fast.
+      if (this.lights === SAMPLES) this.sample(this.camera);
+      if (this.drawn >= this.lights) this.settled = performance.now();
+    } else {
+      // The careful picture takes the place of the other little by little, so that nothing jumps.
+      const share = Math.min(1, (performance.now() - this.settled) / FADE);
+      this.present(share);
+      more = share < 1;
     }
+    if (more) this.timer = requestAnimationFrame(() => this.next());
+  }
+
+  /**
+   * Wait until everything asked for is drawn. The browser only takes notes otherwise, and a slow
+   * device would still be drawing long after someone went on to another page.
+   */
+  private finish(): void {
+    this.renderer.readRenderTargetPixels(this.fallen, 0, 0, 1, 1, new Uint16Array(4));
+  }
+
+  /** What a drawing really takes, in ms. Never measured on the first one, which builds programs. */
+  private timed(draw: () => void): number {
+    this.finish();
+    const start = performance.now();
+    draw();
+    this.finish();
+    return Math.max(0.1, performance.now() - start);
+  }
+
+  /** Draw at once, with the light in the middle and the whole sky together. */
+  private rush(): void {
+    const size = this.renderer.getDrawingBufferSize(new Vector2());
+    this.quick.setSize(size.x, size.y);
+    this.lightUp(0, true);
+    this.renderer.setRenderTarget(this.quick);
+    this.renderer.clear();
+    this.renderer.render(this.scene, this.camera);
+    this.renderer.setRenderTarget(null);
+    this.present(0);
   }
 
   /** Draw once more with the lights a little further, and mix with what is there. */
@@ -352,24 +416,31 @@ export class Stage {
     const size = this.renderer.getDrawingBufferSize(new Vector2());
     this.frame.setSize(size.x, size.y);
     this.sum.setSize(size.x, size.y);
-    this.moveLights(this.drawn);
+    this.lightUp(this.drawn, false);
     this.renderer.setRenderTarget(this.frame);
     this.renderer.clear();
     this.renderer.render(this.scene, camera);
-
     this.drawn += 1;
-    this.add.uniforms.map = { value: this.frame.texture };
-    this.add.blendAlpha = 1 / this.drawn;
+    this.mix(this.frame, this.sum, this.drawn);
+  }
+
+  /** Add a drawing to the average of those before. */
+  private mix(from: WebGLRenderTarget, into: WebGLRenderTarget, count: number): void {
+    this.add.uniforms.map = { value: from.texture };
+    this.add.blendAlpha = 1 / count;
     this.quad.material = this.add;
     this.renderer.autoClear = false;
-    this.renderer.setRenderTarget(this.sum);
+    this.renderer.setRenderTarget(into);
     this.renderer.render(this.quad, this.flat);
     this.renderer.setRenderTarget(null);
     this.renderer.autoClear = true;
   }
 
-  private present(): void {
+  /** Put on screen the quick drawing, the careful one, or something in between. */
+  private present(share = 1): void {
     this.show.uniforms.map = { value: this.sum.texture };
+    this.show.uniforms.quick = { value: this.quick.texture };
+    this.show.uniforms.share = { value: share };
     this.quad.material = this.show;
     this.renderer.toneMapping = NeutralToneMapping;
     this.renderer.render(this.quad, this.flat);
@@ -377,13 +448,76 @@ export class Stage {
     this.renderer.toneMapping = 0;
   }
 
+  /**
+   * The shadow on the ground, seen from above. Neither the object nor the lights move, so it is the
+   * same from everywhere: drawn once, with care, it costs nothing afterwards.
+   */
+  private castShadow(): void {
+    const { center, radius } = this.sphere;
+    const reach = radius * 3.2;
+    for (const plane of [this.ground, this.shadow]) {
+      plane.scale.set(reach * 2, reach * 2, 1);
+      plane.position.x = center.x;
+      plane.position.y = center.y;
+    }
+    Object.assign(this.above, { left: -reach, right: reach, top: reach, bottom: -reach, near: 0, far: radius * 20 });
+    this.above.position.set(center.x, center.y, radius * 10);
+    this.above.lookAt(center.x, center.y, 0);
+    this.above.updateProjectionMatrix();
+    (this.shadow.material as ShaderMaterial).uniforms.map = { value: this.fallen.texture };
+    this.cast = 0;
+    // Enough to start with. The rest comes once nothing moves.
+    this.castMore(1);
+    const cost = this.timed(() => this.castMore(FIRST - 1)) / (FIRST - 1);
+    // More than for the object: this is where steps would show.
+    const most = Math.min(GROUND_SAMPLES, this.lights * 3);
+    this.groundLights = Math.min(most, Math.max(FEWEST, Math.round(GROUND_TIME / cost)));
+  }
+
+  /** Draw the shadow on the ground for a few more lights. */
+  private castMore(count: number): void {
+    // The object casts its shadow without being drawn.
+    const materials = this.objects.children.map((child) => (child as Mesh).material as Material);
+    const kept = materials.map(({ depthWrite }) => depthWrite);
+    for (const material of materials) material.colorWrite = material.depthWrite = false;
+    const plate = this.plate.visible;
+    this.plate.visible = this.shadow.visible = false;
+    this.ground.visible = true;
+    for (let i = 0; i < count; i += 1) {
+      this.lightUp(this.cast, false);
+      this.renderer.setRenderTarget(this.scratch);
+      this.renderer.clear();
+      this.renderer.render(this.scene, this.above);
+      this.cast += 1;
+      this.mix(this.scratch, this.fallen, this.cast);
+    }
+    for (const [i, material] of materials.entries()) {
+      material.colorWrite = true;
+      material.depthWrite = kept[i] as boolean;
+    }
+    this.shadow.visible = true;
+    this.plate.visible = plate;
+    this.ground.visible = false;
+  }
+
+  /** The lights of one drawing, or those that stand for all of them. */
+  private lightUp(sample: number, together: boolean): void {
+    this.sky.visible = !together;
+    this.dome.visible = together;
+    // The shadow of a light that did not move is still there.
+    const still = together && this.key.shadow.map !== null && this.key.userData.centred === true;
+    this.key.shadow.autoUpdate = !still;
+    if (!still) this.moveLights(sample, together);
+    this.key.userData.centred = together;
+  }
+
   /** One light like the sun, and one that visits the whole sky. */
-  private moveLights(sample: number): void {
+  private moveLights(sample: number, centred: boolean): void {
     const { center, radius } = this.sphere;
     // Spread evenly from the first ones on, wherever the drawing stops.
     const share = (0.5 + sample * 0.7548776662466927) % 1;
     const turn = sample * 2.399963;
-    const spread = Math.sqrt(share) * 0.16;
+    const spread = centred ? 0 : Math.sqrt(share) * 0.16;
     const side = new Vector3(0, 0, 1).cross(LIGHT).normalize();
     const other = LIGHT.clone().cross(side);
     this.key.position
@@ -411,6 +545,22 @@ export class Stage {
       group.remove(child);
     }
   }
+}
+
+/** The picture of the shadow, lying on the ground. */
+function lying(): ShaderMaterial {
+  return new ShaderMaterial({
+    uniforms: { map: { value: null }, strength: { value: 0.55 } },
+    vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `uniform sampler2D map; uniform float strength; varying vec2 at;
+      void main() {
+        // It ends before the picture does.
+        float edge = 1. - smoothstep(.7, 1., 2. * distance(at, vec2(.5)));
+        gl_FragColor = vec4(vec3(0.), texture2D(map, at).a * strength * edge);
+      }`,
+    transparent: true,
+    depthWrite: false,
+  });
 }
 
 /** Beyond two, a phone draws many pixels that nobody sees. */
@@ -446,12 +596,12 @@ function layers(material: MeshStandardMaterial, height: number): void {
 /** A material that covers the screen: it either mixes a drawing in, or shows the result. */
 function screen({ share }: { share: boolean }): ShaderMaterial {
   return new ShaderMaterial({
-    uniforms: { map: { value: null } },
+    uniforms: { map: { value: null }, quick: { value: null }, share: { value: 1 } },
     vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0., 1.); }',
     fragmentShader: share
-      ? `uniform sampler2D map; varying vec2 at;
+      ? `uniform sampler2D map; uniform sampler2D quick; uniform float share; varying vec2 at;
         void main() {
-          vec4 mixed = texture2D(map, at);
+          vec4 mixed = mix(texture2D(quick, at), texture2D(map, at), share);
           gl_FragColor = vec4(mixed.a > 0. ? mixed.rgb / mixed.a : vec3(0.), 1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>

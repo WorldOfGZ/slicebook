@@ -12,7 +12,7 @@ import httpx2
 import pytest
 from conftest import PASSWORD, Browser
 from fastapi.testclient import TestClient
-from library import CUBE, TALLER, add_version, new_project, picture, reload, upload
+from library import CUBE, TALLER, add_version, light, new_project, picture, reload, upload
 from metadata.test_clean import personal_project
 
 from slicebook.core.config import get_settings
@@ -207,6 +207,28 @@ def test_notes_and_photos_can_stay_private(admin: Browser, visitor: TestClient) 
     shown = _data(visitor, path).json()
     assert [shown[kind] for kind in ("notes", "photos", "links")] == [[], [], []]
     assert len(shown["files"]) == 2
+
+
+def test_visitors_get_the_light_copy_of_a_large_object(admin: Browser, visitor: TestClient) -> None:
+    """A phone on a mobile network has no use for 50 MB. It is not a download."""
+    project = new_project(admin)
+    file = add_version(admin, project).json()
+    admin.http.put(
+        f"/api/v1/projects/{project['id']}/files/{file['id']}/versions/1/light",
+        content=light(),
+        headers={"Content-Type": "application/octet-stream"},
+    )
+    path = _share(admin, project, password=PASSWORD, max_downloads=1)
+    key = visitor.post(f"{path}/unlock", json={"password": PASSWORD}).json()["key"]
+    (shown,) = _data(visitor, path, key=key).json()["files"]
+    assert shown["light"] == [0]
+    copy = f"{path}/light/{shown['id']}"
+    assert visitor.get(copy).status_code == 401
+    for _ in range(2):
+        given = visitor.get(copy, params={"key": key})
+        assert (given.status_code, given.headers["cache-control"]) == (200, "no-store")
+    assert visitor.get(copy, params={"key": key, "plate": 3}).status_code == 404
+    assert _data(visitor, path, key=key).status_code == 200
 
 
 def test_downloads_are_counted_once(admin: Browser, visitor: TestClient) -> None:

@@ -16,10 +16,12 @@ from starlette.types import Scope
 
 from slicebook.api.access import Db
 from slicebook.core.errors import AppError
+from slicebook.core.http import READER_SECURITY_POLICY
 from slicebook.services import shares
 
 # Asset names contain a hash of their content, so they never change.
 _IMMUTABLE = {"Cache-Control": "public, max-age=31536000, immutable"}
+_READER = "reader.worker-"
 # HTML must be revalidated, or browsers keep pointing at assets of the previous version.
 _REVALIDATE = {"Cache-Control": "no-cache"}
 
@@ -34,6 +36,8 @@ class _HashedAssets(StaticFiles):
     ) -> Response:
         response = super().file_response(full_path, stat_result, scope, status_code)
         response.headers.update(_IMMUTABLE)
+        if Path(full_path).name.startswith(_READER):
+            response.headers["Content-Security-Policy"] = READER_SECURITY_POLICY
         return response
 
 

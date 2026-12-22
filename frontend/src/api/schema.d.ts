@@ -764,6 +764,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/files/{file_id}/versions/{number}/light": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Light Version
+         * @description The light copy of an object: enough for a screen, not to print.
+         */
+        get: operations["getLightVersion"];
+        /**
+         * Lighten Version
+         * @description Keep a light copy of a large object, for the screens that cannot afford the file.
+         *
+         *     The interface makes it the first time it shows the object (docs/adr/0019).
+         */
+        put: operations["lightenVersion"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/photos": {
         parameters: {
             query?: never;
@@ -1339,6 +1365,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/s/{secret}/light/{file}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Shared Light
+         * @description The light copy of an object, which holds a shape and colours, and nothing else.
+         */
+        get: operations["getSharedLight"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/s/{secret}/photo/{photo}": {
         parameters: {
             query?: never;
@@ -1750,6 +1796,11 @@ export interface components {
              * @default true
              */
             print_journal: boolean;
+            /**
+             * Public Address
+             * @description Where visitors reach Slicebook. Public links start with it
+             */
+            public_address?: string | null;
             /**
              * Max Upload Mb
              * @description Largest file accepted
@@ -2466,6 +2517,11 @@ export interface components {
             shape: components["schemas"]["Shape"] | null;
             /** Picture */
             picture: boolean;
+            /**
+             * Light
+             * @description Plates with a light copy. 0 is the whole object
+             */
+            light: number[];
             /** Plates */
             plates: components["schemas"]["PublicPlate"][];
         };
@@ -2630,6 +2686,11 @@ export interface components {
              * @enum {string}
              */
             journal: "off" | "unused" | "used";
+            /**
+             * Public Address
+             * @description Where public links lead
+             */
+            public_address?: string | null;
         };
         /**
          * SettingsView
@@ -2980,6 +3041,11 @@ export interface components {
             /** @description Null until a browser showed the object once */
             shape: components["schemas"]["Shape"] | null;
             picture: components["schemas"]["Picture"] | null;
+            /**
+             * Light
+             * @description Plates that have a light copy, for the screen. 0 is the whole object
+             */
+            light: number[];
             /**
              * Sources
              * @description What it was made from
@@ -5800,6 +5866,134 @@ export interface operations {
             };
         };
     };
+    getLightVersion: {
+        parameters: {
+            query?: {
+                /** @description A plate, or 0 for the whole object */
+                plate?: number;
+            };
+            header?: never;
+            path: {
+                file_id: string;
+                number: number;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    lightenVersion: {
+        parameters: {
+            query?: {
+                /** @description A plate, or 0 for the whole object */
+                plate?: number;
+            };
+            header?: never;
+            path: {
+                file_id: string;
+                number: number;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["File"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     addPhoto: {
         parameters: {
             query?: never;
@@ -7656,6 +7850,40 @@ export interface operations {
                 /** @description From unlock */
                 key?: string | null;
                 plate?: number | null;
+            };
+            header?: never;
+            path: {
+                secret: string;
+                file: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getSharedLight: {
+        parameters: {
+            query?: {
+                /** @description From unlock */
+                key?: string | null;
+                plate?: number;
             };
             header?: never;
             path: {

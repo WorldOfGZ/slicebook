@@ -18,10 +18,11 @@ import UiMenu from '@/components/UiMenu.vue';
 import UiSegments from '@/components/UiSegments.vue';
 import { useSizes } from '@/i18n/format';
 import { useSession } from '@/stores/session';
+import { prepare } from '@/three/reader';
 
 import FileList from './FileList.vue';
 import FilePanel from './FilePanel.vue';
-import { before, contentOf, pictureOf, sourceOf } from './files';
+import { before, type Chosen, contentOf, pictureOf, sourceOf } from './files';
 import LinksSection from './LinksSection.vue';
 import MembersDialog from './MembersDialog.vue';
 import NotesSection from './NotesSection.vue';
@@ -107,7 +108,10 @@ const source = computed(
 const HEAVY = 60_000_000;
 const accepted = ref<string>();
 const heavy = computed(
-  () => (version.value?.size ?? 0) > HEAVY && accepted.value !== source.value?.url,
+  () =>
+    !source.value?.light &&
+    (version.value?.size ?? 0) > HEAVY &&
+    accepted.value !== source.value?.url,
 );
 
 const comparing = ref(false);
@@ -144,7 +148,7 @@ const shown = shallowRef<Shown>();
 const difference = shallowRef<Difference>();
 const failed = ref(false);
 watch(
-  () => [fileId.value, version.value?.number, plate.value],
+  [fileId, () => version.value?.number, plate],
   ([nextFile, nextNumber], [oldFile, oldNumber]) => {
     shown.value = difference.value = undefined;
     failed.value = false;
@@ -160,10 +164,52 @@ function replace(changed: ProjectFile): void {
   project.value = { ...project.value, files };
 }
 
+/** Large objects whose light copies are being made in this page. */
+const lightened = new Set<string>();
+
+/**
+ * Keep a light copy of a large object, so that nobody has to wait for the file again. The other
+ * plates follow, unless this device is a phone: one that opens the project next has them ready.
+ */
+async function keepLight(now: Chosen, at: number | undefined, copy: Uint8Array): Promise<void> {
+  const of = project.value;
+  if (!of || !canEdit.value) return;
+  const send = async (number: number, content: Uint8Array) => {
+    const kept = await unwrap(
+      api.PUT('/api/v1/projects/{project_id}/files/{file_id}/versions/{number}/light', {
+        params: {
+          path: { project_id: of.id, file_id: now.file.id, number: now.version.number },
+          query: { plate: number },
+        },
+        // Described as text by the API, sent as it is.
+        body: content as unknown as string,
+        bodySerializer: (body) => body as unknown as Blob,
+        headers: { 'Content-Type': 'application/octet-stream' },
+      }),
+    );
+    if (project.value?.id === of.id) replace(kept);
+  };
+  try {
+    await send(at ?? 0, copy);
+    const key = `${now.file.id} ${now.version.number}`;
+    if (!at || lightened.has(key) || window.matchMedia('(pointer: coarse)').matches) return;
+    lightened.add(key);
+    for (const { number } of now.version.details?.plates ?? []) {
+      if (number === at || now.version.light.includes(number)) continue;
+      const source = sourceOf(of, now, number);
+      const more = source && (await prepare(source));
+      if (more) await send(number, more);
+    }
+  } catch {
+    // The object is on screen. The copies will be made another time.
+  }
+}
+
 /** Keep the picture of the object, for the library and for those who come next. */
 async function onLoaded(object: Shown): Promise<void> {
   shown.value = object;
   const now = chosen.value;
+  if (now && object.light && !now.version.light.includes(source.value?.plate ?? 0)) void keepLight(now, source.value?.plate, object.light);
   if (!now || !canEdit.value || comparing.value || (plate.value ?? 1) !== 1) return;
   if (now.version.picture?.color === object.color) return;
   // Not while the object appears, and only if it is still there.
@@ -217,7 +263,9 @@ watch(
 
 const shareVisible = ref(false);
 /** Over plain HTTP, a link rarely works for a visitor: say why before. */
-const gated = connection() !== 'encrypted';
+const gated = computed(() =>
+  session.publicAddress ? !session.publicAddress.startsWith('https:') : connection() !== 'encrypted',
+);
 const gateVisible = ref(false);
 const editing = ref(false);
 const sharing = ref(false);
@@ -284,10 +332,12 @@ function drop(files: File[]): void {
           <h1>{{ project.title }}</h1>
           <UiMenu :label="t('project.menu')" :items="menu" />
         </div>
+      </header>
+      <div class="about">
         <p class="muted">{{ t(`status.${project.status}`) }}</p>
         <p v-if="project.description" class="description">{{ project.description }}</p>
         <TagList v-if="project.tags.length" :tags="project.tags" />
-      </header>
+      </div>
 
       <div ref="object" class="object">
         <ObjectViewer
@@ -301,6 +351,9 @@ function drop(files: File[]): void {
           @compared="difference = $event"
           @failed="failed = true"
         >
+          <template #waiting>
+            <ProjectPicture :project-id="project.id" :object="chosen && pictureOf(chosen, plate)" :photo-id="null" full />
+          </template>
           <UiSegments
             v-if="chosen && before(chosen)"
             v-model="view"
@@ -433,11 +486,16 @@ function drop(files: File[]): void {
   gap: var(--space-6);
 }
 
-header {
+header,
+.about {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--space-2);
+}
+
+.about {
+  margin-top: calc(var(--space-4) * -1);
 }
 
 .top {
@@ -529,7 +587,8 @@ h1 {
 @media (width >= 64rem) {
   .stage {
     grid-template:
-      'header object panel' auto
+      'header header panel' auto
+      'about object panel' auto
       'list object panel' 1fr
       'actions object panel' auto
       'band band band' auto / minmax(20rem, 24rem) minmax(0, 1fr) minmax(16rem, 20rem);
@@ -540,7 +599,8 @@ h1 {
 
   .stage.bare {
     grid-template:
-      'header object' 1fr
+      'header header' auto
+      'about object' 1fr
       'actions object' auto / minmax(21rem, 1fr) minmax(0, 1.6fr);
     min-height: 26rem;
   }
@@ -553,6 +613,10 @@ h1 {
 
   header {
     grid-area: header;
+  }
+
+  .about {
+    grid-area: about;
   }
 
   .object {

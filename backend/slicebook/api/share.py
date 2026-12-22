@@ -25,7 +25,7 @@ from slicebook.schemas.shares import (
     PublicView,
     Unlock,
 )
-from slicebook.services import archives, photos, shares
+from slicebook.services import archives, files, photos, shares
 from slicebook.storage import pictures
 
 router = APIRouter(prefix="/s/{secret}", tags=["public"], dependencies=[Depends(limit_requests)])
@@ -43,6 +43,7 @@ def _describe(share: Entry, file: ProjectFile, version: FileVersion) -> PublicFi
         color=file.color,
         shape=Shape.model_validate(version.shape) if version.shape else None,
         picture=version.picture is not None,
+        light=pictures.lights(version.id),
         plates=[
             PublicPlate(
                 number=plate["number"],
@@ -126,6 +127,22 @@ def get_shared_picture(
     return _picture(path.is_file(), str(path), "image/webp")
 
 
+@router.get("/light/{file}", operation_id="getSharedLight", response_class=FileResponse)
+def get_shared_light(
+    db: Db,
+    secret: str,
+    file: str,
+    key: KeyQuery = None,
+    plate: Annotated[int, Query(ge=0)] = 0,
+) -> FileResponse:
+    """The light copy of an object, which holds a shape and colours, and nothing else."""
+    share, _project, shown = shares.find(db, secret)
+    shares.check_key(share, key)
+    _file, version = shares.pick(share, shown, file)
+    path = files.light_copy(version, plate)
+    return FileResponse(path, media_type="application/octet-stream", headers=_NO_STORE)
+
+
 @router.get("/photo/{photo}", operation_id="getSharedPhoto", response_class=FileResponse)
 def get_shared_photo(
     db: Db, secret: str, photo: str, key: KeyQuery = None, small: bool = False
@@ -152,12 +169,12 @@ def get_shared_archive(db: Db, secret: str, key: KeyQuery = None) -> Response:
     share, project, shown = shares.find(db, secret)
     shares.check_key(share, key)
     # Made before the first byte is sent: a failure is then still an error, not a broken archive.
-    files = list(shares.everything(project, shown))
+    contents = list(shares.everything(project, shown))
     shares.count_download(db, share)
     # A link to one file does not tell which project it is from.
-    name = files[0][0] if share.version_id else project.folder
+    name = contents[0][0] if share.version_id else project.folder
     return StreamingResponse(
-        archives.stream(files),
+        archives.stream(contents),
         media_type="application/zip",
         headers={**_NO_STORE, "Content-Disposition": disposition(f"{name}.zip")},
     )

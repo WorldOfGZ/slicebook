@@ -35,6 +35,17 @@ def test_share_assets_live_under_the_public_prefix(web_client: TestClient) -> No
     assert "immutable" in response.headers["cache-control"]
 
 
+@pytest.mark.parametrize("prefix", ["/assets/", "/s/assets/"])
+def test_only_the_reader_of_objects_may_compile_a_program(
+    web_client: TestClient, prefix: str
+) -> None:
+    """The one that makes light copies. Neither a page nor another script gets the right."""
+    policy = web_client.get(f"{prefix}reader.worker-abc123.js").headers["content-security-policy"]
+    assert "script-src 'self' 'wasm-unsafe-eval';" in policy
+    for path in ("/", f"{prefix}main-abc123.js", "/s/some-token"):
+        assert "unsafe" not in web_client.get(path).headers["content-security-policy"]
+
+
 @pytest.mark.parametrize(
     ("path", "content"), [("/favicon.svg", "<svg/>"), ("/licenses/font.txt", "OFL")]
 )

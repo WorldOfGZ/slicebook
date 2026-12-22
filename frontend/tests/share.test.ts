@@ -1,4 +1,5 @@
 import { DOMWrapper, flushPromises, mount } from '@vue/test-utils';
+import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createI18n } from 'vue-i18n';
 
@@ -8,6 +9,7 @@ import type { ImportFolder, Project, SearchHit, Share } from '@/api/client';
 import { isLocal } from '@/browser';
 import SearchBox from '@/components/SearchBox.vue';
 import { router } from '@/router';
+import { useSession } from '@/stores/session';
 import ShareDialog from '@/views/project/ShareDialog.vue';
 import SearchView from '@/views/SearchView.vue';
 import ImportPage from '@/views/settings/ImportPage.vue';
@@ -40,7 +42,7 @@ async function click(text: string): Promise<void> {
 }
 
 const file = (id: string, name: string, more: Partial<PublicFile> = {}): PublicFile => ({
-  id, name, role: 'mesh', size: 1_200_000, color: null, shape: null, picture: false, plates: [], ...more,
+  id, name, role: 'mesh', size: 1_200_000, color: null, shape: null, picture: false, light: [], plates: [], ...more,
 });
 const VIEW: PublicView = {
   title: 'Camera mount',
@@ -156,21 +158,32 @@ const PROJECT = {
 
 describe('sharing', () => {
   const dialog = () => page.get('[role="dialog"]');
-  async function ask(more = {}) {
+  async function ask(more = {}, address?: string) {
     const requests = serve({
       'GET /projects/p1/shares': [SHARE],
       'POST /projects/p1/shares': { share: SHARE, path: '/s/s3cret' },
       'DELETE /projects/p1/shares/s1': undefined,
     });
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    if (address) useSession().publicAddress = address;
     const chosen = { file: PROJECT.files[0], version: { number: 2 } };
     const props = { project: PROJECT, chosen, open: false, ...more };
     const wrapper = mount(ShareDialog as never, { 
-      props, global: { plugins: [router] }, attachTo: document.body,
+      props, global: { plugins: [pinia, router] }, attachTo: document.body,
     } as never);
     await wrapper.setProps({ open: true } as never);
     await flushPromises();
     return requests;
   }
+
+  it('uses the public address, also from home', async () => {
+    await ask({}, 'https://prints.example.com');
+    await dialog().get('form').trigger('submit');
+    await flushPromises();
+    expect(dialog().get('textarea').element.value).toBe('https://prints.example.com/s/s3cret');
+    expect(dialog().text()).not.toContain('only works on your network');
+  });
 
   it('says what leaves, then shows the address once', async () => {
     const requests = await ask();

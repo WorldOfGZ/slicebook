@@ -1,8 +1,10 @@
 """Files to send, and shortcuts to send them."""
 
+import gzip
 import hashlib
 import io
 import json
+import struct
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -37,6 +39,14 @@ def new_project(browser: Browser, title: str = "Desk lamp", **fields: object) ->
     answer = browser.send("POST", "/projects", {"title": title, **fields})
     assert answer.status_code == 201, answer.text
     return answer.json()
+
+
+def light(points: int = 3, triangles: int = 1, colors: int = 0) -> bytes:
+    """A light copy, as a browser writes one."""
+    plain = struct.pack("<4s3I4f3f4xd", b"SLB1", points, triangles, colors, *[0.5] * 7, 2.0)
+    plain += bytes(colors * 4) + bytes(points * 6)
+    plain += bytes(-len(plain) % 4) + struct.pack(f"<{triangles * 3}I", *[0, 1, 2] * triangles)
+    return gzip.compress(plain + (bytes(triangles) if colors > 1 else b""))
 
 
 def reload(browser: Browser, project: dict[str, Any]) -> dict[str, Any]:

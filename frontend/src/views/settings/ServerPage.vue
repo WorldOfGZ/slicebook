@@ -34,8 +34,9 @@ async function load(): Promise<void> {
 void load();
 
 /** The setting whose window is open, and what is typed there. */
-const editing = ref<'proxies' | 'audit_days' | 'trash_days' | 'max_upload'>();
+const editing = ref<'proxies' | 'public_address' | 'audit_days' | 'trash_days' | 'max_upload'>();
 const proxies = ref('');
+const publicAddress = ref('');
 const auditDays = ref('');
 const trashDays = ref('');
 const maxUpload = ref('');
@@ -44,6 +45,7 @@ function edit(name?: typeof editing.value): void {
   editing.value = name;
   saving.error.value = undefined;
   proxies.value = settings.value?.trusted_proxies.join(', ') ?? '';
+  publicAddress.value = settings.value?.public_address ?? '';
   auditDays.value = String(settings.value?.audit_days);
   trashDays.value = String(settings.value?.trash_days);
   maxUpload.value = String(settings.value?.max_upload_mb);
@@ -71,6 +73,8 @@ async function switchJournal(on: boolean): Promise<void> {
 async function save(): Promise<void> {
   const body = {
     trusted_proxies: proxies.value.split(/[\s,;]+/).filter(Boolean),
+    // People copy it from their browser, with a slash at the end.
+    public_address: publicAddress.value.trim().replace(/\/+$/, '') || null,
     audit_days: Number(auditDays.value),
     trash_days: Number(trashDays.value),
     print_journal: settings.value?.print_journal ?? true,
@@ -79,7 +83,7 @@ async function save(): Promise<void> {
   const done = await saving.run(() => unwrap(api.PUT('/api/v1/settings', { body })));
   if (!done) return;
   // Read again: the address that the server sees depends on the proxies.
-  await load();
+  await Promise.all([load(), session.load()]);
   edit();
 }
 </script>
@@ -91,6 +95,10 @@ async function save(): Promise<void> {
       <UiSetting :name="t('server.connection')">
         <template #help><HelpTip topic="connection" :subject="t('server.connection')" /></template>
         {{ t(`server.connection_${connection()}`) }}
+      </UiSetting>
+      <UiSetting :name="t('server.public_address')" :action="t('common.change')" @act="edit('public_address')">
+        <template #help><HelpTip topic="public_address" :subject="t('server.public_address')" /></template>
+        {{ settings.public_address || t('server.no_public_address') }}
       </UiSetting>
       <UiSetting :name="t('server.proxies')" :action="t('common.change')" @act="edit('proxies')">
         <template #help><HelpTip topic="proxies" :subject="t('server.proxies')" /></template>
@@ -142,6 +150,18 @@ async function save(): Promise<void> {
         :hint="t('server.proxies_hint', { address: seenAddress })"
         autocomplete="off"
         spellcheck="false"
+      />
+      <UiField
+        v-else-if="editing === 'public_address'"
+        v-model="publicAddress"
+        :label="t('server.address')"
+        :hint="t('server.public_address_hint')"
+        type="url"
+        inputmode="url"
+        pattern="https?://[^\s\/?#@]+\/*"
+        autocomplete="off"
+        spellcheck="false"
+        maxlength="300"
       />
       <UiField
         v-else-if="editing === 'max_upload'"

@@ -1,4 +1,4 @@
-"""Pictures of versions, in /data: drawn by a browser, or found in a sliced file."""
+"""Pictures and light copies of versions, in /data: made by a browser, or found in a sliced file."""
 
 import shutil
 import uuid
@@ -21,6 +21,17 @@ def drawn(version_id: uuid.UUID) -> Path:
 def plate(version_id: uuid.UUID, number: int) -> Path:
     """A plate, drawn by the slicer."""
     return folder(version_id) / f"plate_{number}.webp"
+
+
+def light(version_id: uuid.UUID, number: int) -> Path:
+    """The light copy of a plate, or of the whole object with 0 (metadata/light.py)."""
+    return folder(version_id) / f"light_{number}.bin"
+
+
+def lights(version_id: uuid.UUID) -> list[int]:
+    """The plates that have a light copy."""
+    found = folder(version_id).glob("light_*.bin")
+    return sorted(int(path.stem.removeprefix("light_")) for path in found)
 
 
 def public(version_id: uuid.UUID) -> Path:

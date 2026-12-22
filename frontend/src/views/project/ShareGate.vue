@@ -3,6 +3,7 @@ import { useI18n } from 'vue-i18n';
 
 import UiButton from '@/components/UiButton.vue';
 import UiDialog from '@/components/UiDialog.vue';
+import { useSession } from '@/stores/session';
 
 /**
  * Says why sharing is greyed over plain HTTP. It is not refused: a home may have nothing else, and
@@ -11,6 +12,7 @@ import UiDialog from '@/components/UiDialog.vue';
 const open = defineModel<boolean>('open', { required: true });
 const emit = defineEmits<{ proceed: [] }>();
 const { t } = useI18n();
+const session = useSession();
 
 function proceed(): void {
   open.value = false;
@@ -24,7 +26,10 @@ function proceed(): void {
       <li>{{ t('shares.gate_reach') }}</li>
       <li>{{ t('shares.gate_clear') }}</li>
     </ul>
-    <p>{{ t('shares.gate_do') }}</p>
+    <p>
+      {{ t(session.isAdmin ? 'shares.gate_do' : 'shares.gate_ask') }}
+      <RouterLink v-if="session.isAdmin" to="/settings/server">{{ t('shares.gate_set') }}</RouterLink>
+    </p>
     <template #actions>
       <UiButton @click="proceed">{{ t('shares.gate_anyway') }}</UiButton>
       <UiButton variant="primary" @click="open = false">{{ t('common.understood') }}</UiButton>

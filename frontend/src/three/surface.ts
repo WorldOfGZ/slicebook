@@ -157,6 +157,12 @@ export function lightsOf(colors: Uint8Array): Uint8Array {
   });
 }
 
+/** The same, for colours given by their rank in a list. */
+export function palettedLights(ranks: Uint8Array, palette: readonly string[]): Uint8Array {
+  const lights = palette.map((color) => pack(visible(color)));
+  return spread(ranks.length, (triangle) => lights[ranks[triangle] as number] as number);
+}
+
 /** Two colours, for triangles that are marked or not. */
 export function paint(marks: Uint8Array, plain: string, marked: string): Uint8Array {
   const [first, second] = [pack(new Color(plain)), pack(new Color(marked))];

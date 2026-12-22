@@ -1,13 +1,14 @@
-import { unzipSync } from 'fflate';
-
-import type { Mesh } from './mesh';
+import { type Mesh, UNPAINTED } from './mesh';
 import { Indices, Numbers } from './numbers';
 import { unpaint } from './paint';
 import { Tags } from './xml';
+import { join, Zip } from './zip';
 
 /** Once unpacked. Beyond, the page would run out of memory. */
 const LIMIT = 1024 ** 3;
 const MAX_DEPTH = 16;
+/** Triangles held before they are handed over, for those who take them piece after piece. */
+const BATCH = 200_000;
 const UNITS: Record<string, number> = {
   micron: 0.001, millimeter: 1, centimeter: 10, inch: 25.4, foot: 304.8, meter: 1000,
 };
@@ -159,8 +160,10 @@ function readTriangle(
   if (color) solid.colored.set(number, color);
 }
 
-/** Read the objects of one .model file. */
-function readModel(path: string, bytes: Uint8Array, solids: Map<string, Solid>): Placed[] {
+/** Read the objects of one .model file, which comes in pieces. */
+function readModel(
+  path: string, zip: Zip, solids: Map<string, Solid>, told: (bytes: number) => void,
+): Placed[] {
   const items: Placed[] = [];
   const palettes = new Map<string, string[]>();
   let palette: string[] | undefined;
@@ -173,43 +176,53 @@ function readModel(path: string, bytes: Uint8Array, solids: Map<string, Solid>):
   };
   const colorOf = (id?: string, index?: string) => palettes.get(id ?? '')?.[Number(index ?? 0)];
 
-  const tags = new Tags(bytes);
-  while (tags.next()) {
-    if (solid && !tags.closing) {
-      if (tags.is(VERTEX)) {
-        readVertex(tags, scale, solid.vertices);
+  const digest = (bytes: Uint8Array) => {
+    const tags = new Tags(bytes);
+    while (tags.next()) {
+      if (solid && !tags.closing) {
+        if (tags.is(VERTEX)) {
+          readVertex(tags, scale, solid.vertices);
+          continue;
+        }
+        if (tags.is(TRIANGLE)) {
+          readTriangle(tags, solid, colorOf);
+          continue;
+        }
+      }
+      const { name, closing } = tags;
+      if (closing) {
+        if (name === 'object') solid = undefined;
         continue;
       }
-      if (tags.is(TRIANGLE)) {
-        readTriangle(tags, solid, colorOf);
-        continue;
+      const known = tags.attributes();
+      if (name === 'model') {
+        scale = UNITS[known.unit ?? 'millimeter'] ?? 1;
+      } else if (name === 'basematerials' || name === 'colorgroup') {
+        palette = [];
+        palettes.set(known.id ?? '', palette);
+      } else if (name === 'base' || name === 'color') {
+        palette?.push(hex(known.displaycolor ?? known.color) ?? '');
+      } else if (name === 'object') {
+        solid = {
+          vertices: new Numbers(), triangles: new Indices(), painted: new Map(), colored: new Map(),
+          parts: [], color: colorOf(known.pid, known.pindex),
+        };
+        solids.set(`${path}#${known.id ?? ''}`, solid);
+      } else if (name === 'component') {
+        solid?.parts.push(place(known));
+      } else if (name === 'item' && known.printable !== '0') {
+        items.push(place(known));
       }
     }
-    const { name, closing } = tags;
-    if (closing) {
-      if (name === 'object') solid = undefined;
-      continue;
-    }
-    const known = tags.attributes();
-    if (name === 'model') {
-      scale = UNITS[known.unit ?? 'millimeter'] ?? 1;
-    } else if (name === 'basematerials' || name === 'colorgroup') {
-      palette = [];
-      palettes.set(known.id ?? '', palette);
-    } else if (name === 'base' || name === 'color') {
-      palette?.push(hex(known.displaycolor ?? known.color) ?? '');
-    } else if (name === 'object') {
-      solid = {
-        vertices: new Numbers(), triangles: new Indices(), painted: new Map(), colored: new Map(),
-        parts: [], color: colorOf(known.pid, known.pindex),
-      };
-      solids.set(`${path}#${known.id ?? ''}`, solid);
-    } else if (name === 'component') {
-      solid?.parts.push(place(known));
-    } else if (name === 'item' && known.printable !== '0') {
-      items.push(place(known));
-    }
-  }
+  };
+  /** The end of a piece, in the middle of a tag. */
+  let rest: Uint8Array = new Uint8Array();
+  zip.read(path, (piece) => {
+    const end = piece.lastIndexOf(62) + 1;
+    digest(join([rest, piece.subarray(0, end)]));
+    rest = end ? piece.slice(end) : join([rest, piece]);
+    told(piece.length);
+  });
   return items;
 }
 
@@ -218,6 +231,18 @@ class Painter {
   readonly numbers = new Numbers();
   /** By triangle, as a number: 0 for nothing, or one more than the colour. */
   readonly colors = new Indices();
+  private handed = false;
+
+  constructor(private readonly take?: Reading['take']) {}
+
+  /** Hand over what is there, when there is enough or nothing more to come. */
+  hand(last = false): void {
+    if (!this.take || !this.colors.length || (last ? !this.handed : this.colors.length < BATCH)) return;
+    this.take(this.numbers.view(), this.colors.view());
+    this.handed = true;
+    this.numbers.clear();
+    this.colors.clear();
+  }
 
   static code(color?: string): number {
     return color ? parseInt(color.slice(1), 16) + 1 : 0;
@@ -233,7 +258,7 @@ class Painter {
     }
     const colors = new Uint8Array(codes.length * 3);
     for (let i = 0; i < codes.length; i += 1) {
-      const value = (codes[i] || 0xb0b7b9 + 1) - 1;
+      const value = (codes[i] || Painter.code(UNPAINTED)) - 1;
       colors[i * 3] = value >> 16;
       colors[i * 3 + 1] = (value >> 8) & 255;
       colors[i * 3 + 2] = value & 255;
@@ -260,48 +285,54 @@ function transform(vertices: Float32Array, matrix: Matrix): Float32Array {
   return moved;
 }
 
+export interface Reading {
+  /** How far it is, from 0 to 1. */
+  tell?: (share: number) => void;
+  /**
+   * Takes the triangles of a large object piece after piece, nine numbers each, with their colours:
+   * 0 for nothing, or one more than the colour. Nothing is then left in the answer. The arrays are
+   * used again afterwards.
+   */
+  take?: (positions: Float32Array, codes: Uint32Array) => void;
+}
+
 /**
  * Read a 3MF, with the colours of Bambu Studio, OrcaSlicer and their relatives: by part, then
  * painted. `plate` keeps the objects of one plate, because the others stand far away. The slicers
  * write each object in its own file: only those of the plate are unpacked.
  */
-export function readThreeMf(bytes: Uint8Array, plate?: number): Mesh {
-  let size = 0;
-  const names: string[] = [];
-  /** Unpack one file, or only list them all. */
-  const unpack = (wanted?: string): Uint8Array => {
-    const found = unzipSync(bytes, {
-      filter: ({ name, originalSize }) => {
-        if (wanted === undefined) names.push(name);
-        if (name !== wanted) return false;
-        size += originalSize;
-        if (size > LIMIT) throw new Error('too large once unpacked');
-        return true;
-      },
-    });
-    return found[wanted ?? ''] ?? new Uint8Array();
-  };
-  unpack();
-
-  const settings = readSettings(unpack);
+export function readThreeMf(bytes: Uint8Array, plate?: number, { tell, take }: Reading = {}): Mesh {
+  const zip = new Zip(bytes);
+  const settings = readSettings((name) => zip.all(name));
   const solids = new Map<string, Solid>();
   const seen = new Set<string>();
+  let [size, unpacked, expected] = [0, 0, 0];
+  const told = (more: number) => {
+    unpacked += more;
+    if (expected) tell?.(Math.min(1, unpacked / expected));
+  };
   /** Read a file the first time that something refers to it. */
   const open = (name: string): Placed[] => {
     if (seen.has(name)) return [];
     seen.add(name);
-    return readModel(name, unpack(name), solids);
+    size += zip.sizeOf(name);
+    if (size > LIMIT) throw new Error('too large once unpacked');
+    return readModel(name, zip, solids, told);
   };
-  const models = names.filter((name) => /\.model$/i.test(name));
+  const models = zip.names.filter((name) => /\.model$/i.test(name));
   // Only the main file says what is on the plates.
   const main = models.filter((name) => /^3d\/3dmodel\.model$/i.test(name));
   let items: Placed[] = [];
+  expected = zip.sizeOf(main[0] ?? models[0] ?? '');
   for (const name of [...main, ...models]) {
     items = open(name);
     if (items.length) break;
   }
   const chosen = plate === undefined ? undefined : settings.plates.get(plate);
-  const painter = new Painter();
+  const placed = items.filter((item) => !chosen || chosen.has(item.id));
+  const others = new Set(placed.flatMap((item) => solids.get(item.key)?.parts.map(({ file }) => file) ?? []));
+  for (const name of others) if (!seen.has(name)) expected += zip.sizeOf(name);
+  const painter = new Painter(take);
 
   function draw(placed: Placed, matrix: Matrix, own: string | undefined, depth: number): void {
     if (depth > MAX_DEPTH) return;
@@ -337,6 +368,7 @@ export function readThreeMf(bytes: Uint8Array, plate?: number): Mesh {
       const own = colored.size ? colored.get(i / 3) : undefined;
       colors.one(own ? Painter.code(own) : plain);
     }
+    painter.hand();
     const parts = settings.parts.get(placed.id);
     for (const part of solid.parts) {
       const known = parts?.get(part.id);
@@ -346,10 +378,10 @@ export function readThreeMf(bytes: Uint8Array, plate?: number): Mesh {
     }
   }
 
-  for (const item of items) {
-    if (chosen && !chosen.has(item.id)) continue;
+  for (const item of placed) {
     const extruder = settings.objects.get(item.id)?.extruder ?? 1;
     draw(item, item.matrix, settings.colors[extruder - 1], 0);
   }
+  painter.hand(true);
   return painter.done();
 }

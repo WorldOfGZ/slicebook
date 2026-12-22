@@ -1,14 +1,18 @@
 """Settings of the instance, edited by administrators."""
 
 from collections.abc import Sequence
+from typing import Annotated
 
-from pydantic import BaseModel, Field, IPvAnyNetwork
+from pydantic import BaseModel, Field, IPvAnyNetwork, StringConstraints
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from slicebook.core.http import trust_proxies
 from slicebook.models import AuditAction, Setting, User
 from slicebook.services import audit
+
+# An origin: Slicebook cannot live in a folder of a site.
+_ADDRESS = r"^https?://[^\s/?#@]+$"
 
 
 class InstanceSettings(BaseModel):
@@ -20,6 +24,11 @@ class InstanceSettings(BaseModel):
     audit_days: int = Field(default=90, ge=1, le=3650, description="Life of the audit log")
     trash_days: int = Field(default=30, ge=1, le=365, description="Life of what is deleted")
     print_journal: bool = Field(default=True, description="Whether prints can be written down")
+    public_address: Annotated[str, StringConstraints(pattern=_ADDRESS, max_length=300)] | None = (
+        Field(
+            default=None, description="Where visitors reach Slicebook. Public links start with it"
+        )
+    )
     max_upload_mb: int = Field(default=500, ge=1, le=100_000, description="Largest file accepted")
 
 

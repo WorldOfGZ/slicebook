@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from slicebook.core.errors import AppError, ErrorCode
+from slicebook.metadata import light
 from slicebook.models import (
     FileRole,
     FileVersion,
@@ -23,7 +24,7 @@ from slicebook.models import (
 from slicebook.models.base import utc_now
 from slicebook.schemas.shapes import Drawing, Picture, Shape
 from slicebook.services import analysis, changes, photos, trash, uploads
-from slicebook.storage import kinds, library, locks, names, pictures, staging
+from slicebook.storage import disk, kinds, library, locks, names, pictures, staging
 
 _FALLBACK = "file"
 
@@ -295,6 +296,41 @@ def picture(project: Project, file_id: uuid.UUID, number: int, plate: int | None
     if not path.is_file():
         raise AppError(ErrorCode.NOT_FOUND, "No picture", 404)
     return path
+
+
+def lighten(
+    project: Project, file_id: uuid.UUID, number: int, plate: int, copy: bytes
+) -> ProjectFile:
+    """Keep the light copy that a browser made of a large object."""
+    file, version = _version(project, file_id, number)
+    known = {one["number"] for one in (version.details or {}).get("plates", [])}
+    if plate and plate not in known:
+        raise AppError(ErrorCode.NOT_FOUND, "No such plate", 404)
+    try:
+        content = light.rewrite(copy)
+    except light.NotLight as exc:
+        raise AppError(ErrorCode.WRONG_CONTENT, "This is not a light copy", 422) from exc
+    pictures.prepare(version.id)
+    with disk.reported():
+        # At once: someone may be reading the one before.
+        path = pictures.light(version.id, plate)
+        fresh = path.with_suffix(f".{uuid.uuid4().hex}")
+        fresh.write_bytes(content)
+        fresh.replace(path)
+    return file
+
+
+def light_copy(version: FileVersion, plate: int) -> Path:
+    """Where the light copy of an object is."""
+    path = pictures.light(version.id, plate)
+    if not path.is_file():
+        raise AppError(ErrorCode.NOT_FOUND, "No light copy", 404)
+    return path
+
+
+def version_of(project: Project, file_id: uuid.UUID, number: int) -> FileVersion:
+    """A version of a file."""
+    return _version(project, file_id, number)[1]
 
 
 def locate(db: Session, found: Sequence[ProjectFile]) -> dict[str, tuple[uuid.UUID, int]]:

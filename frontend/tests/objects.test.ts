@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Project, ProjectFile, Version } from '@/api/client';
 import { router } from '@/router';
 import { useSession } from '@/stores/session';
-import { compare, load } from '@/three/reader';
+import { compare, load, prepare } from '@/three/reader';
 import { Stage } from '@/three/stage';
 import LibraryView from '@/views/LibraryView.vue';
 import ProjectView from '@/views/project/ProjectView.vue';
@@ -13,7 +13,7 @@ import ProjectView from '@/views/project/ProjectView.vue';
 import { fail, open, serve, signedIn } from './server';
 
 // What draws needs a graphics card: the end-to-end tests cover it.
-vi.mock('@/three/reader', () => ({ load: vi.fn(), compare: vi.fn() }));
+vi.mock('@/three/reader', () => ({ load: vi.fn(), compare: vi.fn(), prepare: vi.fn() }));
 vi.mock('@/three/stage', () => ({ Stage: vi.fn() }));
 
 const page = new DOMWrapper(document.body);
@@ -32,6 +32,7 @@ const version = (number: number, more: Partial<Version> = {}): Version => ({
   details: null,
   shape: SHAPE,
   picture: { width: 800, height: 600, scale: 0.2, color: '#e8e6e0', tag: `t${number}` },
+  light: [],
   sources: [],
   ...more,
 });
@@ -174,6 +175,54 @@ describe('an object', () => {
     await page.get('[role="dialog"] form').trigger('submit');
     await vi.waitFor(() => expect(times('/picture')).toBe(2), PATIENCE);
     expect(requests.find(({ route }) => route.endsWith('/color'))?.body).toEqual({ color: '#b3202c' });
+  });
+
+  it('leaves a light copy of each plate when it is large, once', async () => {
+    const details = PLATE.versions[0]?.details;
+    if (!details) throw new Error('unreachable');
+    const plates = [plate(1), plate(2), plate(3)];
+    const large = (light: number[]) => ({ ...ARM, name: 'game.3mf', versions: [version(1, { size: 50_000_000, light, details: { ...details, plates } })] });
+    let light = [3];
+    const copy = new Uint8Array([1, 2, 3]);
+    vi.mocked(load).mockResolvedValue({ ...surface, shape: SHAPE, light: copy });
+    vi.mocked(prepare).mockResolvedValue(copy);
+    const requests = serve({
+      'GET /projects/p1': project(large(light)),
+      'PUT /projects/p1/files/arm/versions/1/light': () => large((light = [...light, 1])),
+    });
+    await router.push('/projects/p1');
+    await open(ProjectView);
+    const sent = () => requests.filter(({ route }) => route.endsWith('/light'));
+    await vi.waitFor(() => expect(sent()).toHaveLength(2), PATIENCE);
+    // The third plate has one already.
+    expect(vi.mocked(prepare).mock.calls.map(([source]) => source.plate)).toEqual([2]);
+    // Keeping it draws nothing again.
+    await flushPromises();
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(stage.set).toHaveBeenCalledTimes(1);
+  });
+
+  it('is loaded from its light copy, whatever its size', async () => {
+    const heavy = { ...ARM, versions: [version(1, { size: 80_000_000, light: [0] })] };
+    await show([heavy]);
+    await vi.waitFor(() => expect(load).toHaveBeenCalled(), PATIENCE);
+    expect(vi.mocked(load).mock.calls[0]?.[0].light).toMatch(/arm\/versions\/1\/light\?plate=0$/);
+  });
+
+  it('shows its picture and how far it is while it loads', async () => {
+    let tell: ((share: number) => void) | undefined;
+    vi.mocked(load).mockImplementation((_source, told) => {
+      tell = told;
+      return new Promise(() => undefined);
+    });
+    serve({ 'GET /projects/p1': project(ARM) });
+    await router.push('/projects/p1');
+    const wrapper = await open(ProjectView);
+    await vi.waitFor(() => expect(tell).toBeDefined(), PATIENCE);
+    expect(wrapper.get('.waiting img').attributes('src')).toContain('/arm/versions/2/picture?tag=t2');
+    tell?.(0.42);
+    await flushPromises();
+    expect(wrapper.text()).toContain('Loading the object, 42 %');
   });
 
   it('is replaced by its picture when it cannot be shown', async () => {

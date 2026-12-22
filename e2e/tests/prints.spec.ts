@@ -30,6 +30,12 @@ test('a print is written down from the home page in seconds, with a photo', asyn
     return canvas.toDataURL('image/jpeg').split(',')[1] ?? '';
   });
 
+  // The other tests send files at the same moment, and the home page only has the last ones.
+  await page.route('**/api/v1/recent-files*', async (route) => {
+    const response = await route.fetch({ url: route.request().url().replace(/limit=\d+/, 'limit=50') });
+    const recent = (await response.json()) as { name: string }[];
+    await route.fulfill({ response, json: recent.filter((one) => one.name === name) });
+  });
   // What someone does next to the printer.
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'In progress' })).toBeVisible();

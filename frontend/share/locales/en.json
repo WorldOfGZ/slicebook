@@ -46,7 +46,7 @@
     "gave_up": "The comparison did not finish on this device.",
     "gestures": "Drag to turn, pinch or use the wheel to zoom.",
     "label": "{name}, in three dimensions",
-    "loading": "Loading the object...",
+    "loading": "Loading the object, {percent} %",
     "reset": "Reset the view",
     "show": "Show the object ({size})"
   }

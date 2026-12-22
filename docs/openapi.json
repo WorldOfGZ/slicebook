@@ -4107,6 +4107,237 @@
         }
       }
     },
+    "/api/v1/projects/{project_id}/files/{file_id}/versions/{number}/light": {
+      "put": {
+        "tags": [
+          "files"
+        ],
+        "summary": "Lighten Version",
+        "description": "Keep a light copy of a large object, for the screens that cannot afford the file.\n\nThe interface makes it the first time it shows the object (docs/adr/0019).",
+        "operationId": "lightenVersion",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "File Id"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Number"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "plate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "A plate, or 0 for the whole object",
+              "default": 0,
+              "title": "Plate"
+            },
+            "description": "A plate, or 0 for the whole object"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "contentMediaType": "application/octet-stream",
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/File"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "files"
+        ],
+        "summary": "Get Light Version",
+        "description": "The light copy of an object: enough for a screen, not to print.",
+        "operationId": "getLightVersion",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "File Id"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Number"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "plate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "A plate, or 0 for the whole object",
+              "default": 0,
+              "title": "Plate"
+            },
+            "description": "A plate, or 0 for the whole object"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/projects/{project_id}/photos": {
       "post": {
         "tags": [
@@ -6941,6 +7172,86 @@
         }
       }
     },
+    "/s/{secret}/light/{file}": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "summary": "Get Shared Light",
+        "description": "The light copy of an object, which holds a shape and colours, and nothing else.",
+        "operationId": "getSharedLight",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "secret",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Secret"
+            }
+          },
+          {
+            "name": "file",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "File"
+            }
+          },
+          {
+            "name": "key",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "From unlock",
+              "title": "Key"
+            },
+            "description": "From unlock"
+          },
+          {
+            "name": "plate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Plate"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/s/{secret}/photo/{photo}": {
       "get": {
         "tags": [
@@ -7927,6 +8238,20 @@
             "title": "Print Journal",
             "description": "Whether prints can be written down",
             "default": true
+          },
+          "public_address": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300,
+                "pattern": "^https?://[^\\s/?#@]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Address",
+            "description": "Where visitors reach Slicebook. Public links start with it"
           },
           "max_upload_mb": {
             "type": "integer",
@@ -9477,6 +9802,14 @@
             "type": "boolean",
             "title": "Picture"
           },
+          "light": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Light",
+            "description": "Plates with a light copy. 0 is the whole object"
+          },
           "plates": {
             "items": {
               "$ref": "#/components/schemas/PublicPlate"
@@ -9494,6 +9827,7 @@
           "color",
           "shape",
           "picture",
+          "light",
           "plates"
         ],
         "title": "PublicFile",
@@ -9840,6 +10174,18 @@
             "title": "Journal",
             "description": "Whether prints can be written down, and whether any was",
             "default": "off"
+          },
+          "public_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Address",
+            "description": "Where public links lead"
           }
         },
         "type": "object",
@@ -10593,6 +10939,14 @@
               }
             ]
           },
+          "light": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Light",
+            "description": "Plates that have a light copy, for the screen. 0 is the whole object"
+          },
           "sources": {
             "items": {
               "$ref": "#/components/schemas/Source"
@@ -10615,6 +10969,7 @@
           "details",
           "shape",
           "picture",
+          "light",
           "sources"
         ],
         "title": "Version",

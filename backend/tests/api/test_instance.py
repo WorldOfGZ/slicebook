@@ -21,6 +21,7 @@ def _settings(**changes: object) -> dict[str, object]:
         "audit_days": 90,
         "trash_days": 30,
         "print_journal": True,
+        "public_address": None,
         "max_upload_mb": 500,
         **changes,
     }
@@ -42,12 +43,31 @@ def test_settings_have_defaults_and_apply_at_once(
 
 
 @pytest.mark.parametrize(
-    "wrong", [{"trusted_proxies": ["everyone"]}, {"audit_days": 0}, {"audit_days": 9999}]
+    "wrong",
+    [
+        {"trusted_proxies": ["everyone"]},
+        {"audit_days": 0},
+        {"audit_days": 9999},
+        {"public_address": "prints.example.com"},
+        {"public_address": "https://example.com/slicebook"},
+        {"public_address": "javascript:alert(1)//x"},
+    ],
 )
 def test_wrong_settings_are_refused(admin: Browser, wrong: dict[str, object]) -> None:
     """Nothing is half saved."""
     assert admin.send("PUT", "/settings", _settings(**wrong)).status_code == 422
     assert admin.send("GET", "/settings").json()["settings"] == _settings()
+
+
+def test_who_shares_knows_the_public_address(
+    admin: Browser, invite: Callable[..., Browser]
+) -> None:
+    """Links lead there, also when they are made at home."""
+    bob = invite("bob")
+    assert bob.send("GET", "/session").json()["public_address"] is None
+    address = "https://prints.example.com"
+    admin.send("PUT", "/settings", _settings(public_address=address))
+    assert bob.send("GET", "/session").json()["public_address"] == address
 
 
 def test_the_log_tells_who_did_what(admin: Browser, browser: Callable[..., Browser]) -> None:

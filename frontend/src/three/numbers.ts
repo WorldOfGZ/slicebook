@@ -39,6 +39,10 @@ abstract class List<T extends Float32Array | Uint32Array> {
     return this.data.slice(0, this.length) as T;
   }
 
+  clear(): void {
+    this.length = 0;
+  }
+
   /** What was added, without a copy. Only until something else is added. */
   view(): T {
     return this.data.subarray(0, this.length) as T;

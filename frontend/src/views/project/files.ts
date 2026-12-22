@@ -11,10 +11,16 @@ export interface Chosen {
 export const contentOf = (project: Project, { file, version }: Chosen) =>
   `/api/v1/projects/${project.id}/files/${file.id}/versions/${version.number}/content`;
 
+/** Where the light copy of a plate is, or goes. 0 is the whole object. */
+export const lightOf = (project: Project, { file, version }: Chosen, plate = 0) =>
+  `/api/v1/projects/${project.id}/files/${file.id}/versions/${version.number}/light?plate=${plate}`;
+
 /** What the viewer needs to show a version, or nothing if it has no shape to show. */
 export function sourceOf(project: Project, chosen: Chosen, plate?: number): Source | undefined {
   const format = formatOf(chosen.file.name);
-  return format && { url: contentOf(project, chosen), format, plate };
+  if (!format) return undefined;
+  const light = chosen.version.light.includes(plate ?? 0) ? lightOf(project, chosen, plate) : undefined;
+  return { url: contentOf(project, chosen), format, plate, light };
 }
 
 /** The picture of a version: its object, or one of its plates. */

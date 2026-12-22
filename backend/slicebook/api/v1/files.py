@@ -27,12 +27,14 @@ from slicebook.schemas.projects import (
 )
 from slicebook.schemas.shapes import Drawing, Picture, Shape
 from slicebook.services import accounts, files, shares, uploads
+from slicebook.storage import pictures
 
 router = APIRouter(prefix="/projects/{project_id}", tags=["files"])
 _CREATED = status.HTTP_201_CREATED
 _DONE = status.HTTP_204_NO_CONTENT
 _BYTES = "application/octet-stream"
 _VERSION = "/files/{file_id}/versions/{number}"
+_PlateOr0 = Annotated[int, Query(ge=0, description="A plate, or 0 for the whole object")]
 # Kept for a while: showing a library again must be immediate. Asked again after signing out.
 PICTURE_HEADERS = {"Cache-Control": "private, max-age=3600"}
 
@@ -67,6 +69,7 @@ def describe_files(db: Db, found: Sequence[ProjectFile]) -> list[File]:
                     details=Details.model_validate(version.details) if version.details else None,
                     shape=Shape.model_validate(version.shape) if version.shape else None,
                     picture=Picture.model_validate(version.picture) if version.picture else None,
+                    light=pictures.lights(version.id),
                     sources=[
                         Source(file_id=origins[one][0], number=origins[one][1])
                         for one in version.sources
@@ -233,3 +236,29 @@ def get_version_picture(
     """The picture of an object, or of a plate."""
     path = files.picture(access.project, file_id, number, plate)
     return FileResponse(path, media_type="image/webp", headers=PICTURE_HEADERS)
+
+
+@router.put(f"{_VERSION}/light", operation_id="lightenVersion", max_body_size=MAX_PIECE)
+def lighten_version(  # noqa: PLR0913, PLR0917 - one copy, and what it is of
+    db: Db,
+    access: EditorDep,
+    file_id: uuid.UUID,
+    number: int,
+    body: Annotated[bytes, Body(media_type=_BYTES)],
+    plate: _PlateOr0 = 0,
+) -> File:
+    """Keep a light copy of a large object, for the screens that cannot afford the file.
+
+    The interface makes it the first time it shows the object (docs/adr/0019).
+    """
+    file = files.lighten(access.project, file_id, number, plate, body)
+    return describe_files(db, [file])[0]
+
+
+@router.get(f"{_VERSION}/light", operation_id="getLightVersion", response_class=FileResponse)
+def get_light_version(
+    access: ViewerDep, file_id: uuid.UUID, number: int, plate: _PlateOr0 = 0
+) -> FileResponse:
+    """The light copy of an object: enough for a screen, not to print."""
+    path = files.light_copy(files.version_of(access.project, file_id, number), plate)
+    return FileResponse(path, media_type=_BYTES, headers=PICTURE_HEADERS)

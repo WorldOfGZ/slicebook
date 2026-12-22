@@ -53,6 +53,7 @@ def static_dir(tmp_path: Path) -> Path:
         assets = root / name / "assets"
         assets.mkdir(parents=True)
         (assets / "main-abc123.js").write_text(f"// {name}", encoding="utf-8")
+        (assets / "reader.worker-abc123.js").write_text("// reader", encoding="utf-8")
         (root / name / "index.html").write_text(f"<title>{name}</title>", encoding="utf-8")
     (root / "app" / "favicon.svg").write_text("<svg/>", encoding="utf-8")
     (root / "app" / "licenses").mkdir()

@@ -38,6 +38,7 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
   have tags.
 - A file that is sent can become a version of another one, whatever its name, which is kept. The obvious
   is proposed: `arm_v2.stl` goes to `arm.stl`.
+- A public address in the settings, for links that are made at home and opened elsewhere.
 - A small copy of the database is kept before an update that changes it, never more than 3.
 - Export of a project as a zip, and import of existing folders, whose `_v1` and `_v2` become versions.
 - Commands in the container: `setup-code` and `new-password`.
@@ -46,8 +47,9 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 
 - An update of the database could delete the files, notes and members of every project from it (never
   from the library folder). Updates now keep every row, and one that fails changes nothing.
-- Large objects appear several times faster, only the plate on screen is read, and what was shown a
-  moment ago comes back at once. The graphics card has far less to do.
+- Large objects open at once, also on a phone and on public pages, from a light copy that the first
+  opening leaves on the server: 0.4 MB instead of 32. Their picture and a percentage show meanwhile.
+- Turning an object no longer makes its shadows flicker, and the graphics card has far less to do.
 - The files of a project have their own list, which no longer grows with their number, and long names
   no longer make a page wider than the screen.
 - Files can be dropped on a project page and on the window that sends them, and the page says so.

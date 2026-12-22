@@ -10,6 +10,7 @@ import { sendFile } from '@/api/upload';
 import { render } from '@/markdown';
 import { redraw } from '@/photo';
 import { router } from '@/router';
+import { useSession } from '@/stores/session';
 import LibraryView from '@/views/LibraryView.vue';
 import TrashView from '@/views/TrashView.vue';
 import ProjectView from '@/views/project/ProjectView.vue';
@@ -37,6 +38,7 @@ const version = (number: number, more = {}) => ({
   details: null,
   shape: null,
   picture: null,
+  light: [],
   sources: [],
   ...more,
 });
@@ -289,6 +291,14 @@ describe('sharing', () => {
     expect(page.find('[role="dialog"]').exists()).toBe(false);
     await click('Share');
     await click('Share on my network', dialog());
+    expect(dialog().text()).toContain('Create a public link');
+  });
+
+  it('is direct from home once the public address is known', async () => {
+    await openProject(FILES);
+    useSession().publicAddress = 'https://prints.example.com';
+    await flushPromises();
+    await click('Share');
     expect(dialog().text()).toContain('Create a public link');
   });
 

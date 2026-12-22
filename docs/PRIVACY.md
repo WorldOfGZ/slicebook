@@ -28,7 +28,7 @@ All of it is in `/data`, in the database unless stated otherwise. Files, notes a
 | Who sent a version | Tell a team who to ask. Shown with the username of the moment; an identifier without a name is left when the account is deleted. | Until the version is deleted |
 | Files, notes, links | What Slicebook is for. Kept as they were sent: a 3MF may name its author. | Until they are deleted, then in the trash |
 | What a sliced file says: time, filament, printer, and **which kinds of personal data it holds** (account, author, dates, folders). The data itself is not copied. | Show it, and warn before sharing | Until the version is deleted |
-| Pictures and sizes of objects, in `/data/pictures` | Show the library | Until the version is erased |
+| Pictures, sizes and light copies of objects, in `/data/pictures`. A light copy holds a shape and colours, nothing else. | Show the library, and large objects on small devices | Until the version is erased |
 | Prints: date, result, cause, printer, time, filament, remarks, photos, and who wrote them down | Print again what went well. **Nothing is written by itself**, and administrators can switch the journal off. | Until they are deleted, then in the trash |
 | Photos | Show the result. Only the picture is kept, see below. A small copy is in `/data/previews`. | Until they are deleted, then in the trash |
 | Trash: what was deleted, by whom and when. Its files are in `/library/.trash`. | Undo a mistake | 30 days, adjustable in Settings > Server, or until someone erases it |
@@ -53,6 +53,8 @@ and writes the picture alone, under a neutral name. The original is not kept.
 Whoever has a link sees the project without an account. The page shows titles, the description, the
 current files, and, unless its owner says otherwise, notes, links and photos. It never shows
 accounts, dates, version comments, old versions, prints nor printers.
+
+To show a large object, the page gets a light copy of it, which holds a shape and colours.
 
 Files are given as copies without author, account identifier, dates, folders of a computer, nor
 address or key of a printer: 3MF, G-code (text and binary), STEP, STL and OBJ. Other formats are given

@@ -1,7 +1,7 @@
 import type { Mesh } from './mesh';
 import { readObj } from './obj';
 import { readStl } from './stl';
-import { readThreeMf } from './threemf';
+import { type Reading, readThreeMf } from './threemf';
 
 export type Format = 'stl' | 'obj' | '3mf';
 
@@ -13,8 +13,10 @@ export function formatOf(name: string): Format | undefined {
   return extension.toLowerCase() as Format;
 }
 
-export function read(bytes: Uint8Array<ArrayBuffer>, format: Format, plate?: number): Mesh {
+export function read(
+  bytes: Uint8Array<ArrayBuffer>, format: Format, plate?: number, reading?: Reading,
+): Mesh {
   if (format === 'stl') return readStl(bytes);
   if (format === 'obj') return readObj(bytes);
-  return readThreeMf(bytes, plate);
+  return readThreeMf(bytes, plate, reading);
 }

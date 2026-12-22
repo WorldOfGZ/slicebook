@@ -15,6 +15,8 @@ interface Asked {
   tell: Tell;
 }
 class Stopped extends Error {}
+/** Stopped on purpose: there is no reason to try again. */
+class Abandoned extends Error {}
 let worker: Worker | undefined;
 let last = 0;
 const waiting = new Map<number, Asked>();
@@ -36,12 +38,12 @@ function start(): Worker {
 }
 
 /** Give up on everything the worker had to do. The next question starts another one. */
-function stop(reason: string): void {
+function stop(reason: string, Cause: new (reason: string) => Error = Stopped): void {
   worker?.terminate();
   worker = undefined;
   const lost = [...waiting.values()];
   waiting.clear();
-  for (const { reject } of lost) reject(new Stopped(reason));
+  for (const { reject } of lost) reject(new Cause(reason));
 }
 
 function ask<T>(question: Question, tell: Tell = () => undefined): Promise<T> {
@@ -104,12 +106,37 @@ function keep(key: string, object: Loaded): void {
   }
 }
 
+/** Files that are on their way to the screen. */
+const wanted = new Set<string>();
+
 /** An object of a file, at once when it was shown a moment ago. */
-export async function load(source: Source): Promise<Loaded> {
+export async function load(source: Source, tell?: Tell): Promise<Loaded> {
   const key = `${source.url}#${source.plate ?? ''}`;
-  const object = ready.get(key) ?? (await insist<Loaded>({ kind: 'load', source }));
-  keep(key, object);
-  return object;
+  const known = ready.get(key);
+  if (known) {
+    keep(key, known);
+    return known;
+  }
+  // Nobody waits any more for the object before: its file must not take the network and the memory.
+  const others = [...wanted].filter((url) => url !== source.url);
+  if (others.length && !wanted.has(source.url)) {
+    wanted.clear();
+    stop('something else is asked for', Abandoned);
+  }
+  wanted.add(source.url);
+  try {
+    const object = await insist<Loaded>({ kind: 'load', source }, tell);
+    // Its light copy is for the server, and only once.
+    keep(key, { ...object, light: undefined });
+    return object;
+  } finally {
+    wanted.delete(source.url);
+  }
+}
+
+/** The light copy of an object that nobody looks at, or nothing when it does not need one. */
+export async function prepare(source: Source): Promise<Uint8Array | undefined> {
+  return (await insist<Loaded>({ kind: 'load', source })).light;
 }
 export const compare = (source: Source, previous: Source, tell: Tell) =>
   insist<Compared>({ kind: 'compare', source, previous }, tell);

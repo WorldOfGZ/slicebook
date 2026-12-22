@@ -46,7 +46,8 @@ else is configured in the interface.
 To bring existing folders in, copy them into `library/_import`, then open Settings > Import.
 
 To share projects with people outside of your network, your proxy or tunnel only needs to let `/s/*`
-through without its own sign-in. Everything else can stay behind it.
+through without its own sign-in. Everything else can stay behind it. Give its address in Settings >
+Server, so that links made at home lead there.
 
 If you are locked out, this command gives you a link to choose a new password. Add
 `--two-step-off` if you also lost your phone:
@@ -79,4 +80,4 @@ behind the project.
 font, under the SIL Open Font License, and the word lists of
 [zxcvbn-ts](https://github.com/zxcvbn-ts/zxcvbn), whose notices are in
 `frontend/public/licenses/`, with those of markdown-it, DOMPurify,
-three.js, three-mesh-bvh and fflate.
+three.js, three-mesh-bvh, meshoptimizer and fflate.

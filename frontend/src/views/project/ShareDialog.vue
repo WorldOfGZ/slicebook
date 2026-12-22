@@ -16,6 +16,8 @@ import UiSecret from '@/components/UiSecret.vue';
 import UiSelect from '@/components/UiSelect.vue';
 import UiSwitch from '@/components/UiSwitch.vue';
 
+import { useSession } from '@/stores/session';
+
 import type { Chosen } from './files';
 
 /** Creates a public link to a project, says what it shows, and withdraws those that exist. */
@@ -24,6 +26,7 @@ const DAYS = ['7', '30', '365', 'never'] as const;
 const props = defineProps<{ project: Project; chosen?: Chosen }>();
 const open = defineModel<boolean>('open', { required: true });
 const { t } = useI18n();
+const session = useSession();
 const creation = useAction();
 const list = useAction();
 
@@ -35,6 +38,8 @@ const most = ref('');
 const name = ref('');
 const link = ref('');
 const shares = ref<Share[]>([]);
+/** The link leads nowhere away from home. */
+const local = computed(() => !!link.value && isLocal(new URL(link.value).hostname));
 
 const targets = computed(() => {
   const { chosen } = props;
@@ -88,7 +93,7 @@ async function create(): Promise<void> {
   };
   await creation.run(async () => {
     const request = api.POST('/api/v1/projects/{project_id}/shares', { params: path.value, body });
-    link.value = window.location.origin + (await unwrap(request)).path;
+    link.value = (session.publicAddress ?? window.location.origin) + (await unwrap(request)).path;
   });
   await load();
 }
@@ -98,7 +103,7 @@ async function create(): Promise<void> {
   <UiDialog v-model:open="open" :title="t('shares.new')">
     <template v-if="link">
       <UiSecret :label="t('shares.link')" :value="link" />
-      <UiNotice v-if="isLocal()" kind="warning">{{ t('shares.local') }}</UiNotice>
+      <UiNotice v-if="local" kind="warning">{{ t('shares.local') }}</UiNotice>
       <div><UiButton variant="primary" @click="open = false">{{ t('shares.copied') }}</UiButton></div>
     </template>
     <UiForm

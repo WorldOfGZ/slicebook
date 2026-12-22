@@ -10,6 +10,9 @@ page does not settle is a question for the maintainer: show options.
 
 - An object is shown as a matte render on the page itself, with its shadow: no card, no frame.
 - Same angle and same light everywhere, so that a library looks consistent whatever it contains.
+- While an object loads, its picture holds its place, with a percentage. Never an empty stage.
+- The shadow on the ground does not change when the object turns, and nothing flickers: shadows on the
+  object get softer when it stops, little by little.
 - In a list, objects are at the same scale by default, with a scale bar. The reader can switch to
   fitted sizes.
 - Black filament is drawn dark grey, so that it stays visible on the dark theme.
@@ -34,7 +37,8 @@ Everything else is grey. The yellow is the application's own: it does not follow
 
 ## Projects
 
-- The title, the files and the main action stand at the left of the object, the file on screen at its
+- The title has a line of its own, so that a long one stays on it. The files and the main action stand
+  at the left of the object, the file on screen at its
   right, its versions side by side below. A yellow bar marks the file, the plate and the version
   shown. The object takes all the width that is left.
 - A list next to the object keeps its height whatever it holds, and scrolls. On a phone it unfolds.
@@ -71,7 +75,7 @@ Everything else is grey. The yellow is the application's own: it does not follow
 - No sign-in, no menu, no banner: only a discreet line at the bottom names Slicebook.
 - The page follows the language and the theme of the browser, since it remembers nothing.
 - The window that creates a link says what is shown and what never is, before the button.
-- Over plain HTTP the button that shares is greyed, and answers with the reason. It does not refuse: a
+- Without an HTTPS address, the page's own or the one in the settings, the button that shares is greyed, and answers with the reason. It does not refuse: a
   home may have nothing else.
 
 ## Before signing in

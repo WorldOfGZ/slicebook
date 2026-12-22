@@ -111,6 +111,9 @@ class Version(BaseModel):
     details: Details | None = Field(description="What a sliced file says about itself")
     shape: Shape | None = Field(description="Null until a browser showed the object once")
     picture: Picture | None
+    light: list[int] = Field(
+        description="Plates that have a light copy, for the screen. 0 is the whole object"
+    )
     sources: list[Source] = Field(description="What it was made from")
 
 

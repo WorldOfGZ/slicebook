@@ -14,6 +14,8 @@ export interface Shown {
   color: string;
   /** The file gives several colours. */
   colored: boolean;
+  /** A light copy made on the way, for the next time (docs/adr/0019). */
+  light?: Uint8Array;
   draw: () => Promise<Snapshot>;
 }
 export type Difference = Pick<Compared, 'added' | 'removed' | 'before' | 'after'>;
@@ -38,6 +40,8 @@ const busy = ref(true);
 const loaded = shallowRef<Loaded>();
 /** How far a comparison is, from 0 to 1, and whether it could not be done. */
 const share = ref(0);
+/** The object asked for is on screen, and not the one before nor nothing. */
+const there = ref(false);
 const gaveUp = ref(false);
 let stage: Stage | undefined;
 let asked = 0;
@@ -68,19 +72,25 @@ async function show(keepView = false): Promise<void> {
   busy.value = true;
   gaveUp.value = false;
   share.value = 0;
+  if (!keepView) there.value = false;
   try {
-    const object = await load(props.source);
+    const object = await load(props.source, (done) => {
+      if (turn === asked) share.value = done;
+    });
     if (turn !== asked || !stage) return;
     loaded.value = object;
     restyle();
     stage.set(object, { keepView });
+    there.value = true;
     emit('loaded', {
       shape: object.shape,
       color: colorOf(object),
       colored: !!object.colors,
+      light: object.light,
       draw: () => (stage as Stage).snapshot(),
     });
     if (!props.previous) return;
+    share.value = 0;
     try {
       const found = await compare(props.source, props.previous, (done) => {
         if (turn === asked) share.value = done;
@@ -133,9 +143,11 @@ onBeforeUnmount(() => {
   stage = undefined;
 });
 
-watch(() => [props.source.url, props.source.plate, props.previous?.url, props.color], (now, then) => {
-  void show(now[0] === then[0] && now[1] === then[1]);
-});
+// One by one: a list made each time would always be another one, and draw everything again.
+watch(
+  [() => props.source.url, () => props.source.plate, () => props.previous?.url, () => props.color],
+  ([url, plate], [oldUrl, oldPlate]) => void show(url === oldUrl && plate === oldPlate),
+);
 
 const onEscape = (event: KeyboardEvent) => {
   if (event.key === 'Escape') large.value = false;
@@ -181,10 +193,13 @@ function turn(event: KeyboardEvent): void {
     :aria-modal="large || undefined"
     :aria-label="large ? name : undefined"
   >
+    <!-- A picture of the object, rather than nothing, until it is there. -->
+    <div v-if="!there" class="waiting"><slot name="waiting" /></div>
     <!-- The arrows turn the object, which a pointer does by dragging. -->
     <!-- eslint-disable vuejs-accessibility/no-static-element-interactions -->
     <canvas
       ref="canvas"
+      :class="{ there }"
       tabindex="0"
       role="img"
       :aria-label="t('viewer.label', { name })"
@@ -199,7 +214,7 @@ function turn(event: KeyboardEvent): void {
     </div>
     <div class="bottom">
       <p v-if="busy" role="status">
-        {{ previous && loaded ? t('viewer.comparing', { percent: Math.round(share * 100) }) : t('viewer.loading') }}
+        {{ t(previous && there ? 'viewer.comparing' : 'viewer.loading', { percent: Math.round(share * 100) }) }}
       </p>
       <p v-else-if="gaveUp && previous" role="alert">
         {{ t('viewer.gave_up') }}
@@ -232,6 +247,23 @@ canvas {
   height: 100%;
   border-radius: var(--radius-md);
   cursor: grab;
+}
+
+canvas:not(.there) {
+  opacity: 0;
+}
+
+.waiting {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  place-items: center;
+  pointer-events: none;
+}
+
+.large .waiting {
+  inset: 4rem 0 11rem;
 }
 
 canvas:active {

@@ -290,7 +290,7 @@ describe('people', () => {
 });
 
 describe('server settings', () => {
-  const settings = { trusted_proxies: ['172.18.0.1/32'], audit_days: 45, trash_days: 14, print_journal: true, max_upload_mb: 500 };
+  const settings = { trusted_proxies: ['172.18.0.1/32'], audit_days: 45, trash_days: 14, print_journal: true, max_upload_mb: 500, public_address: null };
 
   /** A server that keeps what it is told. */
   const server = () => {
@@ -298,6 +298,7 @@ describe('server settings', () => {
     return serve({
       'GET /settings': () => ({ settings: kept, seen_address: '192.0.2.7' }),
       'PUT /settings': (body: unknown) => (kept = body),
+      'GET /session': signedIn(),
     });
   };
 
@@ -310,6 +311,7 @@ describe('server settings', () => {
     await submit(dialog().get('form'), '10.0.0.1, 2001:db8::/32 ');
     expect(requests[1]?.body).toEqual({
       trusted_proxies: ['10.0.0.1', '2001:db8::/32'],
+      public_address: null,
       audit_days: 45,
       trash_days: 14,
       print_journal: true,
@@ -317,6 +319,19 @@ describe('server settings', () => {
     });
     expect(page.find('[role="dialog"]').exists()).toBe(false);
     expect(wrapper.text()).toContain('10.0.0.1, 2001:db8::/32');
+  });
+
+  it('keeps the address that visitors use', async () => {
+    const requests = server();
+    const wrapper = await open(ServerPage);
+    expect(wrapper.text()).toContain('None. Public links use the address of the page.');
+    await click('Change: Public address');
+    await submit(dialog().get('form'), ' https://prints.example.com/ ');
+    expect(requests[1]?.body).toEqual({ ...settings, public_address: 'https://prints.example.com' });
+    expect(wrapper.text()).toContain('https://prints.example.com');
+    await click('Change: Public address');
+    await submit(dialog().get('form'), '');
+    expect(wrapper.text()).toContain('None. Public links');
   });
 
   it('changes the life of the log and leaves the proxies alone', async () => {

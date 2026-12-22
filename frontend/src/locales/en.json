@@ -241,6 +241,7 @@
     "personal": "Some slicers write this in their files. Your file stays as it is; it will be removed from the copies that are shared publicly.",
     "photos": "Your browser redraws each photo before sending it: its position, its date and the model of your phone never leave your device.",
     "proxies": "Only needed if a proxy or tunnel stands in front of Slicebook. Without it, everybody seems to come from the address of the proxy.",
+    "public_address": "The one that people type away from your home. Public links start with it, also when they are made on your network. Slicebook does not check it, and never contacts it.",
     "theme": "Automatic follows the setting of your phone or computer.",
     "trash_days": "What is deleted stays in the trash that long, then is erased from the disk. Shorter takes less room.",
     "two_step": "After your password, a code from your phone. A stolen password is then not enough to get in."
@@ -486,6 +487,7 @@
     "title": "Search"
   },
   "server": {
+    "address": "Address",
     "addresses": "Addresses",
     "audit_days": "Life of the activity log",
     "connection": "Connection",
@@ -502,8 +504,11 @@
     "max_upload_mb": "Size in MB",
     "megabytes": "{count} MB",
     "no_proxy": "None",
+    "no_public_address": "None. Public links use the address of the page.",
     "proxies": "Trusted proxies",
     "proxies_hint": "Addresses or networks, separated by commas. The server sees you as {address}: if that is your proxy, add it here.",
+    "public_address": "Public address",
+    "public_address_hint": "For example https://prints.example.com. Leave it empty to use the address of the page.",
     "text": "These settings apply at once, without a restart.",
     "title": "Server",
     "trash_days": "Life of the trash"
@@ -543,9 +548,11 @@
     "empty": "No public link.",
     "extras": "Also show notes, photos and links",
     "gate_anyway": "Share on my network",
+    "gate_ask": "If Slicebook has an https:// address, open it there and share from there, or ask an administrator to give it in the settings.",
     "gate_clear": "The link, its password and the files would travel in clear.",
-    "gate_do": "If Slicebook has an https:// address, open it there and share from there.",
+    "gate_do": "If Slicebook has an https:// address, give it once and for all, or open it there.",
     "gate_reach": "The link uses the address of this page. Over HTTP, it usually works on your network only.",
+    "gate_set": "Give the public address",
     "gate_text": "You opened Slicebook over HTTP, which is not encrypted.",
     "gate_title": "To share, move to HTTPS",
     "lasting": "no end date",
@@ -682,7 +689,7 @@
     "gave_up": "The comparison did not finish on this device.",
     "gestures": "Drag to turn, pinch or use the wheel to zoom.",
     "label": "{name}, in three dimensions",
-    "loading": "Loading the object...",
+    "loading": "Loading the object, {percent} %",
     "reset": "Reset the view",
     "show": "Show the object ({size})"
   }

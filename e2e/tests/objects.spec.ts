@@ -55,6 +55,43 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Add files' })).toBeVisible();
 });
 
+/** A plate of small bumps, as a binary STL of more than 2 MB. */
+function bumps(side: number): Buffer {
+  const at = (x: number, y: number) => [x * 0.5, y * 0.5, x && y && x < side && y < side ? 5 + (x % 9 ? 0 : 1) : 0];
+  const stl = Buffer.alloc(84 + side * side * 2 * 50);
+  stl.writeUInt32LE(side * side * 2, 80);
+  let offset = 84;
+  for (let x = 0; x < side; x += 1) {
+    for (let y = 0; y < side; y += 1) {
+      for (const corners of [[at(x, y), at(x + 1, y), at(x + 1, y + 1)], [at(x, y), at(x + 1, y + 1), at(x, y + 1)]]) {
+        for (const [i, value] of corners.flat().entries()) stl.writeFloatLE(value, offset + 12 + i * 4);
+        offset += 50;
+      }
+    }
+  }
+  return stl;
+}
+
+test('a large object is shown from a light copy after the first time', async ({ page }) => {
+  test.slow();
+  const asked: string[] = [];
+  page.on('request', (request) => {
+    if (/\/(content|light)/.test(request.url())) asked.push(`${request.method()} ${/content|light/.exec(request.url())?.[0]}`);
+  });
+  const kept = page.waitForResponse((answer) => answer.request().method() === 'PUT' && answer.url().includes('/light'), { timeout: 60_000 });
+  await send(page, 'Add files', 'bumps.stl', bumps(160));
+  // It takes a compiled program, which the content security policy allows to that worker only.
+  expect((await kept).status()).toBe(200);
+  await expect(page.getByText('80 x 80 x 6 mm')).toBeVisible();
+  expect(asked).toEqual(['GET content', 'PUT light']);
+
+  asked.length = 0;
+  await page.reload();
+  await expect(page.getByText('80 x 80 x 6 mm')).toBeVisible();
+  await expect(page.locator('.viewer')).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 });
+  expect(asked).toEqual(['GET light']);
+});
+
 test('an object is shown, kept as a picture, and compared', async ({ page, checkAccessibility }) => {
   // Without a graphics card, everything is drawn by the processor.
   test.slow();

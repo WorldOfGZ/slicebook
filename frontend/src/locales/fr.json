@@ -241,6 +241,7 @@
     "personal": "Certains slicers écrivent ces informations dans leurs fichiers. Votre fichier reste tel quel ; elles seront retirées des copies partagées publiquement.",
     "photos": "Votre navigateur redessine chaque photo avant l'envoi : sa position, sa date et le modèle du téléphone ne quittent pas votre appareil.",
     "proxies": "Utile seulement si un proxy ou un tunnel se trouve devant Slicebook. Sans ce réglage, tout le monde semble venir de l'adresse du proxy.",
+    "public_address": "Celle que tapent les personnes hors de chez vous. Les liens publics commencent par elle, même créés depuis votre réseau. Slicebook ne la vérifie pas et ne la contacte jamais.",
     "theme": "Automatique suit le réglage de votre téléphone ou de votre ordinateur.",
     "trash_days": "Ce qui est supprimé reste dans la corbeille ce temps-là, puis s'efface du disque. Plus court, il prend moins de place.",
     "two_step": "Après votre mot de passe, un code de votre téléphone. Un mot de passe volé ne suffit alors plus pour entrer."
@@ -486,6 +487,7 @@
     "title": "Recherche"
   },
   "server": {
+    "address": "Adresse",
     "addresses": "Adresses",
     "audit_days": "Durée du journal d'activité",
     "connection": "Connexion",
@@ -502,8 +504,11 @@
     "max_upload_mb": "Taille en Mo",
     "megabytes": "{count} Mo",
     "no_proxy": "Aucun",
+    "no_public_address": "Aucune. Les liens publics reprennent l'adresse de la page.",
     "proxies": "Proxys de confiance",
     "proxies_hint": "Adresses ou réseaux, séparés par des virgules. Le serveur vous voit comme {address} : si c'est votre proxy, ajoutez-le ici.",
+    "public_address": "Adresse publique",
+    "public_address_hint": "Par exemple https://prints.exemple.fr. Laissez vide pour reprendre l'adresse de la page.",
     "text": "Ces réglages s'appliquent aussitôt, sans redémarrage.",
     "title": "Serveur",
     "trash_days": "Durée de la corbeille"
@@ -543,9 +548,11 @@
     "empty": "Aucun lien public.",
     "extras": "Montrer aussi les notes, les photos et les liens",
     "gate_anyway": "Partager sur mon réseau",
+    "gate_ask": "Si Slicebook a une adresse en https://, ouvrez-le à cette adresse et partagez depuis là, ou demandez à un administrateur de l'indiquer dans les réglages.",
     "gate_clear": "Le lien, son mot de passe et les fichiers circuleraient en clair.",
-    "gate_do": "Si Slicebook a une adresse en https://, ouvrez-le à cette adresse et partagez depuis là.",
+    "gate_do": "Si Slicebook a une adresse en https://, indiquez-la une fois pour toutes, ou ouvrez-le à cette adresse.",
     "gate_reach": "Le lien reprend l'adresse de cette page. En HTTP, elle ne fonctionne en général que sur votre réseau.",
+    "gate_set": "Indiquer l'adresse publique",
     "gate_text": "Vous avez ouvert Slicebook en HTTP, sans chiffrement.",
     "gate_title": "Pour partager, passez en HTTPS",
     "lasting": "sans date de fin",
@@ -682,7 +689,7 @@
     "gave_up": "La comparaison n'a pas abouti sur cet appareil.",
     "gestures": "Glissez pour tourner, pincez ou utilisez la molette pour zoomer.",
     "label": "{name}, en trois dimensions",
-    "loading": "Chargement de l'objet...",
+    "loading": "Chargement de l'objet, {percent} %",
     "reset": "Recentrer",
     "show": "Afficher l'objet ({size})"
   }
