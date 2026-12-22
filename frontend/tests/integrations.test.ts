@@ -113,7 +113,7 @@ describe('integrations', () => {
     const { sent } = await start({ 'PUT /integrations/spoolman': known }, known);
     await click('Set up: Spoolman');
     expect(field('Password').attributes('placeholder')).toBe('Saved');
-    await click('Forget the password');
+    await click('Forget what is saved');
     await submit();
     expect(sent('PUT /integrations/spoolman')).toEqual([
       { enabled: true, settings: { password: '' } },

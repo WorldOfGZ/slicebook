@@ -285,11 +285,12 @@
     "versions": "{name} ({n} version) | {name} ({n} versions)"
   },
   "integrations": {
-    "forget": "Forget the password",
+    "forget": "Forget what is saved",
     "kept": "Saved",
     "off": "Off",
     "on": "On",
     "problem_internal": "A mistake in the integration. The rest of Slicebook is not affected.",
+    "problem_not_ready": "It answers, but the printer is not ready. Switch it on, or try again in a moment.",
     "problem_refused": "Access is refused. Check the username and the password.",
     "problem_settings": "The saved settings do not fit any more. Save them again.",
     "problem_unexpected": "This is not the expected answer. Check the address.",
@@ -437,6 +438,29 @@
     "theme_light": "Light",
     "theme_system": "Automatic"
   },
+  "printers": {
+    "add": "Add a printer",
+    "at_work": "Printers at work",
+    "busy": "{name} prints something else",
+    "by_name": "Recognised by its name, from {name}.",
+    "decline": "Do not write down",
+    "empty": "No printer. Nothing changes without them: all the rest of Slicebook works.",
+    "ended_badly": "Stopped",
+    "ended_well": "Finished",
+    "kind": "Kind",
+    "left": "{time} left",
+    "name": "Name",
+    "name_hint": "The one you give it. It is written down with the prints.",
+    "offers": "To write down?",
+    "paused": "Paused",
+    "prints": "{name} prints {project}",
+    "progress": "{percent} %",
+    "progress_of": "Progress of {name}",
+    "remove": "Forget this printer",
+    "stopped": "Stopped, waiting for someone",
+    "text": "Slicebook reads what they are doing, and never sends them anything. The home page shows those at work, and proposes to write down the prints that come from your projects.",
+    "title": "Printers"
+  },
   "prints": {
     "add": "Write a print down",
     "all": "All results",
@@ -547,6 +571,7 @@
     "import": "Import",
     "integrations": "Integrations",
     "people": "People",
+    "printers": "Printers",
     "server": "Server",
     "shares": "Public links",
     "tokens": "API tokens"

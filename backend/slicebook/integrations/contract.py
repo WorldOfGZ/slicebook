@@ -6,7 +6,8 @@ of question is a new class here, and a new word in ``Capability``.
 
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import datetime
 from enum import StrEnum
 from typing import ClassVar
 
@@ -20,6 +21,8 @@ class Capability(StrEnum):
     FILAMENT_SOURCE = "filament_source"
     # Says what a print costs.
     COST_PROVIDER = "cost_provider"
+    # Says what a printer is doing. Only that: nothing is ever sent to it.
+    PRINTER_SOURCE = "printer_source"
 
 
 class Problem(StrEnum):
@@ -29,6 +32,8 @@ class Problem(StrEnum):
     UNREACHABLE = "unreachable"
     # It answers, but wants another password.
     REFUSED = "refused"
+    # It is there, but cannot work yet.
+    NOT_READY = "not_ready"
     # Something else answers.
     UNEXPECTED = "unexpected"
     # What was saved does not fit any more.
@@ -57,6 +62,8 @@ class Manifest(BaseModel):
     capabilities: list[Capability]
     # Whether it talks to something else. The page of the settings says it.
     outgoing: bool
+    # Whether there can be several, each with its own settings, like printers.
+    several: bool = False
 
 
 class Integration(ABC):
@@ -118,3 +125,75 @@ class CostProvider(Integration):
     @abstractmethod
     def cost(self, seconds: int | None, filament: Sequence[Used]) -> Cost | None:
         """The cost of a print, or nothing when too little is known."""
+
+
+class PrinterActivity(StrEnum):
+    """What a printer is doing."""
+
+    IDLE = "idle"
+    PRINTING = "printing"
+    PAUSED = "paused"
+    # It stopped by itself, and waits for someone.
+    STOPPED = "stopped"
+
+
+@dataclass(frozen=True)
+class Job:
+    """The file that a printer works on."""
+
+    file: str
+    size: int | None = None
+    slicer: str | None = None
+
+
+@dataclass(frozen=True)
+class PrinterState:
+    """What a printer is doing now. Shown, and never kept."""
+
+    activity: PrinterActivity
+    job: Job | None = None
+    # From 0 to 1.
+    progress: float | None = None
+    # In seconds.
+    left: int | None = None
+
+
+@dataclass(frozen=True)
+class JobFilament:
+    """A filament that a job used."""
+
+    material: str | None
+    color: str | None
+    grams: float
+
+
+@dataclass(frozen=True)
+class Finished:
+    """A job that ended."""
+
+    id: str
+    job: Job
+    worked: bool
+    ended_at: datetime
+    seconds: int | None
+    filament: list[JobFilament] = field(default_factory=list)
+
+
+class PrinterSource(Integration):
+    """Knows what a printer is doing."""
+
+    @abstractmethod
+    def state(self) -> PrinterState:
+        """What it is doing now."""
+
+    @abstractmethod
+    def last_job(self) -> str:
+        """The last job that ended. Those before it are never looked at."""
+
+    @abstractmethod
+    def finished(self, after: str) -> list[Finished]:
+        """The jobs that ended after this one, the oldest first."""
+
+    @abstractmethod
+    def digest(self, job: Job) -> str:
+        """The SHA-256 of a file that is on the printer."""

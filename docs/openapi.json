@@ -7074,6 +7074,512 @@
         ]
       }
     },
+    "/api/v1/printers": {
+      "get": {
+        "tags": [
+          "printers"
+        ],
+        "summary": "List Printers",
+        "description": "What the printers are doing, as they said it a moment ago.\n\nA job that comes from no project of the caller is not named. Accounts that only view see no\nprinter.",
+        "operationId": "listPrinters",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PrinterView"
+                  },
+                  "type": "array",
+                  "title": "Response Listprinters"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "printers"
+        ],
+        "summary": "Add Printer",
+        "description": "Add a printer. One that does not answer is added all the same, with the reason.",
+        "operationId": "addPrinter",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPrinter"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrinterSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/printers/setup": {
+      "get": {
+        "tags": [
+          "printers"
+        ],
+        "summary": "Get Printer Setup",
+        "description": "The printers with their settings, and the kinds that can be added.",
+        "operationId": "getPrinterSetup",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrinterSetup"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/printers/{printer_id}": {
+      "put": {
+        "tags": [
+          "printers"
+        ],
+        "summary": "Update Printer",
+        "description": "Change a printer.",
+        "operationId": "updatePrinter",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "printer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Printer Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrinterUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrinterSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "printers"
+        ],
+        "summary": "Delete Printer",
+        "description": "Forget a printer. Nothing changes for the printer, nor for the prints written down.",
+        "operationId": "deletePrinter",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "printer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Printer Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/offers": {
+      "get": {
+        "tags": [
+          "printers"
+        ],
+        "summary": "List Offers",
+        "description": "The prints of projects that ended lately, and that nobody wrote down yet.",
+        "operationId": "listOffers",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OfferView"
+                  },
+                  "type": "array",
+                  "title": "Response Listoffers"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/offers/{offer_id}": {
+      "delete": {
+        "tags": [
+          "printers"
+        ],
+        "summary": "Decline Offer",
+        "description": "Forget an offer. To accept it, write the print down with its identifier.",
+        "operationId": "declineOffer",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "offer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Offer Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/activity": {
       "get": {
         "tags": [
@@ -7980,7 +8486,8 @@
         "type": "string",
         "enum": [
           "filament_source",
-          "cost_provider"
+          "cost_provider",
+          "printer_source"
         ],
         "title": "Capability",
         "description": "What an integration can do."
@@ -9240,6 +9747,19 @@
             "title": "Spools",
             "description": "Absent: the spools stay as they are"
           },
+          "offer": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offer",
+            "description": "The offer of a printer that this print answers"
+          },
           "notes": {
             "type": "string",
             "maxLength": 5000,
@@ -9253,6 +9773,47 @@
         ],
         "title": "NewPrint",
         "description": "Write a print down. Only the result is needed."
+      },
+      "NewPrinter": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "settings": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "maxProperties": 50,
+            "title": "Settings",
+            "description": "What is absent stays. A secret stays too, unless the address changes",
+            "default": {}
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "kind"
+        ],
+        "title": "NewPrinter",
+        "description": "Add a printer."
       },
       "NewProject": {
         "properties": {
@@ -9588,6 +10149,168 @@
         ],
         "title": "ObjectPicture",
         "description": "Where the picture of an object is. A plate has no known scale."
+      },
+      "OfferView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Project Id"
+          },
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Source"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when it is gone"
+          },
+          "file_name": {
+            "type": "string",
+            "title": "File Name"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "plate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate"
+          },
+          "sure": {
+            "type": "boolean",
+            "title": "Sure",
+            "description": "The same content. Otherwise, only a name that fits"
+          },
+          "printer": {
+            "type": "string",
+            "title": "Printer"
+          },
+          "printed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Printed At"
+          },
+          "result": {
+            "$ref": "#/components/schemas/Result"
+          },
+          "seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds"
+          },
+          "grams": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grams"
+          },
+          "filament": {
+            "items": {
+              "$ref": "#/components/schemas/OfferedFilament"
+            },
+            "type": "array",
+            "title": "Filament"
+          },
+          "object": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ObjectPicture"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "project_id",
+          "project",
+          "version",
+          "file_name",
+          "number",
+          "plate",
+          "sure",
+          "printer",
+          "printed_at",
+          "result",
+          "seconds",
+          "grams",
+          "filament",
+          "object"
+        ],
+        "title": "OfferView",
+        "description": "A print that ended, and that someone may want to write down."
+      },
+      "OfferedFilament": {
+        "properties": {
+          "material": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material"
+          },
+          "color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color"
+          },
+          "grams": {
+            "type": "number",
+            "title": "Grams"
+          }
+        },
+        "type": "object",
+        "required": [
+          "material",
+          "color",
+          "grams"
+        ],
+        "title": "OfferedFilament",
+        "description": "A filament that a print used, as the printer says."
       },
       "PasswordChange": {
         "properties": {
@@ -10015,11 +10738,298 @@
         "title": "PrintInProject",
         "description": "A print, and where it was written down."
       },
+      "PrinterActivity": {
+        "type": "string",
+        "enum": [
+          "idle",
+          "printing",
+          "paused",
+          "stopped"
+        ],
+        "title": "PrinterActivity",
+        "description": "What a printer is doing."
+      },
+      "PrinterJob": {
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Project Id"
+          },
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "file_name": {
+            "type": "string",
+            "title": "File Name"
+          },
+          "plate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate"
+          },
+          "sure": {
+            "type": "boolean",
+            "title": "Sure",
+            "description": "The same content. Otherwise, only a name that fits"
+          },
+          "object": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ObjectPicture"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "project_id",
+          "project",
+          "version",
+          "file_name",
+          "plate",
+          "sure",
+          "object"
+        ],
+        "title": "PrinterJob",
+        "description": "What a printer works on, when it comes from a project that the caller can see."
+      },
+      "PrinterKind": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/SettingField"
+            },
+            "type": "array",
+            "title": "Fields"
+          },
+          "texts": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "object",
+            "title": "Texts",
+            "description": "By language: name, summary, help..."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "fields",
+          "texts"
+        ],
+        "title": "PrinterKind",
+        "description": "A kind of printer that can be added."
+      },
+      "PrinterSettings": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/SettingField"
+            },
+            "type": "array",
+            "title": "Fields"
+          },
+          "looked": {
+            "type": "boolean",
+            "title": "Looked",
+            "description": "False until it was asked something"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Problem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "fields",
+          "looked",
+          "problem"
+        ],
+        "title": "PrinterSettings",
+        "description": "A printer, for those who set it up."
+      },
+      "PrinterSetup": {
+        "properties": {
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/PrinterKind"
+            },
+            "type": "array",
+            "title": "Kinds"
+          },
+          "printers": {
+            "items": {
+              "$ref": "#/components/schemas/PrinterSettings"
+            },
+            "type": "array",
+            "title": "Printers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kinds",
+          "printers"
+        ],
+        "title": "PrinterSetup",
+        "description": "The printers, and what can be added."
+      },
+      "PrinterUpdate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "settings": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "maxProperties": 50,
+            "title": "Settings",
+            "description": "What is absent stays. A secret stays too, unless the address changes",
+            "default": {}
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "PrinterUpdate",
+        "description": "Change a printer."
+      },
+      "PrinterView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "activity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PrinterActivity"
+              },
+              {
+                "type": "string",
+                "const": "away"
+              }
+            ],
+            "title": "Activity",
+            "description": "Away: it does not answer"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Progress",
+            "description": "From 0 to 1"
+          },
+          "left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left",
+            "description": "In seconds, as the slicer foresaw"
+          },
+          "job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PrinterJob"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null for anything else: its name is not given"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "activity",
+          "progress",
+          "left",
+          "job"
+        ],
+        "title": "PrinterView",
+        "description": "What a printer is doing. Never kept."
+      },
       "Problem": {
         "type": "string",
         "enum": [
           "unreachable",
           "refused",
+          "not_ready",
           "unexpected",
           "settings",
           "internal"

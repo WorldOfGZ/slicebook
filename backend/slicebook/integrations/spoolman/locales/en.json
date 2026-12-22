@@ -1,7 +1,7 @@
 {
   "address": "Address",
   "address_hint": "The one you open in your browser, for example http://192.168.1.10:7912.",
-  "help": "Choose a spool when you write a print down: Slicebook tells Spoolman how much was used. It sends the number of the spool and the weight, and nothing else.",
+  "help": "Choose a spool when you write a print down: Slicebook tells Spoolman how much was used. It sends the number of the spool and the weight, and nothing else. Only the server talks to it, not your browser: it does not have to be reachable from the Internet.",
   "name": "Spoolman",
   "password": "Password",
   "password_hint": "Encrypted here, and never shown again. Type it again if you change the address.",

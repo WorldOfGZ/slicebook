@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { useAction } from '@/api/action';
-import { api, type PrintInProject, type ProjectSummary, type RecentFile, unwrap } from '@/api/client';
+import { api, type Offer, type Printer, type PrintInProject, type ProjectSummary, type RecentFile, unwrap } from '@/api/client';
 import PrintList from '@/components/PrintList.vue';
 import ProjectPicture from '@/components/ProjectPicture.vue';
 import ProjectTiles from '@/components/ProjectTiles.vue';
@@ -14,6 +14,8 @@ import { useDates } from '@/i18n/format';
 import { useSession } from '@/stores/session';
 
 import EmptyLibrary from './EmptyLibrary.vue';
+import OfferList from './home/OfferList.vue';
+import PrinterStrip from './home/PrinterStrip.vue';
 import ProjectDialog from './project/ProjectDialog.vue';
 
 /** Where work goes on: projects in progress, then the last files. Prints only for who has some. */
@@ -48,6 +50,39 @@ void run(async () => {
   prints.value = last;
 });
 
+/**
+ * Printers at work, and what they propose to write down. Asked again while the page is in sight. A
+ * failure says nothing: the rest of the page matters more.
+ */
+const PACE = 10_000;
+const printers = ref<Printer[]>([]);
+const offers = ref<Offer[]>([]);
+const atWork = computed(() =>
+  printers.value.filter(({ activity }) => activity !== 'idle' && activity !== 'away'),
+);
+async function look(): Promise<void> {
+  if (document.hidden) return;
+  try {
+    [printers.value, offers.value] = await Promise.all([
+      unwrap(api.GET('/api/v1/printers')),
+      unwrap(api.GET('/api/v1/offers')),
+    ]);
+  } catch {
+    // The next time.
+  }
+}
+const forget = (offer: Offer) => (offers.value = offers.value.filter((one) => one !== offer));
+let pace = 0;
+if (session.features.includes('printer_source') && canCreate.value) {
+  void look();
+  pace = window.setInterval(look, PACE);
+  document.addEventListener('visibilitychange', look);
+}
+onBeforeUnmount(() => {
+  clearInterval(pace);
+  document.removeEventListener('visibilitychange', look);
+});
+
 /** Whether the caller may write in the project of a file. */
 const editable = (file: RecentFile) =>
   projects.value?.some(({ id, role }) => id === file.project_id && role !== 'viewer');
@@ -67,7 +102,10 @@ const addressOf = ({ project_id, file_id }: RecentFile) => ({
   <UiNotice v-if="error" kind="danger">{{ t(`errors.${error}`) }}</UiNotice>
   <EmptyLibrary v-if="projects?.length === 0" @create="creating = true" />
 
-  <div v-else-if="projects" class="columns">
+  <PrinterStrip v-if="atWork.length" :printers="atWork" />
+  <OfferList v-if="offers.length" :offers="offers" class="offers" @declined="forget" />
+
+  <div v-if="projects?.length" class="columns">
     <UiSection :title="t('home.active')">
       <template #action>
         <RouterLink to="/projects">{{ t('home.all') }}</RouterLink>
@@ -117,6 +155,11 @@ header {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
+}
+
+/* As wide as what it says: its buttons stay next to it. */
+.offers {
+  max-width: 44rem;
 }
 
 .columns,

@@ -8,6 +8,7 @@ const PAGES = [
   ['/settings', 'Two-step sign-in'],
   ['/settings/tokens', 'API tokens'],
   ['/settings/people', 'Accounts'],
+  ['/settings/printers', 'Printers'],
   ['/settings/integrations', 'Integrations'],
   ['/settings/server', 'Server'],
   ['/settings/activity', 'Activity'],

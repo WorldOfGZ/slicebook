@@ -1,0 +1,9 @@
+{
+  "address": "Adresse",
+  "address_hint": "Celle de l'imprimante sur votre réseau, avec le port de Moonraker, par exemple http://192.168.1.20:7125.",
+  "help": "Pour les imprimantes sous Klipper, comme la Snapmaker U1. Slicebook lit seulement ce que fait l'imprimante, et ne lui envoie jamais rien. C'est le serveur qui l'interroge, pas votre navigateur : l'imprimante n'a pas à être accessible depuis Internet.",
+  "key": "Clé d'API",
+  "key_hint": "Seulement si Moonraker en demande une. Chiffrée ici, et jamais réaffichée.",
+  "name": "Klipper / Moonraker",
+  "summary": "Snapmaker U1, Voron, Sovol, et autres imprimantes sous Klipper"
+}

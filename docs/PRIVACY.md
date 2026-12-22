@@ -31,6 +31,8 @@ All of it is in `/data`, in the database unless stated otherwise. Files, notes a
 | Pictures, sizes and light copies of objects, in `/data/pictures`. A light copy holds a shape and colours, nothing else. | Show the library, and large objects on small devices | Until the version is erased |
 | Prints: date, result, cause, printer, time, filament, remarks, photos, and who wrote them down | Print again what went well. **Nothing is written by itself**, and administrators can switch the journal off. | Until they are deleted, then in the trash |
 | Settings of integrations: addresses, prices, and passwords, which are encrypted | Reach what an administrator chose | Until they are changed. A password is forgotten when its address changes |
+| Printers: name, address, an encrypted key, the number of the last job looked at | Read what they are doing. **What they do is not kept**, and a job that comes from no project is not even named | Until they are forgotten |
+| Offers: the file of a project that a printer finished, when, how long, how much filament | Propose to write the print down | Until someone answers, 7 days at most |
 | Spools and cost of a print: name, colour, weight, price | Know what it took. Spoolman may forget a spool, the print does not | Until the print is deleted, then in the trash |
 | Photos | Show the result. Only the picture is kept, see below. A small copy is in `/data/previews`. | Until they are deleted, then in the trash |
 | Trash: what was deleted, by whom and when. Its files are in `/library/.trash`. | Undo a mistake | 30 days, adjustable in Settings > Server, or until someone erases it |
@@ -106,5 +108,8 @@ Settings > Integrations:
 | --- | --- | --- |
 | Spoolman | The number of a spool and a weight in grams | When a print that used this spool is written down or corrected, and once a day for what it could not be told |
 | Cost | Nothing: it is worked out by the server | |
+| Printers (Moonraker) | Questions about what the printer is doing, its last jobs and, when one has the size of a known file, its content. Never a command | Every 5 seconds to every minute |
+
+The server asks, not the browser: neither Spoolman nor a printer has to be open to the Internet.
 
 Public pages never show costs, spools nor prints, and never make an integration speak.

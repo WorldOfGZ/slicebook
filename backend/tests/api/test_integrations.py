@@ -1,5 +1,6 @@
 """Integrations: switched on without a restart, and never in the way."""
 
+import time
 from collections.abc import Callable, Iterator
 from typing import Any
 
@@ -236,24 +237,21 @@ def test_costs_of_files_and_prints(admin: Browser, spoolman: FakeSpoolman) -> No
     """An estimate with the usual price, then the real one of the spool. It does not move after."""
     project = new_project(admin)
     add_version(admin, project, "plate.gcode.3mf", _bambu())
-    with open_database() as db:
-        from slicebook.models import FileVersion  # noqa: PLC0415 - only here
-
-        version = db.scalars(select(FileVersion)).one()
-        plates = [{"seconds": 7200, "grams": 100.0, "number": 1, "picture": False}]
-        version.details = {"plates": plates}
-        version.analysis = "done"  # type: ignore[assignment]
-        db.commit()
+    for _ in range(400):
+        if reload(admin, project)["files"][0]["versions"][0]["analysis"] == "done":
+            break
+        time.sleep(0.05)
     _switch(admin, "cost", filament_price=20, power=100, electricity_price=0.25)
     _switch(admin, "spoolman", address=spoolman.address)
 
     def estimate() -> dict[str, Any] | None:
         return reload(admin, project)["files"][0]["versions"][0]["cost"]
 
+    # 41.2 g, and 2 h 36 min.
     assert estimate() == {
-        "total": 2.05,
+        "total": 0.89,
         "currency": "EUR",
-        "parts": {"filament": 2.0, "electricity": 0.05},
+        "parts": {"filament": 0.82, "electricity": 0.07},
     }
     entry = _write(admin, project, seconds=7200, grams=120, spools=[{"id": "1", "grams": 100}])
     # 100 g at 29.90, 20 g at 20, and 0.05 of electricity.

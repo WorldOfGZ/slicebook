@@ -285,11 +285,12 @@
     "versions": "{name} ({n} version) | {name} ({n} versions)"
   },
   "integrations": {
-    "forget": "Effacer le mot de passe",
+    "forget": "Effacer ce qui est enregistré",
     "kept": "Enregistré",
     "off": "Désactivée",
     "on": "Activée",
     "problem_internal": "Erreur dans l'intégration. Le reste de Slicebook n'est pas touché.",
+    "problem_not_ready": "Ça répond, mais l'imprimante n'est pas prête. Allumez-la, ou réessayez dans un instant.",
     "problem_refused": "L'accès est refusé. Vérifiez le nom d'utilisateur et le mot de passe.",
     "problem_settings": "Les réglages enregistrés ne conviennent plus. Enregistrez-les de nouveau.",
     "problem_unexpected": "La réponse n'est pas celle attendue. Vérifiez l'adresse.",
@@ -437,6 +438,29 @@
     "theme_light": "Clair",
     "theme_system": "Automatique"
   },
+  "printers": {
+    "add": "Ajouter une imprimante",
+    "at_work": "Imprimantes au travail",
+    "busy": "{name} imprime autre chose",
+    "by_name": "Reconnue à son nom, d'après {name}.",
+    "decline": "Ne pas noter",
+    "empty": "Aucune imprimante. Rien ne change sans elles : tout le reste de Slicebook fonctionne.",
+    "ended_badly": "Arrêtée",
+    "ended_well": "Terminée",
+    "kind": "Type",
+    "left": "reste {time}",
+    "name": "Nom",
+    "name_hint": "Celui que vous lui donnez. Il est noté avec les impressions.",
+    "offers": "À noter ?",
+    "paused": "En pause",
+    "prints": "{name} imprime {project}",
+    "progress": "{percent} %",
+    "progress_of": "Avancement de {name}",
+    "remove": "Oublier cette imprimante",
+    "stopped": "Arrêtée, elle attend quelqu'un",
+    "text": "Slicebook lit ce qu'elles font, et ne leur envoie jamais rien. L'accueil montre celles qui travaillent, et propose de noter les impressions qui viennent de vos projets.",
+    "title": "Imprimantes"
+  },
   "prints": {
     "add": "Noter une impression",
     "all": "Tous les résultats",
@@ -547,6 +571,7 @@
     "import": "Import",
     "integrations": "Intégrations",
     "people": "Personnes",
+    "printers": "Imprimantes",
     "server": "Serveur",
     "shares": "Liens publics",
     "tokens": "Jetons d'API"

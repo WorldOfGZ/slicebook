@@ -9,6 +9,7 @@ from slicebook.services import (
     changes,
     instance,
     links,
+    printers,
     sessions,
     shares,
     spools,
@@ -25,6 +26,8 @@ def run(db: Session) -> None:
     uploads.purge(db)
     db.commit()
     trash.purge(db)
+    printers.purge(db)
+    db.commit()
     shares.purge()
     backups.purge(get_settings().backups_dir)
     spools.settle(db)

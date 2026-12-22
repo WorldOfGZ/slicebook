@@ -1,0 +1,5 @@
+id = "moonraker"
+name = "Klipper / Moonraker"
+capabilities = ["printer_source"]
+outgoing = true
+several = true

@@ -298,6 +298,9 @@ class NewPrint(BaseModel):
     spools: list[ChosenSpool] | None = Field(
         default=None, max_length=32, description="Absent: the spools stay as they are"
     )
+    offer: uuid.UUID | None = Field(
+        default=None, description="The offer of a printer that this print answers"
+    )
     notes: Description = ""
 
 

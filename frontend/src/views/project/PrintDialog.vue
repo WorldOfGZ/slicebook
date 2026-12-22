@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vu
 import { useI18n } from 'vue-i18n';
 
 import { useAction } from '@/api/action';
-import { api, type Print, PRINT_CAUSES, PRINT_RESULTS, type Project, type Spool, unwrap } from '@/api/client';
+import { api, type Offer, type Print, PRINT_CAUSES, PRINT_RESULTS, type Project, type Spool, unwrap } from '@/api/client';
 import { patiently, sendFile } from '@/api/upload';
 import UiButton from '@/components/UiButton.vue';
 import UiDialog from '@/components/UiDialog.vue';
@@ -22,7 +22,13 @@ import FilamentRows from './FilamentRows.vue';
 import { type Chosen, find } from './files';
 
 /** Writes a print down, next to the printer: a result, a photo, and the rest is already filled in. */
-const props = defineProps<{ project: Project; chosen?: Chosen; print?: Print }>();
+const props = defineProps<{
+  project: Project;
+  chosen?: Chosen;
+  print?: Print;
+  /** What a printer says of a print that ended: people only correct it. */
+  offer?: Offer;
+}>();
 const open = defineModel<boolean>('open', { required: true });
 const emit = defineEmits<{ saved: [] }>();
 const { t } = useI18n();
@@ -112,6 +118,18 @@ function setTime(seconds?: number | null): void {
   minutes.value = total ? String(total % 60) : '';
 }
 
+/** What really happened, in place of what the file announced. */
+function follow(offer: Offer): void {
+  result.value = offer.result;
+  when.value = local(new Date(offer.printed_at));
+  printer.value = offer.printer;
+  if (offer.plate && plates.value.length > 1) plate.value = String(offer.plate);
+  setTime(offer.seconds);
+  if (offer.filament.length) {
+    rows.value = guess(offer.filament.map((one) => ({ ...one, grams: String(one.grams), spool: '' })));
+  }
+}
+
 /** The date of a field of the browser is written in local time. */
 function local(date: Date): string {
   const moved = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
@@ -181,6 +199,7 @@ watch(
     } else {
       if (plates.value.length > 1) plate.value = String(plates.value[0]?.number);
       foresee();
+      if (props.offer) follow(props.offer);
     }
     void remember();
     void fetchSpools();
@@ -233,6 +252,7 @@ async function save(): Promise<void> {
     seconds: seconds.value || null,
     grams: total(rows.value) + imported.value || null,
     // Away, or switched off: what was written of the spools stays.
+    offer: props.offer?.id,
     spools: withSpools.value && !spoolsAway.value ? chosenSpools() : undefined,
   };
   progress.value = 0;

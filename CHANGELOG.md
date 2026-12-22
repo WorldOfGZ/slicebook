@@ -44,6 +44,8 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - Integrations, switched on in the settings without a restart. Spoolman: pick a spool when a print is
   written down, and it learns what was used, once. Costs: filament, electricity, wear and margin, for
   sliced files and for prints.
+- Printers with Klipper, such as the Snapmaker U1, read through Moonraker and never commanded. The home
+  page shows those at work, recognises the files of projects, and offers to write their prints down.
 - Commands in the container: `setup-code` and `new-password`.
 
 ### Fixes

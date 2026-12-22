@@ -23,7 +23,7 @@ from slicebook.models import (
     TrashKind,
     User,
 )
-from slicebook.services import changes, instance, spools, trash
+from slicebook.services import changes, instance, printers, spools, trash
 
 
 @dataclass(frozen=True)
@@ -51,10 +51,15 @@ def check_on(db: Session) -> None:
         raise AppError(ErrorCode.JOURNAL_OFF, "The print journal is switched off", 409)
 
 
-def add(
-    db: Session, project_id: uuid.UUID, user: User, printed: Printed, written: Written
+def add(  # noqa: PLR0913, PLR0917 - a print, and where it comes from
+    db: Session,
+    project_id: uuid.UUID,
+    user: User,
+    printed: Printed,
+    written: Written,
+    offer: uuid.UUID | None = None,
 ) -> Print:
-    """Write a print down."""
+    """Write a print down. The offer that a printer made of it is then answered."""
     check_on(db)
     known = spools.known(db, written.spools or ())
     with changes.to(db, project_id) as project:
@@ -62,6 +67,8 @@ def add(
         _fill(db, entry, written, known)
         _tie(entry, project, printed)
         project.prints.append(entry)
+        if offer:
+            printers.accepted(db, project_id, offer)
     if entry.spools:
         spools.settle(db)
     return entry

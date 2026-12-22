@@ -1,7 +1,7 @@
 {
   "address": "Adresse",
   "address_hint": "Celle que vous ouvrez dans votre navigateur, par exemple http://192.168.1.10:7912.",
-  "help": "Choisissez une bobine quand vous notez une impression : Slicebook dit à Spoolman combien a été consommé. Il envoie le numéro de la bobine et le poids, rien d'autre.",
+  "help": "Choisissez une bobine quand vous notez une impression : Slicebook dit à Spoolman combien a été consommé. Il envoie le numéro de la bobine et le poids, rien d'autre. C'est le serveur qui lui parle, pas votre navigateur : il n'a pas à être accessible depuis Internet.",
   "name": "Spoolman",
   "password": "Mot de passe",
   "password_hint": "Chiffré ici, et jamais réaffiché. À retaper si vous changez l'adresse.",

@@ -5,7 +5,7 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field
 
 from slicebook.integrations.contract import Capability, Problem
-from slicebook.services.integrations import Kind
+from slicebook.services.integration_settings import Kind
 
 
 class SettingField(BaseModel):

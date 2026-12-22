@@ -12,6 +12,7 @@ from slicebook.models.account import (
 from slicebook.models.audit import AuditAction, AuditEntry
 from slicebook.models.base import Base
 from slicebook.models.integration import IntegrationConfig
+from slicebook.models.printer import Offer, Printer
 from slicebook.models.project import (
     Analysis,
     Cause,
@@ -46,8 +47,10 @@ __all__ = [
     "IntegrationConfig",
     "LinkPurpose",
     "Note",
+    "Offer",
     "Photo",
     "Print",
+    "Printer",
     "Project",
     "ProjectFile",
     "ProjectLink",

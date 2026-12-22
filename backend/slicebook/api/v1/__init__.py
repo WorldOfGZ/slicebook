@@ -12,6 +12,7 @@ from slicebook.api.v1 import (
     integrations,
     me,
     photos,
+    printers,
     prints,
     projects,
     search,
@@ -45,6 +46,7 @@ for part in (
     users.router,
     settings.router,
     integrations.router,
+    printers.router,
     activity.router,
 ):
     _private.include_router(part)

@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
 import { useAction } from '@/api/action';
-import { api, type Project, type ProjectFile, unwrap } from '@/api/client';
+import { api, type Offer, type Project, type ProjectFile, unwrap } from '@/api/client';
 import { connection } from '@/browser';
 import type { Difference, Shown } from '@/components/ObjectViewer.vue';
 import DropZone from '@/components/DropZone.vue';
@@ -247,7 +247,8 @@ watch(project, (now) => {
 });
 onBeforeUnmount(() => clearTimeout(again));
 
-/** Writing a print down, also straight from the home page. */
+/** Writing a print down, also straight from the home page, or from what a printer proposes. */
+const offer = ref<Offer>();
 const session = useSession();
 const canWrite = computed(() => canEdit.value && session.journal !== 'off');
 const printing = ref(false);
@@ -260,6 +261,27 @@ watch(
   },
   { immediate: true },
 );
+watch(
+  () => [route.query.offer, !!project.value],
+  async ([asked, ready]) => {
+    if (!asked || !ready) return;
+    void router.replace({ query: { ...route.query, offer: undefined } });
+    try {
+      const offers = await unwrap(api.GET('/api/v1/offers'));
+      offer.value = offers.find(({ id: one }) => one === asked);
+    } catch {
+      // It is still on the home page.
+    }
+    const source = offer.value?.version;
+    if (source) select(project.value?.files.find((one) => one.id === source.file_id), source.number);
+    printing.value = !!offer.value && canWrite.value;
+  },
+  { immediate: true },
+);
+/** The next print has nothing to do with it. */
+watch(printing, (now) => {
+  if (!now) offer.value = undefined;
+});
 
 const shareVisible = ref(false);
 /** Over plain HTTP, a link rarely works for a visitor: say why before. */
@@ -444,6 +466,7 @@ function drop(files: File[]): void {
           v-model:adding="printing"
           :project="project"
           :chosen="chosen"
+          :offer="offer"
           :editable="canWrite"
           @changed="load"
         />

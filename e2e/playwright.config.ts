@@ -5,7 +5,7 @@ import { defineConfig, devices } from '@playwright/test';
 //   docker build -t slicebook:e2e --build-arg DEV_UI=1 .
 //   docker run --rm -d --name slicebook-e2e -p 8021:8020 slicebook:e2e
 //   npm test
-const AFTER = 'integrations.spec.ts';
+const AFTER = /(integrations|printers)\.spec\.ts/;
 
 export default defineConfig({
   testDir: './tests',
@@ -29,6 +29,8 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
     },
     // Changes the whole instance: once the others are done.
-    { name: 'after', dependencies: ['phone', 'computer'], testMatch: AFTER, use: devices['Desktop Chrome'] },
+    // One after the other, each with its own part of the settings.
+    { name: 'integrations', dependencies: ['phone', 'computer'], testMatch: 'integrations.spec.ts', use: devices['Desktop Chrome'] },
+    { name: 'printers', dependencies: ['integrations'], testMatch: 'printers.spec.ts', use: devices['Desktop Chrome'] },
   ],
 });

@@ -1,0 +1,240 @@
+"""Reads what a Klipper printer is doing, from Moonraker. Only reads: no command is ever sent.
+
+Checked against a Snapmaker U1 as it comes, whose Moonraker says a little more than others do.
+"""
+
+import re
+from datetime import UTC, datetime
+from typing import Any
+from urllib.parse import quote
+
+from pydantic import BaseModel, ConfigDict, SecretStr, ValidationError
+
+from slicebook.integrations.contract import (
+    Finished,
+    IntegrationError,
+    Job,
+    JobFilament,
+    PrinterActivity,
+    PrinterSource,
+    PrinterState,
+    Problem,
+)
+from slicebook.integrations.outgoing import Address, Outgoing
+
+_ACTIVITIES = {
+    "printing": PrinterActivity.PRINTING,
+    "paused": PrinterActivity.PAUSED,
+    "error": PrinterActivity.STOPPED,
+}
+_COLOR = re.compile(r"^#?([0-9a-fA-F]{6})")
+# Jobs looked at once: more than anyone prints while Slicebook is away for an evening.
+_JOBS = 25
+# Less filament than this on a plate is a purge line.
+_CRUMBS = 0.05
+
+
+class Settings(BaseModel):
+    """Where the printer is."""
+
+    address: Address
+    key: SecretStr | None = None
+
+
+class _Known(BaseModel):
+    # Newer versions say more.
+    model_config = ConfigDict(extra="ignore")
+
+
+class _PrintStats(_Known):
+    state: str
+    filename: str | None = None
+
+
+class _Card(_Known):
+    progress: float = 0
+    file_position: int | None = None
+
+
+class _Status(_Known):
+    print_stats: _PrintStats
+    virtual_sdcard: _Card
+
+
+class _Metadata(_Known):
+    size: int | None = None
+    slicer: str | None = None
+    estimated_time: float | None = None
+    gcode_start_byte: int | None = None
+    gcode_end_byte: int | None = None
+    filament_total: float | None = None
+    filament_weight_total: float | None = None
+    # One for each filament: "PLA;PETG", and lists whose name depends on the version.
+    filament_type: str | None = None
+    filament_colour: str | None = None
+    filament_colors: list[str] | None = None
+    filament_weight: list[float] | None = None
+    filament_weights: list[float] | None = None
+
+
+class _Job(_Known):
+    job_id: str
+    filename: str
+    status: str
+    end_time: float | None = None
+    print_duration: float = 0
+    filament_used: float = 0
+    metadata: _Metadata = _Metadata()
+
+
+class _History(_Known):
+    jobs: list[_Job]
+
+
+class _Server(_Known):
+    klippy_connected: bool
+
+
+class Moonraker(PrinterSource):
+    """A printer."""
+
+    settings_type = Settings
+
+    def __init__(self, settings: Settings) -> None:
+        key = settings.key.get_secret_value() if settings.key else ""
+        self._server = Outgoing(
+            settings.address.rstrip("/"), headers={"X-Api-Key": key} if key else None
+        )
+        # The file under way: read once, not every few seconds.
+        self._about: tuple[str, _Metadata] | None = None
+
+    def check(self) -> None:
+        """Make sure that it is Moonraker that answers, and that it has found the printer."""
+        if not self._read(_Server, "/server/info").klippy_connected:
+            raise IntegrationError(Problem.NOT_READY)
+
+    def state(self) -> PrinterState:
+        """What it is doing now."""
+
+        class Answer(_Known):
+            status: _Status
+
+        path = "/printer/objects/query?print_stats&virtual_sdcard"
+        status = self._read(Answer, path).status
+        activity = _ACTIVITIES.get(status.print_stats.state, PrinterActivity.IDLE)
+        file = status.print_stats.filename
+        if activity == PrinterActivity.IDLE or not file:
+            self._about = None
+            return PrinterState(activity)
+        about = self._metadata(file)
+        progress = _progress(status.virtual_sdcard, about)
+        return PrinterState(
+            activity,
+            Job(file, about.size, about.slicer),
+            progress=round(progress, 4),
+            left=round(about.estimated_time * (1 - progress)) if about.estimated_time else None,
+        )
+
+    def last_job(self) -> str:
+        """Identifiers grow, and are written in hexadecimal."""
+        ended = [job for job in self._history() if job.status != "in_progress"]
+        return ended[0].job_id if ended else "0"
+
+    def finished(self, after: str) -> list[Finished]:
+        """From the history that the printer keeps."""
+        found = []
+        for job in self._history():
+            if _number(job.job_id) <= _number(after):
+                break
+            if job.status != "in_progress" and job.end_time:
+                found.append(_describe(job))
+        return found[::-1]
+
+    def digest(self, job: Job) -> str:
+        """Read the whole file. Only asked when one of the same size is known."""
+        if job.size is None:
+            raise IntegrationError(Problem.UNEXPECTED)
+        return self._server.digest(f"/server/files/gcodes/{quote(job.file)}", job.size)
+
+    def _history(self) -> list[_Job]:
+        return self._read(_History, f"/server/history/list?limit={_JOBS}&order=desc").jobs
+
+    def _metadata(self, file: str) -> _Metadata:
+        if self._about is None or self._about[0] != file:
+            try:
+                path = f"/server/files/metadata?filename={quote(file, safe='')}"
+                self._about = file, self._read(_Metadata, path)
+            except IntegrationError as exc:
+                if exc.problem != Problem.UNEXPECTED:
+                    raise
+                # Not read by the printer yet, or not from a slicer.
+                return _Metadata()
+        return self._about[1]
+
+    def _read[T: BaseModel](self, kind: type[T], path: str) -> T:
+        answer: Any = self._server.get(path)
+        try:
+            return kind.model_validate(answer["result"])
+        except (ValidationError, KeyError, TypeError) as exc:
+            raise IntegrationError(Problem.UNEXPECTED) from exc
+
+
+def _number(job_id: str) -> int:
+    try:
+        return int(job_id, 16)
+    except ValueError as exc:
+        raise IntegrationError(Problem.UNEXPECTED) from exc
+
+
+def _progress(card: _Card, about: _Metadata) -> float:
+    """Without the pictures and the settings around the movements, which take no time."""
+    start, end = about.gcode_start_byte, about.gcode_end_byte
+    progress = card.progress
+    if card.file_position is not None and start is not None and end is not None and end > start:
+        progress = (card.file_position - start) / (end - start)
+    return min(1.0, max(0.0, progress))
+
+
+def _describe(job: _Job) -> Finished:
+    about = job.metadata
+    # One that was stopped used a part of what the file announces.
+    share = 1.0
+    if about.filament_total and job.filament_used:
+        share = min(1.5, job.filament_used / about.filament_total)
+    return Finished(
+        id=job.job_id,
+        job=Job(job.filename, about.size, about.slicer),
+        worked=job.status == "completed",
+        ended_at=datetime.fromtimestamp(job.end_time or 0, UTC),
+        seconds=round(job.print_duration) or None,
+        filament=[
+            JobFilament(one.material, one.color, round(one.grams * share, 2))
+            for one in _filament(about)
+        ],
+    )
+
+
+def _filament(about: _Metadata) -> list[JobFilament]:
+    materials = (about.filament_type or "").split(";")
+    colors = about.filament_colors or (about.filament_colour or "").split(";")
+    weights = about.filament_weights or about.filament_weight
+    if not weights:
+        weights = [about.filament_weight_total] if about.filament_weight_total else []
+
+    def at(values: list[str], rank: int) -> str:
+        return values[rank].strip() if rank < len(values) else ""
+
+    found = []
+    for rank, grams in enumerate(weights):
+        if grams < _CRUMBS:
+            continue
+        color = _COLOR.match(at(colors, rank))
+        found.append(
+            JobFilament(
+                at(materials, rank) or None, f"#{color[1].lower()}" if color else None, grams
+            )
+        )
+    return found
+
+
+INTEGRATION = Moonraker

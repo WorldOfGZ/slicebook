@@ -20,6 +20,11 @@ def capped(role: ProjectRole, user: User) -> ProjectRole:
     return ProjectRole.VIEWER if user.role == Role.VIEWER else role
 
 
+def can_edit(project: Project, user: User) -> bool:
+    """Whether an account may change what is in a project."""
+    return allows(role_in(project, user), ProjectRole.EDITOR)
+
+
 def allows(role: ProjectRole | None, needed: ProjectRole) -> bool:
     """Whether a role includes another."""
     return role is not None and _LEVEL[role] >= _LEVEL[needed]

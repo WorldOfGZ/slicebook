@@ -45,6 +45,7 @@ test('Spoolman and costs are switched on without a restart', async ({ page, chec
   execFileSync('docker', ['exec', '-d', '-u', '1000:1000', container, 'python', '-c', SPOOLMAN]);
 
   await page.goto('/settings/integrations');
+  await expect(page.getByRole('switch', { name: 'Spoolman' })).toBeVisible();
   await checkAccessibility();
   await page.getByRole('switch', { name: 'Spoolman' }).click();
   await page.getByLabel('Address').fill('http://127.0.0.1:7998');

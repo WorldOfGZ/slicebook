@@ -1347,6 +1347,117 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/printers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Printers
+         * @description What the printers are doing, as they said it a moment ago.
+         *
+         *     A job that comes from no project of the caller is not named. Accounts that only view see no
+         *     printer.
+         */
+        get: operations["listPrinters"];
+        put?: never;
+        /**
+         * Add Printer
+         * @description Add a printer. One that does not answer is added all the same, with the reason.
+         */
+        post: operations["addPrinter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/printers/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Printer Setup
+         * @description The printers with their settings, and the kinds that can be added.
+         */
+        get: operations["getPrinterSetup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/printers/{printer_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Printer
+         * @description Change a printer.
+         */
+        put: operations["updatePrinter"];
+        post?: never;
+        /**
+         * Delete Printer
+         * @description Forget a printer. Nothing changes for the printer, nor for the prints written down.
+         */
+        delete: operations["deletePrinter"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Offers
+         * @description The prints of projects that ended lately, and that nobody wrote down yet.
+         */
+        get: operations["listOffers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/offers/{offer_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Decline Offer
+         * @description Forget an offer. To accept it, write the print down with its identifier.
+         */
+        delete: operations["declineOffer"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/activity": {
         parameters: {
             query?: never;
@@ -1633,7 +1744,7 @@ export interface components {
          * @description What an integration can do.
          * @enum {string}
          */
-        Capability: "filament_source" | "cost_provider";
+        Capability: "filament_source" | "cost_provider" | "printer_source";
         /**
          * Cause
          * @description Why a print failed, as far as one can tell.
@@ -2202,10 +2313,33 @@ export interface components {
              */
             spools?: components["schemas"]["ChosenSpool"][] | null;
             /**
+             * Offer
+             * @description The offer of a printer that this print answers
+             */
+            offer?: string | null;
+            /**
              * Notes
              * @default
              */
             notes: string;
+        };
+        /**
+         * NewPrinter
+         * @description Add a printer.
+         */
+        NewPrinter: {
+            /** Name */
+            name: string;
+            /**
+             * Settings
+             * @description What is absent stays. A secret stays too, unless the address changes
+             * @default {}
+             */
+            settings: {
+                [key: string]: string | number | null;
+            };
+            /** Kind */
+            kind: string;
         };
         /**
          * NewProject
@@ -2384,6 +2518,64 @@ export interface components {
             /** Plate */
             plate: number | null;
             picture: components["schemas"]["Picture"] | null;
+        };
+        /**
+         * OfferView
+         * @description A print that ended, and that someone may want to write down.
+         */
+        OfferView: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Project */
+            project: string;
+            /** @description Null when it is gone */
+            version: components["schemas"]["Source"] | null;
+            /** File Name */
+            file_name: string;
+            /** Number */
+            number: number;
+            /** Plate */
+            plate: number | null;
+            /**
+             * Sure
+             * @description The same content. Otherwise, only a name that fits
+             */
+            sure: boolean;
+            /** Printer */
+            printer: string;
+            /**
+             * Printed At
+             * Format: date-time
+             */
+            printed_at: string;
+            result: components["schemas"]["Result"];
+            /** Seconds */
+            seconds: number | null;
+            /** Grams */
+            grams: number | null;
+            /** Filament */
+            filament: components["schemas"]["OfferedFilament"][];
+            object: components["schemas"]["ObjectPicture"] | null;
+        };
+        /**
+         * OfferedFilament
+         * @description A filament that a print used, as the printer says.
+         */
+        OfferedFilament: {
+            /** Material */
+            material: string | null;
+            /** Color */
+            color: string | null;
+            /** Grams */
+            grams: number;
         };
         /**
          * PasswordChange
@@ -2566,11 +2758,139 @@ export interface components {
             print: components["schemas"]["Print"];
         };
         /**
+         * PrinterActivity
+         * @description What a printer is doing.
+         * @enum {string}
+         */
+        PrinterActivity: "idle" | "printing" | "paused" | "stopped";
+        /**
+         * PrinterJob
+         * @description What a printer works on, when it comes from a project that the caller can see.
+         */
+        PrinterJob: {
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Project */
+            project: string;
+            version: components["schemas"]["Source"];
+            /** File Name */
+            file_name: string;
+            /** Plate */
+            plate: number | null;
+            /**
+             * Sure
+             * @description The same content. Otherwise, only a name that fits
+             */
+            sure: boolean;
+            object: components["schemas"]["ObjectPicture"] | null;
+        };
+        /**
+         * PrinterKind
+         * @description A kind of printer that can be added.
+         */
+        PrinterKind: {
+            /** Id */
+            id: string;
+            /** Fields */
+            fields: components["schemas"]["SettingField"][];
+            /**
+             * Texts
+             * @description By language: name, summary, help...
+             */
+            texts: {
+                [key: string]: {
+                    [key: string]: string;
+                };
+            };
+        };
+        /**
+         * PrinterSettings
+         * @description A printer, for those who set it up.
+         */
+        PrinterSettings: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Kind */
+            kind: string;
+            /** Fields */
+            fields: components["schemas"]["SettingField"][];
+            /**
+             * Looked
+             * @description False until it was asked something
+             */
+            looked: boolean;
+            problem: components["schemas"]["Problem"] | null;
+        };
+        /**
+         * PrinterSetup
+         * @description The printers, and what can be added.
+         */
+        PrinterSetup: {
+            /** Kinds */
+            kinds: components["schemas"]["PrinterKind"][];
+            /** Printers */
+            printers: components["schemas"]["PrinterSettings"][];
+        };
+        /**
+         * PrinterUpdate
+         * @description Change a printer.
+         */
+        PrinterUpdate: {
+            /** Name */
+            name: string;
+            /**
+             * Settings
+             * @description What is absent stays. A secret stays too, unless the address changes
+             * @default {}
+             */
+            settings: {
+                [key: string]: string | number | null;
+            };
+        };
+        /**
+         * PrinterView
+         * @description What a printer is doing. Never kept.
+         */
+        PrinterView: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Activity
+             * @description Away: it does not answer
+             */
+            activity: components["schemas"]["PrinterActivity"] | "away";
+            /**
+             * Progress
+             * @description From 0 to 1
+             */
+            progress: number | null;
+            /**
+             * Left
+             * @description In seconds, as the slicer foresaw
+             */
+            left: number | null;
+            /** @description Null for anything else: its name is not given */
+            job: components["schemas"]["PrinterJob"] | null;
+        };
+        /**
          * Problem
          * @description Why an integration does not work. The interface translates it.
          * @enum {string}
          */
-        Problem: "unreachable" | "refused" | "unexpected" | "settings" | "internal";
+        Problem: "unreachable" | "refused" | "not_ready" | "unexpected" | "settings" | "internal";
         /**
          * ProjectLink
          * @description An address kept with a project. The server never visits it.
@@ -8161,6 +8481,381 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listPrinters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrinterView"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    addPrinter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPrinter"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrinterSettings"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getPrinterSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrinterSetup"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    updatePrinter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                printer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrinterUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrinterSettings"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    deletePrinter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                printer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listOffers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferView"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    declineOffer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                offer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
             /** @description Too Many Requests */

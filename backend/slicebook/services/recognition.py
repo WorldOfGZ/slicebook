@@ -1,0 +1,145 @@
+"""Finding which file of a project a printer works on (docs/adr/0021).
+
+The same content leaves no doubt, but few people keep the G-code: they slice, and send it straight
+to the printer. Slicers name it after the project, or after the first object of the plate. When a
+name fits a single project, it is probably that one. When two projects have it, nothing is said.
+"""
+
+import re
+import unicodedata
+import uuid
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from slicebook.integrations.contract import IntegrationError, Job
+from slicebook.models import FileVersion, ProjectFile
+from slicebook.storage import names
+
+# What slicers add to a name: "_PLA_1h7m", "_0.4n_0.2mm_PETG_MK4S_2h3m", "_plate_2".
+_MATERIAL = r"(?:PLA|PETG|PCTG|ABS|ASA|TPU|TPE|PC|PA|PVA|HIPS|PP|PET)(?:[-+ ][A-Z0-9]+)?"
+_TIME = r"(?=\d)(?:\d+d)?(?:\d+h)?(?:\d+m)?(?:\d+s)?"
+_ADDED = re.compile(
+    rf"(?:_[\d.]+n_[\d.]+mm_{_MATERIAL}_[^_]+_{_TIME}"
+    rf"|_{_MATERIAL}_{_TIME}|_{_MATERIAL}|_{_TIME}|[_ ]plate[_ ]?\d+)$",
+    re.IGNORECASE,
+)
+# What people add: "arm_v2".
+_VERSION = re.compile(r"[ ._-]+v(?:ersion)?[ ._-]?\d{1,3}$", re.IGNORECASE)
+_BETWEEN = re.compile(r"[\s._-]+")
+# Names that programs give when nobody did. They fit everything.
+_NOBODY = {
+    "assembly",
+    "body",
+    "cube",
+    "mesh",
+    "model",
+    "object",
+    "part",
+    "plate",
+    "print",
+    "test",
+    "untitled",
+    "\u7ec4\u5408\u4f53",
+}
+_SHORTEST = 3
+
+
+@dataclass(frozen=True)
+class Match:
+    """A version that a job comes from."""
+
+    project_id: uuid.UUID
+    file_id: uuid.UUID
+    version_id: uuid.UUID
+    file_name: str
+    number: int
+    plate: int | None
+    # The same content, and not only a name that fits.
+    sure: bool
+
+
+def core(name: str) -> str:
+    """What is left of a name without what slicers and people add to it."""
+    name = unicodedata.normalize("NFC", name.rpartition("/")[2])
+    stem, extension = names.split(name)
+    # "arm.stl" inside of "arm.stl_plate_1.gcode" is a name too.
+    while extension:
+        stem = _VERSION.sub("", _ADDED.sub("", stem))
+        shorter, extension = names.split(stem)
+        if not extension or extension.lower() not in {".gcode", ".3mf", ".stl", ".step", ".stp"}:
+            break
+        stem = shorter
+    return _BETWEEN.sub(" ", _VERSION.sub("", stem)).strip().casefold()
+
+
+def recognise(db: Session, job: Job, digest: Callable[[], str]) -> Match | None:
+    """The version that a job comes from, if any. ``digest`` reads the file of the printer."""
+    rows = db.execute(
+        select(ProjectFile, FileVersion)
+        .join(FileVersion, FileVersion.file_id == ProjectFile.id)
+        .order_by(FileVersion.id.desc())
+    ).all()
+    same_size = [(file, version) for file, version in rows if job.size == version.size]
+    if same_size:
+        try:
+            found = digest()
+        except IntegrationError:
+            # The name may still tell.
+            found = ""
+        for file, version in same_size:
+            if version.sha256 == found:
+                return _match(file, version, None, sure=True)
+    return _by_name(
+        [(file, version) for file, version in rows if file.versions[-1] is version], job
+    )
+
+
+def _by_name(rows: list[tuple[ProjectFile, FileVersion]], job: Job) -> Match | None:
+    wanted = core(job.file)
+    if len(wanted) < _SHORTEST or wanted in _NOBODY:
+        return None
+    found = [
+        (file, version, plate)
+        for file, version in rows
+        for name, plate in _names(file, version)
+        if core(f"{name}.x") == wanted
+    ]
+    if len({file.project_id for file, _version, _plate in found}) != 1:
+        return None
+    slicer = _letters(job.slicer)
+
+    def likely(one: tuple[ProjectFile, FileVersion, int | None]) -> tuple[bool, bool, uuid.UUID]:
+        _file, version, plate = one
+        said = _letters((version.details or {}).get("slicer"))
+        return bool(slicer) and said.startswith(slicer), plate is not None, version.id
+
+    file, version, plate = max(found, key=likely)
+    return _match(file, version, plate, sure=False)
+
+
+def _names(file: ProjectFile, version: FileVersion) -> Iterator[tuple[str, int | None]]:
+    """The names that a slicer may give to what it makes of a version, and for which plate."""
+    yield names.split(file.name)[0], None
+    if version.sent_as:
+        yield names.split(version.sent_as)[0], None
+    for plate in (version.details or {}).get("plates", []):
+        yield from ((name, plate["number"]) for name in [plate["name"], *plate["objects"]] if name)
+
+
+def _letters(text: str | None) -> str:
+    return "".join(character for character in (text or "").lower() if character.isalpha())
+
+
+def _match(file: ProjectFile, version: FileVersion, plate: int | None, *, sure: bool) -> Match:
+    return Match(
+        project_id=file.project_id,
+        file_id=file.id,
+        version_id=version.id,
+        file_name=file.name,
+        number=version.number,
+        plate=plate,
+        sure=sure,
+    )

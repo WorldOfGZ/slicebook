@@ -26,3 +26,4 @@ decision that changes gets a new file that replaces the old one; the old one sta
 | [0018](0018-import-and-export.md) | Folders come in and go out as folders |
 | [0019](0019-light-copies.md) | Large objects are shown from light copies |
 | [0020](0020-integration-contract.md) | Integrations answer questions, and never decide |
+| [0021](0021-printers-are-read.md) | Printers are read by the server, and never commanded |

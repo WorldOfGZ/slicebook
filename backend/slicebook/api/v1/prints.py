@@ -93,7 +93,12 @@ def _printed(body: NewPrint) -> prints.Printed:
 def add_print(db: Db, access: EditorDep, body: NewPrint) -> Print:
     """Write a print down. Its photos follow, with its identifier."""
     entry = prints.add(
-        db, access.project.id, access.user, _printed(body), _written(body, utc_now())
+        db,
+        access.project.id,
+        access.user,
+        _printed(body),
+        _written(body, utc_now()),
+        body.offer,
     )
     return describe_prints(db, access.project, [entry])[0]
 

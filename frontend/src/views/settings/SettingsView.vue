@@ -14,6 +14,7 @@ const pages = computed(() => [
   ...(session.isAdmin
     ? [
         { to: '/settings/people', name: 'people' },
+        { to: '/settings/printers', name: 'printers' },
         { to: '/settings/integrations', name: 'integrations' },
         { to: '/settings/import', name: 'import' },
         { to: '/settings/server', name: 'server' },
