@@ -1,0 +1,48 @@
+# Library
+
+Your files are ordinary files, in folders that make sense without Slicebook:
+
+```
+library/
+  desk-lamp/
+    arm.step/
+      v001_arm.step
+    arm.stl/
+      v001_arm.stl
+      v002_arm.stl
+    _notes/assembly.md
+    _attachments/
+    _slicebook.json
+```
+
+- Each file has a folder, with all its versions.
+- `_notes` holds your notes, `_attachments` your photos.
+- `_slicebook.json` holds what names cannot say: comments, dates, prints, links.
+
+**Look, copy, but do not change anything there by hand.** Slicebook knows its files by their place: one that is
+renamed or moved is missing until it is put back. A note that you edit there is overwritten by the next change. Files of
+your own are left alone.
+
+## Import folders
+
+To bring in what you already have, without sending files one by one:
+
+1. Copy your folders into `library/_import`, one for each project.
+2. As an administrator, open **Settings > Import**. Each folder is listed with what it would become.
+3. Choose **Import**, check the title, and start. It goes on without you.
+
+| In the folder | Becomes |
+| --- | --- |
+| `arm_v1.stl`, `arm_v2.stl` | One file, `arm.stl`, with two versions |
+| `.md` and `.txt` | Notes |
+| `.jpg`, `.png` and `.webp` | Photos, without their position |
+| Anything else | Files |
+
+Files are copied, and the originals stay in `_import`: they take twice the room until you delete them.
+**Erase the originals once they are copied** does it for you. A file whose content does not match its extension is
+left aside, and named.
+
+## Export a project
+
+**Export (zip)**, in the menu of a project, gives the same folder as above in one archive, with every version. Unpack
+it into `library/_import` of any instance and import it: its history comes back. The names of accounts are not in it.

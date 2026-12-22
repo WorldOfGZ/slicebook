@@ -50,12 +50,14 @@ const project = ref<Project>();
 const id = computed(() => String(route.params.id));
 const path = computed(() => ({ path: { project_id: id.value } }));
 
+let asked = 0;
 async function load(): Promise<void> {
-  const asked = id.value;
+  asked += 1;
+  const turn = asked;
   await loading.run(async () => {
     const found = await unwrap(api.GET('/api/v1/projects/{project_id}', { params: path.value }));
-    // Someone may have gone to another project meanwhile.
-    if (asked === id.value) project.value = found;
+    // Something may have changed meanwhile, or someone may have gone to another project.
+    if (turn === asked) project.value = found;
   });
 }
 watch(
@@ -187,6 +189,19 @@ function replace(changed: ProjectFile): void {
   project.value = { ...project.value, files };
 }
 
+/**
+ * What this page drew of a version. Nothing else is taken from the answer: it comes when it can, and
+ * may have been written before a version that is on the page since.
+ */
+function drew(kept: ProjectFile, number: number, what: 'picture' | 'light'): void {
+  const file = project.value?.files.find((one) => one.id === kept.id);
+  const now = kept.versions.find((one) => one.number === number);
+  if (!file || !now) return;
+  const own = what === 'light' ? { light: now.light } : { picture: now.picture, shape: now.shape };
+  const versions = file.versions.map((one) => (one.number === number ? { ...one, ...own } : one));
+  replace({ ...file, versions });
+}
+
 /** Large objects whose light copies are being made in this page. */
 const lightened = new Set<string>();
 
@@ -210,7 +225,7 @@ async function keepLight(now: Chosen, at: number | undefined, copy: Uint8Array):
         headers: { 'Content-Type': 'application/octet-stream' },
       }),
     );
-    if (project.value?.id === of.id) replace(kept);
+    drew(kept, now.version.number, 'light');
   };
   try {
     await send(at ?? 0, copy);
@@ -253,7 +268,7 @@ async function onLoaded(object: Shown): Promise<void> {
         headers: { 'Content-Type': 'application/octet-stream' },
       }),
     );
-    if (project.value?.id === path.value.path.project_id) replace(kept);
+    drew(kept, now.version.number, 'picture');
   } catch {
     // The object is on screen. Its picture will be made another time.
   }

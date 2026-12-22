@@ -1,0 +1,63 @@
+# Troubleshooting
+
+Start with the logs. They hold no address, no username and no file name, so that you can show them to someone:
+
+```bash
+docker logs --tail 50 slicebook
+```
+
+## It does not start
+
+| In the logs | What to do |
+| --- | --- |
+| `/library is not writable by 1000:1000` | `PUID` and `PGID` in `compose.yaml` must be allowed to write there. Change them, or the owner of the folder: `sudo chown -R 1000:1000 library` |
+| `/data is not writable` | The same, with `data` |
+| `PUID=0 would run the application as root, which is refused` | Give the number of an ordinary user |
+| `Can't locate revision` | The database was changed by a newer version than this one: [Go back](update.md#go-back) |
+| `port is already allocated` | Something else uses 8020: [choose another port](install.md#another-port) |
+
+## I cannot get in
+
+| What happens | What to do |
+| --- | --- |
+| The setup code is not accepted | Ask for it again: `docker exec slicebook python -m slicebook setup-code`. It changes if `data` was emptied |
+| Wrong username or password | [Forgotten password](accounts.md#forgotten-password) |
+| Too many attempts | Wait 15 minutes. If it happens to everyone at once, a proxy is not in the **Trusted proxies**: [Proxy and HTTPS](proxy.md#after-that) |
+| The code of my phone is refused | Check that the clock of the phone, and the one of the server, are on time |
+| Everyone was signed out | `secret.key` is not in `data` any more. The logs say it. Put it back from your [backup](backup.md) |
+
+## Files
+
+| Message | What to do |
+| --- | --- |
+| The server cannot reach the library | The disk or the network share is not mounted, or not writable. Nothing is lost: mount it, and go on |
+| This file is not in the library any more | It was moved or renamed by hand. Put it back at the same place, or restore it from a backup |
+| The content does not match the extension | The file was cut short, or is something else. Export it again |
+| This file is larger than the limit | **Largest file accepted**, in **Settings > Server** |
+| There is not enough room left | Free some room on both disks: `data` holds the files that are being sent. **Empty the trash** gives back what was deleted |
+
+## Objects
+
+| What happens | What to do |
+| --- | --- |
+| This object cannot be shown here | The browser has no three-dimensional graphics (WebGL), or they are switched off. The file is intact |
+| A large object takes long to open | Only the first time: a light copy is then kept. Open it once from a computer |
+| A G-code shows pictures and not an object | It holds movements and not a shape. Add the mesh next to it |
+
+## Public links
+
+| What happens | What to do |
+| --- | --- |
+| The link starts with `http://192.168...` | Give the **Public address** in **Settings > Server**, then create a new link |
+| Visitors are asked to sign in by my proxy | It must let `/s/*` through: [Your own sign-in in front](proxy.md#your-own-sign-in-in-front) |
+| A link worked, and does not any more | It has ended, was withdrawn, served as many times as it could, or who made it lost the project. **Settings > Public links** says which |
+
+## Integrations and printers
+
+[When it does not work](integrations.md#when-it-does-not-work) explains each message.
+
+## Something else
+
+[Tell us](https://github.com/WorldOfGZ/slicebook/issues/new/choose), with the version (**Settings > Server**) and the
+logs. Leave out public links, tokens and personal files. A security problem goes through a
+[private report](../SECURITY.md) instead.

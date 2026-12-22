@@ -10,8 +10,8 @@ a restart.
 ## Decision
 
 Every setting is edited in the interface and stored in the database. `compose.yaml` only holds
-what the container needs before it starts: the port, the two volumes, the time zone, and the
-owner of the files (`PUID`, `PGID`). The key of the
+what the container needs before it starts: the port, the two volumes, and the owner of the files (`PUID`,
+`PGID`). There is no time zone to give: the server counts in UTC, and each browser shows its own time. The key of the
 instance is generated at the first start, in `/data/secret.key`.
 
 ## Consequences

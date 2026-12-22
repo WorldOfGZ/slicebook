@@ -89,10 +89,22 @@ function sharpEdges(positions: Float32Array, distance: (point: Vector3) => numbe
   return numbers.done();
 }
 
+/** Where a line meets the surface of a body: 1 when it goes in there, -1 when it comes out. */
+interface Crossing {
+  at: number;
+  way: 1 | -1;
+}
+/** How many bodies a line goes into, less those it comes out of. */
+const balance = (line: Crossing[]) => line.reduce((sum, { way }) => sum + way, 0);
+
+/** Not along an axis, where it would run along the walls of most parts. */
+const SLANTED = new Vector3(0.3117, 0.5321, 0.7873).normalize();
+const BACKWARDS = SLANTED.clone().negate();
+const UP = new Vector3(0, 0, 1);
+
 class Solid {
   private readonly tree: MeshBVH;
   private readonly edges?: MeshBVH;
-  private readonly ray = new Ray();
   private readonly nearest = { point: new Vector3(), distance: 0, faceIndex: 0 };
 
   constructor(positions: Float32Array) {
@@ -106,8 +118,6 @@ class Solid {
       flat.setAttribute('position', new BufferAttribute(edges, 3));
       this.edges = new MeshBVH(flat, { maxDepth: 60 });
     }
-    // Not along an axis, where it would run along the walls of most parts.
-    this.ray.direction.set(0.3117, 0.5321, 0.7873).normalize();
   }
 
   /**
@@ -126,21 +136,45 @@ class Solid {
     return this.nearest.distance;
   }
 
-  /** Whether a point that is not on the surface is out of the solid. */
-  excludes(point: Vector3): boolean {
-    this.ray.origin.copy(point);
-    return this.tree.raycast(this.ray, DoubleSide).length % 2 === 0;
+  private crossings(from: Vector3, direction: Vector3): Crossing[] {
+    const found = this.tree.raycast(new Ray(from, direction), DoubleSide) as Intersection[];
+    return found
+      .map(({ distance, face }): Crossing => ({
+        at: distance,
+        way: face && face.normal.dot(direction) < 0 ? 1 : -1,
+      }))
+      .sort((a, b) => a.at - b.at);
   }
 
-  /** The heights where a vertical line enters and leaves the solid. */
+  /** Whether a point that is not on the surface is out of every body of the solid. */
+  excludes(point: Vector3): boolean {
+    const ahead = this.crossings(point, SLANTED);
+    const out = balance(ahead) === 0;
+    const even = ahead.length % 2 === 0;
+    if (out === even) return out;
+    // Bodies overlap, or some triangles are the wrong way round. In the first case the line tells the
+    // same on the other side of the point.
+    return balance(this.crossings(point, BACKWARDS)) === balance(ahead) ? out : even;
+  }
+
+  /** The heights where a vertical line enters and leaves the solid, whatever the bodies it is made of. */
   heights(x: number, y: number, from: number): number[] {
-    const ray = new Ray(new Vector3(x, y, from), new Vector3(0, 0, 1));
-    const found = (this.tree.raycast(ray, DoubleSide) as Intersection[])
-      .map(({ point }) => point.z)
-      .sort((a, b) => a - b)
-      // An edge shared by two triangles is crossed once.
+    const found = this.crossings(new Vector3(x, y, from), UP);
+    if (balance(found) === 0) {
+      let bodies = 0;
+      return found
+        .filter(({ way }) => {
+          const before = bodies;
+          bodies += way;
+          return !before || !bodies;
+        })
+        .map(({ at }) => from + at);
+    }
+    // Some triangles are the wrong way round: only count. An edge shared by two is crossed once.
+    const levels = found
+      .map(({ at }) => from + at)
       .filter((z, i, all) => i === 0 || z - (all[i - 1] as number) > 1e-4);
-    return found.length % 2 ? [] : found;
+    return levels.length % 2 ? [] : levels;
   }
 }
 

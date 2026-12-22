@@ -1,0 +1,46 @@
+# Prints
+
+All of this is optional. Slicebook manages files first: nothing about your prints is recorded unless you write it
+down, and all the rest works without a printer, a spool or a price.
+
+## Write a print down
+
+On the page of a project, choose **Write a print down**. Only the result is asked: **Good**, **Partial** or
+**Failed**, then the cause when it went wrong. The file already says the printer, the time and the weight, and
+**Details** corrects them when it went otherwise. A photo and a few remarks are what helps most, months later.
+
+Prints appear on the page of their project. Once there is one, **Prints** in the menu lists all of yours, and the
+home page shows the last ones.
+
+An administrator can switch the **Print journal** off in **Settings > Server**. What was written is then hidden, and
+not deleted.
+
+## Printers
+
+Slicebook reads what a printer is doing. It never sends it anything: no file, no start, no stop.
+
+Klipper printers work, through Moonraker: Snapmaker U1, Voron, Sovol and others. In **Settings > Printers**, choose
+**Add a printer**, then give it a name and its address on your network, with the port of Moonraker, usually 7125.
+
+The home page then shows the printers at work, with the project when the file comes from one:
+
+- The file is the same as one in Slicebook: it is certain.
+- Only its name fits: the page says "Recognised by its name".
+- It comes from no project: the printer is only shown as busy. Its name is neither shown nor kept.
+
+When a print of a project ends, the home page offers to write it down, already filled in with what really happened.
+Without an answer, the offer goes away after 7 days.
+
+## Filament
+
+With [Spoolman](integrations.md#spoolman), you choose the spools when you write a print down, and Spoolman learns how
+much was used. The **Filament** page shows your spools on their shelves: their colour, what is left, what runs out and
+whether another one waits.
+
+If Spoolman does not answer, the print is written down all the same, and Spoolman is told later. A spool is never
+counted twice.
+
+## Costs
+
+With [costs](integrations.md#cost) switched on, sliced files and prints say what they cost: filament, electricity,
+wear of the printer, and a margin if you sell them. A print keeps the cost of its day when prices change.

@@ -36,6 +36,7 @@ in French. It is not versioned: never add it to git, never quote it in the repos
 | `frontend/share/` | The public page, built apart and confined to `/s/`. |
 | `e2e/` | Playwright, against the built image. |
 | `docker/` | Entry point and image checks. |
+| `docs/` | For users, then `dev/` and `adr/`. Bold is for texts of the interface, copied as they are. |
 
 Routes import services; services never import routes.
 
@@ -46,7 +47,7 @@ From the root, with the virtual environment in `.venv` (see `CONTRIBUTING.md`):
 ```bash
 ruff format . && ruff check . && pyright
 (cd backend && pytest)
-python scripts/validate_i18n.py
+python scripts/validate_i18n.py && python scripts/check_docs.py
 (cd frontend && npm run lint && npm test && npm run build)
 docker build -t slicebook:e2e --build-arg DEV_UI=1 . && sh docker/check.sh slicebook:e2e
 ```
@@ -54,8 +55,8 @@ docker build -t slicebook:e2e --build-arg DEV_UI=1 . && sh docker/check.sh slice
 After a change to a route or a schema: `python scripts/export_openapi.py`, then
 `npm run api:types` in `frontend/`.
 
-A change is finished when all of this passes, the change has tests, and `CHANGELOG.md` has a line
-for a feature or a fix. Say which commands were run, and report failures as they are.
+A change is finished when all of this passes, the change has tests, the page of `docs/` that explains it
+is right, and `CHANGELOG.md` has a line for a feature or a fix. Say which commands were run, and report failures as they are.
 
 ## Things that waste time
 

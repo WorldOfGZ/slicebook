@@ -1,0 +1,166 @@
+# Write an integration
+
+An integration teaches Slicebook to talk to something else: another manager of spools, another kind of printer,
+another way to work out a cost. It is a folder in `backend/slicebook/integrations/`, and it becomes part of Slicebook with
+a [pull request](../../CONTRIBUTING.md). Slicebook never loads code from elsewhere
+([ADR 0005](../adr/0005-built-in-integrations.md)).
+
+## The idea
+
+**Slicebook asks, the integration answers.** It never sees the database, the accounts nor the projects, and it never
+decides anything ([ADR 0020](../adr/0020-integration-contract.md)). What it can do is a list of questions, in
+[`contract.py`](../../backend/slicebook/integrations/contract.py):
+
+| Class | Questions |
+| --- | --- |
+| `FilamentSource` | Which spools are there? Take this many grams from this one |
+| `CostProvider` | What does this print cost? |
+| `PrinterSource` | What are you doing? What ended since? What does this file hold? |
+
+There is nothing to do in the interface: it makes the form from your settings, and shows your spools, costs or
+printers like any others.
+
+## An example
+
+A manager of spools called Shelf, whose API gives `GET /spools` and takes `PUT /spools/3/used`.
+
+```
+backend/slicebook/integrations/shelf/
+  __init__.py       a line that says what it is
+  manifest.toml
+  integration.py
+  locales/en.json
+  locales/fr.json
+```
+
+`manifest.toml` is read without running anything. `outgoing` says that it talks to something else:
+
+```toml
+id = "shelf"
+name = "Shelf"
+capabilities = ["filament_source"]
+outgoing = true
+```
+
+`integration.py`:
+
+```python
+"""Reads the spools of a Shelf server, and tells it what was used."""
+
+from pydantic import BaseModel, SecretStr, ValidationError
+
+from slicebook.integrations.contract import FilamentSource, IntegrationError, Problem, Spool
+from slicebook.integrations.outgoing import Address, Outgoing
+
+
+class Settings(BaseModel):
+    """What the form asks, in this order."""
+
+    address: Address
+    token: SecretStr | None = None
+
+
+class _Spool(BaseModel):
+    """A spool, as Shelf describes it."""
+
+    id: int
+    name: str
+    material: str | None = None
+    grams_left: float | None = None
+
+
+class Shelf(FilamentSource):
+    """A Shelf server."""
+
+    settings_type = Settings
+
+    def __init__(self, settings: Settings) -> None:
+        token = settings.token.get_secret_value() if settings.token else ""
+        self._server = Outgoing(
+            settings.address.rstrip("/"),
+            headers={"Authorization": f"Bearer {token}"} if token else None,
+        )
+
+    def check(self) -> None:
+        """Asked when it is switched on, to say at once what is wrong."""
+        self.spools()
+
+    def spools(self) -> list[Spool]:
+        """Those that can be used."""
+        answer = self._server.get("/spools")
+        try:
+            found = [_Spool.model_validate(one) for one in answer]
+        except (TypeError, ValidationError) as exc:
+            raise IntegrationError(Problem.UNEXPECTED) from exc
+        return [
+            Spool(
+                id=str(one.id),
+                name=one.name,
+                material=one.material,
+                color=None,
+                left=one.grams_left,
+                price_per_kg=None,
+                location=None,
+            )
+            for one in found
+        ]
+
+    def use(self, spool_id: str, grams: float) -> None:
+        """Take filament from a spool, or give it back when negative."""
+        if not spool_id.isdigit():
+            raise IntegrationError(Problem.UNEXPECTED)
+        self._server.put(f"/spools/{spool_id}/used", {"grams": round(grams, 2)})
+
+
+INTEGRATION = Shelf
+```
+
+`locales/en.json` holds its name, a summary, a help text, and a label for each setting. `<setting>_hint` is optional:
+
+```json
+{
+  "address": "Address",
+  "address_hint": "For example http://192.168.1.10:9000.",
+  "help": "Choose a spool when you write a print down: Slicebook tells Shelf how much was used.",
+  "name": "Shelf",
+  "summary": "Your spools, and what is left of them",
+  "token": "Token",
+  "token_hint": "Encrypted here, and never shown again."
+}
+```
+
+Start the server again: Shelf is in **Settings > Integrations**. The tests of Slicebook take this example out of this
+page and run it, so it works as it is.
+
+## What to know
+
+**Settings.** The form follows the types: `Address` for an address, `SecretStr | None` for what must be encrypted,
+`float` or `int` for a number, text for the rest. A field without a default is required.
+
+**Requests.** Only go out through `Outgoing`. It has limits of time and size, never follows a redirection, and turns
+failures into messages that people understand. It never logs an address.
+
+**Failures.** Raise `IntegrationError` with a `Problem`. The settings show it, and the rest of Slicebook goes on. Any
+other exception is caught too, and shown as a mistake of the integration.
+
+**Never twice.** When a change may have been made or not, `done=None` says that nobody can tell. Slicebook then asks
+people to look rather than counting again. `Outgoing` does it for you.
+
+**What you do not know.** Give `None`. The interface leaves it out, and does not guess.
+
+**Printers.** Only read. The contract has no question that would move something, and it stays that way
+([ADR 0021](../adr/0021-printers-are-read.md)). With `several = true` in the manifest, there can be several, each with
+its settings, in **Settings > Printers**.
+
+**A new kind of question** is a new class in `contract.py`, and a change in what asks it. Open an issue first.
+
+## Before the pull request
+
+- Tests against a pretend server, like
+  [`test_spoolman.py`](../../backend/tests/integrations/test_spoolman.py) and
+  [`spoolman.py`](../../backend/tests/integrations/spoolman.py) next to it: what works, and what happens when it answers
+  something else, refuses, or does not answer.
+- Texts in English and in French. `python scripts/validate_i18n.py` compares them.
+- A line in the table [Sent elsewhere](../PRIVACY.md#sent-elsewhere) that says what leaves, and when.
+- A section in [Integrations](../integrations.md), and a line in `CHANGELOG.md`.
+- The version of the other side that you tried it with.

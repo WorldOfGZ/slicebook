@@ -31,7 +31,8 @@ export function serve(routes: Record<string, Answer>) {
     requests.push({ route, body, headers: request.headers });
     if (!(route in routes)) throw new Error(`unexpected request: ${route}`);
     const answer = routes[route];
-    const result = typeof answer === 'function' ? (answer as (b: unknown) => unknown)(body) : answer;
+    // An answer may take its time.
+    const result = await (typeof answer === 'function' ? (answer as (b: unknown) => unknown)(body) : answer);
     if (result instanceof Response) return result.clone();
     return result === undefined ? new Response(null, { status: 204 }) : Response.json(result);
   });

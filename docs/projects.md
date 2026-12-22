@@ -1,0 +1,76 @@
+# Projects
+
+A project holds the files of an object, all their versions, your notes and your photos.
+
+## Find a project
+
+**Projects** lists those that you can see. Objects are drawn at the same scale, so that a clip looks smaller than a
+lamp: **Fitted** makes them all as large as their frame. **Projects shown** filters by status.
+
+The search bar, at the top of every page, looks in titles, tags, files, comments, notes and links. All the words
+must be there, in any order, with or without accents: `lamp arm` finds the arm of the lamp.
+
+## Files
+
+**Add files**, or drop them anywhere on the page.
+
+| Kind | Formats | What Slicebook does with them |
+| --- | --- | --- |
+| Mesh | STL, OBJ, 3MF | Shows them in three dimensions, measures them, compares their versions |
+| Sliced file | G-code, binary G-code, sliced 3MF | Reads the time, the weight, the filaments and the plates |
+| Source | STEP, FreeCAD, Fusion, Blender, SolidWorks... | Keeps them |
+| Other | Anything else | Keeps them |
+
+A file is refused when its content does not match its extension: it is often one that was cut short. The largest
+size accepted, 500 MB, can be changed in **Settings > Server**.
+
+The three dots next to a file rename it, correct its role, or delete it. **Colour** is the one of the filament that
+the object is meant for.
+
+## Versions
+
+**Add a version** never replaces anything. Each one has its number, its date and its comment, and all of them stay
+in the band below the object. Its name can be anything: Slicebook proposes the file that it belongs to, and keeps the
+name it was sent with.
+
+- **Restore this version** makes an old one the current one again. It becomes a new version, and nothing is lost.
+- **Compared with v1** shows on the object what was added, in red, and what was removed, as a red ghost. The volume,
+  the size, the time and the weight are compared next to it.
+- A sliced file can say which versions are on its plates: **Say which**, on the line **Made from**. You then know what
+  a G-code holds, long after.
+
+## Open in a slicer
+
+From a computer, the yellow button opens the file in your slicer. The first time, say which ones are installed: a
+browser cannot tell.
+
+Snapmaker Orca, OrcaSlicer, Bambu Studio, Cura, ElegooSlicer and QIDI Studio can be opened this way. PrusaSlicer
+only accepts two sites, Printables and Thingiverse: use **Download**, in the arrow next to the button.
+
+The slicer gets an address that works for 5 minutes, for that file only.
+
+## Notes, photos and links
+
+- **Notes** are written in Markdown. They are also files of your [library](library.md).
+- **Photos** are drawn again by your browser before they leave it: the position, the date and the model of your phone
+  stay on the device.
+- **Links** keep the page a model comes from. Slicebook never visits them.
+
+## Work with others
+
+**People**, in the menu of the project, gives access to someone who has an [account](accounts.md):
+
+| Role | May |
+| --- | --- |
+| **Viewer** | Look, download |
+| **Editor** | Also change files, notes, photos, links and prints |
+| **Owner** | Also share, choose people, delete the project |
+
+Nobody else sees the project, except administrators.
+
+## The trash
+
+What you delete goes to the trash for 30 days, then is erased from the disk. **Trash**, at the bottom of the list of
+projects and in the menu of each one, brings it back or erases it at once. **Settings > Server** changes the duration.
+
+Files in the trash still take room on the disk.

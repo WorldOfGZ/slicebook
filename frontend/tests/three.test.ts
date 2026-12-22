@@ -219,6 +219,46 @@ describe('comparing', () => {
     expect(result.gone.length).toBeGreaterThan(0);
   });
 
+  it.each([
+    ['touch', [10, 10, 6], [5, 5, 10], 600],
+    // From the same ground, through the first one: only what stands out is new.
+    ['overlap', [10, 10, 16], [5, 5, 0], 600],
+    ['stand apart', [10, 10, 6], [40, 0, 0], 600],
+  ])('counts bodies that %s', (how, size, place, volume) => {
+    const more = new Float32Array([...old, ...box(size as [number, number, number], place as [number, number, number])]);
+    const result = compare(more, old);
+    expect(Math.abs(result.added - volume)).toBeLessThan(volume * 0.05);
+    expect(result.removed).toBeLessThan(1);
+    expect(result.gone).toHaveLength(0);
+    const heights = reds(result).filter((_, i) => i % 3 === 2);
+    expect(Math.max(...heights)).toBe((place[2] ?? 0) + (size[2] ?? 0));
+    // What is inside of the first body is not a change.
+    if (how === 'overlap') expect(Math.min(...heights)).toBeGreaterThan(9.5);
+    const back = compare(old, more);
+    expect(Math.abs(back.removed - volume)).toBeLessThan(volume * 0.05);
+    expect(reds(back)).toHaveLength(0);
+  });
+
+  it('bears a surface that is the wrong way round', () => {
+    const flip = (positions: Float32Array, only: (triangle: number) => boolean) => {
+      const turned = positions.slice();
+      for (let i = 0; i < positions.length; i += 9) {
+        if (!only(i / 9)) continue;
+        turned.set(positions.subarray(i + 3, i + 6), i + 6);
+        turned.set(positions.subarray(i + 6, i + 9), i + 3);
+      }
+      return turned;
+    };
+    const taller = new Float32Array(box([20, 20, 14]));
+    for (const only of [() => true, (triangle: number) => triangle % 3 === 0]) {
+      const result = compare(flip(taller, only), old);
+      expect(result.added, String(only)).toBeGreaterThan(1500);
+      expect(result.added, String(only)).toBeLessThan(1700);
+      expect(result.removed).toBeCloseTo(0);
+      expect(reds(result).filter((_, i) => i % 3 === 2).every((z) => z > 9.5)).toBe(true);
+    }
+  });
+
   it('is not fooled by a part that was saved elsewhere', () => {
     const moved = new Float32Array(box([20, 20, 10], [200, -50, 3]));
     const result = compare(old, moved);

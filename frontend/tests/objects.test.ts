@@ -209,6 +209,27 @@ describe('an object', () => {
     expect(vi.mocked(load).mock.calls[0]?.[0].light).toMatch(/arm\/versions\/1\/light\?plate=0$/);
   });
 
+  it('keeps a version that came while its picture was on its way', async () => {
+    // The first look finds a file that is still being read, so that the page looks again.
+    const before = { ...ARM, versions: [version(1, { picture: null, shape: null, analysis: 'pending' })] };
+    const after = { ...ARM, versions: [version(1, { picture: null, shape: null }), version(2)] };
+    let answer: (file: ProjectFile) => void = () => undefined;
+    const late = new Promise<ProjectFile>((resolve) => (answer = resolve));
+    let looks = 0;
+    const { wrapper, requests } = await show([before], {
+      'GET /projects/p1': () => project((looks += 1) > 1 ? after : before),
+      'PUT /projects/p1/files/arm/versions/1/picture': () => late,
+    });
+    await vi.waitFor(() => expect(requests.some(({ route }) => route.endsWith('/1/picture'))).toBe(true), PATIENCE);
+    await vi.waitFor(() => expect(wrapper.text()).toContain('arm.stl, v2'), PATIENCE);
+    // Written before the second version was there.
+    answer({ ...ARM, versions: [version(1)] });
+    await flushPromises();
+    expect(wrapper.text()).toContain('arm.stl, v2');
+    expect(wrapper.get('.band').text()).toContain('Version 1');
+    expect(wrapper.get('.band').html()).toContain('/arm/versions/1/picture?tag=t1');
+  });
+
   it('shows its picture and how far it is while it loads', async () => {
     let tell: ((share: number) => void) | undefined;
     vi.mocked(load).mockImplementation((_source, told) => {

@@ -1,78 +1,54 @@
 # Slicebook
 
-A self-hosted manager for your 3D printing projects. It keeps the files that matter, every
-version of them, and what you need to print them again months later.
+A self-hosted manager for your 3D printing projects. It keeps the files that matter, every version of them, and what
+you need to print them again months later.
 
-> **Early development.** Accounts and projects work: files and their versions in three dimensions,
-> comparison of two versions, time and weight of sliced files, notes, photos, public links, search,
-> import and export, and an optional print journal. Printers come later. There is no release yet.
+> **Early development.** Everything below works, and there is no release yet:
+> [build the image yourself](docs/install.md#build-the-image-yourself) to try it.
 
-## What it will do
+## What it does
 
-- **Projects** gather source files, meshes, sliced plates, notes, images and links.
-- **Versions** are never overwritten. Each has its number, date, comment and origin.
-- **Your folders stay yours.** The library is a plain tree of named files, readable without
-  Slicebook.
-- **Share** a project or a version with a link that you can withdraw.
-- **Write down a print** when it is worth it: machine, spool, result, photo. Nothing is recorded
-  behind your back.
-- **Connect**, if you want to, Klipper / Moonraker, Bambu Lab and Spoolman.
+- **Projects** gather source files, meshes, sliced plates, notes, photos and links.
+- **Versions** are never overwritten. Two of them are compared on the object itself: what was added, what was removed.
+- **Your folders stay yours.** The library is a plain tree of named files, readable without Slicebook. Folders that you
+  already have are imported, and a project leaves as a zip.
+- **Share** a project or a version with a link that you can withdraw. Visitors need no account.
+- **Open a file in your slicer** in one click, from a computer.
+- **Write down a print** when it is worth it: result, spool, cost, photo. Nothing is recorded behind your back.
+- **Connect**, if you want to, Klipper printers and Spoolman. Bambu Lab comes next.
+
+It works on a phone, a tablet and a computer, in English and French.
 
 ## Private by design
 
-No telemetry, no account elsewhere, no e-mail address to give, no font or script loaded from another
-site. Positions are removed from photos before they are sent, and account identifiers from the files you
-share. See [docs/PRIVACY.md](docs/PRIVACY.md).
+No telemetry, no account elsewhere, no e-mail address to give, no font or script loaded from another site. Positions are
+removed from photos before they are sent, and account identifiers from the files you share. [Privacy](docs/PRIVACY.md)
+lists every piece of data, why it is there, and for how long.
 
-## Try the current state
+## Install
 
-Docker is the only requirement.
-
-```bash
-git clone https://github.com/WorldOfGZ/slicebook && cd slicebook
-docker compose -f compose.yaml -f compose.dev.yaml up --build
-```
-
-Then open <http://localhost:8020>. The first page asks for a setup code, which proves that the server
-is yours. It is in the container logs, and this command shows it again:
+Docker is the only requirement. With [compose.yaml](compose.yaml) in a folder of its own:
 
 ```bash
+docker compose up -d
 docker exec slicebook python -m slicebook setup-code
 ```
 
-Slicebook works on a home network as is, or behind the proxy or tunnel of your choice. Everything
-else is configured in the interface.
+Then open <http://localhost:8020> and give the code. [Install](docs/install.md) says the rest, and
+[Your first project](docs/first-project.md) goes from there to a link that you can send.
 
-To bring existing folders in, copy them into `library/_import`, then open Settings > Import.
+Slicebook works on a home network as is, or behind the [proxy or tunnel](docs/proxy.md) of your choice. Everything else is
+set in the interface.
 
-To share projects with people outside of your network, your proxy or tunnel only needs to let `/s/*`
-through without its own sign-in. Everything else can stay behind it. Give its address in Settings >
-Server, so that links made at home lead there.
+## Documentation
 
-If you are locked out, this command gives you a link to choose a new password. Add
-`--two-step-off` if you also lost your phone:
-
-```bash
-docker exec slicebook python -m slicebook new-password <username>
-```
-
-To back up an instance, stop it and copy the whole `data` folder: the database is of little use
-without `secret.key`. Your files are in the `library` folder.
-
-Before an update that changes the database, Slicebook keeps a small compressed copy of it in
-`data/backups` (the last 3, for 30 days). To go back to one: stop the container, delete
-`data/slicebook.db-wal` and `data/slicebook.db-shm`, and unpack the copy over `data/slicebook.db`:
-
-```bash
-gunzip -c data/backups/slicebook-<date>.db.gz > data/slicebook.db
-```
-
-Then start the version of Slicebook that made it, or a newer one that has the fix.
+[All the pages](docs/README.md): [updating](docs/update.md), [backing up](docs/backup.md), [sharing](docs/sharing.md),
+[integrations](docs/integrations.md), the [API](docs/api.md), [troubleshooting](docs/troubleshooting.md).
 
 ## Contributing
 
-[CONTRIBUTING.md](CONTRIBUTING.md) explains the setup, [docs/adr/](docs/adr/README.md) the choices
-behind the project.
+[CONTRIBUTING.md](CONTRIBUTING.md) explains the setup, [docs/dev/integrations.md](docs/dev/integrations.md) how to write an
+integration, and [docs/adr/](docs/adr/README.md) the choices behind the project.
 
 ## Licence
 
