@@ -19,6 +19,14 @@ Their times are in UTC, like everything that the server keeps. The interface sho
 | `Can't locate revision` | The database was changed by a newer version than this one: [Go back](update.md#go-back) |
 | `port is already allocated` | Something else uses 8020: [choose another port](install.md#another-port) |
 
+The container is shown as `unhealthy`, with `/bin/sh: 1: curl: not found` and nothing in the logs? A `healthcheck` with
+`curl` was added to `compose.yaml`. Remove it: the image checks itself every 30 seconds, and holds no `curl`. To see what
+the check says:
+
+```bash
+docker inspect --format '{{json .State.Health}}' slicebook
+```
+
 ## I cannot get in
 
 | What happens | What to do |

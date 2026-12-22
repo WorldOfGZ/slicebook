@@ -15,6 +15,7 @@ services:
       # https://github.com/WorldOfGZ/slicebook/blob/main/docs/install.md#on-a-synology-nas
       PUID: 1000
       PGID: 1000
+    # The image checks its own health: no `healthcheck` to add here, and it holds no curl.
     restart: unless-stopped
     # Hardening: nothing writable outside the volumes, no privilege kept after startup.
     read_only: true
