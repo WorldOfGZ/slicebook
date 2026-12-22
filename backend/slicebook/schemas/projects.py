@@ -169,6 +169,15 @@ class UploadState(BaseModel):
     received: int = Field(description="Where the next piece starts")
 
 
+class Handover(BaseModel):
+    """Where a slicer can fetch a version."""
+
+    path: str = Field(
+        description="To put after the address of the server. Anyone who has it can use it"
+    )
+    until: datetime
+
+
 class NewVersion(BaseModel):
     """Turn a complete upload into a version."""
 

@@ -19,6 +19,7 @@ declare module 'vue-router' {
 const routes: RouteRecordRaw[] = [
   { path: '/', component: HomeView },
   { path: '/search', component: () => import('@/views/SearchView.vue') },
+  { path: '/filament', component: () => import('@/views/filament/FilamentView.vue') },
   { path: '/prints', component: () => import('@/views/PrintsView.vue') },
   {
     path: '/projects',

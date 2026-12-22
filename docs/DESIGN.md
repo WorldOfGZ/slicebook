@@ -46,6 +46,9 @@ Everything else is grey. The yellow is the application's own: it does not follow
   and round, because they lead somewhere.
 - In the page, a finger that goes sideways turns the object and any other scrolls. A tap gives the
   object the whole screen, where every gesture is for it.
+- On a computer, the yellow button opens the file in a slicer, and its arrow holds the other slicers and the
+  download. Where no slicer can open it, on a phone for example, adding a version is the main action.
+  Chosen by the maintainer in December 2026.
 - On a phone: title, object, file, versions, buttons, and the details after them.
 - An object that has no colour of its own is shown in white filament until someone chooses one.
 - In the library, an object comes before a photo, and a photo before the picture of a plate.
@@ -60,6 +63,18 @@ Everything else is grey. The yellow is the application's own: it does not follow
   opens the bar over the header. The first results come under it, with their pictures. Chosen by the maintainer in
   December 2026.
 - A warning about the installation stays in the settings. It does not follow people from page to page.
+
+## Filament
+
+- Spools stand on shelves, one for each place that their manager knows, in its words. The page only exists
+  while an integration knows the spools. Chosen by the maintainer in December 2026, among three.
+- What is left is seen on the spool, and written under it. Below 100 g, the weight takes the colour of a
+  warning, and the card says it in words.
+- What all names start with, such as the brand, is said once at the top.
+- The card of a spool says the rest: where another one of the same filament waits, and what it was used
+  for. Nothing is changed here: spools are moved and corrected where they are managed.
+- Spools are drawn beforehand in grey (`frontend/scripts/draw-spools.mjs`), and the browser puts the colour:
+  a shelf costs nothing to a phone.
 
 ## Home
 

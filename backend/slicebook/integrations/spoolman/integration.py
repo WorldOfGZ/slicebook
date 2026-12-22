@@ -4,6 +4,7 @@ Checked against the REST API of Spoolman 0.27.
 """
 
 import re
+from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, StringConstraints, ValidationError
@@ -48,6 +49,8 @@ class _Spool(_Known):
     initial_weight: float | None = None
     remaining_weight: float | None = None
     location: str | None = None
+    # In UTC, and sent without saying so.
+    last_used: datetime | None = None
     archived: bool = False
 
 
@@ -108,7 +111,15 @@ def _describe(spool: _Spool) -> Spool:
         left=spool.remaining_weight,
         price_per_kg=price / weight * 1000 if price is not None and weight else None,
         location=spool.location or None,
+        brand=vendor,
+        # The filament first: a spool may be added when it is already half empty.
+        full=filament.weight or spool.initial_weight,
+        used_at=_utc(spool.last_used),
     )
+
+
+def _utc(moment: datetime | None) -> datetime | None:
+    return moment.replace(tzinfo=UTC) if moment and moment.tzinfo is None else moment
 
 
 INTEGRATION = Spoolman

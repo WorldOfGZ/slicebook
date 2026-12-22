@@ -131,11 +131,12 @@ def delete_print(db: Db, access: EditorDep, print_id: uuid.UUID) -> None:
 
 
 @router.get("/prints", operation_id="listPrints")
-def list_prints(
+def list_prints(  # noqa: PLR0913, PLR0917 - the filters of a list
     db: Db,
     caller: CallerDep,
     before: Annotated[AwareDatetime | None, Query(description="Date of the last one read")] = None,
     result: Annotated[Result | None, Query(description="Only this result")] = None,
+    spool: Annotated[str | None, Query(max_length=40, description="Only with this spool")] = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
 ) -> list[PrintInProject]:
     """The prints of every project the caller can see, the last ones first."""
@@ -146,7 +147,7 @@ def list_prints(
             print=describe_prints(db, project, [entry])[0],
         )
         for entry, project in prints.recent(
-            db, caller.user, before=before, result=result, limit=limit
+            db, caller.user, before=before, result=result, spool=spool, limit=limit
         )
     ]
 

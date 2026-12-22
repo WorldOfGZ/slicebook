@@ -47,7 +47,14 @@ test('a file keeps all its versions', async ({ page, checkAccessibility }) => {
 
   await page.getByRole('button', { name: /^Version 1/ }).click();
   const download = page.waitForEvent('download');
-  await page.getByRole('link', { name: 'Download' }).click();
+  // On a computer, it is one of the ways to open the file. A phone has no slicer.
+  if (test.info().project.name === 'phone') await page.getByRole('link', { name: 'Download' }).click();
+  else {
+    await page.getByRole('button', { name: 'Other ways to open arm.stl' }).click();
+    // A menu belongs to its button, not to a part of the page.
+    await checkAccessibility('region');
+    await page.getByRole('menuitem', { name: 'Download' }).click();
+  }
   const file = await download;
   expect(file.suggestedFilename()).toBe('v001_arm.stl');
   const chunks: Buffer[] = [];
@@ -60,6 +67,47 @@ test('a file keeps all its versions', async ({ page, checkAccessibility }) => {
   await expect(page.getByText('same as v1')).toBeVisible();
   await checkAccessibility();
   await fitsEveryWidth(page);
+});
+
+test('a slicer fetches a file without being signed in', async ({ page, checkAccessibility }) => {
+  await newProject(page, `Hook ${Date.now()}`);
+  await send(page, 'Add files', 'First try', 'crochet \u00e9t\u00e9.stl', cube('hook'));
+  const start = page.getByRole('button', { name: 'Open in a slicer' });
+  if (test.info().project.name === 'phone') {
+    await expect(page.getByRole('link', { name: 'Download' })).toBeVisible();
+    await expect(start).toHaveCount(0);
+    return;
+  }
+  // There is no slicer here: what the page asks the computer to open is read instead.
+  await page.evaluate(() => {
+    document.addEventListener('click', (event) => {
+      const link = (event.target as Element).closest('a')?.href ?? '';
+      if (/^(https?|blob):/.test(link) || !link) return;
+      event.preventDefault();
+      document.body.dataset.opened = link;
+    });
+  });
+  await start.click();
+  const dialog = page.getByRole('dialog', { name: 'My slicers' });
+  await dialog.getByRole('switch', { name: 'Snapmaker Orca' }).click();
+  await checkAccessibility();
+  await dialog.getByRole('button', { name: 'Open in Snapmaker Orca' }).click();
+  await expect(page.getByText('Sent to Snapmaker Orca.')).toBeVisible();
+  await checkAccessibility();
+  const link = await page.evaluate(() => document.body.dataset.opened ?? '');
+  expect(link).toMatch(/^snapmaker-orca:\/\/open\?file=http/);
+
+  const address = decodeURIComponent(link.split('file=')[1] ?? '');
+  // Only under /s/, which a proxy with its own sign-in lets through.
+  expect(new URL(address).pathname).toMatch(/^\/s\/open\/[\w-]+\/v001_crochet_ete\.stl$/);
+  const given = await fetch(address);
+  expect(given.headers.get('content-disposition')).toBe('attachment; filename="v001_crochet_ete.stl"');
+  expect(Buffer.from(await given.arrayBuffer()).equals(cube('hook'))).toBe(true);
+  await fitsEveryWidth(page);
+
+  // This browser remembers.
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Open in Snapmaker Orca' })).toBeVisible();
 });
 
 test('files are dropped on the page, whatever their names', async ({ page, checkAccessibility }) => {

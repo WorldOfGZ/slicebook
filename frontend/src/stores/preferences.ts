@@ -6,6 +6,7 @@ export type Theme = (typeof THEMES)[number];
 
 const THEME_KEY = 'slicebook.theme';
 const LOCALE_KEY = 'slicebook.locale';
+const SLICERS_KEY = 'slicebook.slicers';
 
 // Storage can be blocked by the browser: preferences then last until the page is closed.
 function read(key: string): string | null {
@@ -44,5 +45,18 @@ export const usePreferences = defineStore('preferences', () => {
     write(LOCALE_KEY, value);
   }
 
-  return { theme, locale, setTheme, setLocale };
+  /** The slicers of this computer, the last used first. */
+  const slicers = ref((read(SLICERS_KEY) ?? '').split(' ').filter(Boolean));
+
+  function keepSlicers(ids: string[]): void {
+    slicers.value = ids;
+    write(SLICERS_KEY, ids.length ? ids.join(' ') : null);
+  }
+  function setSlicer(id: string, installed: boolean): void {
+    const others = slicers.value.filter((one) => one !== id);
+    keepSlicers(installed ? [...others, id] : others);
+  }
+  const preferSlicer = (id: string) => keepSlicers([id, ...slicers.value.filter((one) => one !== id)]);
+
+  return { theme, locale, slicers, setTheme, setLocale, setSlicer, preferSlicer };
 });

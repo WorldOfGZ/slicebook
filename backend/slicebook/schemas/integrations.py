@@ -62,4 +62,8 @@ class SpoolView(BaseModel):
     material: str | None
     color: str | None = Field(description="As #rrggbb")
     left: float | None = Field(description="In grams")
-    location: str | None
+    full: float | None = Field(description="What a new one holds, in grams")
+    price_per_kg: float | None
+    location: str | None = Field(description="Where it is stored")
+    brand: str | None = Field(description="The name starts with it")
+    used_at: datetime | None

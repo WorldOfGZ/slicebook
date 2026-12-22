@@ -166,6 +166,31 @@
     "wrong_settings": "A value is not accepted. Check the fields.",
     "wrong_setup_code": "This is not the setup code. Copy it again from the container logs."
   },
+  "filament": {
+    "brand": "Brand",
+    "by_color": "Colour",
+    "by_left": "Left",
+    "by_place": "Place",
+    "elsewhere": "Spools are moved and corrected in your filament manager.",
+    "low": "Almost empty",
+    "material": "Material",
+    "never": "Never",
+    "none": "No spools",
+    "nowhere": "No place",
+    "number": "Number",
+    "of": "of {weight}",
+    "off": "No filament manager",
+    "off_admin": "This page shows your spools when an integration knows them, like Spoolman. The rest of Slicebook works without it.",
+    "off_text": "This page shows the spools once an administrator switched on an integration that knows them.",
+    "order": "Order of the spools",
+    "place": "Place",
+    "prints": "Prints",
+    "spare": "Another one of {weight} can take over.",
+    "spare_at": "Another one of {weight} can take over ({place}).",
+    "total": "{n} spool, {weight} | {n} spools, {weight}",
+    "unknown": "Unknown weight",
+    "used": "Last used"
+  },
   "files": {
     "add": "Add files",
     "add_version": "Add a version",
@@ -357,6 +382,7 @@
     "viewer": "Viewer"
   },
   "nav": {
+    "filament": "Filament",
     "home": "Home",
     "main": "Main",
     "prints": "Prints",
@@ -644,6 +670,22 @@
     "submit": "Sign in",
     "title": "Sign in"
   },
+  "slicers": {
+    "absent": "Absent",
+    "asks": "Asks first whether you trust the site.",
+    "choose": "Choose my slicers",
+    "installed": "Installed",
+    "more": "Other ways to open {name}",
+    "none": "None chosen",
+    "only_3mf": "Only opens 3MF files.",
+    "open": "Open in a slicer",
+    "open_in": "Open in {name}",
+    "others": "PrusaSlicer only accepts two sites, Printables and Thingiverse: download the file, then open it.",
+    "sent": "Sent to {name}. Nothing opens? Check that it is installed, or download the file with the arrow.",
+    "text": "The ones installed on this computer: a browser cannot tell. This choice stays in this browser.",
+    "title": "My slicers",
+    "trust": "If it asks whether the site can be trusted, it is your Slicebook."
+  },
   "sources": {
     "choose": "Say which",
     "empty": "This project has no other file.",
@@ -752,6 +794,7 @@
     "cm3": "{value} cm³",
     "g": "{value} g",
     "hours": "{hours} h {minutes} min",
+    "kg": "{value} kg",
     "minutes": "{minutes} min",
     "mm": "{value} mm"
   },

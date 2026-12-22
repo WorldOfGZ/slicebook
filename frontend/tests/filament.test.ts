@@ -1,0 +1,148 @@
+import { DOMWrapper, flushPromises } from '@vue/test-utils';
+import { describe, expect, it } from 'vitest';
+
+import type { Account, SessionState, Spool } from '@/api/client';
+import AppNav from '@/components/AppNav.vue';
+import { byColor, byPlace, byWeight, drawnColor, shareOf, shortNames, spareOf } from '@/spools';
+import { useSession } from '@/stores/session';
+import FilamentView from '@/views/filament/FilamentView.vue';
+
+import { fail, open, serve } from './server';
+
+const page = new DOMWrapper(document.body);
+const spool = (id: string, name: string, more: Partial<Spool> = {}): Spool => ({
+  id, name: `Snapmaker SnapSpeed ${name}`, brand: 'Snapmaker', material: 'PLA', color: '#8c9099', left: 900, full: 1000,
+  price_per_kg: null, location: 'R1 E1', used_at: null, ...more,
+});
+const RED = spool('20', 'Red', { color: '#e72f1d', left: 68, used_at: '2026-12-19T12:00:00Z' });
+const SPOOLS = [
+  RED,
+  spool('4', 'Red', { color: '#e72f1d', left: 1000, location: 'Stock' }),
+  spool('9', 'Blue', { color: '#003776', left: 738, location: 'R1 E10' }),
+  spool('10', 'Black', { color: '#080a0d', left: 644, location: 'R1 E2' }),
+  spool('2', 'Cool White', { color: '#d9dfe5', location: null }),
+];
+const ids = (spools: readonly Spool[]) => spools.map(({ id }) => id).join(' ');
+
+describe('spools', () => {
+  it('stand in their places, as people number them', () => {
+    const found = byPlace(SPOOLS).map(({ place, spools }) => `${place}: ${ids(spools)}`);
+    expect(found).toEqual(['R1 E1: 20', 'R1 E2: 10', 'R1 E10: 9', 'Stock: 4', 'null: 2']);
+  });
+
+  it('follow the colour wheel, or what is left of them', () => {
+    const more = [...SPOOLS, spool('30', 'Green', { color: '#2d9e59', left: null }), spool('31', 'Pink', { color: '#f24574' }), spool('32', 'Unknown', { color: null })];
+    expect(ids(byColor(more))).toBe('4 20 30 9 31 2 10 32');
+    expect(ids(byWeight(more))).toBe('20 10 9 2 31 32 4 30');
+  });
+
+  it('are named without what they all start with', () => {
+    const { names, common } = shortNames(SPOOLS);
+    expect(names.get('2')).toBe('Cool White');
+    expect(names.get('20')).toBe('Red');
+    expect(common).toEqual(['Snapmaker SnapSpeed']);
+    // Alone of its brand, there is nothing to compare it with.
+    const others = [...SPOOLS, spool('40', '', { brand: 'Prusament', name: 'Prusament Galaxy Black' }), spool('41', '', { brand: null, name: '#41' })];
+    expect(shortNames(others).names.get('40')).toBe('Galaxy Black');
+    expect(shortNames(others).names.get('41')).toBe('#41');
+    expect(shortNames(others).common).toEqual(['Snapmaker SnapSpeed', 'Prusament']);
+    // Two spools of the same filament share everything: they keep their name.
+    expect([...shortNames([RED, SPOOLS[1] as Spool]).names.values()]).toEqual(['SnapSpeed Red', 'SnapSpeed Red']);
+  });
+
+  it('are drawn as they are', () => {
+    expect([drawnColor('#080a0d'), drawnColor('#003776'), drawnColor(null)]).toEqual(['#3b3b3b', '#003776', '#e4e7e8']);
+    const share = (left: number | null, full: number | null) => shareOf({ ...RED, left, full });
+    expect([share(345, 1000), share(250, 250), share(500, null), share(1100, 1000), share(null, 1000), share(-3, 1000)]).toEqual([0.345, 1, 0.5, 1, 1, 0]);
+  });
+
+  it('can be followed by another one of the same filament', () => {
+    expect(spareOf(RED, SPOOLS)?.id).toBe('4');
+    expect(spareOf(SPOOLS[1] as Spool, SPOOLS)).toBeUndefined();
+  });
+});
+
+describe('the filament page', () => {
+  const start = async (routes: Record<string, unknown>, on = true, account: Partial<Account> = {}, journal: SessionState['journal'] = 'used') => {
+    const requests = serve(routes);
+    const { defineComponent, h, onBeforeMount } = await import('vue');
+    const Page = defineComponent({
+      setup() {
+        useSession().features = on ? ['filament_source'] : [];
+        onBeforeMount(() => undefined);
+        return () => [h(AppNav), h(FilamentView)];
+      },
+    });
+    const wrapper = await open(Page, account, journal);
+    return { wrapper, requests };
+  };
+  const names = () => page.findAll('main li strong, li strong').map((one) => one.text());
+
+  it('shows the shelves, then every spool in another order', async () => {
+    const { wrapper } = await start({ 'GET /spools': SPOOLS });
+    expect(wrapper.text()).toContain('5 spools, 3.4 kg, PLA, Snapmaker SnapSpeed');
+    expect(wrapper.findAll('h2').map((one) => one.text())).toEqual(['R1 E1', 'R1 E2', 'R1 E10', 'Stock', 'No place']);
+    expect(names()).toEqual(['Red', 'Black', 'Blue', 'Red', 'Cool White']);
+    expect(wrapper.findAll('li')[0]?.text()).toContain('68 g');
+    expect(wrapper.findAll('li')[0]?.text()).toContain('Almost empty');
+    const [first, second] = wrapper.findAll('.spool');
+    expect(first?.get('img').attributes('src')).toContain('spool-1.webp');
+    expect(second?.get('img').attributes('src')).toContain('spool-6.webp');
+    await wrapper.get('input[value="left"]').setValue();
+    expect(wrapper.findAll('h2')).toHaveLength(0);
+    // Its place is then said next to its weight.
+    expect(wrapper.findAll('li').map((one) => one.get('.muted').text())).toEqual([
+      expect.stringContaining('R1 E1, 68 g'), 'R1 E2, 644 g', 'R1 E10, 738 g', '900 g', 'Stock, 1 kg',
+    ]);
+  });
+
+  it('opens a card, with what the spool was used for', async () => {
+    const print = { id: 'x', printed_at: '2026-12-19T12:00:00Z', result: 'success', cause: null, version: null, file_name: 'moon.3mf', number: 1, plate: null, printer: '', seconds: null, grams: 12, spools: [], cost: null, notes: '', author: null, photos: [] };
+    const { requests } = await start({ 'GET /spools': SPOOLS, 'GET /prints': [{ project_id: 'p1', project: 'Game', print }] });
+    await page.get('li button').trigger('click');
+    await flushPromises();
+    const card = page.get('[role="dialog"]');
+    expect(card.get('h2').text()).toBe('Snapmaker SnapSpeed Red');
+    expect(card.text()).toContain('of 1 kg');
+    expect(card.text()).toContain('Another one of 1 kg can take over (Stock).');
+    expect(card.findAll('dl > div').map((one) => one.text())).toEqual(['MaterialPLA', 'BrandSnapmaker', 'PlaceR1 E1', 'Last usedDec 19, 2026', 'Number20']);
+    expect(card.text()).toContain('Game');
+    expect(requests.at(-1)?.route).toBe('GET /prints');
+  });
+
+  it('says little of a spool of which little is known', async () => {
+    const plain = spool('7', '', { name: 'PETG', brand: null, material: 'PETG', color: null, left: null, full: null, location: null });
+    const { wrapper, requests } = await start({ 'GET /spools': [plain, RED] }, true, {}, 'off');
+    expect(wrapper.text()).toContain('PETG, Unknown weight');
+    await wrapper.findAll('li button')[1]?.trigger('click');
+    await flushPromises();
+    const card = page.get('[role="dialog"]');
+    expect(card.findAll('dl > div').map((one) => one.text())).toEqual(['MaterialPETG', 'PlaceNo place', 'Last usedNever', 'Number7']);
+    expect(card.find('.gauge').exists()).toBe(false);
+    // The journal is off: nothing is asked of it.
+    expect(requests.map(({ route }) => route)).toEqual(['GET /spools']);
+  });
+
+  it('is only in the menu when it can show something', async () => {
+    const menu = () => page.findAll('nav a').map((one) => one.text());
+    const { wrapper, requests } = await start({}, false);
+    expect(menu()).not.toContain('Filament');
+    expect(wrapper.text()).toContain('The rest of Slicebook works without it.');
+    expect(wrapper.get('a[href="/settings/integrations"]').text()).toBe('Integrations');
+    expect(requests).toHaveLength(0);
+    wrapper.unmount();
+    await start({ 'GET /spools': [] });
+    expect(menu()).toContain('Filament');
+    expect(page.text()).toContain('No spools');
+  });
+
+  it('is not for those who only look, and tries again', async () => {
+    const { wrapper } = await start({ 'GET /spools': fail(503, 'integration_failed') }, true, { role: 'viewer' });
+    expect(page.findAll('nav a').map((one) => one.text())).not.toContain('Filament');
+    expect(wrapper.find('[role="alert"], .notice').exists()).toBe(true);
+    serve({ 'GET /spools': SPOOLS });
+    await wrapper.findAll('button').find((one) => one.text() === 'Try again')?.trigger('click');
+    await flushPromises();
+    expect(names()).toHaveLength(5);
+  });
+});

@@ -42,7 +42,11 @@ All of it is in `/data`, in the database unless stated otherwise. Files, notes a
 
 A username typed wrongly at sign-in is not recorded: people sometimes type their password there.
 
-Addresses are also held in memory for a few minutes, to limit attempts and requests.
+Addresses are also held in memory for a few minutes, to limit attempts and requests. So is the address where a
+slicer fetches a file that someone opens in it: it gives that version alone, for 5 minutes, and leaves no
+trace. The slicer gets the file as it was sent, with what it says about people.
+
+The spools of the Filament page are asked from their manager each time, and not kept.
 
 ### Photos
 
@@ -80,13 +84,14 @@ Projects stay, in the hands of the administrators: whoever does not want that de
 | Theme | `slicebook.theme` | Remember the choice. Never sent to the server. | Until changed back to automatic |
 | Scale of the library | `slicebook.scale` | Remember the choice. Never sent to the server. | Until the browser data is cleared |
 | Language | `slicebook.locale` | Remember the choice. Never sent to the server. | Until the browser data is cleared |
+| Slicers of this computer | `slicebook.slicers` | Open files in them. Never sent to the server. | Until none is chosen |
 
 The cookie is only set by signing in. The public pages under `/s/` store nothing at all.
 
 ## Logs
 
 Each request is logged to the container output: method, path, status, duration. Client addresses,
-query strings, usernames, file names and browser names are not. A share link appears as `/s/[token]`. The secret
+query strings, usernames, file names and browser names are not. A share link appears as `/s/[token]`, and so does the address given to a slicer. The secret
 of a one-time link comes after a `#`, which browsers never send: it appears in no log, not even
 those of a proxy. How long logs are kept depends on your container runtime.
 

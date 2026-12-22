@@ -53,6 +53,13 @@ def slug(title: str, fallback: str) -> str:
     return clean("-".join(words), fallback)
 
 
+def ascii_only(name: str) -> str:
+    """A name for programs that only read plain letters: "Été 2.3mf" gives "Ete_2.3mf"."""
+    plain = _ACCENTS.sub("", unicodedata.normalize("NFKD", name)).encode("ascii", "ignore").decode()
+    stem, extension = split(plain)
+    return (re.sub(r"[^A-Za-z0-9._-]+", "_", stem).strip("_.") or "file") + extension
+
+
 def free(name: str, taken: Callable[[str], bool]) -> str:
     """``name``, or the first of "name-2", "name-3"... that is not taken."""
     stem, extension = split(name)

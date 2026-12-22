@@ -4,6 +4,7 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass, fields
 from datetime import datetime
+from itertools import islice
 from typing import Any
 
 from sqlalchemy import Select, select
@@ -145,8 +146,14 @@ def _visible[*Columns](query: Select[*Columns], user: User) -> Select[*Columns]:
     )
 
 
-def recent(
-    db: Session, user: User, *, before: datetime | None, result: Result | None, limit: int
+def recent(  # noqa: PLR0913 - the filters of a list
+    db: Session,
+    user: User,
+    *,
+    before: datetime | None = None,
+    result: Result | None = None,
+    spool: str | None = None,
+    limit: int,
 ) -> Sequence[tuple[Print, Project]]:
     """The prints of every project the account can see, the last ones first."""
     if not instance.read(db).print_journal:
@@ -156,8 +163,20 @@ def recent(
         query = query.where(Print.printed_at < before)
     if result:
         query = query.where(Print.result == result)
-    query = query.order_by(Print.printed_at.desc(), Print.id.desc()).limit(limit)
-    return [(entry, project) for entry, project in db.execute(query)]
+    query = query.order_by(Print.printed_at.desc(), Print.id.desc())
+    if spool is None:
+        return [(entry, project) for entry, project in db.execute(query.limit(limit))]
+    source = spools.source(db)
+    # A journal is small: reading it is faster than keeping an index of its spools right.
+    found = (
+        (entry, project)
+        for entry, project in db.execute(query)
+        if any(
+            used["id"] == spool and used["source"] == source and used["grams"]
+            for used in entry.spools
+        )
+    )
+    return list(islice(found, limit))
 
 
 def any_visible(db: Session, user: User) -> bool:

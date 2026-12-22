@@ -17,6 +17,10 @@ const session = useSession();
 const pages = computed(() => [
   { to: '/', name: 'home', icon: 'home' as const },
   { to: '/projects', name: 'projects', icon: 'projects' as const },
+  // Only when an integration knows the spools, and for those who may use them.
+  ...(session.features.includes('filament_source') && session.account?.role !== 'viewer'
+    ? [{ to: '/filament', name: 'filament', icon: 'filament' as const }]
+    : []),
   // Only for those who write prints down.
   ...(session.journal === 'used'
     ? [{ to: '/prints', name: 'prints', icon: 'prints' as const }]

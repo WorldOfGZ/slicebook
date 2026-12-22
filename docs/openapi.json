@@ -3296,6 +3296,107 @@
         }
       }
     },
+    "/api/v1/projects/{project_id}/files/{file_id}/versions/{number}/handover": {
+      "post": {
+        "tags": [
+          "files"
+        ],
+        "summary": "Hand Over",
+        "description": "An address where a slicer, which has no session, can fetch a version for a few minutes.",
+        "operationId": "handOver",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "File Id"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Number"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Handover"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/projects/{project_id}/files/{file_id}/versions/{number}": {
       "patch": {
         "tags": [
@@ -5115,6 +5216,25 @@
               "title": "Result"
             },
             "description": "Only this result"
+          },
+          {
+            "name": "spool",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only with this spool",
+              "title": "Spool"
+            },
+            "description": "Only with this spool"
           },
           {
             "name": "limit",
@@ -7687,6 +7807,56 @@
         }
       }
     },
+    "/s/open/{secret}/{name}": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "summary": "Collect Version",
+        "description": "The file of a handover. Slicers read its kind in the address, hence the name.",
+        "operationId": "collectVersion",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "secret",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Secret"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/s/{secret}/data": {
       "get": {
         "tags": [
@@ -8868,6 +9038,27 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "Handover": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path",
+            "description": "To put after the address of the server. Anyone who has it can use it"
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Until"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "until"
+        ],
+        "title": "Handover",
+        "description": "Where a slicer can fetch a version."
       },
       "Health": {
         "properties": {
@@ -12196,6 +12387,29 @@
             "title": "Left",
             "description": "In grams"
           },
+          "full": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full",
+            "description": "What a new one holds, in grams"
+          },
+          "price_per_kg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Per Kg"
+          },
           "location": {
             "anyOf": [
               {
@@ -12205,7 +12419,32 @@
                 "type": "null"
               }
             ],
-            "title": "Location"
+            "title": "Location",
+            "description": "Where it is stored"
+          },
+          "brand": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand",
+            "description": "The name starts with it"
+          },
+          "used_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Used At"
           }
         },
         "type": "object",
@@ -12215,7 +12454,11 @@
           "material",
           "color",
           "left",
-          "location"
+          "full",
+          "price_per_kg",
+          "location",
+          "brand",
+          "used_at"
         ],
         "title": "SpoolView",
         "description": "A spool at hand."

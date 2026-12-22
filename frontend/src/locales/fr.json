@@ -166,6 +166,31 @@
     "wrong_settings": "Une valeur n'est pas acceptée. Vérifiez les champs.",
     "wrong_setup_code": "Ce n'est pas le code d'installation. Copiez-le à nouveau depuis les logs du conteneur."
   },
+  "filament": {
+    "brand": "Marque",
+    "by_color": "Couleur",
+    "by_left": "Reste",
+    "by_place": "Rangement",
+    "elsewhere": "Les bobines se rangent et se corrigent dans votre gestionnaire de filament.",
+    "low": "Bientôt vide",
+    "material": "Matière",
+    "never": "Jamais",
+    "none": "Aucune bobine",
+    "nowhere": "Sans rangement",
+    "number": "Numéro",
+    "of": "sur {weight}",
+    "off": "Aucun gestionnaire de filament",
+    "off_admin": "Cette page montre vos bobines quand une intégration les connaît, comme Spoolman. Le reste de Slicebook fonctionne sans.",
+    "off_text": "Cette page montre les bobines quand un administrateur a activé une intégration qui les connaît.",
+    "order": "Ordre des bobines",
+    "place": "Rangement",
+    "prints": "Impressions",
+    "spare": "Une autre de {weight} peut prendre la suite.",
+    "spare_at": "Une autre de {weight} peut prendre la suite ({place}).",
+    "total": "{n} bobine, {weight} | {n} bobines, {weight}",
+    "unknown": "Poids inconnu",
+    "used": "Dernière utilisation"
+  },
   "files": {
     "add": "Ajouter des fichiers",
     "add_version": "Ajouter une version",
@@ -357,6 +382,7 @@
     "viewer": "Lecteur"
   },
   "nav": {
+    "filament": "Filament",
     "home": "Accueil",
     "main": "Principal",
     "prints": "Impressions",
@@ -644,6 +670,22 @@
     "submit": "Me connecter",
     "title": "Connexion"
   },
+  "slicers": {
+    "absent": "Absent",
+    "asks": "Demande d'abord si vous faites confiance au site.",
+    "choose": "Choisir mes slicers",
+    "installed": "Installé",
+    "more": "Autres façons d'ouvrir {name}",
+    "none": "Aucun choisi",
+    "only_3mf": "N'ouvre que les 3MF.",
+    "open": "Ouvrir dans un slicer",
+    "open_in": "Ouvrir dans {name}",
+    "others": "PrusaSlicer n'accepte que deux sites, Printables et Thingiverse : téléchargez le fichier, puis ouvrez-le.",
+    "sent": "Envoyé à {name}. Rien ne s'ouvre ? Vérifiez qu'il est installé, ou téléchargez le fichier avec la flèche.",
+    "text": "Ceux qui sont installés sur cet ordinateur : un navigateur ne peut pas le savoir. Ce choix ne quitte pas ce navigateur.",
+    "title": "Mes slicers",
+    "trust": "S'il demande si le site est sûr, c'est votre Slicebook."
+  },
   "sources": {
     "choose": "Préciser",
     "empty": "Ce projet n'a pas d'autre fichier.",
@@ -752,6 +794,7 @@
     "cm3": "{value} cm³",
     "g": "{value} g",
     "hours": "{hours} h {minutes}",
+    "kg": "{value} kg",
     "minutes": "{minutes} min",
     "mm": "{value} mm"
   },

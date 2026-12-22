@@ -17,6 +17,7 @@ import UiIcon from '@/components/UiIcon.vue';
 import UiMenu from '@/components/UiMenu.vue';
 import UiSegments from '@/components/UiSegments.vue';
 import { useSizes } from '@/i18n/format';
+import { canOpen, hasSlicers } from '@/slicers';
 import { useSession } from '@/stores/session';
 import { prepare } from '@/three/reader';
 
@@ -31,6 +32,7 @@ import PrintsSection from './PrintsSection.vue';
 import ProjectDialog from './ProjectDialog.vue';
 import ShareDialog from './ShareDialog.vue';
 import ShareGate from './ShareGate.vue';
+import SlicerButton from './SlicerButton.vue';
 import UploadDialog from './UploadDialog.vue';
 import VersionBand from './VersionBand.vue';
 
@@ -72,6 +74,9 @@ const version = computed(
 const chosen = computed(
   () => file.value && version.value && { file: file.value, version: version.value },
 );
+
+/** On a computer, the main action is to open the file in a slicer, and downloading is one way more. */
+const openable = computed(() => !!chosen.value && hasSlicers() && canOpen(chosen.value.file.name));
 
 function select(next?: ProjectFile, nextNumber?: number): void {
   fileId.value = next?.id;
@@ -436,11 +441,12 @@ function drop(files: File[]): void {
       />
 
       <div class="actions">
-        <UiButton v-if="canEdit" variant="primary" @click="upload(file)">
+        <SlicerButton v-if="chosen && openable" :project="project" :chosen="chosen" />
+        <UiButton v-if="canEdit" :variant="openable ? 'secondary' : 'primary'" @click="upload(file)">
           {{ t(file ? 'files.add_version' : 'files.add') }}
         </UiButton>
         <UiButton
-          v-if="chosen"
+          v-if="chosen && !openable"
           :href="contentOf(project, chosen)"
         >
           {{ t('common.download') }}

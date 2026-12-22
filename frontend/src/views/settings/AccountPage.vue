@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { useAction } from '@/api/action';
@@ -7,12 +7,15 @@ import { api, unwrap } from '@/api/client';
 import { saveJson } from '@/browser';
 import NewPasswordField from '@/components/NewPasswordField.vue';
 import PreferencesBar from '@/components/PreferencesBar.vue';
+import SlicersDialog from '@/components/SlicersDialog.vue';
 import UiButton from '@/components/UiButton.vue';
 import UiDialog from '@/components/UiDialog.vue';
 import UiField from '@/components/UiField.vue';
 import UiForm from '@/components/UiForm.vue';
 import UiSection from '@/components/UiSection.vue';
 import UiSetting from '@/components/UiSetting.vue';
+import { hasSlicers, SLICERS } from '@/slicers';
+import { usePreferences } from '@/stores/preferences';
 import { useSession } from '@/stores/session';
 
 import TwoStepSetting from './TwoStepSetting.vue';
@@ -53,6 +56,12 @@ async function deleteAccount(): Promise<void> {
   const body = { password: current.value };
   if (await form.run(() => unwrap(api.POST('/api/v1/me/delete', { body })))) session.forget();
 }
+
+const preferences = usePreferences();
+const choosing = ref(false);
+const slicers = computed(() =>
+  SLICERS.filter(({ id }) => preferences.slicers.includes(id)).map(({ name }) => name).join(', '),
+);
 
 const browsers = useAction();
 const alone = ref(false);
@@ -95,7 +104,13 @@ function save(): void {
     </UiSetting>
   </UiSection>
 
-  <UiSection :title="t('account.display')" rows><PreferencesBar /></UiSection>
+  <UiSection :title="t('account.display')" rows>
+    <PreferencesBar />
+    <UiSetting v-if="hasSlicers()" :name="t('slicers.title')" :action="t('common.change')" @act="choosing = true">
+      {{ slicers || t('slicers.none') }}
+    </UiSetting>
+  </UiSection>
+  <SlicersDialog v-model:open="choosing" />
 
   <UiSection :title="t('account.data')" rows>
     <UiSetting

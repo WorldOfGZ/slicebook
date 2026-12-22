@@ -45,8 +45,11 @@ folder.mkdir(parents=True)
 
   // Always there on a computer, behind a magnifier on a phone.
   const field = page.getByRole('combobox', { name: 'Words to look for' });
+  const magnifier = page.getByRole('button', { name: 'Search' });
   const look = async (words: string) => {
-    if (!(await field.isVisible())) await page.getByRole('button', { name: 'Search' }).click();
+    // One of them is there as soon as the page is.
+    await expect(field.or(magnifier).first()).toBeVisible();
+    if (!(await field.isVisible())) await magnifier.click();
     await field.fill(words);
   };
   await page.goto('/projects');

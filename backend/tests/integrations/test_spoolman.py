@@ -1,6 +1,7 @@
 """Talking to Spoolman, whatever it answers."""
 
 from collections.abc import Iterator
+from datetime import UTC, datetime
 
 import pytest
 from integrations.spoolman import FakeSpoolman, fake_spoolman
@@ -29,6 +30,9 @@ def test_spools_are_described(server: FakeSpoolman) -> None:
     assert (orange.color, orange.left, orange.price_per_kg) == ("#f0b010", 120, 29.9)
     assert (galaxy.name, galaxy.color, galaxy.left) == ("Galaxy", "#111111", None)
     assert galaxy.price_per_kg == 19
+    assert (orange.brand, orange.full, orange.location) == ("Prusament", 1000, "Shelf 1")
+    assert orange.used_at == datetime(2026, 12, 20, 9, 30, tzinfo=UTC)
+    assert (galaxy.brand, galaxy.full, galaxy.location, galaxy.used_at) == (None, 500, None, None)
 
 
 def test_filament_is_taken_and_given_back(server: FakeSpoolman) -> None:

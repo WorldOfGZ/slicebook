@@ -184,6 +184,11 @@ def test_a_print_takes_filament_from_its_spools(admin: Browser, spoolman: FakeSp
     # Not a word about the spools: they stay.
     kept = admin.send("PUT", path, {"result": "failed"}).json()
     assert len(kept["spools"]) == 1
+    # What a spool was used for.
+    _write(admin, new_project(admin, "Vase"))
+    for spool, titles in (("1", [project["title"]]), ("2", [])):
+        found = admin.send("GET", f"/prints?spool={spool}").json()
+        assert [one["project"] for one in found] == titles
     # The filament of a print that is deleted was used all the same.
     admin.send("DELETE", path)
     assert len(spoolman.used) == 4

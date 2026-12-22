@@ -31,6 +31,9 @@ export function useMeasures() {
     /** From mm3, as people count. */
     volume: (mm3: number) => t('units.cm3', { value: write(mm3 / 1000, 1, 1) }),
     grams: (value: number) => t('units.g', { value: write(value, value < 10 ? 1 : 0) }),
+    /** Of filament at hand: "345 g", "1.2 kg". */
+    weight: (value: number) =>
+      Math.round(value) < 1000 ? t('units.g', { value: write(value, 0) }) : t('units.kg', { value: write(value / 1000) }),
     money: (value: number, currency: string) =>
       new Intl.NumberFormat(locale.value, { style: 'currency', currency }).format(value),
     duration: (seconds: number) => {

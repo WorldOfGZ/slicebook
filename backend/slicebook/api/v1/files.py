@@ -17,6 +17,7 @@ from slicebook.schemas.projects import (
     File,
     FileColor,
     FileUpdate,
+    Handover,
     NewUpload,
     NewVersion,
     ObjectPicture,
@@ -27,7 +28,7 @@ from slicebook.schemas.projects import (
     VersionUpdate,
 )
 from slicebook.schemas.shapes import Drawing, Picture, Shape
-from slicebook.services import accounts, files, shares, spools, uploads
+from slicebook.services import accounts, files, handovers, shares, spools, uploads
 from slicebook.storage import pictures
 
 router = APIRouter(prefix="/projects/{project_id}", tags=["files"])
@@ -173,6 +174,13 @@ def download_version(access: ViewerDep, file_id: uuid.UUID, number: int) -> File
     path, name = files.content(access.project, file_id, number)
     # Always a download: a file from someone else is never opened as a page of this site.
     return FileResponse(path, filename=name, media_type=_BYTES)
+
+
+@router.post(f"{_VERSION}/handover", operation_id="handOver", status_code=_CREATED)
+def hand_over(db: Db, access: ViewerDep, file_id: uuid.UUID, number: int) -> Handover:
+    """An address where a slicer, which has no session, can fetch a version for a few minutes."""
+    made = handovers.offer(db, access.user, access.project.id, file_id, number)
+    return Handover(path=f"/s/open/{made.secret}/{made.name}", until=made.until)
 
 
 @router.patch(_VERSION, operation_id="updateVersion")

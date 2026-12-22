@@ -87,7 +87,13 @@ class Spool:
     # In grams. None when the other side does not know.
     left: float | None
     price_per_kg: float | None
+    # Where it is stored, in the words of whoever stores it.
     location: str | None
+    # The name starts with it, when it is known.
+    brand: str | None = None
+    # What a new one holds, in grams: tells how full this one looks.
+    full: float | None = None
+    used_at: datetime | None = None
 
 
 class FilamentSource(Integration):

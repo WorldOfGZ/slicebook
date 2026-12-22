@@ -196,14 +196,15 @@ describe('project', () => {
     const { wrapper } = await openProject();
     expect(wrapper.get('h2').text()).toBe('arm.stl, v2');
     expect(wrapper.text()).toContain('1.2 MB');
-    const download = () => wrapper.get('a[href*="/content"]').attributes('href');
-    expect(download()).toBe('/api/v1/projects/p1/files/arm/versions/2/content');
     await wrapper.findAll('ol button')[0]?.trigger('click');
     expect(wrapper.get('h2').text()).toBe('arm.stl, v1');
-    expect(download()).toContain('/arm/versions/1/');
     const other = wrapper.findAll('button').find((one) => one.text().startsWith('plate.gcode'));
     await other?.trigger('click');
     expect(wrapper.get('h2').text()).toBe('plate.gcode, v1');
+    // For a printer, not for a slicer.
+    const download = wrapper.get('a[href*="/content"]').attributes('href');
+    expect(download).toBe('/api/v1/projects/p1/files/plate/versions/1/content');
+    expect(wrapper.text()).not.toContain('Open in');
   });
 
   it('says when two versions are the same file', async () => {

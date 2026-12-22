@@ -27,3 +27,4 @@ decision that changes gets a new file that replaces the old one; the old one sta
 | [0019](0019-light-copies.md) | Large objects are shown from light copies |
 | [0020](0020-integration-contract.md) | Integrations answer questions, and never decide |
 | [0021](0021-printers-are-read.md) | Printers are read by the server, and never commanded |
+| [0022](0022-files-for-slicers.md) | A slicer fetches a file at an address that lasts a few minutes |

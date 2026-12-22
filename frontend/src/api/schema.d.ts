@@ -654,6 +654,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/files/{file_id}/versions/{number}/handover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hand Over
+         * @description An address where a slicer, which has no session, can fetch a version for a few minutes.
+         */
+        post: operations["handOver"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/files/{file_id}/versions/{number}": {
         parameters: {
             query?: never;
@@ -1478,6 +1498,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/s/open/{secret}/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Collect Version
+         * @description The file of a handover. Slicers read its kind in the address, hence the name.
+         */
+        get: operations["collectVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/s/{secret}/data": {
         parameters: {
             query?: never;
@@ -1901,6 +1941,22 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * Handover
+         * @description Where a slicer can fetch a version.
+         */
+        Handover: {
+            /**
+             * Path
+             * @description To put after the address of the server. Anyone who has it can use it
+             */
+            path: string;
+            /**
+             * Until
+             * Format: date-time
+             */
+            until: string;
         };
         /**
          * Health
@@ -3409,8 +3465,25 @@ export interface components {
              * @description In grams
              */
             left: number | null;
-            /** Location */
+            /**
+             * Full
+             * @description What a new one holds, in grams
+             */
+            full: number | null;
+            /** Price Per Kg */
+            price_per_kg: number | null;
+            /**
+             * Location
+             * @description Where it is stored
+             */
             location: string | null;
+            /**
+             * Brand
+             * @description The name starts with it
+             */
+            brand: string | null;
+            /** Used At */
+            used_at: string | null;
         };
         /**
          * State
@@ -6027,6 +6100,66 @@ export interface operations {
             };
         };
     };
+    handOver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+                number: number;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Handover"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     deleteVersion: {
         parameters: {
             query?: never;
@@ -7084,6 +7217,8 @@ export interface operations {
                 before?: string | null;
                 /** @description Only this result */
                 result?: components["schemas"]["Result"] | null;
+                /** @description Only with this spool */
+                spool?: string | null;
                 limit?: number;
             };
             header?: never;
@@ -8930,6 +9065,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    collectVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                secret: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

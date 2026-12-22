@@ -88,9 +88,31 @@ test('Spoolman and costs are switched on without a restart', async ({ page, chec
     expect(extra, `${width} px`).toBe(0);
   }
 
+  // The same spools on their shelf, and what this one was used for.
+  await page.getByRole('link', { name: 'Filament', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Filament', level: 1 })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Orange/ })).toBeVisible();
+  // Every picture is there, and the colour goes through one of them.
+  await expect(page.locator('.spool .filament').first()).toHaveCSS('mask-image', /light-\d+-.*\.webp/);
+  expect(await page.locator('.spool img').first().evaluate((one: HTMLImageElement) => one.naturalWidth)).toBe(640);
+  await checkAccessibility();
+  for (const width of [320, 390, 1024, 2560]) {
+    await page.setViewportSize({ width, height: 800 });
+    const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(extra, `${width} px`).toBe(0);
+  }
+  await page.getByRole('radio', { name: 'Left' }).check();
+  await page.getByRole('button', { name: /Orange/ }).click();
+  const card = page.getByRole('dialog');
+  await expect(card).toContainText('80 g');
+  await expect(card).toContainText('hinge.gcode');
+  await checkAccessibility();
+  await page.keyboard.press('Escape');
+
   await page.goto('/settings/integrations');
   for (const name of ['Spoolman', 'Cost']) {
     await page.getByRole('switch', { name }).click();
     await expect(page.getByRole('switch', { name })).not.toBeChecked();
   }
+  await expect(page.getByRole('link', { name: 'Filament', exact: true })).toHaveCount(0);
 });

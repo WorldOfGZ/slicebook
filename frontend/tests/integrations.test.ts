@@ -128,7 +128,7 @@ describe('integrations', () => {
 });
 
 const spool = (id: string, material: string, color: string | null, left: number | null = 500): Spool => ({
-  id, name: `Spool ${id}`, material, color, left, location: null,
+  id, name: `Spool ${id}`, material, color, left, location: null, brand: null, full: 1000, price_per_kg: null, used_at: null,
 });
 const plate = (...filaments: Plate['filaments']): Plate => ({
   number: 1, name: '', seconds: 3600, grams: 50, layers: null, objects: [], picture: false, filaments,

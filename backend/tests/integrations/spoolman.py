@@ -32,7 +32,14 @@ class FakeSpoolman:
             "multi_color_hexes": "111111,ff0000",
         }
         self.spools: dict[int, dict[str, Any]] = {
-            1: {"id": 1, "filament": orange, "remaining_weight": 120.0, "archived": False},
+            1: {
+                "id": 1,
+                "filament": orange,
+                "remaining_weight": 120.0,
+                "location": "Shelf 1",
+                "last_used": "2026-12-20T09:30:00",
+                "archived": False,
+            },
             2: {
                 "id": 2,
                 "filament": galaxy,
