@@ -253,13 +253,14 @@ async function onLoaded(object: Shown): Promise<void> {
   // Not while the object appears, and only if it is still there.
   await new Promise((resolve) => setTimeout(resolve, 400));
   if (shown.value !== object || comparing.value) return;
+  // It takes a while: someone may have gone to another project when it is done.
+  const at = { ...path.value.path, file_id: now.file.id, number: now.version.number };
   try {
     const { image, scale } = await object.draw();
-    const at = { file_id: now.file.id, number: now.version.number };
     const kept = await unwrap(
       api.PUT('/api/v1/projects/{project_id}/files/{file_id}/versions/{number}/picture', {
         params: {
-          path: { ...path.value.path, ...at },
+          path: at,
           query: { ...object.shape, scale, color: object.color },
         },
         // Described as text by the API, sent as it is.

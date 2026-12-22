@@ -59,6 +59,9 @@ Then open <http://localhost:8020>, give the code, and create your account. [Inst
 Slicebook works on a home network as is, or behind the [proxy or tunnel](docs/proxy.md) of your choice. Everything else is
 set in the interface.
 
+It is young: versions start with 0 until it has been used enough to be called stable. Keep a [backup](docs/backup.md), and
+read what changed before an [update](docs/update.md).
+
 ## Documentation
 
 [All the pages](docs/README.md): [updating](docs/update.md), [backing up](docs/backup.md), [sharing](docs/sharing.md),

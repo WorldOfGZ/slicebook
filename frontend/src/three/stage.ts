@@ -2,12 +2,11 @@ import {
   AddEquation, BufferAttribute, BufferGeometry, Color, ConstantAlphaFactor, CustomBlending,
   DirectionalLight, DoubleSide, Group, HalfFloatType, HemisphereLight, LinearMipmapLinearFilter,
   LineBasicMaterial, LineSegments, type Material,
-  Mesh, MeshStandardMaterial, NeutralToneMapping, OneMinusConstantAlphaFactor, OrthographicCamera,
-  PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, ShaderMaterial,
+  Mesh, MeshStandardMaterial, NeutralToneMapping, type Object3D, OneMinusConstantAlphaFactor, OrthographicCamera,
+  PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial,
   ShadowMaterial, Sphere, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget,
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 import { paint, type Surface, visible } from './surface';
 
@@ -28,6 +27,8 @@ const FADE = 220;
 /** A slow device stops earlier: longest time spent on a picture, in ms, and fewest lights. */
 const PATIENCE = 1200;
 const FEWEST = 6;
+/** When one light takes this long, in ms, there is no graphics card: everything is drawn less finely. */
+const SLOW = 40;
 /** Fewest lights for a heavy object: with less, its shadows show their steps. */
 const HEAVY = 12;
 /** Time given to the lights of the object, and to those of the ground, in ms. */
@@ -110,11 +111,6 @@ export class Stage {
     this.renderer.setClearColor(0, 0);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
-    const environment = new PMREMGenerator(this.renderer);
-    this.scene.environment = environment.fromScene(new RoomEnvironment(), 0.06).texture;
-    this.scene.environmentIntensity = 0.42;
-    this.scene.environmentRotation.set(Math.PI / 2, 0, 0);
-    environment.dispose();
     for (const [light, size] of [[this.key, 2048], [this.sky, 1024]] as const) {
       light.castShadow = true;
       light.shadow.mapSize.set(size, size);
@@ -172,7 +168,7 @@ export class Stage {
       side: DoubleSide,
       shadowSide: DoubleSide,
     });
-    layers(material, Math.max(0.6, this.sphere.radius / 90));
+    finish(material, Math.max(0.6, this.sphere.radius / 90));
     const object = new Mesh(geometry, material);
     object.castShadow = object.receiveShadow = true;
     this.objects.add(object);
@@ -184,6 +180,7 @@ export class Stage {
         roughness: 0.8,
         depthWrite: false,
       });
+      finish(ghost);
       const shape = new Mesh(geometryOf(gone), ghost);
       shape.renderOrder = 1;
       this.objects.add(shape);
@@ -227,9 +224,13 @@ export class Stage {
     this.redraw();
   }
 
-  /** A picture for the library: straight, without perspective, so that sizes compare. */
+  /**
+   * A picture for the library: straight, without perspective, so that sizes compare. Drawn one light at
+   * a time while nothing else is: without a graphics card it takes seconds, and the page goes on.
+   */
   async snapshot(): Promise<Snapshot> {
     const { width, height } = PICTURE;
+    const [object] = this.objects.children;
     const camera = new OrthographicCamera();
     camera.up.set(0, 0, 1);
     const scale = this.aim(camera, width / height) / width;
@@ -239,30 +240,47 @@ export class Stage {
     const context = canvas.getContext('2d');
     if (!context) throw new Error('this browser cannot draw');
 
-    const size = this.renderer.getSize(new Vector2());
-    const ratio = this.renderer.getPixelRatio();
-    this.plate.visible = false;
-    this.renderer.setPixelRatio(1);
-    this.renderer.setSize(width * 2, height * 2, false);
-    this.drawn = 0;
-    const start = performance.now();
-    while (this.cast < this.groundLights) this.castMore(1);
-    while (this.drawn < this.lights) {
-      this.sample(camera);
-      this.finish();
-      if (this.drawn >= FEWEST && performance.now() - start > PATIENCE) break;
+    // Only known once the object was drawn with care.
+    await this.rest(object);
+    const fine = this.cost > SLOW ? 1 : 2;
+    const size = [width * fine, height * fine] as const;
+    const frame = new WebGLRenderTarget(...size, { type: HalfFloatType, samples: 4 });
+    const sum = new WebGLRenderTarget(...size, { type: HalfFloatType, depthBuffer: false });
+    try {
+      let spent = 0;
+      for (let done = 0; done < this.lights && (done < FEWEST || spent < PATIENCE); ) {
+        await this.rest(object);
+        this.plate.visible = false;
+        spent += this.timed(() => this.expose(camera, frame, sum, done));
+        this.plate.visible = true;
+        done += 1;
+      }
+      const shown = this.renderer.getSize(new Vector2());
+      const ratio = this.renderer.getPixelRatio();
+      this.renderer.setPixelRatio(1);
+      this.renderer.setSize(...size, false);
+      // At once: the browser forgets the content of the canvas afterwards.
+      this.present(1, sum);
+      context.imageSmoothingQuality = 'high';
+      context.drawImage(this.canvas, 0, 0, width, height);
+      this.renderer.setPixelRatio(ratio);
+      this.renderer.setSize(shown.x, shown.y, false);
+      this.present();
+    } finally {
+      frame.dispose();
+      sum.dispose();
     }
-    // At once: the browser forgets the content of the canvas afterwards.
-    this.present();
-    context.imageSmoothingQuality = 'high';
-    context.drawImage(this.canvas, 0, 0, width, height);
-    this.plate.visible = true;
-    this.renderer.setPixelRatio(ratio);
-    this.renderer.setSize(size.x, size.y, false);
-    this.redraw();
     const image = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/webp', 0.9));
     if (!image) throw new Error('this browser cannot save a picture');
     return { image, scale };
+  }
+
+  /** Let the page go on, and wait until what is on screen is drawn: it comes first. */
+  private async rest(object?: Object3D): Promise<void> {
+    do {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      if (this.objects.children[0] !== object) throw new Error('another object is there');
+    } while (this.timer);
   }
 
   dispose(): void {
@@ -367,11 +385,11 @@ export class Stage {
         return;
       }
       if (this.drawn && !this.cost) {
-        this.cost = this.timed(() => this.sample(this.camera));
+        this.cost = this.timed(() => this.sample());
         this.lights = Math.min(this.lights, Math.max(FEWEST, Math.round(OBJECT_TIME / this.cost)));
-      } else this.sample(this.camera);
+      } else this.sample();
       // A small object is done twice as fast.
-      if (this.lights === SAMPLES) this.sample(this.camera);
+      if (this.lights === SAMPLES) this.sample();
       if (this.drawn >= this.lights) this.settled = performance.now();
     } else {
       // The careful picture takes the place of the other little by little, so that nothing jumps.
@@ -412,16 +430,23 @@ export class Stage {
   }
 
   /** Draw once more with the lights a little further, and mix with what is there. */
-  private sample(camera: PerspectiveCamera | OrthographicCamera): void {
+  private sample(): void {
     const size = this.renderer.getDrawingBufferSize(new Vector2());
     this.frame.setSize(size.x, size.y);
     this.sum.setSize(size.x, size.y);
-    this.lightUp(this.drawn, false);
-    this.renderer.setRenderTarget(this.frame);
+    this.expose(this.camera, this.frame, this.sum, this.drawn);
+    this.drawn += 1;
+  }
+
+  /** One more light, on a picture that has some already. */
+  private expose(
+    camera: PerspectiveCamera | OrthographicCamera, frame: WebGLRenderTarget, sum: WebGLRenderTarget, lights: number,
+  ): void {
+    this.lightUp(lights, false);
+    this.renderer.setRenderTarget(frame);
     this.renderer.clear();
     this.renderer.render(this.scene, camera);
-    this.drawn += 1;
-    this.mix(this.frame, this.sum, this.drawn);
+    this.mix(frame, sum, lights + 1);
   }
 
   /** Add a drawing to the average of those before. */
@@ -437,8 +462,8 @@ export class Stage {
   }
 
   /** Put on screen the quick drawing, the careful one, or something in between. */
-  private present(share = 1): void {
-    this.show.uniforms.map = { value: this.sum.texture };
+  private present(share = 1, careful = this.sum): void {
+    this.show.uniforms.map = { value: careful.texture };
     this.show.uniforms.quick = { value: this.quick.texture };
     this.show.uniforms.share = { value: share };
     this.quad.material = this.show;
@@ -468,7 +493,8 @@ export class Stage {
     this.cast = 0;
     // Enough to start with. The rest comes once nothing moves.
     this.castMore(1);
-    const cost = this.timed(() => this.castMore(FIRST - 1)) / (FIRST - 1);
+    const cost = this.timed(() => this.castMore(1));
+    if (cost < SLOW) this.castMore(FIRST - 2);
     // More than for the object: this is where steps would show.
     const most = Math.min(GROUND_SAMPLES, this.lights * 3);
     this.groundLights = Math.min(most, Math.max(FEWEST, Math.round(GROUND_TIME / cost)));
@@ -573,9 +599,36 @@ function geometryOf({ positions, normals }: Surface): BufferGeometry {
   return geometry;
 }
 
-/** A trace of the layers on the sides, as on a real print. */
-function layers(material: MeshStandardMaterial, height: number): void {
+/**
+ * The light of a small studio, which shows the shape of what is in the shade. All around is far and
+ * soft, and plastic is matte: nine numbers say as much as a picture of that studio (RoomEnvironment of
+ * three.js, lying down), which takes seconds to prepare without a graphics card. The bands say how much
+ * is left of what is even, of what comes from one side, and of what is finer.
+ */
+const STUDIO = `
+vec3 studio(vec3 way, vec3 bands) {
+  vec3 n = (vec4(way, 0.) * viewMatrix).xyz;
+  float even = .446;
+  float side = dot(n, vec3(.0477, -.3217, .3286));
+  float fine = .1045 * n.x * n.y - .571 * n.y * n.z + .1558 * n.x * n.z
+    + .1034 * (3. * n.z * n.z - 1.) - .2259 * (n.x * n.x - n.y * n.y);
+  return vec3(max(0., dot(bands, vec3(even, side, fine))));
+}
+`;
+/** Once for what the plastic scatters, and once for its sheen. */
+const STUDIO_LIGHT = `#include <lights_fragment_maps>
+irradiance += studio(geometryNormal, vec3(3.1416, 2.0944, .7854));
+vec3 mirrored = reflect(-geometryViewDir, geometryNormal);
+radiance += studio(normalize(mix(mirrored, geometryNormal, pow4(material.roughness))), vec3(1., .85, .6));
+`;
+
+/** How the plastic looks: the light around it, and a trace of the layers on the sides of an object. */
+function finish(material: MeshStandardMaterial, height?: number): void {
   material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>${STUDIO}`)
+      .replace('#include <lights_fragment_maps>', STUDIO_LIGHT);
+    if (!height) return;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying float layerZ;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nlayerZ = position.z;');

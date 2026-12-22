@@ -90,9 +90,11 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Publish the multi-architecture tags
         run: |
-          docker buildx imagetools create \
-            -t "$GHCR_IMAGE:latest" -t "$GHCR_IMAGE:$VERSION" \
-            -t "$GHCR_IMAGE:${VERSION%.*}" -t "$GHCR_IMAGE:${VERSION%%.*}" \
+          tags=(latest "$VERSION" "${VERSION%.*}")
+          # Nothing promises that 0.2 follows 0.1 without a change to make: no tag for every 0.x.
+          major=${VERSION%%.*}
+          if [ "$major" != 0 ]; then tags+=("$major"); fi
+          docker buildx imagetools create "${tags[@]/#/--tag=$GHCR_IMAGE:}" \
             "$GHCR_IMAGE:build-amd64" "$GHCR_IMAGE:build-arm64"
       - name: Write the release notes
         run: |

@@ -32,9 +32,11 @@ the update first. **Settings > Server** changes the answer, and shows what the v
 | Tag | You get |
 | --- | --- |
 | `latest` | Every release |
-| `1` | Every 1.x, without breaking changes |
-| `1.2` | Only the fixes of 1.2 |
-| `1.2.3` | This one, until you change it |
+| `0.1` | Only the fixes of 0.1 |
+| `0.1.2` | This one, until you change it |
+
+Slicebook is young, and its versions start with 0 until it has been used enough to be called stable. From 0.1 to 0.2,
+something may have to be done first: the release says it.
 
 ## Go back
 
@@ -55,7 +57,7 @@ gunzip -c data/backups/slicebook-20261222-154024-0010.db.gz > data/slicebook.db
 ```
 
 Use the name of your own copy. Then ask for the old version in `compose.yaml`, for example
-`ghcr.io/worldofgz/slicebook:1.2.3`, and:
+`ghcr.io/worldofgz/slicebook:0.1.2`, and:
 
 ```bash
 docker compose up -d

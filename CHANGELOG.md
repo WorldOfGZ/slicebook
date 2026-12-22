@@ -61,50 +61,7 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 
 ### Fixes
 
-- An update of the database could delete the files, notes and members of every project from it (never
-  from the library folder). Updates now keep every row, and one that fails changes nothing.
-- Large objects open at once, also on a phone and on public pages, from a light copy that the first
-  opening leaves on the server: 0.4 MB instead of 32. Their picture and a percentage show meanwhile.
-- Turning an object no longer makes its shadows flicker, and the graphics card has far less to do.
-- The files of a project have their own list, which no longer grows with their number, and long names
-  no longer make a page wider than the screen.
-- Files can be dropped on a project page and on the window that sends them, and the page says so.
-- The list of files says how many plates and objects each one holds, and has a menu to change or delete
-  it.
-- The warning about plain HTTP is in Settings > Server, no longer on every page. Sharing over HTTP
-  explains first what it means.
-- A photo that is not 4:3 no longer covers the title of its project in lists.
-- Tags are added and removed one by one, and those of other projects are offered.
-- An object can take the whole screen, where every gesture is for it: turn, zoom, move.
-- Comparing two versions is faster, shows how far it is, and starts again when a phone stops it.
-- Help texts open in a small panel, instead of running across the page.
-- Words typed in the search bar while the page still loads are kept.
-- The container output no longer holds the addresses that integrations ask, nor the files of a printer.
-- A print remembers which manager its spools come from: another one can take over without a mix-up.
-- Files of public links lost most of what they say about people, but not all of it: names written in another
-  way in a 3MF, properties of an office document, photos used as textures, people and dates in the data of a
-  STEP. Copies made before are made again.
-- A public link stops working when who made it does not own the project any more, or is disabled.
-- A 3MF or a STEP made on purpose could keep the server busy for minutes when a visitor of a public link asked for
-  it. Some names of authors also stayed in 3MF files whose text holds tags. Copies made before are made again.
-- A token, even of an administrator, cannot change accounts, invite people or reset a password any more.
-- A photo of a few hundred bytes could fill the memory and stop the server. Photos are now opened by a process
-  of its own, like sliced files.
-- A request with an endless header could fill the memory, without an account. It is cut after 64 KB.
-- The database can only be read by the application on the host, and its errors no longer write data to the logs.
-- Large libraries stay fast: with 12000 versions, a search takes 0.1 second instead of 1.1, and the last files
-  0.02 instead of 0.5.
-- A search from the page of a project opens the file that was found, also when it is in the same project.
-- A note that is opened again shows its text as it is now, and not as it was when the page was loaded.
-- The list of folders to import no longer fails while one of them goes away.
-- A version that was just added no longer vanishes from the page until it is loaded again, when the picture of the one
-  before was still on its way. It was always safe on the server.
-- An object that is compared before it is loaded no longer stays out of sight.
-- The last files of the home page follow the dates that they show, also after an import of old folders.
-- Comparing two versions tells the right volumes for objects made of several bodies that touch or overlap.
-- The application no longer sends `Strict-Transport-Security`, which could lock out other services of the same
-  name. It is up to the proxy that holds the certificate.
-- Every Python package of the image is checked against a fingerprint, those that others bring along included.
+- None.
 
 ### Breaking changes
 

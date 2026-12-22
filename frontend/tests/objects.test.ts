@@ -248,6 +248,28 @@ describe('an object', () => {
     expect(wrapper.get('.band').html()).toContain('/arm/versions/1/picture?tag=t1');
   });
 
+  it('gives its picture to its own project, even when the page shows another one by then', async () => {
+    let finish: () => void = () => undefined;
+    const drawing = new Promise<void>((resolve) => (finish = resolve));
+    stage.snapshot.mockImplementationOnce(async () => {
+      await drawing;
+      return { image: 'drawn' as unknown as Blob, scale: 0.25 };
+    });
+    const naked = { ...ARM, versions: [version(1, { picture: null, shape: null })] };
+    const { wrapper, requests } = await show([naked], {
+      'GET /projects/p2': { ...project(), id: 'p2', title: 'Desk lamp' },
+      'PUT /projects/p1/files/arm/versions/1/picture': { ...ARM, versions: [version(1)] },
+    });
+    await vi.waitFor(() => expect(stage.snapshot).toHaveBeenCalled(), PATIENCE);
+    await router.push('/projects/p2');
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Desk lamp'), PATIENCE);
+    finish();
+    await flushPromises();
+    const sent = requests.filter(({ route }) => route.endsWith('/picture')).map(({ route }) => route);
+    expect(sent).toEqual(['PUT /projects/p1/files/arm/versions/1/picture']);
+    expect(wrapper.text()).not.toContain('arm.stl');
+  });
+
   it('shows its picture and how far it is while it loads', async () => {
     let tell: ((share: number) => void) | undefined;
     vi.mocked(load).mockImplementation((_source, told) => {

@@ -33,6 +33,9 @@ picture, in formats that differ and that anyone can forge.
   from its bytes, and only for the objects of the plate on screen. The last files and the last objects
   stay in the memory of the page, never on the disk of the device.
 - three.js, three-mesh-bvh and fflate only load on the page of an object.
+- Some browsers have no graphics card and draw with the processor, as those of the tests on GitHub do. The
+  light around an object is nine numbers in the shader, not a picture of a room that takes seconds to prepare,
+  and the picture for the library is drawn one light at a time, so that the page keeps answering.
 
 ## Alternatives
 

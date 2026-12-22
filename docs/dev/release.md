@@ -10,13 +10,17 @@ changelog.
 2. `CHANGELOG.md` says what changed under `[Unreleased]`. What has to be done before the update is under
    `### Breaking changes`: people read it first.
 3. After a visible change, the pictures of the documentation are taken again: `npm run screenshots` in `e2e/`.
-4. Write the new number in `VERSION`, commit, push, then:
+4. Write the new number in `VERSION`, commit, push, then, with that number:
 
    ```bash
-   git tag v1.0.0 && git push origin v1.0.0
+   git tag v0.1.0 && git push origin v0.1.0
    ```
 
 5. Merge the pull request that files the changelog.
+
+**Which number.** Slicebook stays in 0.x until it is stable and tried enough. Until then, `0.1.1` only fixes, and `0.2.0`
+brings something new or asks for something to be done. The image gets the tags `latest`, `0.1` and `0.1.1`. A tag for the
+first number alone comes with 1.0.
 
 The tag must say the same number as `VERSION`, or the workflow stops at once. Instances whose administrator said yes tell
 them about the new version within a day.
