@@ -1,0 +1,90 @@
+import type { Page } from '@playwright/test';
+
+import { expect, OWNER_STATE, test } from './fixtures';
+
+test.use({ storageState: OWNER_STATE });
+
+const change = (text: string) => [`${text}.`, 'Another one, long enough to run over several lines on the screen of a phone.'];
+const LATE = {
+  enabled: true,
+  checked_at: '2027-03-15T09:00:00Z',
+  problem: null,
+  installed: '1.0.0',
+  available: '1.3.0',
+  page: 'https://github.com/WorldOfGZ/slicebook/releases/tag/v1.3.0',
+  releases: [
+    { version: '1.3.0', date: '2027-03-14', features: change('Printers'), fixes: change('Search'), breaking: [] },
+    { version: '1.2.0', date: '2027-02-20', features: change('Timelapses'), fixes: [], breaking: ['The container runs as user `1000`.'] },
+    { version: '1.1.0', date: '2027-01-30', features: [], fixes: change('Tags'), breaking: [] },
+  ],
+  notes: [{ version: '1.0.0', date: null, features: change('Everything'), fixes: [], breaking: [] }],
+};
+
+/** What the server would say. It asks nobody here: the tests of the server cover it. */
+async function pretend(page: Page, version: object): Promise<void> {
+  await page.route('**/api/v1/session', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...((await response.json()) as object), version } });
+  });
+}
+
+test('a new version is told, then read', async ({ page, checkAccessibility }) => {
+  await pretend(page, { installed: '1.0.0', available: '1.3.0', asked: true });
+  await page.route('**/api/v1/updates', (route) => route.fulfill({ json: LATE }));
+  await page.goto('/settings');
+  const label = page.getByRole('button', { name: '1.3.0 available' });
+  await expect(label).toBeVisible();
+  for (const width of [320, 1024, 2560]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(label).toBeVisible();
+    const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(extra, `${width} px`).toBe(0);
+  }
+  await label.click();
+  const dialog = page.getByRole('dialog', { name: 'Slicebook 1.3.0 is available' });
+  await expect(dialog).toContainText('To do before you update');
+  await expect(dialog.getByRole('button', { name: /Version 1\.3\.0/ })).toHaveAttribute('aria-current', 'true');
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await checkAccessibility();
+  }
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect(await dialog.evaluate((one) => one.scrollWidth - one.clientWidth)).toBe(0);
+  await dialog.getByRole('button', { name: /Version 1\.1\.0/ }).click();
+  await expect(dialog).toContainText('Tags.');
+  await dialog.getByRole('button', { name: 'Copy' }).click();
+  await expect(dialog).toContainText('Copied');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  // Read: it does not follow people from page to page.
+  await expect(label).toHaveCount(0);
+  await page.goto('/projects');
+  await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
+  await expect(label).toHaveCount(0);
+});
+
+test('GitHub is only asked after a yes', async ({ page, checkAccessibility }) => {
+  const answers: unknown[] = [];
+  await pretend(page, { installed: '1.0.0', available: null, asked: false });
+  await page.route('**/api/v1/updates', async (route) => {
+    answers.push(route.request().postDataJSON());
+    await pretend(page, { installed: '1.0.0', available: null, asked: true });
+    await route.fulfill({ json: { ...LATE, enabled: false, available: null, releases: [] } });
+  });
+  await page.goto('/');
+  const question = page.getByRole('region', { name: 'Do you want to know about new versions?' });
+  await expect(question).toContainText('neither your version');
+  await checkAccessibility();
+  await question.getByRole('button', { name: 'No, thank you' }).click();
+  await expect(question).toBeHidden();
+  expect(answers).toEqual([{ enabled: false }]);
+});
+
+test('the image brings what it changed', async ({ page, checkAccessibility }) => {
+  await page.goto('/settings/server');
+  await expect(page.getByRole('switch', { name: 'Ask GitHub once a day' })).not.toBeChecked();
+  await page.getByRole('button', { name: "What's new: Version" }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Foundations: container image');
+  await checkAccessibility();
+});

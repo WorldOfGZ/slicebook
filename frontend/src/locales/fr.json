@@ -287,7 +287,8 @@
     "public_address": "Celle que tapent les personnes hors de chez vous. Les liens publics commencent par elle, même créés depuis votre réseau. Slicebook ne la vérifie pas et ne la contacte jamais.",
     "theme": "Automatique suit le réglage de votre téléphone ou de votre ordinateur.",
     "trash_days": "Ce qui est supprimé reste dans la corbeille ce temps-là, puis s'efface du disque. Plus court, il prend moins de place.",
-    "two_step": "Après votre mot de passe, un code de votre téléphone. Un mot de passe volé ne suffit alors plus pour entrer."
+    "two_step": "Après votre mot de passe, un code de votre téléphone. Un mot de passe volé ne suffit alors plus pour entrer.",
+    "updates": "Votre serveur demande à GitHub la dernière version publiée, une fois par jour et à chaque démarrage. GitHub voit l'adresse IP de votre connexion, et rien d'autre. Seuls les administrateurs sont prévenus, et rien ne se met à jour tout seul."
   },
   "home": {
     "active": "En cours",
@@ -604,7 +605,8 @@
     "public_address_hint": "Par exemple https://prints.exemple.fr. Laissez vide pour reprendre l'adresse de la page.",
     "text": "Ces réglages s'appliquent aussitôt, sans redémarrage.",
     "title": "Serveur",
-    "trash_days": "Durée de la corbeille"
+    "trash_days": "Durée de la corbeille",
+    "version": "Version"
   },
   "settings": {
     "account": "Compte",
@@ -807,6 +809,37 @@
     "kg": "{value} kg",
     "minutes": "{minutes} min",
     "mm": "{value} mm"
+  },
+  "updates": {
+    "available": "{version} disponible",
+    "before": "À faire avant de mettre à jour",
+    "behind": "{n} version depuis la vôtre, la {installed}. | {n} versions depuis la vôtre, la {installed}.",
+    "breaking": "Changement cassant",
+    "checked": "Dernière vérification : {date}",
+    "command": "Mettre à jour avec Docker Compose",
+    "development": "En développement",
+    "features": "Nouveautés",
+    "fixes": "Corrections",
+    "installed": "Installée",
+    "news": "Nouveautés {version}",
+    "news_development": "Nouveautés de la version en développement",
+    "news_title": "Nouveautés de Slicebook {version}",
+    "no": "Non merci",
+    "no_details": "Le détail des changements n'a pas pu être lu.",
+    "off": "Désactivé",
+    "page": "Voir sur GitHub",
+    "problem_refused": "GitHub refuse pour le moment, souvent parce que trop de demandes viennent de votre connexion. Nouvel essai dans une heure.",
+    "problem_unexpected": "GitHub n'indique aucune version. Nouvel essai dans une heure.",
+    "problem_unreachable": "GitHub ne répond pas. Vérifiez que le serveur a accès à Internet. Nouvel essai dans une heure.",
+    "question": "Être prévenu des nouvelles versions ?",
+    "question_text": "Une fois par jour, votre serveur demandera à GitHub quelle est la dernière version de Slicebook. GitHub verra l'adresse IP de votre connexion et rien d'autre : ni votre version, ni ce que contient cette instance. Vous pourrez changer d'avis dans Réglages > Serveur.",
+    "setting": "Nouvelles versions",
+    "switch": "Demander à GitHub une fois par jour",
+    "title": "Slicebook {version} est disponible",
+    "version": "Version {version}",
+    "versions": "Versions",
+    "whats_new": "Nouveautés",
+    "yes": "Oui, me prévenir"
   },
   "viewer": {
     "comparing": "Comparaison en cours, {percent} %",

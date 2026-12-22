@@ -86,6 +86,7 @@ Projects stay, in the hands of the administrators: whoever does not want that de
 | Scale of the library | `slicebook.scale` | Remember the choice. Never sent to the server. | Until the browser data is cleared |
 | Language | `slicebook.locale` | Remember the choice. Never sent to the server. | Until the browser data is cleared |
 | Slicers of this computer | `slicebook.slicers` | Open files in them. Never sent to the server. | Until none is chosen |
+| Last version whose changes were read, for administrators | `slicebook.news` | Tell them once. Never sent to the server. | Until the browser data is cleared |
 
 The cookie is only set by signing in. The public pages under `/s/` store nothing at all.
 
@@ -117,5 +118,10 @@ Settings > Integrations:
 | Printers (Moonraker) | Questions about what the printer is doing, its last jobs and, when one has the size of a known file, its content. Never a command | Every 5 seconds to every minute |
 
 The server asks, not the browser: neither Spoolman nor a printer has to be open to the Internet.
+
+Once an administrator has said yes, the server also asks `api.github.com` for the last version of Slicebook
+and its changelog, once a day and at every start. GitHub sees the IP address of the connection and the
+name `Slicebook`, and nothing else: neither the version in use nor anything of the instance. The home page
+asks the question once, and Settings > Server changes the answer.
 
 Public pages never show costs, spools nor prints, and never make an integration speak.

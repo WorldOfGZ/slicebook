@@ -52,6 +52,9 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
   page shows those at work, recognises the files of projects, and offers to write their prints down.
 - Files open in a slicer in one click, from a computer: Snapmaker Orca, OrcaSlicer, Bambu Studio, Cura,
   ElegooSlicer and QIDI Studio. The address that the slicer gets works for 5 minutes, for that file only.
+- New versions are announced to administrators who want it, with what changed since theirs and what has to be
+  done first. GitHub is only asked after a yes, by the server, once a day.
+- What the version in use changed can be read in Settings > Server, without asking anyone.
 - Commands in the container: `setup-code` and `new-password`.
 
 ### Fixes

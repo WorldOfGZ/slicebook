@@ -3,6 +3,7 @@ import { computed, onMounted, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 
+import UpdateLabel from '@/components/UpdateLabel.vue';
 import { useSession } from '@/stores/session';
 
 const { t } = useI18n();
@@ -35,7 +36,11 @@ watch(() => route.path, showCurrent, { flush: 'post' });
 </script>
 
 <template>
-  <h1>{{ t('nav.settings') }}</h1>
+  <header>
+    <h1>{{ t('nav.settings') }}</h1>
+    <!-- At the top of every page on a computer -->
+    <UpdateLabel class="update" />
+  </header>
   <div class="settings">
     <nav ref="menu" :aria-label="t('nav.settings')">
       <RouterLink v-for="page in pages" :key="page.to" :to="page.to">
@@ -47,7 +52,12 @@ watch(() => route.path, showCurrent, { flush: 'post' });
 </template>
 
 <style scoped>
-h1 {
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
   margin-bottom: var(--space-4);
 }
 
@@ -93,6 +103,10 @@ nav a.router-link-exact-active {
 }
 
 @media (width >= 64rem) {
+  .update {
+    display: none;
+  }
+
   .settings {
     grid-template-columns: 13rem minmax(0, 44rem);
     gap: var(--space-12);

@@ -51,7 +51,8 @@ export function useDates() {
   const format = (value: string, options: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat(locale.value, options).format(new Date(value));
   return {
-    day: (value: string) => format(value, { dateStyle: 'medium' }),
+    /** A day without an hour is the same day everywhere. */
+    day: (value: string) => format(value, { dateStyle: 'medium', ...(value.length === 10 && { timeZone: 'UTC' }) }),
     moment: (value: string) => format(value, { dateStyle: 'medium', timeStyle: 'short' }),
   };
 }

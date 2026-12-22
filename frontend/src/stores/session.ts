@@ -2,7 +2,7 @@ import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 
 import { useAction } from '@/api/action';
-import { type Account, api, connection, type SessionState, unwrap } from '@/api/client';
+import { type Account, api, connection, type SessionState, unwrap, type VersionState } from '@/api/client';
 
 /** Who uses this browser. Unknown until the server has answered once. */
 export const useSession = defineStore('session', () => {
@@ -14,6 +14,8 @@ export const useSession = defineStore('session', () => {
   const publicAddress = ref<string>();
   /** What the integrations that are switched on can do. */
   const features = ref<NonNullable<SessionState['features']>>([]);
+  /** The version in use, and the next one. Only told to administrators. */
+  const version = ref<VersionState>();
   const { busy, error, run } = useAction();
 
   function apply(next: Pick<SessionState, 'state'> & Partial<SessionState>): void {
@@ -22,6 +24,7 @@ export const useSession = defineStore('session', () => {
     journal.value = next.journal ?? 'off';
     features.value = next.features ?? [];
     publicAddress.value = next.public_address ?? undefined;
+    version.value = next.version ?? undefined;
     connection.csrfToken = next.csrf_token ?? undefined;
   }
 
@@ -45,6 +48,7 @@ export const useSession = defineStore('session', () => {
     journal,
     publicAddress,
     features,
+    version,
     isAdmin: computed(() => account.value?.role === 'admin'),
     busy,
     error,

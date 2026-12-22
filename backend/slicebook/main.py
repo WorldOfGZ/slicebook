@@ -44,19 +44,20 @@ async def _clean_up_daily() -> None:
             logger.error("daily clean-up failed", error=type(exc).__name__)
 
 
-def _look_for_updates() -> bool:
-    with open_database() as db:
-        return updates.look(db)
+def _look_for_updates() -> None:
+    if updates.due():
+        with open_database() as db:
+            updates.look(db)
 
 
 async def _look_for_updates_daily() -> None:
     while True:
         try:
-            done = await asyncio.to_thread(_look_for_updates)
+            await asyncio.to_thread(_look_for_updates)
         except Exception as exc:
-            done = False
             logger.error("looking for updates failed", error=type(exc).__name__)
-        await asyncio.sleep(_DAY if done else _HOUR)
+        # Once a day, and every hour while there is no answer.
+        await asyncio.sleep(_HOUR)
 
 
 @asynccontextmanager

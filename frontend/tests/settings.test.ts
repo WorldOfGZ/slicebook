@@ -290,6 +290,7 @@ describe('people', () => {
 });
 
 describe('server settings', () => {
+  const UPDATES = { enabled: null, checked_at: null, problem: null, installed: '1.0.0', available: null, page: null, releases: [], notes: [] };
   const settings = { trusted_proxies: ['172.18.0.1/32'], audit_days: 45, trash_days: 14, print_journal: true, max_upload_mb: 500, public_address: null };
 
   /** A server that keeps what it is told. */
@@ -297,6 +298,7 @@ describe('server settings', () => {
     let kept: unknown = settings;
     return serve({
       'GET /settings': () => ({ settings: kept, seen_address: '192.0.2.7' }),
+      'GET /updates': UPDATES,
       'PUT /settings': (body: unknown) => (kept = body),
       'GET /session': signedIn(),
     });
@@ -309,7 +311,7 @@ describe('server settings', () => {
     await click('Change: Trusted proxies');
     expect(dialog().text()).toContain('sees you as 192.0.2.7');
     await submit(dialog().get('form'), '10.0.0.1, 2001:db8::/32 ');
-    expect(requests[1]?.body).toEqual({
+    expect(requests.find(({ route }) => route === 'PUT /settings')?.body).toEqual({
       trusted_proxies: ['10.0.0.1', '2001:db8::/32'],
       public_address: null,
       audit_days: 45,
@@ -327,7 +329,7 @@ describe('server settings', () => {
     expect(wrapper.text()).toContain('None. Public links use the address of the page.');
     await click('Change: Public address');
     await submit(dialog().get('form'), ' https://prints.example.com/ ');
-    expect(requests[1]?.body).toEqual({ ...settings, public_address: 'https://prints.example.com' });
+    expect(requests.find(({ route }) => route === 'PUT /settings')?.body).toEqual({ ...settings, public_address: 'https://prints.example.com' });
     expect(wrapper.text()).toContain('https://prints.example.com');
     await click('Change: Public address');
     await submit(dialog().get('form'), '');
@@ -341,7 +343,7 @@ describe('server settings', () => {
     expect(dialog().findAll('option').map((option) => option.text())).toContain('45 days');
     await dialog().get('select').setValue('30');
     await submit(dialog().get('form'));
-    expect(requests[1]?.body).toEqual({ ...settings, audit_days: 30 });
+    expect(requests.find(({ route }) => route === 'PUT /settings')?.body).toEqual({ ...settings, audit_days: 30 });
     expect(wrapper.text()).toContain('30 days');
   });
 
@@ -353,7 +355,7 @@ describe('server settings', () => {
     expect(lives).toEqual(['7 days', '14 days', '30 days', '90 days']);
     await dialog().get('select').setValue('7');
     await submit(dialog().get('form'));
-    expect(requests[1]?.body).toEqual({ ...settings, trash_days: 7 });
+    expect(requests.find(({ route }) => route === 'PUT /settings')?.body).toEqual({ ...settings, trash_days: 7 });
   });
 
   it('changes the largest file accepted', async () => {
@@ -362,13 +364,14 @@ describe('server settings', () => {
     expect(wrapper.text()).toContain('500 MB');
     await click('Change: Largest file accepted');
     await submit(dialog().get('form'), '2000');
-    expect(requests[1]?.body).toEqual({ ...settings, max_upload_mb: 2000 });
+    expect(requests.find(({ route }) => route === 'PUT /settings')?.body).toEqual({ ...settings, max_upload_mb: 2000 });
     expect(wrapper.text()).toContain('2000 MB');
   });
 
   it('keeps what was typed when the server refuses it', async () => {
     serve({
       'GET /settings': { settings, seen_address: null },
+      'GET /updates': UPDATES,
       'PUT /settings': fail(422, 'invalid_request'),
     });
     await open(ServerPage);
@@ -379,7 +382,7 @@ describe('server settings', () => {
   });
 
   it('does not show settings it could not read', async () => {
-    serve({ 'GET /settings': fail(503, 'unavailable') });
+    serve({ 'GET /settings': fail(503, 'unavailable'), 'GET /updates': UPDATES });
     const wrapper = await open(ServerPage);
     expect(wrapper.find('button').exists()).toBe(false);
     expect(wrapper.text()).toContain('its database does not respond');

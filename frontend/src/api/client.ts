@@ -29,6 +29,7 @@ export type ProjectRole = Schemas['ProjectRole'];
 export type ProjectStatus = Schemas['ProjectStatus'];
 export type ProjectSummary = Schemas['ProjectSummary'];
 export type RecentFile = Schemas['RecentFile'];
+export type Release = Schemas['ReleaseView'];
 export type Role = Schemas['Role'];
 export type Scope = Schemas['Scope'];
 export type SettingField = Schemas['SettingField'];
@@ -39,7 +40,9 @@ export type Spool = Schemas['SpoolView'];
 export type Token = Schemas['Token'];
 export type TrashItem = Schemas['TrashItem'];
 export type TwoStepSecret = Schemas['TwoStepSecret'];
+export type Updates = Schemas['UpdatesView'];
 export type Version = Schemas['Version'];
+export type VersionState = Schemas['VersionState'];
 
 export const PROJECT_STATUSES: ProjectStatus[] = ['idea', 'active', 'done', 'archived'];
 export const PROJECT_ROLES: ProjectRole[] = ['viewer', 'editor', 'owner'];

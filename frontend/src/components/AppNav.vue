@@ -3,10 +3,12 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { useSession } from '@/stores/session';
+import { useNews } from '@/updates';
 
 import SearchBox from './SearchBox.vue';
 import UiButton from './UiButton.vue';
 import UiIcon from './UiIcon.vue';
+import UpdateLabel from './UpdateLabel.vue';
 
 /**
  * Main navigation: at the top of a computer screen, under the thumb on a phone. Search and signing
@@ -14,6 +16,7 @@ import UiIcon from './UiIcon.vue';
  */
 const { t } = useI18n();
 const session = useSession();
+const news = useNews();
 const pages = computed(() => [
   { to: '/', name: 'home', icon: 'home' as const },
   { to: '/projects', name: 'projects', icon: 'projects' as const },
@@ -35,8 +38,13 @@ const pages = computed(() => [
     <nav :aria-label="t('nav.main')">
       <RouterLink v-for="page in pages" :key="page.to" :to="page.to">
         <UiIcon :name="page.icon" />{{ t(`nav.${page.name}`) }}
+        <!-- Leads to the label, which is there on a small screen -->
+        <span v-if="news && page.name === 'settings'" class="dot">
+          <span class="visually-hidden">{{ t(`updates.${news.kind}`, { version: news.version }) }}</span>
+        </span>
       </RouterLink>
     </nav>
+    <UpdateLabel class="update" />
     <SearchBox />
     <UiButton variant="quiet" class="leave" @click="session.signOut">
       {{ t('account.sign_out') }}
@@ -79,6 +87,7 @@ nav {
 }
 
 nav a {
+  position: relative;
   display: grid;
   place-content: center;
   justify-items: center;
@@ -89,6 +98,20 @@ nav a {
 
 nav .icon {
   font-size: 1.5rem;
+}
+
+.dot {
+  position: absolute;
+  top: var(--space-2);
+  left: calc(50% + var(--space-3));
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: 50%;
+  background: var(--text);
+}
+
+.update {
+  display: none;
 }
 
 nav a.router-link-active {
@@ -125,8 +148,13 @@ nav a.router-link-active .icon {
     font-weight: var(--weight-title);
   }
 
-  nav .icon {
+  nav .icon,
+  .dot {
     display: none;
+  }
+
+  .update {
+    display: block;
   }
 }
 </style>

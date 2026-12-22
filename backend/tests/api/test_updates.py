@@ -3,7 +3,7 @@
 import json
 import re
 from collections.abc import Callable, Iterator
-from datetime import date
+from datetime import date, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
@@ -13,6 +13,7 @@ from conftest import Browser
 
 from slicebook.core.config import get_settings
 from slicebook.core.database import open_database
+from slicebook.models.base import utc_now
 from slicebook.services import releases, updates
 
 CHANGELOG = Path(__file__).resolve().parents[3] / "CHANGELOG.md"
@@ -106,9 +107,9 @@ def github(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeGitHub]:
     thread.join()
 
 
-def _look() -> bool:
+def _look() -> None:
     with open_database() as db:
-        return updates.look(db)
+        updates.look(db)
 
 
 def test_nothing_is_asked_until_someone_wants_it(admin: Browser, github: FakeGitHub) -> None:
@@ -116,10 +117,10 @@ def test_nothing_is_asked_until_someone_wants_it(admin: Browser, github: FakeGit
     known = admin.send("GET", "/updates").json()
     assert (known["enabled"], known["available"], known["releases"]) == (None, None, [])
     assert admin.send("GET", "/session").json()["version"]["asked"] is False
-    assert _look()
+    _look()
     refused = admin.send("PUT", "/updates", {"enabled": False}).json()
     assert (refused["enabled"], refused["checked_at"]) == (False, None)
-    assert _look()
+    _look()
     assert admin.send("GET", "/session").json()["version"]["asked"] is True
     assert github.asked == []
 
@@ -162,17 +163,38 @@ def test_a_failure_forgets_nothing(admin: Browser, github: FakeGitHub) -> None:
     admin.send("PUT", "/updates", {"enabled": True})
     for status, problem in ((403, "refused"), (404, "unexpected")):
         github.status = status
-        assert not _look()
+        _look()
         known = admin.send("GET", "/updates").json()
         assert (known["problem"], known["available"]) == (problem, "1.2.0")
     github.status = 200
     github.tag = "nightly"
-    assert not _look()
+    _look()
+    assert admin.send("GET", "/updates").json()["problem"] == "unexpected"
     github.tag = "v1.3.0"
     github.text = None
-    assert _look()
+    _look()
     known = admin.send("GET", "/updates").json()
     assert (known["available"], known["releases"]) == ("1.3.0", [])
+
+
+def test_it_is_asked_once_a_day(
+    admin: Browser, github: FakeGitHub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every hour while there is no answer."""
+    assert updates.due()
+    admin.send("PUT", "/updates", {"enabled": True})
+
+    def due_in(**wait: float) -> bool:
+        with monkeypatch.context() as later:
+            later.setattr(updates, "utc_now", lambda: utc_now() + timedelta(**wait))
+            return updates.due()
+
+    assert not due_in(hours=22)
+    assert due_in(hours=24)
+    github.status = 500
+    _look()
+    assert not due_in(minutes=30)
+    assert due_in(hours=1)
 
 
 def test_only_administrators_are_told(

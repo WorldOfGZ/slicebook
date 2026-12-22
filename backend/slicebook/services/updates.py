@@ -5,7 +5,7 @@ Nothing is sent but the question: neither the version in use nor anything of thi
 """
 
 from dataclasses import dataclass, field, replace
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from threading import Lock
 from typing import Annotated
@@ -92,17 +92,24 @@ def choose(db: Session, actor: User, *, enabled: bool) -> None:
             forget()
 
 
-def look(db: Session) -> bool:
-    """Ask, if someone wants it. Says whether there is no reason to try again soon."""
+def due() -> bool:
+    """Whether it is time to ask again."""
+    last = _memory.state
+    # A little less than a day, so that a question asked every hour does not slip.
+    wait = timedelta(minutes=50) if last.problem else timedelta(hours=23, minutes=30)
+    return last.at is None or utc_now() - last.at > wait
+
+
+def look(db: Session) -> None:
+    """Ask, if someone wants it."""
     with _one_by_one:
         if not instance.read(db).check_updates:
-            return True
+            return
         try:
             _memory.state = State(at=utc_now(), found=_ask())
         except IntegrationError as exc:
             # What was known is still true.
             _memory.state = replace(_memory.state, at=utc_now(), problem=exc.problem)
-        return _memory.state.problem is None
 
 
 def _newer(version: str) -> bool:

@@ -7,7 +7,13 @@ import { copyField } from '@/browser';
 import UiButton from './UiButton.vue';
 
 /** A text to copy: a link, a token, codes. It can still be selected if copying is refused. */
-const props = defineProps<{ label: string; value: string; lines?: number }>();
+const props = defineProps<{
+  label: string;
+  value: string;
+  lines?: number;
+  /** On one line where there is room. */
+  inline?: boolean;
+}>();
 const { t } = useI18n();
 const id = useId();
 const field = useTemplateRef<HTMLTextAreaElement>('field');
@@ -24,7 +30,7 @@ async function copy(): Promise<void> {
 </script>
 
 <template>
-  <div class="secret">
+  <div class="secret" :class="{ inline }">
     <label :for="id">{{ label }}</label>
     <textarea :id="id" ref="field" :value="value" :rows="lines ?? 2" readonly spellcheck="false" />
     <div class="action">
@@ -63,5 +69,19 @@ textarea {
   align-items: center;
   gap: var(--space-3);
   font-size: var(--text-sm);
+}
+
+@media (width >= 40rem) {
+  .inline {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .inline label {
+    grid-column: 1 / -1;
+  }
+
+  .inline textarea {
+    height: var(--touch);
+  }
 }
 </style>

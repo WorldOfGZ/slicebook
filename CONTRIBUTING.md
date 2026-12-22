@@ -44,7 +44,8 @@ again on the same container.
 
 - One subject per pull request, from a `feature/`, `fix/`, `docs/`, `refactor/`, `test/`, `ci/` or
   `chore/` branch. Conventional commits.
-- A feature or a fix comes with its tests and a line in `CHANGELOG.md`.
+- A feature or a fix comes with its tests and a line in `CHANGELOG.md`. The application shows this file to
+  administrators: an entry under `### Breaking changes` says what to do before the update.
 - Code, comments and documentation are in English, with plain ASCII punctuation.
 - Texts of the interface live in `frontend/src/locales/`. Adding a language means adding a file.
 - Anything that stores or sends personal data updates [docs/PRIVACY.md](docs/PRIVACY.md).

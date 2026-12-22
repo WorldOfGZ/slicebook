@@ -3,8 +3,9 @@ import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { useAction } from '@/api/action';
-import { api, type InstanceSettings, unwrap } from '@/api/client';
+import { api, type InstanceSettings, type Updates, unwrap } from '@/api/client';
 import HelpTip from '@/components/HelpTip.vue';
+import ReleasesDialog from '@/components/ReleasesDialog.vue';
 import UiDialog from '@/components/UiDialog.vue';
 import UiField from '@/components/UiField.vue';
 import UiForm from '@/components/UiForm.vue';
@@ -14,21 +15,31 @@ import UiSelect from '@/components/UiSelect.vue';
 import UiSetting from '@/components/UiSetting.vue';
 import UiSwitch from '@/components/UiSwitch.vue';
 import { connection } from '@/browser';
+import { useDates } from '@/i18n/format';
 import { useSession } from '@/stores/session';
+import { isDevelopment } from '@/updates';
 
 const { t } = useI18n();
+const { moment } = useDates();
 const loading = useAction();
 const saving = useAction();
 const switching = useAction();
 const session = useSession();
 const settings = ref<InstanceSettings>();
 const seenAddress = ref('');
+const updates = ref<Updates>();
+/** Whether the window that says what changed is open. */
+const reading = ref(false);
 
 async function load(): Promise<void> {
   await loading.run(async () => {
-    const answer = await unwrap(api.GET('/api/v1/settings'));
+    const [answer, known] = await Promise.all([
+      unwrap(api.GET('/api/v1/settings')),
+      unwrap(api.GET('/api/v1/updates')),
+    ]);
     seenAddress.value = answer.seen_address ?? '';
     settings.value = answer.settings;
+    updates.value = known;
   });
 }
 void load();
@@ -70,14 +81,31 @@ async function switchJournal(on: boolean): Promise<void> {
   });
 }
 
+/** The first answer comes at once, or the reason why there is none. */
+const asking = useAction();
+async function askForUpdates(enabled: boolean): Promise<void> {
+  await asking.run(async () => {
+    await unwrap(api.PUT('/api/v1/updates', { body: { enabled } }));
+    await Promise.all([load(), session.load()]);
+  });
+}
+const PROBLEMS = ['unreachable', 'refused'];
+const howItWent = computed(() => {
+  const { enabled, problem, checked_at } = updates.value ?? {};
+  if (!enabled) return t('updates.off');
+  if (problem) return t(`updates.problem_${PROBLEMS.includes(problem) ? problem : 'unexpected'}`);
+  return checked_at ? t('updates.checked', { date: moment(checked_at) }) : '';
+});
+
 async function save(): Promise<void> {
+  if (!settings.value) return;
   const body = {
+    ...settings.value,
     trusted_proxies: proxies.value.split(/[\s,;]+/).filter(Boolean),
     // People copy it from their browser, with a slash at the end.
     public_address: publicAddress.value.trim().replace(/\/+$/, '') || null,
     audit_days: Number(auditDays.value),
     trash_days: Number(trashDays.value),
-    print_journal: settings.value?.print_journal ?? true,
     max_upload_mb: Number(maxUpload.value),
   };
   const done = await saving.run(() => unwrap(api.PUT('/api/v1/settings', { body })));
@@ -91,7 +119,23 @@ async function save(): Promise<void> {
 <template>
   <UiSection :title="t('server.title')" :text="t('server.text')" rows>
     <UiNotice v-if="loading.error.value" kind="danger">{{ t(`errors.${loading.error.value}`) }}</UiNotice>
-    <template v-if="settings">
+    <template v-if="settings && updates">
+      <UiSetting :name="t('server.version')" :action="t('updates.whats_new')" @act="reading = true">
+        {{ isDevelopment(updates.installed) ? t('updates.development') : updates.installed }}
+        <strong v-if="updates.available" class="available">{{ t('updates.title', { version: updates.available }) }}</strong>
+      </UiSetting>
+      <UiSetting :name="t('updates.setting')" :error="asking.error.value">
+        <template #help><HelpTip topic="updates" :subject="t('updates.setting')" /></template>
+        {{ howItWent }}
+        <template #actions>
+          <UiSwitch
+            :model-value="!!updates.enabled"
+            :label="t('updates.switch')"
+            :disabled="asking.busy.value"
+            @update:model-value="askForUpdates"
+          />
+        </template>
+      </UiSetting>
       <UiSetting :name="t('server.connection')">
         <template #help><HelpTip topic="connection" :subject="t('server.connection')" /></template>
         {{ t(`server.connection_${connection()}`) }}
@@ -182,4 +226,12 @@ async function save(): Promise<void> {
       <UiSelect v-else v-model="auditDays" :label="t('server.lifetime')" :options="lifetimes" />
     </UiForm>
   </UiDialog>
+  <ReleasesDialog v-if="reading" v-model:open="reading" />
 </template>
+
+<style scoped>
+.available {
+  display: block;
+  color: var(--text);
+}
+</style>

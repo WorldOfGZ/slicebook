@@ -16,6 +16,7 @@ import { useSession } from '@/stores/session';
 import EmptyLibrary from './EmptyLibrary.vue';
 import OfferList from './home/OfferList.vue';
 import PrinterStrip from './home/PrinterStrip.vue';
+import UpdateQuestion from './home/UpdateQuestion.vue';
 import ProjectDialog from './project/ProjectDialog.vue';
 
 /** Where work goes on: projects in progress, then the last files. Prints only for who has some. */
@@ -101,6 +102,7 @@ const addressOf = ({ project_id, file_id }: RecentFile) => ({
     </UiButton>
   </header>
   <UiNotice v-if="error" kind="danger">{{ t(`errors.${error}`) }}</UiNotice>
+  <UpdateQuestion v-if="projects && session.version && !session.version.asked" />
   <EmptyLibrary v-if="projects?.length === 0" @create="creating = true" />
 
   <PrinterStrip v-if="printers.length" :printers="printers" />

@@ -13,7 +13,12 @@ import { useI18n } from 'vue-i18n';
 import UiIcon from './UiIcon.vue';
 
 /** A modal window. It opens from the bottom of the screen on a phone. */
-defineProps<{ title: string; text?: string }>();
+defineProps<{
+  title: string;
+  text?: string;
+  /** For something to read, rather than a form. */
+  wide?: boolean;
+}>();
 const open = defineModel<boolean>('open', { default: false });
 const { t } = useI18n();
 </script>
@@ -22,7 +27,7 @@ const { t } = useI18n();
   <DialogRoot v-model:open="open">
     <DialogPortal>
       <DialogOverlay class="overlay" />
-      <DialogContent class="dialog">
+      <DialogContent class="dialog" :class="{ wide }">
         <header>
           <DialogTitle as="h2">{{ title }}</DialogTitle>
           <DialogClose class="close" :aria-label="t('common.close')"><UiIcon name="close" /></DialogClose>
@@ -90,6 +95,10 @@ footer {
     padding: var(--space-6);
     border-radius: var(--radius-md);
     transform: translate(-50%, -50%);
+  }
+
+  .dialog.wide {
+    width: min(60rem, 100vw - 2 * var(--space-4));
   }
 
   footer {

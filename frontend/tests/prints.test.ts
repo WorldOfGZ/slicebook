@@ -268,11 +268,12 @@ it('the journal is switched off in the settings', async () => {
   let settings = { trusted_proxies: [], audit_days: 90, trash_days: 30, print_journal: true, max_upload_mb: 500 };
   const requests = serve({
     'GET /settings': () => ({ settings, seen_address: null }),
+    'GET /updates': { enabled: null, checked_at: null, problem: null, installed: '1.0.0', available: null, page: null, releases: [], notes: [] },
     'PUT /settings': (body: unknown) => (settings = body as typeof settings),
     'GET /session': { ...signedIn(), journal: 'off' },
   });
   const wrapper = await open(ServerPage, {}, 'used');
-  await wrapper.get('button[role="switch"]').trigger('click');
+  await wrapper.findAll('button[role="switch"]').at(-1)?.trigger('click');
   await flushPromises();
   expect(requests.find(({ route }) => route === 'PUT /settings')?.body).toMatchObject({ print_journal: false });
   expect(useSession().journal).toBe('off');

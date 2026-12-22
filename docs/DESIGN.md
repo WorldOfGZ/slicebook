@@ -99,6 +99,15 @@ Everything else is grey. The yellow is the application's own: it does not follow
 - Without an HTTPS address, the page's own or the one in the settings, the button that shares is greyed, and answers with the reason. It does not refuse: a
   home may have nothing else.
 
+## New versions
+
+- A label at the top of the pages, in the settings on a phone, tells administrators that a version can be
+  installed, or what the last update brought. It goes away once it was read, and no window opens by itself.
+- The window has the band of versions of a project, with the same yellow bar. Chosen by the maintainer in
+  December 2026, among three.
+- What has to be done before the update comes first, in the colour of a danger and in words, whichever
+  version it comes from.
+
 ## Before signing in
 
 - Installation, sign-in and one-time links show one printed object next to the form: above it on a

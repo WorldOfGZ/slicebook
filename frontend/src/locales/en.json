@@ -287,7 +287,8 @@
     "public_address": "The one that people type away from your home. Public links start with it, also when they are made on your network. Slicebook does not check it, and never contacts it.",
     "theme": "Automatic follows the setting of your phone or computer.",
     "trash_days": "What is deleted stays in the trash that long, then is erased from the disk. Shorter takes less room.",
-    "two_step": "After your password, a code from your phone. A stolen password is then not enough to get in."
+    "two_step": "After your password, a code from your phone. A stolen password is then not enough to get in.",
+    "updates": "Your server asks GitHub for the last published version, once a day and at every start. GitHub sees the IP address of your connection, and nothing else. Only administrators are told, and nothing updates by itself."
   },
   "home": {
     "active": "In progress",
@@ -604,7 +605,8 @@
     "public_address_hint": "For example https://prints.example.com. Leave it empty to use the address of the page.",
     "text": "These settings apply at once, without a restart.",
     "title": "Server",
-    "trash_days": "Life of the trash"
+    "trash_days": "Life of the trash",
+    "version": "Version"
   },
   "settings": {
     "account": "Account",
@@ -807,6 +809,37 @@
     "kg": "{value} kg",
     "minutes": "{minutes} min",
     "mm": "{value} mm"
+  },
+  "updates": {
+    "available": "{version} available",
+    "before": "To do before you update",
+    "behind": "{n} version since yours, {installed}. | {n} versions since yours, {installed}.",
+    "breaking": "Breaking change",
+    "checked": "Last checked: {date}",
+    "command": "Update with Docker Compose",
+    "development": "Under development",
+    "features": "New",
+    "fixes": "Fixed",
+    "installed": "Installed",
+    "news": "What's new in {version}",
+    "news_development": "What's new in the version under development",
+    "news_title": "What's new in Slicebook {version}",
+    "no": "No, thank you",
+    "no_details": "What changed could not be read.",
+    "off": "Off",
+    "page": "See it on GitHub",
+    "problem_refused": "GitHub refuses for now, often because too many requests come from your connection. It will try again in an hour.",
+    "problem_unexpected": "GitHub names no version. It will try again in an hour.",
+    "problem_unreachable": "GitHub does not answer. Check that the server can reach the Internet. It will try again in an hour.",
+    "question": "Do you want to know about new versions?",
+    "question_text": "Once a day, your server will ask GitHub for the last version of Slicebook. GitHub will see the IP address of your connection and nothing else: neither your version, nor what this instance holds. You can change your mind in Settings > Server.",
+    "setting": "New versions",
+    "switch": "Ask GitHub once a day",
+    "title": "Slicebook {version} is available",
+    "version": "Version {version}",
+    "versions": "Versions",
+    "whats_new": "What's new",
+    "yes": "Yes, tell me"
   },
   "viewer": {
     "comparing": "Comparing, {percent} %",

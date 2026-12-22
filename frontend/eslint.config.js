@@ -35,6 +35,8 @@ export default tseslint.config(
       '@intlify/vue-i18n/no-missing-keys': 'error',
       '@intlify/vue-i18n/no-v-html': 'error',
       'vue/no-v-html': 'error',
+      // One that is not imported shows nothing, and says nothing.
+      'vue/no-undef-components': ['error', { ignorePatterns: ['RouterLink', 'RouterView'] }],
       // Values live in styles/tokens.css. A bound style is allowed for values known at run time.
       'vue/no-static-inline-styles': ['error', { allowBinding: false }],
       'vue/block-lang': ['error', { script: { lang: 'ts' } }],
