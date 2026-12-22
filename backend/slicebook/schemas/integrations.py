@@ -1,0 +1,65 @@
+"""Integrations, as the interface shows them."""
+
+from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from slicebook.integrations.contract import Capability, Problem
+from slicebook.services.integrations import Kind
+
+
+class SettingField(BaseModel):
+    """A setting to type. Its texts are ``<name>`` and ``<name>_hint`` in the integration's."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    name: str
+    kind: Kind
+    required: bool
+    value: str | float | None = Field(description="Never given for a secret")
+    known: bool = Field(description="Whether something is saved: the only thing said of a secret")
+
+
+class IntegrationState(BaseModel):
+    """How the last exchange went."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    problem: Problem | None = Field(description="Null when it works")
+    at: datetime
+
+
+class IntegrationView(BaseModel):
+    """An integration, switched on or not."""
+
+    id: str
+    capabilities: list[Capability]
+    outgoing: bool = Field(description="Whether it talks to something else")
+    enabled: bool
+    fields: list[SettingField]
+    state: IntegrationState | None = Field(description="Null until something was asked")
+    texts: dict[str, dict[str, str]] = Field(description="By language: name, summary, help...")
+
+
+class IntegrationUpdate(BaseModel):
+    """Switch an integration on or off, and change its settings."""
+
+    enabled: bool
+    settings: dict[str, str | float | None] = Field(
+        default={},
+        max_length=50,
+        description="What is absent stays. A secret stays too, unless the address changes",
+    )
+
+
+class SpoolView(BaseModel):
+    """A spool at hand."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    name: str
+    material: str | None
+    color: str | None = Field(description="As #rrggbb")
+    left: float | None = Field(description="In grams")
+    location: str | None

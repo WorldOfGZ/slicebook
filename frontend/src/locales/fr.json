@@ -43,6 +43,7 @@
       "account_disabled": "Compte désactivé",
       "account_enabled": "Compte réactivé",
       "instance_set_up": "Slicebook installé",
+      "integration_changed": "Intégration modifiée",
       "item_deleted": "Élément mis à la corbeille",
       "item_erased": "Élément effacé de la corbeille",
       "item_restored": "Élément restauré",
@@ -121,6 +122,13 @@
     "title": "Comparaison",
     "with": "Comparée à la v{number}"
   },
+  "cost": {
+    "electricity": "électricité {price}",
+    "filament": "filament {price}",
+    "machine": "usure {price}",
+    "made_of": "Coût : {list}.",
+    "margin": "marge {price}"
+  },
   "errors": {
     "already_set_up": "Cette instance a déjà un compte. Connectez-vous.",
     "changed_meanwhile": "Quelqu'un a modifié cette note entre-temps. Copiez votre texte, rechargez la page, puis réessayez.",
@@ -130,6 +138,7 @@
     "file_damaged": "Ce fichier a changé sur le disque depuis son envoi. Il n'a pas été restauré.",
     "file_missing": "Ce fichier n'est plus dans la bibliothèque. Quelqu'un l'a peut-être déplacé ou supprimé à la main.",
     "forbidden": "Votre compte ne permet pas de faire cela.",
+    "integration_failed": "L'intégration ne répond pas. Son état est dans Réglages > Intégrations.",
     "internal": "Le serveur a rencontré un problème. Réessayez, puis consultez les logs du conteneur.",
     "invalid_request": "Une information manque ou n'est pas valide.",
     "journal_off": "Le journal d'impressions est désactivé dans les réglages du serveur.",
@@ -154,6 +163,7 @@
     "wrong_credentials": "Nom d'utilisateur ou mot de passe incorrect.",
     "wrong_extension": "Les versions d'un fichier gardent toutes la même extension. Ajoutez-le plutôt comme nouveau fichier.",
     "wrong_password": "Ce n'est pas votre mot de passe actuel.",
+    "wrong_settings": "Une valeur n'est pas acceptée. Vérifiez les champs.",
     "wrong_setup_code": "Ce n'est pas le code d'installation. Copiez-le à nouveau depuis les logs du conteneur."
   },
   "files": {
@@ -172,6 +182,7 @@
     "comment": "Commentaire",
     "comment_hint": "Ce qui change dans cette version.",
     "content": "Contenu",
+    "cost": "Coût estimé",
     "count": "{n} fichier | {n} fichiers",
     "delete": "Supprimer le fichier",
     "delete_text": "Il part à la corbeille avec sa version. Vous pourrez l'y retrouver, jusqu'à ce qu'elle se vide. | Il part à la corbeille avec ses {n} versions. Vous pourrez l'y retrouver, jusqu'à ce qu'elle se vide.",
@@ -272,6 +283,23 @@
     "text": "Copiez vos dossiers dans \"_import\", à l'intérieur de votre bibliothèque, puis revenez ici. Chaque dossier devient un projet.",
     "title": "Importer des dossiers",
     "versions": "{name} ({n} version) | {name} ({n} versions)"
+  },
+  "integrations": {
+    "forget": "Effacer le mot de passe",
+    "kept": "Enregistré",
+    "off": "Désactivée",
+    "on": "Activée",
+    "problem_internal": "Erreur dans l'intégration. Le reste de Slicebook n'est pas touché.",
+    "problem_refused": "L'accès est refusé. Vérifiez le nom d'utilisateur et le mot de passe.",
+    "problem_settings": "Les réglages enregistrés ne conviennent plus. Enregistrez-les de nouveau.",
+    "problem_unexpected": "La réponse n'est pas celle attendue. Vérifiez l'adresse.",
+    "problem_unreachable": "Rien ne répond à cette adresse. Depuis le conteneur, localhost désigne le conteneur lui-même : utilisez l'adresse de la machine.",
+    "save_and_start": "Enregistrer et activer",
+    "saved_but": "C'est enregistré, mais : {problem}",
+    "settings": "Régler",
+    "text": "Ce avec quoi Slicebook peut travailler. Rien n'est activé d'office, et chacune ne parle qu'à l'adresse que vous lui donnez.",
+    "title": "Intégrations",
+    "works": "Fonctionne"
   },
   "join": {
     "submit": "Créer mon compte",
@@ -517,6 +545,7 @@
     "account": "Compte",
     "activity": "Activité",
     "import": "Import",
+    "integrations": "Intégrations",
     "people": "Personnes",
     "server": "Serveur",
     "shares": "Liens publics",
@@ -593,6 +622,20 @@
     "suggested": "Proposé d'après les noms trouvés dans le fichier. Vérifiez avant d'enregistrer.",
     "text": "Les versions réunies sur les plaques, pour savoir plus tard ce qui a été imprimé.",
     "title": "Origine de ce fichier"
+  },
+  "spools": {
+    "add": "Ajouter une bobine",
+    "away": "Les bobines ne répondent pas. L'impression peut être notée sans elles.",
+    "gone": "Bobine n° {id}",
+    "grams": "Grammes",
+    "left": "reste {weight}",
+    "none": "Sans bobine",
+    "short": "Il ne reste que {weight} sur cette bobine.",
+    "spool": "Bobine {number}",
+    "title": "Filament",
+    "told_later": "à décompter dès que Spoolman répondra",
+    "told_unsure": "à vérifier dans Spoolman",
+    "wanted": "Le fichier demande du {material}."
   },
   "status": {
     "active": "en cours",

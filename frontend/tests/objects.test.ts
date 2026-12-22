@@ -32,7 +32,7 @@ const version = (number: number, more: Partial<Version> = {}): Version => ({
   details: null,
   shape: SHAPE,
   picture: { width: 800, height: 600, scale: 0.2, color: '#e8e6e0', tag: `t${number}` },
-  light: [],
+  light: [], cost: null,
   sources: [],
   ...more,
 });

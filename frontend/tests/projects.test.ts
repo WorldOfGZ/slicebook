@@ -38,7 +38,7 @@ const version = (number: number, more = {}) => ({
   details: null,
   shape: null,
   picture: null,
-  light: [],
+  light: [], cost: null,
   sources: [],
   ...more,
 });

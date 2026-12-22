@@ -7,9 +7,10 @@ import UiIcon from './UiIcon.vue';
 
 /**
  * A discreet help button. It opens on hover with a mouse, and on tap or with the keyboard
- * everywhere. The text is the `help.<topic>` key of the language files.
+ * everywhere. The text is the `help.<topic>` key of the language files, or `text` when it comes
+ * from elsewhere.
  */
-defineProps<{ topic: string; subject: string }>();
+defineProps<{ topic?: string; text?: string; subject: string }>();
 const { t } = useI18n();
 
 const open = ref(false);
@@ -50,7 +51,7 @@ function onToggle(): void {
         @open-auto-focus.prevent
       >
         <!-- Styles need an element of this file: the library loads its own later, without them. -->
-        <div class="tip">{{ t(`help.${topic}`) }}</div>
+        <div class="tip">{{ text ?? t(`help.${topic}`) }}</div>
       </PopoverContent>
     </PopoverPortal>
   </PopoverRoot>

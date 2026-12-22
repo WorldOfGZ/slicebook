@@ -11,6 +11,7 @@ from slicebook.models.account import (
 )
 from slicebook.models.audit import AuditAction, AuditEntry
 from slicebook.models.base import Base
+from slicebook.models.integration import IntegrationConfig
 from slicebook.models.project import (
     Analysis,
     Cause,
@@ -42,6 +43,7 @@ __all__ = [
     "Cause",
     "FileRole",
     "FileVersion",
+    "IntegrationConfig",
     "LinkPurpose",
     "Note",
     "Photo",

@@ -21,7 +21,7 @@ const props = defineProps<{
 const { t } = useI18n();
 const { moment } = useDates();
 const size = useSizes();
-const { size: dimensions, volume, millimetres, grams, duration } = useMeasures();
+const { size: dimensions, volume, millimetres, grams, duration, money } = useMeasures();
 
 const version = computed(() => props.chosen.version);
 const twin = computed(() =>
@@ -46,7 +46,7 @@ const uses = computed(() =>
     .join(', '),
 );
 const known = computed<Row[]>(() => {
-  const { details, author, size: bytes, created_at, sent_as } = version.value;
+  const { details, author, size: bytes, created_at, sent_as, cost } = version.value;
   const { seconds, grams: weight } = totals(version.value);
   const shape = props.shape ?? version.value.shape;
   return [
@@ -54,6 +54,7 @@ const known = computed<Row[]>(() => {
     ...row('volume', shape && volume(shape.volume)),
     ...row('time', !!seconds && duration(seconds)),
     ...row('weight', !!weight && grams(weight)),
+    ...row('cost', cost && money(cost.total, cost.currency)),
     ...row('printer', details?.printer),
     ...row('layer_height', !!details?.layer_height && millimetres(details.layer_height)),
     ...row('slicer', details?.slicer),
@@ -81,6 +82,7 @@ const changed = computed<Row[]>(() => {
   const { difference } = props;
   const layer = (of: typeof details) => !!of?.layer_height && millimetres(of.layer_height);
   const time = ({ seconds }: typeof now) => !!seconds && duration(seconds);
+  const priced = ({ cost }: typeof old) => !!cost && money(cost.total, cost.currency);
   const weight = ({ grams: value }: typeof now) => !!value && grams(value);
   return [
     ...(difference
@@ -91,10 +93,20 @@ const changed = computed<Row[]>(() => {
       : []),
     ...change('time', time(now), time(then)),
     ...change('weight', weight(now), weight(then)),
+    ...change('cost', priced(version.value), priced(old)),
     ...change('printer', details?.printer ?? false, previous?.printer ?? false),
     ...change('layer_height', layer(details), layer(previous)),
     ...change('size', size(version.value.size), size(old.size)),
   ];
+});
+
+/** Where the cost comes from, when there is more than one reason. */
+const parts = computed(() => {
+  const { cost } = version.value;
+  const all = Object.entries(cost?.parts ?? {});
+  if (!cost || all.length < 2) return '';
+  const list = all.map(([name, value]) => t(`cost.${name}`, { price: money(value, cost.currency) }));
+  return t('cost.made_of', { list: list.join(', ') });
 });
 
 const personal = computed(() =>
@@ -129,6 +141,7 @@ const personal = computed(() =>
         </div>
       </template>
     </dl>
+    <p v-if="parts && !comparing" class="muted">{{ parts }}</p>
     <p v-if="version.analysis === 'pending'" class="muted">{{ t('files.reading') }}</p>
     <p v-if="version.analysis === 'failed'" class="muted">{{ t('files.unreadable') }}</p>
     <p v-if="personal && !comparing" class="personal">

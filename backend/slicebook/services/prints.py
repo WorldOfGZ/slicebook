@@ -2,7 +2,7 @@
 
 import uuid
 from collections.abc import Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass, fields
 from datetime import datetime
 from typing import Any
 
@@ -10,6 +10,7 @@ from sqlalchemy import Select, select
 from sqlalchemy.orm import Session
 
 from slicebook.core.errors import AppError, ErrorCode
+from slicebook.integrations.contract import Spool
 from slicebook.models import (
     Cause,
     FileVersion,
@@ -22,7 +23,7 @@ from slicebook.models import (
     TrashKind,
     User,
 )
-from slicebook.services import changes, instance, trash
+from slicebook.services import changes, instance, spools, trash
 
 
 @dataclass(frozen=True)
@@ -37,6 +38,8 @@ class Written:
     seconds: int | None
     grams: float | None
     notes: str
+    # None: say nothing of the spools.
+    spools: list[spools.Chosen] | None = None
 
 
 type Printed = tuple[uuid.UUID, int] | None
@@ -53,10 +56,14 @@ def add(
 ) -> Print:
     """Write a print down."""
     check_on(db)
+    known = spools.known(db, written.spools or ())
     with changes.to(db, project_id) as project:
-        entry = Print(created_by=user.id, **asdict(written))
+        entry = Print(created_by=user.id, spools=[])
+        _fill(db, entry, written, known)
         _tie(entry, project, printed)
         project.prints.append(entry)
+    if entry.spools:
+        spools.settle(db)
     return entry
 
 
@@ -65,14 +72,25 @@ def change(
 ) -> Print:
     """Correct what was written."""
     check_on(db)
+    known = spools.known(db, written.spools or ())
     with changes.to(db, project_id) as project:
         entry = changes.child(project.prints, print_id)
-        for name, value in asdict(written).items():
-            setattr(entry, name, value)
+        _fill(db, entry, written, known)
         # A version that is gone cannot be chosen again: the print keeps what it knows.
         if printed is not None or _exists(project, entry.version_id):
             _tie(entry, project, printed)
+    if entry.spools:
+        spools.settle(db)
     return entry
+
+
+def _fill(db: Session, entry: Print, written: Written, known: dict[str, Spool]) -> None:
+    for field in fields(written):
+        if field.name != "spools":
+            setattr(entry, field.name, getattr(written, field.name))
+    if written.spools is not None:
+        entry.spools = spools.merge(entry.spools, written.spools, known)
+    entry.cost = spools.cost(db, entry)
 
 
 def restore(project: Project, user: User, known: dict[str, Any]) -> Print:

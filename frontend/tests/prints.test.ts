@@ -24,7 +24,7 @@ const PRINT: Print = {
   id: 'pr1', printed_at: '2026-12-20T17:30:00Z', result: 'failed', cause: 'adhesion',
   version: { file_id: 'plate', number: 1 }, file_name: 'plate.gcode.3mf', number: 1, plate: null,
   printer: 'Snapmaker U1', seconds: 9360, grams: 41.2, notes: 'A corner lifted.', author: 'owner',
-  photos: ['ph1'],
+  photos: ['ph1'], spools: [], cost: null,
 };
 const plate = (number: number, seconds: number, grams: number) => ({
   number, name: '', seconds, grams, layers: null, filaments: [], objects: [], picture: false,
@@ -41,7 +41,7 @@ const PROJECT: Project = {
       versions: [
         {
           number: 1, size: 1000, sha256: 'x', comment: '', sent_as: null, created_at: '2026-12-21T18:00:00Z',
-          author: 'owner', analysis: 'done', shape: null, picture: null, light: [], sources: [],
+          author: 'owner', analysis: 'done', shape: null, picture: null, light: [], cost: null, sources: [],
           details: {
             slicer: 'OrcaSlicer', printer: 'Bambu Lab A1 mini', nozzle: 0.4, layer_height: 0.2,
             plates: [plate(1, 9360, 41.2), plate(2, 1800, 5)], personal: [],
@@ -101,6 +101,17 @@ describe('writing a print down', () => {
     });
     expect(page.find('[role="dialog"]').exists()).toBe(false);
     expect(useSession().journal).toBe('used');
+  });
+
+  it('shows the spools and the cost of a print', async () => {
+    const spool = { id: '1', name: 'Prusament Orange', material: 'PETG', color: '#f0b010', grams: 41.2 };
+    const print: Print = {
+      ...PRINT, cost: { total: 1.3, currency: 'EUR', parts: { filament: 1.3 } },
+      spools: [{ ...spool, told: 'yes' }, { ...spool, id: '2', name: 'Galaxy', told: 'unsure' }],
+    };
+    const { wrapper } = await openProject({ 'GET /projects/p1': { ...PROJECT, prints: [print] } });
+    expect(wrapper.text()).toContain('41 g, \u20ac1.30');
+    expect(wrapper.text()).toContain('Galaxy, 41 g, to check in Spoolman');
   });
 
   it('takes another plate, a cause and a photo', async () => {

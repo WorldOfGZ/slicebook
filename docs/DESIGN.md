@@ -93,6 +93,8 @@ Everything else is grey. The yellow is the application's own: it does not follow
   state of things at a glance.
 - A form opens in a window, one at a time. A short choice such as the language stays on its line.
 - What needs an explanation gets a help button, not a paragraph.
+- An integration that does not work says why on its line, and in its window, which stays open. It is never
+  switched off by itself.
 
 ## Type and shape
 

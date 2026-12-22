@@ -207,6 +207,9 @@ class Print(Base):
     printer: Mapped[str] = mapped_column(String(100), default="")
     seconds: Mapped[int | None] = mapped_column(default=None)
     grams: Mapped[float | None] = mapped_column(Float, default=None)
+    # Where the filament came from (services/spools.py), and what it cost (integrations/cost).
+    spools: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
+    cost: Mapped[dict[str, Any] | None] = mapped_column(JSON, default=None)
     notes: Mapped[str] = mapped_column(Text, default="")
 
 

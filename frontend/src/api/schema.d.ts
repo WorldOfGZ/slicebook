@@ -1265,6 +1265,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/integrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Integrations
+         * @description Every integration, with its settings and its state.
+         */
+        get: operations["listIntegrations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/{integration}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Integration
+         * @description Switch an integration on or off, at once. It is tried when it is switched on.
+         *
+         *     One that does not work stays on: the state says why.
+         */
+        put: operations["updateIntegration"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/{integration}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Integration
+         * @description Try an integration again, and finish what was waiting for it.
+         */
+        post: operations["checkIntegration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/spools": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Spools
+         * @description The spools that a print can use, the last used first.
+         */
+        get: operations["listSpools"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/activity": {
         parameters: {
             query?: never;
@@ -1545,13 +1627,46 @@ export interface components {
          * @description Every recorded action. The interface translates it: ``activity.actions.<action>``.
          * @enum {string}
          */
-        AuditAction: "access_given" | "access_removed" | "account_created" | "account_deleted" | "account_disabled" | "account_enabled" | "instance_set_up" | "item_deleted" | "item_erased" | "item_restored" | "link_created" | "link_revoked" | "password_changed" | "password_reset" | "project_deleted" | "recovery_code_used" | "role_changed" | "settings_changed" | "share_created" | "share_revoked" | "signed_in" | "sign_in_failed" | "token_created" | "token_revoked" | "two_step_off" | "two_step_on";
+        AuditAction: "access_given" | "access_removed" | "account_created" | "account_deleted" | "account_disabled" | "account_enabled" | "instance_set_up" | "integration_changed" | "item_deleted" | "item_erased" | "item_restored" | "link_created" | "link_revoked" | "password_changed" | "password_reset" | "project_deleted" | "recovery_code_used" | "role_changed" | "settings_changed" | "share_created" | "share_revoked" | "signed_in" | "sign_in_failed" | "token_created" | "token_revoked" | "two_step_off" | "two_step_on";
+        /**
+         * Capability
+         * @description What an integration can do.
+         * @enum {string}
+         */
+        Capability: "filament_source" | "cost_provider";
         /**
          * Cause
          * @description Why a print failed, as far as one can tell.
          * @enum {string}
          */
         Cause: "adhesion" | "supports" | "clog" | "shift" | "filament" | "power" | "model" | "other";
+        /**
+         * ChosenSpool
+         * @description A spool that a print used.
+         */
+        ChosenSpool: {
+            /** Id */
+            id: string;
+            /** Grams */
+            grams: number;
+        };
+        /**
+         * Cost
+         * @description What a print costs, and why.
+         */
+        Cost: {
+            /** Total */
+            total: number;
+            /** Currency */
+            currency: string;
+            /**
+             * Parts
+             * @description filament, electricity, machine, margin
+             */
+            parts: {
+                [key: string]: number;
+            };
+        };
         /**
          * Details
          * @description Everything that was read from a file.
@@ -1588,7 +1703,7 @@ export interface components {
          * @description Every code the API can return.
          * @enum {string}
          */
-        ErrorCode: "already_set_up" | "changed_meanwhile" | "code_required" | "csrf_failed" | "disk_full" | "file_damaged" | "file_missing" | "forbidden" | "internal" | "invalid_request" | "journal_off" | "last_admin" | "last_owner" | "library_unavailable" | "link_unknown" | "method_not_allowed" | "name_taken" | "not_found" | "password_required" | "signed_out" | "too_large" | "too_many_attempts" | "unavailable" | "unknown_account" | "unreadable_photo" | "username_taken" | "wrong_code" | "wrong_content" | "wrong_credentials" | "wrong_extension" | "wrong_password" | "wrong_setup_code";
+        ErrorCode: "already_set_up" | "changed_meanwhile" | "code_required" | "csrf_failed" | "disk_full" | "file_damaged" | "file_missing" | "forbidden" | "integration_failed" | "internal" | "invalid_request" | "journal_off" | "last_admin" | "last_owner" | "library_unavailable" | "link_unknown" | "method_not_allowed" | "name_taken" | "not_found" | "password_required" | "signed_out" | "too_large" | "too_many_attempts" | "unavailable" | "unknown_account" | "unreadable_photo" | "username_taken" | "wrong_code" | "wrong_content" | "wrong_credentials" | "wrong_extension" | "wrong_password" | "wrong_settings" | "wrong_setup_code";
         /**
          * FieldError
          * @description One invalid field. The rejected value is never repeated back.
@@ -1816,6 +1931,65 @@ export interface components {
             max_upload_mb: number;
         };
         /**
+         * IntegrationState
+         * @description How the last exchange went.
+         */
+        IntegrationState: {
+            /** @description Null when it works */
+            problem: components["schemas"]["Problem"] | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+        };
+        /**
+         * IntegrationUpdate
+         * @description Switch an integration on or off, and change its settings.
+         */
+        IntegrationUpdate: {
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Settings
+             * @description What is absent stays. A secret stays too, unless the address changes
+             * @default {}
+             */
+            settings: {
+                [key: string]: string | number | null;
+            };
+        };
+        /**
+         * IntegrationView
+         * @description An integration, switched on or not.
+         */
+        IntegrationView: {
+            /** Id */
+            id: string;
+            /** Capabilities */
+            capabilities: components["schemas"]["Capability"][];
+            /**
+             * Outgoing
+             * @description Whether it talks to something else
+             */
+            outgoing: boolean;
+            /** Enabled */
+            enabled: boolean;
+            /** Fields */
+            fields: components["schemas"]["SettingField"][];
+            /** @description Null until something was asked */
+            state: components["schemas"]["IntegrationState"] | null;
+            /**
+             * Texts
+             * @description By language: name, summary, help...
+             */
+            texts: {
+                [key: string]: {
+                    [key: string]: string;
+                };
+            };
+        };
+        /**
          * Join
          * @description Create an account with an invitation.
          */
@@ -1835,6 +2009,12 @@ export interface components {
             /** Key */
             key: string;
         };
+        /**
+         * Kind
+         * @description What to type in a field.
+         * @enum {string}
+         */
+        Kind: "text" | "url" | "secret" | "number";
         /**
          * Link
          * @description A one-time link that was not used yet.
@@ -2016,6 +2196,11 @@ export interface components {
             seconds?: number | null;
             /** Grams */
             grams?: number | null;
+            /**
+             * Spools
+             * @description Absent: the spools stay as they are
+             */
+            spools?: components["schemas"]["ChosenSpool"][] | null;
             /**
              * Notes
              * @default
@@ -2355,6 +2540,10 @@ export interface components {
             seconds: number | null;
             /** Grams */
             grams: number | null;
+            /** Spools */
+            spools: components["schemas"]["UsedSpool"][];
+            /** @description With the prices of the day it was written down */
+            cost: components["schemas"]["Cost"] | null;
             /** Notes */
             notes: string;
             /** Author */
@@ -2376,6 +2565,12 @@ export interface components {
             project: string;
             print: components["schemas"]["Print"];
         };
+        /**
+         * Problem
+         * @description Why an integration does not work. The interface translates it.
+         * @enum {string}
+         */
+        Problem: "unreachable" | "refused" | "unexpected" | "settings" | "internal";
         /**
          * ProjectLink
          * @description An address kept with a project. The server never visits it.
@@ -2694,10 +2889,37 @@ export interface components {
              */
             journal: "off" | "unused" | "used";
             /**
+             * Features
+             * @description What the integrations that are switched on can do
+             * @default []
+             */
+            features: components["schemas"]["Capability"][];
+            /**
              * Public Address
              * @description Where public links lead
              */
             public_address?: string | null;
+        };
+        /**
+         * SettingField
+         * @description A setting to type. Its texts are ``<name>`` and ``<name>_hint`` in the integration's.
+         */
+        SettingField: {
+            /** Name */
+            name: string;
+            kind: components["schemas"]["Kind"];
+            /** Required */
+            required: boolean;
+            /**
+             * Value
+             * @description Never given for a secret
+             */
+            value: string | number | null;
+            /**
+             * Known
+             * @description Whether something is saved: the only thing said of a secret
+             */
+            known: boolean;
         };
         /**
          * SettingsView
@@ -2845,6 +3067,30 @@ export interface components {
         Sources: {
             /** Sources */
             sources: components["schemas"]["Source"][];
+        };
+        /**
+         * SpoolView
+         * @description A spool at hand.
+         */
+        SpoolView: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Material */
+            material: string | null;
+            /**
+             * Color
+             * @description As #rrggbb
+             */
+            color: string | null;
+            /**
+             * Left
+             * @description In grams
+             */
+            left: number | null;
+            /** Location */
+            location: string | null;
         };
         /**
          * State
@@ -2998,6 +3244,31 @@ export interface components {
              */
             received: number;
         };
+        /**
+         * UsedSpool
+         * @description A spool that a print used, with what was known of it.
+         */
+        UsedSpool: {
+            /**
+             * Id
+             * @description Empty for a print that was imported
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Material */
+            material: string | null;
+            /** Color */
+            color: string | null;
+            /** Grams */
+            grams: number;
+            /**
+             * Told
+             * @description Whether the integration that knows the spool was told. Unsure: check there
+             * @enum {string}
+             */
+            told: "yes" | "later" | "unsure";
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -3048,6 +3319,8 @@ export interface components {
             /** @description Null until a browser showed the object once */
             shape: components["schemas"]["Shape"] | null;
             picture: components["schemas"]["Picture"] | null;
+            /** @description For a sliced file, when the integration is on */
+            cost: components["schemas"]["Cost"] | null;
             /**
              * Light
              * @description Plates that have a light copy, for the screen. 0 is the whole object
@@ -7674,6 +7947,220 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listIntegrations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationView"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    updateIntegration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                integration: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntegrationUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    checkIntegration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                integration: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listSpools: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpoolView"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
             /** @description Too Many Requests */

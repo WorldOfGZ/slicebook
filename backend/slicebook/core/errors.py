@@ -19,6 +19,7 @@ class ErrorCode(StrEnum):
     FILE_DAMAGED = "file_damaged"
     FILE_MISSING = "file_missing"
     FORBIDDEN = "forbidden"
+    INTEGRATION_FAILED = "integration_failed"
     INTERNAL = "internal"
     INVALID_REQUEST = "invalid_request"
     JOURNAL_OFF = "journal_off"
@@ -42,6 +43,7 @@ class ErrorCode(StrEnum):
     WRONG_CREDENTIALS = "wrong_credentials"
     WRONG_EXTENSION = "wrong_extension"
     WRONG_PASSWORD = "wrong_password"  # noqa: S105 - the name of an error
+    WRONG_SETTINGS = "wrong_settings"
     WRONG_SETUP_CODE = "wrong_setup_code"
 
 

@@ -21,3 +21,6 @@ pillow==13.0.0
 
 # Logging
 structlog==26.1.0
+
+# Integrations: requests to the addresses that an administrator gave, and to no other
+httpx2==2.18.1

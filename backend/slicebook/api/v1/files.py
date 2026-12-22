@@ -13,6 +13,7 @@ from slicebook.core.http import MAX_PIECE
 from slicebook.metadata.details import Details
 from slicebook.models import FileVersion, ProjectFile, Upload
 from slicebook.schemas.projects import (
+    Cost,
     File,
     FileColor,
     FileUpdate,
@@ -26,7 +27,7 @@ from slicebook.schemas.projects import (
     VersionUpdate,
 )
 from slicebook.schemas.shapes import Drawing, Picture, Shape
-from slicebook.services import accounts, files, shares, uploads
+from slicebook.services import accounts, files, shares, spools, uploads
 from slicebook.storage import pictures
 
 router = APIRouter(prefix="/projects/{project_id}", tags=["files"])
@@ -49,6 +50,7 @@ def describe_files(db: Db, found: Sequence[ProjectFile]) -> list[File]:
     senders = {version.created_by for file in found for version in file.versions}
     authors = accounts.names(db, senders)
     origins = files.locate(db, found)
+    estimate = spools.estimator(db)
     return [
         File(
             id=file.id,
@@ -69,6 +71,7 @@ def describe_files(db: Db, found: Sequence[ProjectFile]) -> list[File]:
                     details=Details.model_validate(version.details) if version.details else None,
                     shape=Shape.model_validate(version.shape) if version.shape else None,
                     picture=Picture.model_validate(version.picture) if version.picture else None,
+                    cost=Cost.model_validate(cost) if (cost := estimate(version)) else None,
                     light=pictures.lights(version.id),
                     sources=[
                         Source(file_id=origins[one][0], number=origins[one][1])

@@ -20,6 +20,7 @@ class AuditAction(StrEnum):
     ACCOUNT_DISABLED = "account_disabled"
     ACCOUNT_ENABLED = "account_enabled"
     INSTANCE_SET_UP = "instance_set_up"
+    INTEGRATION_CHANGED = "integration_changed"
     ITEM_DELETED = "item_deleted"
     ITEM_ERASED = "item_erased"
     ITEM_RESTORED = "item_restored"

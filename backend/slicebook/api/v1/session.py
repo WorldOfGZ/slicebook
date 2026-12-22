@@ -14,7 +14,7 @@ from slicebook.schemas.accounts import (
     SetupRequest,
     SignIn,
 )
-from slicebook.services import accounts, instance, links, prints, sessions, setup
+from slicebook.services import accounts, instance, integrations, links, prints, sessions, setup
 
 # Open to strangers. The second one checks secrets, so its use is limited.
 public = APIRouter(tags=["session"])
@@ -35,6 +35,7 @@ def _signed_in(
         account=Account.of(user),
         csrf_token=sessions.csrf_token(secret),
         journal=journal,
+        features=integrations.features(db),
         public_address=settings.public_address,
     )
 

@@ -1,0 +1,4 @@
+id = "spoolman"
+name = "Spoolman"
+capabilities = ["filament_source"]
+outgoing = true

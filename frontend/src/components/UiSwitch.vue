@@ -2,17 +2,22 @@
 import { SwitchRoot, SwitchThumb } from 'reka-ui';
 import { useId } from 'vue';
 
-defineProps<{ label: string; disabled?: boolean }>();
+defineProps<{
+  label: string;
+  /** What it switches, read aloud in place of a label that says "On" or "Off": the state does. */
+  subject?: string;
+  disabled?: boolean;
+}>();
 const checked = defineModel<boolean>({ default: false });
 const id = useId();
 </script>
 
 <template>
   <div class="switch">
-    <SwitchRoot :id="id" v-model="checked" :disabled="disabled" class="track">
+    <SwitchRoot :id="id" v-model="checked" :aria-label="subject ?? label" :disabled="disabled" class="track">
       <SwitchThumb class="thumb" />
     </SwitchRoot>
-    <label :for="id">{{ label }}</label>
+    <label :for="id" :aria-hidden="!!subject || undefined">{{ label }}</label>
   </div>
 </template>
 

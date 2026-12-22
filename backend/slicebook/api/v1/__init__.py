@@ -9,6 +9,7 @@ from slicebook.api.v1 import (
     activity,
     files,
     health,
+    integrations,
     me,
     photos,
     prints,
@@ -43,6 +44,7 @@ for part in (
     search.router,
     users.router,
     settings.router,
+    integrations.router,
     activity.router,
 ):
     _private.include_router(part)

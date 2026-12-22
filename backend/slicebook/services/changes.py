@@ -176,6 +176,12 @@ def _describe(project: Project) -> dict[str, Any]:
                 "printer": entry.printer,
                 "seconds": entry.seconds,
                 "grams": entry.grams,
+                "spools": [
+                    {name: used[name] for name in ("name", "material", "color", "grams")}
+                    for used in entry.spools
+                    if used["grams"]
+                ],
+                "cost": entry.cost,
                 "notes": entry.notes,
                 "photos": [
                     photo.filename for photo in project.photos if photo.print_id == entry.id

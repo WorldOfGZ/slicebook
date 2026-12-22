@@ -18,7 +18,7 @@ from pathlib import Path
 from threading import Lock, Thread
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, StringConstraints, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 from sqlalchemy.orm import Session
 
 from slicebook.core.database import open_database
@@ -33,7 +33,7 @@ from slicebook.models import (
     Result,
     User,
 )
-from slicebook.services import changes, files, notes, photos, prints, projects
+from slicebook.services import changes, files, notes, photos, prints, projects, spools
 from slicebook.storage import disk, library, names
 
 logger = get_logger(__name__)
@@ -158,6 +158,19 @@ class _Link(_Known):
     url: Annotated[str, StringConstraints(max_length=2000, pattern=r"^https?://\S+$")]
 
 
+class _Spool(_Known):
+    name: Annotated[str, StringConstraints(max_length=200)]
+    material: Annotated[str, StringConstraints(max_length=100)] | None = None
+    color: Annotated[str, StringConstraints(pattern=r"^#[0-9a-f]{6}$")] | None = None
+    grams: Annotated[float, Field(gt=0, le=100_000)]
+
+
+class _Cost(_Known):
+    total: Annotated[float, Field(ge=0, le=1e9)]
+    currency: Annotated[str, StringConstraints(pattern=r"^[A-Z]{3}$")]
+    parts: dict[_Name, Annotated[float, Field(ge=0, le=1e9)]] = {}
+
+
 class _Print(_Known):
     printed_at: datetime
     result: Result
@@ -169,6 +182,8 @@ class _Print(_Known):
     seconds: int | None = None
     grams: float | None = None
     notes: _Text = ""
+    spools: list[_Spool] = []
+    cost: _Cost | None = None
     photos: list[str] = []
 
 
@@ -433,7 +448,10 @@ def _bring_history(
                 _trace(found, file, version)
         for one in about.prints:
             printed = _version(found, one.file, one.number)
-            entry = prints.restore(project, user, one.model_dump(exclude={"file", "photos"}))
+            entry = prints.restore(
+                project, user, one.model_dump(exclude={"file", "photos", "spools"})
+            )
+            entry.spools = [spools.imported(used.model_dump()) for used in one.spools]
             entry.file_name = one.file[:120] if one.file else None
             entry.version_id = printed.id if printed else None
             for photo in project.photos:

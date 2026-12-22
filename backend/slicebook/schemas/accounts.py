@@ -6,6 +6,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from slicebook.integrations.contract import Capability
 from slicebook.models import AuditAction, LinkPurpose, ProjectRole, Role, Scope, User
 
 Username = Annotated[
@@ -59,6 +60,9 @@ class SessionState(BaseModel):
     )
     journal: Literal["off", "unused", "used"] = Field(
         default="off", description="Whether prints can be written down, and whether any was"
+    )
+    features: list[Capability] = Field(
+        default=[], description="What the integrations that are switched on can do"
     )
     public_address: str | None = Field(default=None, description="Where public links lead")
 

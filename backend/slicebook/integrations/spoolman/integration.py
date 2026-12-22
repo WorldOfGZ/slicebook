@@ -1,0 +1,114 @@
+"""Reads the spools of a Spoolman server, and tells it what was used.
+
+Checked against the REST API of Spoolman 0.27.
+"""
+
+import re
+from typing import Annotated, Any
+
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, StringConstraints, ValidationError
+
+from slicebook.integrations.contract import FilamentSource, IntegrationError, Problem, Spool
+from slicebook.integrations.outgoing import Address, Outgoing
+
+_COLOR = re.compile(r"^#?([0-9a-fA-F]{6})")
+
+
+class Settings(BaseModel):
+    """Where Spoolman is. It has no accounts: a password is for the proxy that may guard it."""
+
+    address: Address
+    username: Annotated[str, StringConstraints(max_length=100)] = ""
+    password: SecretStr | None = None
+
+
+class _Known(BaseModel):
+    # Newer versions say more.
+    model_config = ConfigDict(extra="ignore")
+
+
+class _Vendor(_Known):
+    name: str
+
+
+class _Filament(_Known):
+    name: str | None = None
+    vendor: _Vendor | None = None
+    material: str | None = None
+    price: float | None = None
+    weight: float | None = None
+    color_hex: str | None = None
+    multi_color_hexes: str | None = None
+
+
+class _Spool(_Known):
+    id: int
+    filament: _Filament
+    price: float | None = None
+    initial_weight: float | None = None
+    remaining_weight: float | None = None
+    location: str | None = None
+    archived: bool = False
+
+
+class _Info(_Known):
+    version: str
+    db_type: str = Field(description="Tells it from anything else that has a version")
+
+
+class Spoolman(FilamentSource):
+    """A Spoolman server."""
+
+    settings_type = Settings
+
+    def __init__(self, settings: Settings) -> None:
+        password = settings.password.get_secret_value() if settings.password else ""
+        login = (settings.username, password) if settings.username or password else None
+        self._server = Outgoing(f"{settings.address.rstrip('/')}/api/v1", login)
+
+    def check(self) -> None:
+        """Make sure that it is Spoolman that answers."""
+        self._read(_Info, self._server.get("/info"))
+
+    def spools(self) -> list[Spool]:
+        """Those that are not archived, the last used first."""
+        answer = self._server.get("/spool", {"allow_archived": "false", "sort": "last_used:desc"})
+        if not isinstance(answer, list):
+            raise IntegrationError(Problem.UNEXPECTED)
+        found = [self._read(_Spool, one) for one in answer]
+        return [_describe(one) for one in found if not one.archived]
+
+    def use(self, spool_id: str, grams: float) -> None:
+        """Spoolman stops at zero by itself."""
+        if not spool_id.isdigit():
+            raise IntegrationError(Problem.UNEXPECTED)
+        self._server.put(f"/spool/{spool_id}/use", {"use_weight": round(grams, 2)})
+
+    @staticmethod
+    def _read[T: BaseModel](kind: type[T], data: Any) -> T:
+        try:
+            return kind.model_validate(data)
+        except ValidationError as exc:
+            raise IntegrationError(Problem.UNEXPECTED) from exc
+
+
+def _describe(spool: _Spool) -> Spool:
+    filament = spool.filament
+    vendor = filament.vendor.name if filament.vendor else None
+    words = [word for word in (vendor, filament.name) if word]
+    price = filament.price if spool.price is None else spool.price
+    weight = spool.initial_weight or filament.weight
+    # Several colours on one spool: the first one.
+    color = _COLOR.match(filament.color_hex or filament.multi_color_hexes or "")
+    return Spool(
+        id=str(spool.id),
+        name=" ".join(words) or filament.material or f"#{spool.id}",
+        material=filament.material,
+        color=f"#{color[1].lower()}" if color else None,
+        left=spool.remaining_weight,
+        price_per_kg=price / weight * 1000 if price is not None and weight else None,
+        location=spool.location or None,
+    )
+
+
+INTEGRATION = Spoolman

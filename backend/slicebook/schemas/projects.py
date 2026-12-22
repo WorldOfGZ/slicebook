@@ -2,7 +2,7 @@
 
 import uuid
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints
 
@@ -111,6 +111,7 @@ class Version(BaseModel):
     details: Details | None = Field(description="What a sliced file says about itself")
     shape: Shape | None = Field(description="Null until a browser showed the object once")
     picture: Picture | None
+    cost: Cost | None = Field(description="For a sliced file, when the integration is on")
     light: list[int] = Field(
         description="Plates that have a light copy, for the screen. 0 is the whole object"
     )
@@ -255,6 +256,34 @@ class ProjectLink(BaseModel):
     url: str
 
 
+class ChosenSpool(BaseModel):
+    """A spool that a print used."""
+
+    id: Annotated[str, StringConstraints(min_length=1, max_length=40)]
+    grams: float = Field(gt=0, le=100_000)
+
+
+class UsedSpool(BaseModel):
+    """A spool that a print used, with what was known of it."""
+
+    id: str = Field(description="Empty for a print that was imported")
+    name: str
+    material: str | None
+    color: str | None
+    grams: float
+    told: Literal["yes", "later", "unsure"] = Field(
+        description="Whether the integration that knows the spool was told. Unsure: check there"
+    )
+
+
+class Cost(BaseModel):
+    """What a print costs, and why."""
+
+    total: float
+    currency: str
+    parts: dict[str, float] = Field(description="filament, electricity, machine, margin")
+
+
 class NewPrint(BaseModel):
     """Write a print down. Only the result is needed."""
 
@@ -266,6 +295,9 @@ class NewPrint(BaseModel):
     printer: Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)] = ""
     seconds: int | None = Field(default=None, ge=1, le=10_000_000)
     grams: float | None = Field(default=None, gt=0, le=100_000)
+    spools: list[ChosenSpool] | None = Field(
+        default=None, max_length=32, description="Absent: the spools stay as they are"
+    )
     notes: Description = ""
 
 
@@ -283,6 +315,8 @@ class Print(BaseModel):
     printer: str
     seconds: int | None
     grams: float | None
+    spools: list[UsedSpool]
+    cost: Cost | None = Field(description="With the prices of the day it was written down")
     notes: str
     author: str | None
     photos: list[uuid.UUID]

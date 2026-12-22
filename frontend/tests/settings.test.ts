@@ -42,7 +42,7 @@ describe('settings menu', () => {
     const names = async (role: 'admin' | 'member') =>
       (await open(SettingsView, { role })).findAll('nav a').map((link) => link.text());
     expect(await names('admin')).toEqual([
-      'Account', 'Public links', 'API tokens', 'People', 'Import', 'Server', 'Activity',
+      'Account', 'Public links', 'API tokens', 'People', 'Integrations', 'Import', 'Server', 'Activity',
     ]);
     expect(await names('member')).toEqual(['Account', 'Public links', 'API tokens']);
   });

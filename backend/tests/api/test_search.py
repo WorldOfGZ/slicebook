@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 from conftest import Browser
+from integrations.spoolman import fake_spoolman
 from library import CUBE, TALLER, add_version, folder, new_project, picture, reload, upload
 
 from slicebook.core.config import get_settings
@@ -169,6 +170,38 @@ def test_an_export_comes_back_whole(admin: Browser) -> None:
     assert entry["version"] == {"file_id": copied["plate.gcode"], "number": 1}
     assert entry["photos"] == [after["photos"][0]["id"]]
     assert [note["title"] for note in after["notes"]] == ["Assembly"]
+
+
+def test_imported_prints_take_nothing_from_the_spools(admin: Browser) -> None:
+    """They were counted where they were written."""
+    with fake_spoolman() as spoolman:
+        for name, settings in (("spoolman", {"address": spoolman.address}), ("cost", {})):
+            admin.send("PUT", f"/integrations/{name}", {"enabled": True, "settings": settings})
+        project = new_project(admin, "Vase")
+        body = {"result": "success", "spools": [{"id": "1", "grams": 12}]}
+        admin.send("POST", f"/projects/{project['id']}/prints", body)
+        archive = admin.send_raw(f"/projects/{project['id']}/export")
+        with zipfile.ZipFile(io.BytesIO(archive.content)) as opened:
+            opened.extractall(_waiting())
+        _import(admin, "vase", "Vase again")
+        (entry,) = _project_named(admin, "Vase again")["prints"]
+        assert entry["spools"] == [
+            {
+                "id": "",
+                "name": "Prusament Orange",
+                "material": "PETG",
+                "color": "#f0b010",
+                "grams": 12,
+                "told": "yes",
+            }
+        ]
+        assert entry["cost"]["total"] == 0.36
+        again = _project_named(admin, "Vase again")
+        path = f"/projects/{again['id']}/prints/{entry['id']}"
+        body = {"result": "partial", "spools": [{"id": "2", "grams": 3}]}
+        changed = admin.send("PUT", path, body).json()
+        assert [spool["name"] for spool in changed["spools"]] == ["Prusament Orange", "Galaxy"]
+        assert spoolman.used == [("1", 12), ("2", 3)]
 
 
 def test_an_old_folder_becomes_a_project(admin: Browser) -> None:

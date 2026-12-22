@@ -1,0 +1,91 @@
+"""Talking to Spoolman, whatever it answers."""
+
+from collections.abc import Iterator
+
+import pytest
+from integrations.spoolman import FakeSpoolman, fake_spoolman
+
+from slicebook.integrations.contract import IntegrationError, Problem
+from slicebook.integrations.spoolman.integration import Settings, Spoolman
+
+
+@pytest.fixture
+def server() -> Iterator[FakeSpoolman]:
+    """A pretend server."""
+    with fake_spoolman() as fake:
+        yield fake
+
+
+def _client(fake: FakeSpoolman, **more: str) -> Spoolman:
+    return Spoolman(Settings.model_validate({"address": f"{fake.address}/", **more}))
+
+
+def test_spools_are_described(server: FakeSpoolman) -> None:
+    """With the price of a kilogram, whether the spool or its filament has it."""
+    client = _client(server)
+    client.check()
+    orange, galaxy = client.spools()
+    assert (orange.id, orange.name, orange.material) == ("1", "Prusament Orange", "PETG")
+    assert (orange.color, orange.left, orange.price_per_kg) == ("#f0b010", 120, 29.9)
+    assert (galaxy.name, galaxy.color, galaxy.left) == ("Galaxy", "#111111", None)
+    assert galaxy.price_per_kg == 19
+
+
+def test_filament_is_taken_and_given_back(server: FakeSpoolman) -> None:
+    """Nothing else leaves than the number of the spool and the weight."""
+    client = _client(server)
+    client.use("1", 41.234)
+    client.use("1", -1.2)
+    assert server.asked == [
+        ("PUT", "/api/v1/spool/1/use", {"use_weight": 41.23}),
+        ("PUT", "/api/v1/spool/1/use", {"use_weight": -1.2}),
+    ]
+    with pytest.raises(IntegrationError):
+        client.use("../../secret", 1)
+
+
+def test_a_proxy_may_want_a_password(server: FakeSpoolman) -> None:
+    """Only sent when there is one."""
+    _client(server).check()
+    _client(server, username="me", password="secret").check()  # noqa: S106 - a test
+    assert server.logins == [None, "Basic bWU6c2VjcmV0"]
+
+
+@pytest.mark.parametrize(
+    ("mood", "problem", "done"),
+    [
+        (401, Problem.REFUSED, False),
+        (404, Problem.UNEXPECTED, False),
+        # It may have been counted before the failure.
+        (500, Problem.UNEXPECTED, None),
+        ("cut", Problem.UNREACHABLE, None),
+        ("html", Problem.UNEXPECTED, None),
+        # Not followed: the address is the one that the administrator gave.
+        (302, Problem.UNEXPECTED, False),
+    ],
+)
+def test_failures_say_what_is_known(
+    server: FakeSpoolman, mood: int | str, problem: Problem, done: bool | None
+) -> None:
+    """Above all whether the change was made."""
+    server.mood = mood
+    with pytest.raises(IntegrationError) as failure:
+        _client(server).use("1", 10)
+    assert (failure.value.problem, failure.value.done) == (problem, done)
+
+
+def test_nobody_answers() -> None:
+    """Nothing was sent: it can be done again."""
+    with fake_spoolman() as gone:
+        client = _client(gone)
+    with pytest.raises(IntegrationError) as failure:
+        client.use("1", 10)
+    assert (failure.value.problem, failure.value.done) == (Problem.UNREACHABLE, False)
+
+
+def test_another_server_is_not_spoolman(server: FakeSpoolman) -> None:
+    """A list that is not one of spools."""
+    server.spools = {1: {"title": "Something else"}}
+    with pytest.raises(IntegrationError) as failure:
+        _client(server).spools()
+    assert failure.value.problem == Problem.UNEXPECTED

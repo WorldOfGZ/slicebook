@@ -19,7 +19,7 @@ const props = defineProps<{
 const emit = defineEmits<{ edit: [print: Print] }>();
 const { t } = useI18n();
 const { day } = useDates();
-const { duration, grams } = useMeasures();
+const { duration, grams, money } = useMeasures();
 
 const KINDS = { success: 'success', partial: 'warning', failed: 'danger' } as const;
 const rows = computed(() => props.prints.map((one) => ({ ...one, id: one.print.id })));
@@ -32,6 +32,7 @@ const describe = (print: Print) =>
     print.printer,
     print.seconds && duration(print.seconds),
     print.grams && grams(print.grams),
+    print.cost && money(print.cost.total, print.cost.currency),
   ]
     .filter(Boolean)
     .join(', ');
@@ -49,6 +50,10 @@ const title = (print: Print) => fileOf(print) || t(`prints.${print.result}`);
       <strong v-if="fileOf(print)">{{ fileOf(print) }}</strong>
       <span v-if="print.cause">{{ t(`prints.cause_${print.cause}`) }}</span>
       <span v-if="describe(print)" class="muted">{{ describe(print) }}</span>
+      <span v-for="spool in print.spools" :key="spool.id + spool.name" class="muted spool">
+        <span class="swatch" :style="{ background: spool.color ?? 'none' }" />
+        {{ [spool.name, grams(spool.grams), spool.told !== 'yes' && t(`spools.told_${spool.told}`)].filter(Boolean).join(', ') }}
+      </span>
       <span v-if="print.notes" class="notes">{{ print.notes }}</span>
       <span v-if="print.photos.length" class="photos">
         <a
@@ -89,6 +94,20 @@ strong {
 
 .muted {
   font-size: var(--text-sm);
+}
+
+.spool {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.swatch {
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+  border: 1px solid var(--line-control);
+  border-radius: 50%;
 }
 
 .notes {

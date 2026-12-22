@@ -4,7 +4,17 @@ from sqlalchemy.orm import Session
 
 from slicebook.core import backups
 from slicebook.core.config import get_settings
-from slicebook.services import audit, changes, instance, links, sessions, shares, trash, uploads
+from slicebook.services import (
+    audit,
+    changes,
+    instance,
+    links,
+    sessions,
+    shares,
+    spools,
+    trash,
+    uploads,
+)
 
 
 def run(db: Session) -> None:
@@ -17,4 +27,5 @@ def run(db: Session) -> None:
     trash.purge(db)
     shares.purge()
     backups.purge(get_settings().backups_dir)
+    spools.settle(db)
     changes.catch_up(db)

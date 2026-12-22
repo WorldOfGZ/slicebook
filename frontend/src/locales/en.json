@@ -43,6 +43,7 @@
       "account_disabled": "Account disabled",
       "account_enabled": "Account enabled",
       "instance_set_up": "Slicebook installed",
+      "integration_changed": "Integration changed",
       "item_deleted": "Item moved to the trash",
       "item_erased": "Item erased from the trash",
       "item_restored": "Item restored",
@@ -121,6 +122,13 @@
     "title": "Comparison",
     "with": "Compared with v{number}"
   },
+  "cost": {
+    "electricity": "electricity {price}",
+    "filament": "filament {price}",
+    "machine": "wear {price}",
+    "made_of": "Cost: {list}.",
+    "margin": "margin {price}"
+  },
   "errors": {
     "already_set_up": "This instance already has an account. Sign in instead.",
     "changed_meanwhile": "Someone changed this note in the meantime. Copy your text, reload the page, then try again.",
@@ -130,6 +138,7 @@
     "file_damaged": "This file changed on the disk since it was sent. It was not restored.",
     "file_missing": "This file is not in the library any more. Someone may have moved or deleted it by hand.",
     "forbidden": "Your account is not allowed to do this.",
+    "integration_failed": "The integration does not answer. Its state is in Settings > Integrations.",
     "internal": "Something went wrong on the server. Try again, then check the container logs.",
     "invalid_request": "Some information is missing or not valid.",
     "journal_off": "The print journal is switched off in the settings of the server.",
@@ -154,6 +163,7 @@
     "wrong_credentials": "Wrong username or password.",
     "wrong_extension": "All versions of a file keep the same extension. Add it as a new file instead.",
     "wrong_password": "This is not your current password.",
+    "wrong_settings": "A value is not accepted. Check the fields.",
     "wrong_setup_code": "This is not the setup code. Copy it again from the container logs."
   },
   "files": {
@@ -172,6 +182,7 @@
     "comment": "Comment",
     "comment_hint": "What changes in this version.",
     "content": "Content",
+    "cost": "Estimated cost",
     "count": "{n} file | {n} files",
     "delete": "Delete the file",
     "delete_text": "It goes to the trash with its version. You can bring it back until the trash empties itself. | It goes to the trash with its {n} versions. You can bring it back until the trash empties itself.",
@@ -272,6 +283,23 @@
     "text": "Copy your folders into \"_import\", inside your library, then come back here. Each folder becomes a project.",
     "title": "Import folders",
     "versions": "{name} ({n} version) | {name} ({n} versions)"
+  },
+  "integrations": {
+    "forget": "Forget the password",
+    "kept": "Saved",
+    "off": "Off",
+    "on": "On",
+    "problem_internal": "A mistake in the integration. The rest of Slicebook is not affected.",
+    "problem_refused": "Access is refused. Check the username and the password.",
+    "problem_settings": "The saved settings do not fit any more. Save them again.",
+    "problem_unexpected": "This is not the expected answer. Check the address.",
+    "problem_unreachable": "Nothing answers at this address. From the container, localhost is the container itself: use the address of the machine.",
+    "save_and_start": "Save and switch on",
+    "saved_but": "It is saved, but: {problem}",
+    "settings": "Set up",
+    "text": "What Slicebook can work with. Nothing is on by default, and each one only talks to the address you give it.",
+    "title": "Integrations",
+    "works": "Works"
   },
   "join": {
     "submit": "Create my account",
@@ -517,6 +545,7 @@
     "account": "Account",
     "activity": "Activity",
     "import": "Import",
+    "integrations": "Integrations",
     "people": "People",
     "server": "Server",
     "shares": "Public links",
@@ -593,6 +622,20 @@
     "suggested": "Suggested from the names found in the file. Check before saving.",
     "text": "The versions gathered on the plates, to know later what was printed.",
     "title": "What this file was made from"
+  },
+  "spools": {
+    "add": "Add a spool",
+    "away": "The spools do not answer. The print can be written down without them.",
+    "gone": "Spool no. {id}",
+    "grams": "Grams",
+    "left": "{weight} left",
+    "none": "No spool",
+    "short": "Only {weight} is left on this spool.",
+    "spool": "Spool {number}",
+    "title": "Filament",
+    "told_later": "to be counted when Spoolman answers",
+    "told_unsure": "to check in Spoolman",
+    "wanted": "The file wants {material}."
   },
   "status": {
     "active": "in progress",

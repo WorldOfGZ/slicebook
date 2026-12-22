@@ -41,6 +41,9 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - A public address in the settings, for links that are made at home and opened elsewhere.
 - A small copy of the database is kept before an update that changes it, never more than 3.
 - Export of a project as a zip, and import of existing folders, whose `_v1` and `_v2` become versions.
+- Integrations, switched on in the settings without a restart. Spoolman: pick a spool when a print is
+  written down, and it learns what was used, once. Costs: filament, electricity, wear and margin, for
+  sliced files and for prints.
 - Commands in the container: `setup-code` and `new-password`.
 
 ### Fixes

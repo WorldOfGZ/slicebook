@@ -13,8 +13,16 @@ from slicebook.api.v1.files import picture_of
 from slicebook.models import Print as Entry
 from slicebook.models import Project, Result
 from slicebook.models.base import utc_now
-from slicebook.schemas.projects import NewPrint, Print, PrintInProject, RecentFile, Source
-from slicebook.services import accounts, prints
+from slicebook.schemas.projects import (
+    Cost,
+    NewPrint,
+    Print,
+    PrintInProject,
+    RecentFile,
+    Source,
+    UsedSpool,
+)
+from slicebook.services import accounts, prints, spools
 
 in_project = APIRouter(prefix="/projects/{project_id}/prints", tags=["prints"])
 router = APIRouter(tags=["prints"])
@@ -23,6 +31,7 @@ router = APIRouter(tags=["prints"])
 def describe_prints(db: Db, project: Project, entries: Sequence[Entry]) -> list[Print]:
     """Prints with what is left of the versions they come from."""
     authors = accounts.names(db, {entry.created_by for entry in entries})
+    costs = spools.costs_shown(db)
     versions = {
         version.id: Source(file_id=file.id, number=version.number)
         for file in project.files
@@ -41,12 +50,21 @@ def describe_prints(db: Db, project: Project, entries: Sequence[Entry]) -> list[
             printer=entry.printer,
             seconds=entry.seconds,
             grams=entry.grams,
+            spools=[_used(spool) for spool in entry.spools if spool["grams"]],
+            cost=Cost.model_validate(entry.cost) if costs and entry.cost else None,
             notes=entry.notes,
             author=authors.get(entry.created_by),
             photos=[photo.id for photo in project.photos if photo.print_id == entry.id],
         )
         for entry in entries
     ]
+
+
+def _used(spool: spools.Used) -> UsedSpool:
+    told = "unsure" if spool["unsure"] else "yes"
+    if spool["grams"] != spool["counted"]:
+        told = "later"
+    return UsedSpool.model_validate({**spool, "told": told})
 
 
 def _written(body: NewPrint, now: datetime) -> prints.Written:
@@ -58,7 +76,11 @@ def _written(body: NewPrint, now: datetime) -> prints.Written:
         plate=body.plate,
         printer=body.printer,
         seconds=body.seconds,
-        grams=body.grams,
+        # People may only weigh each spool.
+        grams=body.grams or round(sum(one.grams for one in body.spools or ()), 2) or None,
+        spools=None
+        if body.spools is None
+        else [spools.Chosen(one.id, one.grams) for one in body.spools],
         notes=body.notes,
     )
 

@@ -5,6 +5,8 @@ import { defineConfig, devices } from '@playwright/test';
 //   docker build -t slicebook:e2e --build-arg DEV_UI=1 .
 //   docker run --rm -d --name slicebook-e2e -p 8021:8020 slicebook:e2e
 //   npm test
+const AFTER = 'integrations.spec.ts';
+
 export default defineConfig({
   testDir: './tests',
   fullyParallel: true,
@@ -19,11 +21,14 @@ export default defineConfig({
   projects: [
     // Installs the instance once, for the tests of both sizes.
     { name: 'install', testMatch: 'install.setup.ts', use: devices['Pixel 7'] },
-    { name: 'phone', dependencies: ['install'], use: devices['Pixel 7'] },
+    { name: 'phone', dependencies: ['install'], testIgnore: AFTER, use: devices['Pixel 7'] },
     {
       name: 'computer',
       dependencies: ['install'],
+      testIgnore: AFTER,
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
     },
+    // Changes the whole instance: once the others are done.
+    { name: 'after', dependencies: ['phone', 'computer'], testMatch: AFTER, use: devices['Desktop Chrome'] },
   ],
 });

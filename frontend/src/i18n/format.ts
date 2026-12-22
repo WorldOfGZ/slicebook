@@ -31,6 +31,8 @@ export function useMeasures() {
     /** From mm3, as people count. */
     volume: (mm3: number) => t('units.cm3', { value: write(mm3 / 1000, 1, 1) }),
     grams: (value: number) => t('units.g', { value: write(value, value < 10 ? 1 : 0) }),
+    money: (value: number, currency: string) =>
+      new Intl.NumberFormat(locale.value, { style: 'currency', currency }).format(value),
     duration: (seconds: number) => {
       const minutes = Math.max(1, Math.round(seconds / 60));
       const hours = Math.floor(minutes / 60);

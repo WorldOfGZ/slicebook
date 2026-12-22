@@ -12,12 +12,15 @@ export const useSession = defineStore('session', () => {
   const journal = ref<SessionState['journal']>('off');
   /** Where visitors reach this instance, when an administrator said so. */
   const publicAddress = ref<string>();
+  /** What the integrations that are switched on can do. */
+  const features = ref<NonNullable<SessionState['features']>>([]);
   const { busy, error, run } = useAction();
 
   function apply(next: Pick<SessionState, 'state'> & Partial<SessionState>): void {
     state.value = next.state;
     account.value = next.account ?? undefined;
     journal.value = next.journal ?? 'off';
+    features.value = next.features ?? [];
     publicAddress.value = next.public_address ?? undefined;
     connection.csrfToken = next.csrf_token ?? undefined;
   }
@@ -41,6 +44,7 @@ export const useSession = defineStore('session', () => {
     account,
     journal,
     publicAddress,
+    features,
     isAdmin: computed(() => account.value?.role === 'admin'),
     busy,
     error,

@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vu
 import { useI18n } from 'vue-i18n';
 
 import { useAction } from '@/api/action';
-import { api, type Print, PRINT_CAUSES, PRINT_RESULTS, type Project, unwrap } from '@/api/client';
+import { api, type Print, PRINT_CAUSES, PRINT_RESULTS, type Project, type Spool, unwrap } from '@/api/client';
 import { patiently, sendFile } from '@/api/upload';
 import UiButton from '@/components/UiButton.vue';
 import UiDialog from '@/components/UiDialog.vue';
@@ -17,6 +17,8 @@ import { useMeasures } from '@/i18n/format';
 import { redraw } from '@/photo';
 import { useSession } from '@/stores/session';
 
+import { announced, blank, obvious, type Row, total, written } from './filament';
+import FilamentRows from './FilamentRows.vue';
 import { type Chosen, find } from './files';
 
 /** Writes a print down, next to the printer: a result, a photo, and the rest is already filled in. */
@@ -37,7 +39,8 @@ const printer = ref('');
 const when = ref('');
 const hours = ref('');
 const minutes = ref('');
-const grams = ref('');
+/** One line for each filament. Without spools to choose from, a single weight. */
+const rows = ref<Row[]>([blank()]);
 
 const results = computed(() =>
   PRINT_RESULTS.map((value) => ({ value, label: t(`prints.${value}`) })),
@@ -76,11 +79,33 @@ const plates = computed(() => picked.value?.version.details?.plates ?? []);
 function foresee(): void {
   const chosen = plates.value.filter(({ number }) => !plate.value || number === Number(plate.value));
   const seconds = chosen.reduce((sum, one) => sum + (one.seconds ?? 0), 0);
-  const weight = chosen.reduce((sum, one) => sum + (one.grams ?? 0), 0);
   setTime(seconds);
-  grams.value = weight ? String(weight) : '';
+  rows.value = guess(announced(chosen));
   printer.value = picked.value?.version.details?.printer ?? printer.value;
 }
+/** The spools that can be chosen, when an integration knows them. */
+const spools = ref<Spool[]>([]);
+const withSpools = computed(() => session.features.includes('filament_source'));
+const spoolsAway = ref(false);
+const guess = (found: Row[]) =>
+  found.map((row) => ({ ...row, spool: row.spool || obvious(row, spools.value) }));
+async function fetchSpools(): Promise<void> {
+  spoolsAway.value = false;
+  if (!withSpools.value) return;
+  try {
+    spools.value = await unwrap(api.GET('/api/v1/spools'));
+    // What someone wrote stays as it is.
+    if (!props.print) rows.value = guess(rows.value);
+  } catch {
+    // The print matters more: it is written down without its spool.
+    spoolsAway.value = true;
+  }
+}
+const weight = computed({
+  get: () => String(total(rows.value) || ''),
+  set: (value) => (rows.value = [blank(value)]),
+});
+
 function setTime(seconds?: number | null): void {
   const total = Math.round((seconds ?? 0) / 60);
   hours.value = total ? String(Math.floor(total / 60)) : '';
@@ -152,12 +177,13 @@ watch(
     printer.value = print?.printer ?? '';
     if (print) {
       setTime(print.seconds);
-      grams.value = print.grams ? String(print.grams) : '';
+      rows.value = written(print);
     } else {
       if (plates.value.length > 1) plate.value = String(plates.value[0]?.number);
       foresee();
     }
     void remember();
+    void fetchSpools();
   },
   { immediate: true },
 );
@@ -174,12 +200,21 @@ const summary = computed(() =>
       t('files.name_version', { name: picked.value.file.name, number: picked.value.version.number }),
     printer.value,
     seconds.value && duration(seconds.value),
-    Number(grams.value) && weigh(Number(grams.value)),
+    total(rows.value) && weigh(total(rows.value)),
   ]
     .filter(Boolean)
     .join(', '),
 );
 const seconds = computed(() => (Number(hours.value) * 60 + Number(minutes.value)) * 60);
+
+/** Spools that came with an import cannot be changed here, but their weight counts. */
+const imported = computed(() =>
+  (props.print?.spools ?? []).reduce((sum, one) => sum + (one.id ? 0 : one.grams), 0),
+);
+const chosenSpools = () =>
+  rows.value
+    .filter(({ spool, grams }) => spool && Number(grams) > 0)
+    .map(({ spool, grams }) => ({ id: spool, grams: Number(grams) }));
 
 const PRINTS = '/api/v1/projects/{project_id}/prints';
 async function save(): Promise<void> {
@@ -196,7 +231,9 @@ async function save(): Promise<void> {
     plate: plates.value.length > 1 ? Number(plate.value) || null : null,
     printer: printer.value,
     seconds: seconds.value || null,
-    grams: Number(grams.value) || null,
+    grams: total(rows.value) + imported.value || null,
+    // Away, or switched off: what was written of the spools stays.
+    spools: withSpools.value && !spoolsAway.value ? chosenSpools() : undefined,
   };
   progress.value = 0;
   const done = await run(async () => {
@@ -252,6 +289,9 @@ async function save(): Promise<void> {
       </div>
       <UiTextArea v-model="notes" :label="t('prints.notes')" maxlength="5000" />
 
+      <FilamentRows v-if="withSpools && !spoolsAway" v-model="rows" :spools="spools" />
+      <p v-if="spoolsAway" class="muted" role="status">{{ t('spools.away') }}</p>
+
       <details :open="!!print">
         <summary>
           <span>{{ t('prints.details') }}</span>
@@ -274,7 +314,7 @@ async function save(): Promise<void> {
           <div class="numbers">
             <UiField v-model="hours" :label="t('prints.hours')" type="number" inputmode="numeric" min="0" max="2000" />
             <UiField v-model="minutes" :label="t('prints.minutes')" type="number" inputmode="numeric" min="0" max="59" />
-            <UiField v-model="grams" :label="t('prints.grams')" type="number" inputmode="decimal" min="0" step="any" />
+            <UiField v-if="!withSpools || spoolsAway" v-model="weight" :label="t('prints.grams')" type="number" inputmode="decimal" min="0" step="any" />
           </div>
         </div>
       </details>

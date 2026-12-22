@@ -48,6 +48,11 @@ const routes: RouteRecordRaw[] = [
       { path: 'tokens', component: () => import('@/views/settings/TokensPage.vue') },
       { path: 'shares', component: () => import('@/views/settings/SharesPage.vue') },
       {
+        path: 'integrations',
+        component: () => import('@/views/settings/IntegrationsPage.vue'),
+        meta: { access: 'admin' },
+      },
+      {
         path: 'import',
         component: () => import('@/views/settings/ImportPage.vue'),
         meta: { access: 'admin' },

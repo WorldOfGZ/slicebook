@@ -10,9 +10,19 @@ import os
 import secrets
 from functools import lru_cache
 
-from cryptography.fernet import Fernet
+from cryptography.fernet import Fernet, InvalidToken
 
 from slicebook.core.config import get_settings
+
+__all__ = [
+    "InvalidToken",
+    "decrypt",
+    "encrypt",
+    "fingerprint",
+    "new_readable_code",
+    "new_secret",
+    "normalize_code",
+]
 
 
 @lru_cache
@@ -35,7 +45,7 @@ def encrypt(value: str) -> str:
 
 
 def decrypt(value: str) -> str:
-    """Reverse ``encrypt``. Raises ``cryptography.fernet.InvalidToken`` with another key."""
+    """Reverse ``encrypt``. Raises ``InvalidToken`` with another key."""
     return Fernet(_key()).decrypt(value.encode()).decode()
 
 

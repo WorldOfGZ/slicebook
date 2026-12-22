@@ -1,0 +1,17 @@
+{
+  "currency": "Devise",
+  "currency_hint": "Ses trois lettres : EUR, USD, CHF...",
+  "electricity_price": "Prix du kWh",
+  "electricity_price_hint": "Sur votre facture d'électricité.",
+  "filament_price": "Prix d'un kilo de filament",
+  "filament_price_hint": "Utilisé quand le prix de la bobine n'est pas connu.",
+  "help": "Affiché pour les fichiers slicés, qui donnent leur temps et leur poids, et pour les impressions que vous notez. Tout est calculé ici. Ce que vous laissez à zéro ne compte pas.",
+  "machine_price": "Usure de l'imprimante, par heure",
+  "machine_price_hint": "Son prix divisé par les heures que vous en attendez. Par exemple 300 / 3000 = 0,10.",
+  "margin": "Marge, en %",
+  "margin_hint": "Pour ceux qui vendent leurs impressions.",
+  "name": "Coût",
+  "power": "Puissance moyenne de l'imprimante, en watts",
+  "power_hint": "Souvent 80 à 150 W pour une imprimante à plateau chauffant.",
+  "summary": "Ce que vous coûte une impression"
+}

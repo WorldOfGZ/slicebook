@@ -1,0 +1,209 @@
+import { DOMWrapper, flushPromises } from '@vue/test-utils';
+import { describe, expect, it } from 'vitest';
+
+import type { Integration, Plate, Print, Project, Spool } from '@/api/client';
+import { router } from '@/router';
+import { useSession } from '@/stores/session';
+import { announced, blank, obvious, total, written } from '@/views/project/filament';
+import PrintDialog from '@/views/project/PrintDialog.vue';
+import IntegrationsPage from '@/views/settings/IntegrationsPage.vue';
+
+import { fail, open, serve, signedIn } from './server';
+
+const page = new DOMWrapper(document.body);
+const dialog = () => page.get('[role="dialog"]');
+
+async function click(text: string): Promise<void> {
+  const button = page.findAll('button').find((one) => (one.attributes('aria-label') ?? one.text()) === text);
+  if (!button) throw new Error(`no button "${text}"`);
+  await button.trigger('click');
+  await flushPromises();
+}
+const submit = async () => {
+  await dialog().get('form').trigger('submit');
+  await flushPromises();
+};
+const field = (label: string) => {
+  const found = dialog().findAll('label').find((one) => one.text() === label);
+  return dialog().get<HTMLInputElement>(`#${found?.attributes('for')}`);
+};
+
+const SPOOLMAN: Integration = {
+  id: 'spoolman', capabilities: ['filament_source'], outgoing: true, enabled: false, state: null,
+  fields: [
+    { name: 'address', kind: 'url', required: true, value: null, known: false },
+    { name: 'password', kind: 'secret', required: false, value: null, known: false },
+  ],
+  texts: { en: { name: 'Spoolman', summary: 'Your spools', help: 'It sends the weight.', address: 'Address', address_hint: 'Like http://nas', password: 'Password', password_hint: 'Encrypted' } },
+};
+const COST: Integration = {
+  id: 'cost', capabilities: ['cost_provider'], outgoing: false, enabled: false, state: null,
+  fields: [{ name: 'power', kind: 'number', required: false, value: 100, known: true }],
+  // Only in the reference language: it is still shown.
+  texts: { en: { name: 'Cost', summary: 'What a print costs', help: 'Worked out here.', power: 'Power', power_hint: 'In watts' } },
+};
+const at = '2026-12-22T10:00:00Z';
+
+describe('integrations', () => {
+  const start = async (routes: Record<string, unknown>, ...list: Integration[]) => {
+    const requests = serve({ 'GET /integrations': list, 'GET /session': signedIn(), ...routes });
+    await open(IntegrationsPage);
+    return { sent: (route: string) => requests.filter((one) => one.route === route).map(({ body }) => body) };
+  };
+  const flip = async (index = 0) => {
+    await page.findAll('[role="switch"]')[index]?.trigger('click');
+    await flushPromises();
+  };
+
+  it('asks for what is needed before it switches one on', async () => {
+    const on = { ...SPOOLMAN, enabled: true, state: { problem: null, at } };
+    const { sent } = await start({ 'PUT /integrations/spoolman': on }, COST, SPOOLMAN);
+    expect(page.text()).toContain('What a print costs');
+    await flip(1);
+    expect(sent('PUT /integrations/spoolman')).toHaveLength(0);
+    expect(dialog().text()).toContain('It sends the weight.');
+    await field('Address').setValue(' http://nas:7912 ');
+    await submit();
+    expect(sent('PUT /integrations/spoolman')).toEqual([
+      { enabled: true, settings: { address: 'http://nas:7912', password: '' } },
+    ]);
+    expect(page.find('[role="dialog"]').exists()).toBe(false);
+    expect(page.text()).toContain('Works');
+  });
+
+  it('says why one does not work, and stays open to correct it', async () => {
+    const broken: Integration = { ...SPOOLMAN, enabled: true, state: { problem: 'unreachable', at } };
+    const { sent } = await start(
+      { 'PUT /integrations/spoolman': broken, 'POST /integrations/spoolman/check': { ...broken, state: { problem: null, at } } },
+      SPOOLMAN,
+    );
+    await flip();
+    await field('Address').setValue('http://localhost:7912');
+    await submit();
+    expect(dialog().text()).toContain('It is saved, but: Nothing answers at this address');
+    await click('Close');
+    await click('Try again');
+    expect(sent('POST /integrations/spoolman/check')).toHaveLength(1);
+    expect(page.text()).toContain('Works');
+  });
+
+  it('switches one off at once, and tells when it cannot', async () => {
+    const { sent } = await start({ 'PUT /integrations/cost': fail(503, 'unavailable') }, { ...COST, enabled: true });
+    await flip();
+    expect(sent('PUT /integrations/cost')).toEqual([{ enabled: false, settings: {} }]);
+    expect(page.text()).toContain('database');
+  });
+
+  it('reads numbers as people write them', async () => {
+    const { sent } = await start({ 'PUT /integrations/cost': COST }, COST);
+    await click('Set up: Cost');
+    expect(field('Power').element.value).toBe('100');
+    await field('Power').setValue('0,25');
+    await submit();
+    expect(sent('PUT /integrations/cost')).toEqual([{ enabled: false, settings: { power: 0.25 } }]);
+  });
+
+  it('keeps a password that is not typed again, and forgets it when asked', async () => {
+    const [address, password] = SPOOLMAN.fields;
+    if (!address || !password) throw new Error('unreachable');
+    const known: Integration = {
+      ...SPOOLMAN, enabled: true, state: { problem: null, at },
+      fields: [{ ...address, value: 'http://nas', known: true }, { ...password, known: true }],
+    };
+    const { sent } = await start({ 'PUT /integrations/spoolman': known }, known);
+    await click('Set up: Spoolman');
+    expect(field('Password').attributes('placeholder')).toBe('Saved');
+    await click('Forget the password');
+    await submit();
+    expect(sent('PUT /integrations/spoolman')).toEqual([
+      { enabled: true, settings: { password: '' } },
+      { enabled: true, settings: { address: 'http://nas' } },
+    ]);
+  });
+});
+
+const spool = (id: string, material: string, color: string | null, left: number | null = 500): Spool => ({
+  id, name: `Spool ${id}`, material, color, left, location: null,
+});
+const plate = (...filaments: Plate['filaments']): Plate => ({
+  number: 1, name: '', seconds: 3600, grams: 50, layers: null, objects: [], picture: false, filaments,
+});
+const filament = (type: string, color: string, grams: number) => ({ type, color, grams, metres: null });
+
+describe('filament', () => {
+  it('has a line for each filament of the plates', () => {
+    const plates = [plate(filament('PLA', '#111111', 10.1), filament('PETG', '#f0b010', 5)), plate(filament('PLA', '#111111', 0.2))];
+    expect(announced(plates).map(({ material, grams }) => [material, grams])).toEqual([['PLA', '10.3'], ['PETG', '5']]);
+    expect(announced([plate()])).toEqual([blank('50')]);
+    expect(announced([])).toEqual([blank()]);
+    expect(total(announced(plates))).toBe(15.3);
+  });
+
+  it('comes from a spool only when there is no doubt', () => {
+    const row = { material: 'PETG', color: '#f0b010', grams: '5', spool: '' };
+    const spools = [spool('1', 'petg', '#f2b71c'), spool('2', 'PETG', '#2f6f8f'), spool('3', 'PLA', '#f0b010'), spool('4', 'PETG', null)];
+    expect(obvious(row, spools)).toBe('1');
+    expect(obvious(row, [...spools, spool('5', 'PETG', '#f0b010')])).toBe('');
+    expect(obvious({ ...row, color: null }, spools)).toBe('');
+  });
+
+  it('is read again from a print, with what no spool gave', () => {
+    const used = { id: '1', name: 'Orange', material: 'PETG', color: '#f0b010', grams: 30, told: 'yes' as const };
+    const print = { grams: 40.5, spools: [used, { ...used, id: '', grams: 4 }] } as Print;
+    expect(written(print).map(({ spool: id, grams }) => [id, grams])).toEqual([['1', '30'], ['', '6.5']]);
+    expect(written({ grams: null, spools: [] } as unknown as Print)).toEqual([blank()]);
+  });
+});
+
+describe('a print and its spools', () => {
+  const details = { slicer: null, printer: 'U1', nozzle: null, layer_height: null, personal: [], plates: [plate(filament('PETG', '#f0b010', 41.2))] };
+  const version = { number: 1, details };
+  const project = { id: 'p1', prints: [], files: [{ id: 'f1', name: 'plate.gcode', role: 'sliced', versions: [version] }] } as unknown as Project;
+  const write = async (routes: Record<string, unknown>, print?: Print) => {
+    const requests = serve({ 'GET /prints': [], 'POST /projects/p1/prints': { id: 'new' }, 'PUT /projects/p1/prints/old': { id: 'old' }, ...routes });
+    await router.push('/projects/p1');
+    const chosen = { file: project.files[0], version: project.files[0]?.versions[0] };
+    // The page gives the dialog what it needs, and the session says what is switched on.
+    const { defineComponent, h, onBeforeMount } = await import('vue');
+    await open(
+      defineComponent({
+        setup() {
+          onBeforeMount(() => (useSession().features = ['filament_source']));
+          return () => h(PrintDialog, { project, chosen, print, open: true } as never);
+        },
+      }),
+    );
+    await flushPromises();
+    return () => requests.find(({ route }) => /^(POST|PUT)/.test(route))?.body as { grams: number; spools?: unknown };
+  };
+
+  it('takes the obvious spool, and says when little is left', async () => {
+    const sent = await write({ 'GET /spools': [spool('1', 'PETG', '#f0b010', 30), spool('2', 'PLA', '#111111')] });
+    expect(dialog().text()).toContain('Only 30 g is left on this spool.');
+    expect(dialog().text()).toContain('Spool 1, PETG, 30 g left');
+    await click('Add a spool');
+    expect(dialog().findAll('fieldset .row')).toHaveLength(2);
+    await dialog().findAll('fieldset .row select')[1]?.setValue('2');
+    await dialog().findAll('fieldset input[type="number"]')[1]?.setValue('3');
+    await submit();
+    expect(sent()).toMatchObject({ grams: 44.2, spools: [{ id: '1', grams: 41.2 }, { id: '2', grams: 3 }] });
+  });
+
+  it('is written down without them when they do not answer', async () => {
+    const sent = await write({ 'GET /spools': fail(503, 'integration_failed') });
+    expect(dialog().text()).toContain('The spools do not answer.');
+    await submit();
+    expect(sent()).toMatchObject({ grams: 41.2 });
+    // Not a word: on a print that has some, they stay.
+    expect(sent()).not.toHaveProperty('spools');
+  });
+
+  it('keeps a spool that is not at hand any more', async () => {
+    const used = { id: '9', name: 'Gone', material: 'PLA', color: null, grams: 12, told: 'yes' as const };
+    const old = { id: 'old', printed_at: at, result: 'success', cause: null, notes: '', printer: '', plate: null, seconds: null, grams: 12, spools: [used], version: null, file_name: null, number: null } as unknown as Print;
+    const sent = await write({ 'GET /spools': [] }, old);
+    expect(dialog().text()).toContain('Spool no. 9');
+    await submit();
+    expect(sent()).toMatchObject({ spools: [{ id: '9', grams: 12 }] });
+  });
+});

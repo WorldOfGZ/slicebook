@@ -1,0 +1,17 @@
+{
+  "currency": "Currency",
+  "currency_hint": "Its three letters: EUR, USD, CHF...",
+  "electricity_price": "Price of a kWh",
+  "electricity_price_hint": "On your electricity bill.",
+  "filament_price": "Price of a kilogram of filament",
+  "filament_price_hint": "Used when the price of the spool is not known.",
+  "help": "Shown for sliced files, which say their time and their weight, and for the prints you write down. Everything is worked out here. What you leave at zero does not count.",
+  "machine_price": "Wear of the printer, for an hour",
+  "machine_price_hint": "Its price divided by the hours you expect from it. For example 300 / 3000 = 0.10.",
+  "margin": "Margin, in %",
+  "margin_hint": "For those who sell their prints.",
+  "name": "Cost",
+  "power": "Average power of the printer, in watts",
+  "power_hint": "Often 80 to 150 W for a printer with a heated plate.",
+  "summary": "What a print costs you"
+}
