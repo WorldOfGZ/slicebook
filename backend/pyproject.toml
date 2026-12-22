@@ -7,7 +7,7 @@ license = "AGPL-3.0-or-later"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = [".", "tests"]
+pythonpath = [".", "tests", "../scripts"]
 addopts = "-ra --cov=slicebook --cov-report=term-missing:skip-covered"
 filterwarnings = ["error"]
 
