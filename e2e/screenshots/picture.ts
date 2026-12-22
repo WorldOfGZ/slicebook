@@ -11,6 +11,32 @@ const SAME = 0.00002;
 
 const CORNER = 24;
 
+interface Clip {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** What is on a page, or a part of it, once nothing moves any more. */
+async function still(page: Page, name: string, clip?: Clip): Promise<Buffer> {
+  await page.mouse.move(0, 0);
+  await page.evaluate(async () => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    await document.fonts.ready;
+    await Promise.all([...document.images].map((image) => image.decode().catch(() => undefined)));
+  });
+  // The shadows of an object get softer little by little once it stops.
+  let before: Buffer | undefined;
+  for (let tries = 0; tries < 20; tries += 1) {
+    await page.waitForTimeout(700);
+    const now = await page.screenshot({ animations: 'disabled', caret: 'hide', clip });
+    if (before?.equals(now)) return now;
+    before = now;
+  }
+  throw new Error(`${name} never stops moving`);
+}
+
 /** Writes pictures as WebP, and leaves alone those that did not change: git keeps every one. */
 export class Album {
   private constructor(private readonly page: Page) {}
@@ -20,25 +46,20 @@ export class Album {
   }
 
   /** Take what is on a page, or a part of it, once nothing moves any more. */
-  async take(page: Page, name: string, clip?: { x: number; y: number; width: number; height: number }): Promise<void> {
-    await page.mouse.move(0, 0);
-    await page.evaluate(async () => {
-      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-      await document.fonts.ready;
-      await Promise.all([...document.images].map((image) => image.decode().catch(() => undefined)));
-    });
-    // The shadows of an object get softer little by little once it stops.
-    let before: Buffer | undefined;
-    for (let tries = 0; tries < 20; tries += 1) {
-      await page.waitForTimeout(700);
-      const now = await page.screenshot({ animations: 'disabled', caret: 'hide', clip });
-      if (before?.equals(now)) return this.keep(name, now);
-      before = now;
-    }
-    throw new Error(`${name} never stops moving`);
+  async take(page: Page, name: string, clip?: Clip): Promise<void> {
+    await this.keep(name, await still(page, name, clip));
   }
 
-  async keep(name: string, png: Buffer): Promise<void> {
+  /** The same as PNG, somewhere else in the repository: for a place that takes no WebP. */
+  async takePng(page: Page, path: string, clip: Clip): Promise<void> {
+    const png = await still(page, path, clip);
+    const file = join(ROOT, path);
+    const same = !process.env.ALL && existsSync(file) && readFileSync(file).equals(png);
+    if (!same) writeFileSync(file, png);
+    console.log(`  ${same ? 'same ' : 'taken'}  ${path} (${Math.round(png.length / 1000)} kB)`);
+  }
+
+  private async keep(name: string, png: Buffer): Promise<void> {
     const path = join(FOLDER, `${name}.webp`);
     // ALL=1 writes them again, whatever they look like.
     const old = !process.env.ALL && existsSync(path) ? readFileSync(path).toString('base64') : undefined;

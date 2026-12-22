@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Question
+    url: https://github.com/WorldOfGZ/slicebook/discussions/new?category=q-a
+    about: How to do something, or what a message means. The documentation may already say it.
   - name: Security problem
     url: https://github.com/WorldOfGZ/slicebook/security/advisories/new
     about: Report it privately, not in an issue.

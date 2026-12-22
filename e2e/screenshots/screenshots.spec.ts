@@ -1,6 +1,6 @@
 import { type BrowserContext, expect, type Locator, type Page, test } from '@playwright/test';
 
-import { takeBanner } from './banner';
+import { takeBanners } from './banner';
 import { Api, HERE, inside, OWNER, pretend, sql } from './instance';
 import { Album } from './picture';
 
@@ -213,5 +213,5 @@ test('the pictures of the documentation', async ({ browser }) => {
   await album.take(small, 'phone-library');
 
   const versions = `${ADDRESS}/api/v1/projects/${camera.id}/files/${arm?.id}/versions`;
-  await takeBanner(album, page, ADDRESS, (number) => `${versions}/${number}/picture`);
+  await takeBanners(album, page, ADDRESS, (number) => `${versions}/${number}/picture`);
 });

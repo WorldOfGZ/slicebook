@@ -28,7 +28,9 @@ them about the new version within a day.
 - **Make the image public.** GitHub keeps a new image private, even in a public repository, and nobody else could
   install it. Once the first tag is published, open the package from the page of the repository, then **Package settings >
   Danger Zone > Change visibility > Public**. This cannot be undone.
-- Check it like anyone would, without being signed in to `ghcr.io`:
+- Give links to the repository a picture: **Settings > General > Social preview > Edit > Upload an image**, with
+  `.github/social-preview.png`. The script of the pictures makes it, and GitHub only takes it by hand.
+- Check the image like anyone would, without being signed in to `ghcr.io`:
 
   ```bash
   docker logout ghcr.io && docker pull ghcr.io/worldofgz/slicebook:latest

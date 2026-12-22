@@ -58,6 +58,8 @@ docker logs --tail 50 slicebook
 
 ## Something else
 
-[Tell us](https://github.com/WorldOfGZ/slicebook/issues/new/choose), with the version (**Settings > Server**) and the
+A question? [Ask it in the discussions](https://github.com/WorldOfGZ/slicebook/discussions/new?category=q-a).
+
+Something that does not work? [Tell us](https://github.com/WorldOfGZ/slicebook/issues/new/choose), with the version (**Settings > Server**) and the
 logs. Leave out public links, tokens and personal files. A security problem goes through a
 [private report](../SECURITY.md) instead.
