@@ -102,6 +102,30 @@ test('Spoolman and costs are switched on without a restart', async ({ page, chec
   // The only orange PETG there is: nobody has to choose it.
   await expect(page.getByLabel('Spool 1')).toHaveValue('1');
   await checkAccessibility();
+  // A spool, its weight and its colour are at the same height, whatever is said under them.
+  const writing = page.getByRole('dialog');
+  const level = async (said: string) => {
+    await expect(writing.getByText(said)).toBeVisible();
+    for (const width of [320, 390, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      const middles = await writing.locator('.row').last().evaluate((row) =>
+        [...row.querySelectorAll('.swatch, select, input')].map((one) => {
+          const { top, height } = one.getBoundingClientRect();
+          return Math.round(top + height / 2);
+        }),
+      );
+      expect(middles, `${said} at ${width} px`).toEqual(Array(3).fill(middles[0]));
+      const [names, field] = [await writing.locator('.names span').evaluateAll((all) => all.map((one) => one.getBoundingClientRect().bottom)), await writing.getByLabel('Spool 1').boundingBox()];
+      expect(new Set(names).size, `names at ${width} px`).toBe(1);
+      expect(names[0], `names at ${width} px`).toBeLessThanOrEqual(field?.y ?? 0);
+    }
+  };
+  await writing.getByLabel('Grams').fill('90');
+  await level('Only 80 g is left on this spool.');
+  await writing.getByLabel('Spool 1').selectOption('');
+  await level('The file wants PETG.');
+  await writing.getByLabel('Spool 1').selectOption('1');
+  await writing.getByLabel('Grams').fill('40');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
   // The price of that spool, now.

@@ -40,7 +40,7 @@ Closing the window while files are on their way stops them, after a question. Th
 A file is refused when its content does not match its extension: it is often one that was cut short. The largest
 size accepted, 500 MB, can be changed in **Settings > Server**.
 
-![A G-code: its time, its weight, its cost, its plate, and the version that it was made from](images/sliced-file.webp)
+![A G-code: the print that came of it, its time, its weight, its cost, its plate, and the version that it was made from](images/sliced-file.webp)
 
 An object stands on its side? Some CAD programs, such as SolidWorks, have another idea of what is up. **Lay it down** turns
 it by a quarter, and **Another side** tries the others, for everyone who looks at this version. **As in the file** comes

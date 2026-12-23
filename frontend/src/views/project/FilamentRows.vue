@@ -44,7 +44,12 @@ function change(index: number, more: Partial<Row>): void {
 
 <template>
   <fieldset>
-    <legend>{{ t('spools.title') }}</legend>
+    <legend class="visually-hidden">{{ t('spools.title') }}</legend>
+    <!-- One line of names for every row: the fields below start together, whatever is said under them. -->
+    <div class="names" aria-hidden="true">
+      <span>{{ t('spools.title') }}</span>
+      <span>{{ t('spools.grams') }}</span>
+    </div>
     <div v-for="(row, index) in rows" :key="index" class="row">
       <span class="swatch" :style="{ background: (found(row.spool)?.color ?? row.color) || 'none' }" />
       <div class="spool">
@@ -61,6 +66,7 @@ function change(index: number, more: Partial<Row>): void {
       <UiField
         :model-value="row.grams"
         :label="t('spools.grams')"
+        bare
         type="number"
         inputmode="decimal"
         min="0"
@@ -83,24 +89,30 @@ fieldset {
   border: 0;
 }
 
-legend {
-  padding: 0;
+.names,
+.row {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr) 6rem;
+  align-items: start;
+  gap: var(--space-2);
+}
+
+.names {
+  /* As close to the fields as any other label */
+  margin-bottom: calc(var(--space-1) - var(--space-3));
   font-size: var(--text-sm);
   font-weight: var(--weight-strong);
 }
 
-.row {
-  display: grid;
-  grid-template-columns: 1.25rem minmax(0, 1fr) 6rem;
-  align-items: end;
-  gap: var(--space-2);
+.names > :first-child {
+  grid-column: 1 / 3;
 }
 
 .swatch {
-  align-self: end;
   width: 1.25rem;
   height: 1.25rem;
-  margin-bottom: calc((var(--touch) - 1.25rem) / 2);
+  /* In the middle of the fields next to it */
+  margin-top: calc((var(--touch) - 1.25rem) / 2);
   border: 1px solid var(--line-control);
   border-radius: 50%;
 }
@@ -118,10 +130,6 @@ legend {
 
 .short {
   color: var(--warning);
-}
-
-.row:has(.muted, .short) {
-  align-items: start;
 }
 
 .add {

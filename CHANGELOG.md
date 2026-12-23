@@ -43,6 +43,7 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - **Your hourly rate**, in the settings of Cost, replaces **An hour of your work**, which did not say what to type.
 - When a file was made from another one with a long name, the button that changes it was out of sight.
 - An open list no longer has the colour of the field that it covers.
+- When a print is written down with a spool, its colour, its name and its weight are on one line, whatever is said under them.
 - Dragging the picture of a sliced file, or any other of the page, no longer proposes to add it to the project.
 - The scroll bar of a long window no longer hides its round corners.
 - Importing a project that Slicebook exported checks it: files that are missing are told before, and versions that are no
