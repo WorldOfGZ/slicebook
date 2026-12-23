@@ -38,3 +38,4 @@ decision that changes gets a new file that replaces the old one, which stays, ma
 | [0030](0030-settings-of-prints.md) | The settings of a print are read, compared, and shared without names |
 | [0031](0031-spools-of-a-print.md) | The printer says what it had loaded, before the file does |
 | [0032](0032-the-good-version.md) | The good version is chosen, and never guessed |
+| [0033](0033-offline-says-so.md) | Offline, Slicebook says so and shows nothing old |

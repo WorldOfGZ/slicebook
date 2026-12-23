@@ -115,6 +115,10 @@ Comparing two versions reads all their settings, in both files, when someone ask
 | Slicers of this computer | `slicebook.slicers` | Open files in them. Never sent to the server. | Until none is chosen |
 | Last version whose changes were read, for administrators | `slicebook.news` | Tell them once. Never sent to the server. | Until the browser data is cleared |
 
+Over HTTPS, the browser also keeps the page that says **Offline**: its scripts, its styles, its fonts and its texts, about half a
+megabyte. **No project, no picture and no name is in it**, and nothing of the library is ever kept to be shown later. It goes away
+with the browser data.
+
 The cookie is only set by signing in. The public pages under `/s/` store nothing at all.
 
 ## Logs

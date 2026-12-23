@@ -12,15 +12,17 @@ export const OWNER_STATE = 'test-results/owner.json';
  * Every test fails if its page reports an error (a content security policy violation shows up
  * there) or contacts another site.
  */
-export const test = base.extend<{ watch: void; checkAccessibility: (...ignored: string[]) => Promise<void> }>({
+export const test = base.extend<{ watch: void; cutOff: boolean; checkAccessibility: (...ignored: string[]) => Promise<void> }>({
   // Each test comes from its own address, given by a pretend proxy: the limit on attempts per
   // address then applies to a test, not to all of them together.
   extraHTTPHeaders: async ({}, use) => {
     const part = () => randomInt(1, 255);
     await use({ 'X-Forwarded-For': `10.${part()}.${part()}.${part()}` });
   },
+  // Whether the test cuts the network: the browser then reports what it could not load.
+  cutOff: [false, { option: true }],
   watch: [
-    async ({ page, baseURL, browserName }, use) => {
+    async ({ page, baseURL, browserName, cutOff }, use) => {
       const problems: string[] = [];
       page.on('pageerror', ({ message }) => {
         // When a page is left while it loads, WebKit calls what it gave up a failure.
@@ -29,8 +31,7 @@ export const test = base.extend<{ watch: void; checkAccessibility: (...ignored: 
       });
       page.on('console', (message) => {
         // The browser itself reports every refusal of the server, such as a wrong password.
-        // So it does for what a test cuts from the network.
-        const expected = /status of 4\d\d|INTERNET_DISCONNECTED|connection appears to be offline/.test(message.text());
+        const expected = /status of 4\d\d/.test(message.text()) || (cutOff && message.text().startsWith('Failed to load resource'));
         if (message.type() === 'error' && !expected) problems.push(`console: ${message.text()}`);
       });
       page.on('request', (request) => {

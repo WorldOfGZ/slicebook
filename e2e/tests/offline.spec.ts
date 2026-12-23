@@ -1,8 +1,10 @@
+import { readFile } from 'node:fs/promises';
+
 import type { Page } from '@playwright/test';
 
 import { createProject, expect, OWNER_STATE, test } from './fixtures';
 
-test.use({ storageState: OWNER_STATE });
+test.use({ storageState: OWNER_STATE, cutOff: true, serviceWorkers: 'allow' });
 
 const offline = (page: Page) => page.getByRole('heading', { name: 'Offline' });
 /** The browser keeps the page once it has shown another one. */
@@ -45,8 +47,13 @@ test('an open page is hidden while the connection is lost, then shows what is th
   await page.evaluate(() => Object.assign(window, { same: true }));
   await context.setOffline(true);
   await expect(offline(page)).toBeVisible();
-  // Nothing under it can be read nor reached.
-  await expect(page.getByRole('heading', { name: 'Projects' })).toHaveCount(0);
+  // Nothing under it can be read nor reached, menu included.
+  const onTop = () => !!document.elementFromPoint(innerWidth / 2, 20)?.closest('dialog');
+  expect(await page.evaluate(onTop)).toBe(true);
+  for (let times = 0; times < 3; times += 1) {
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => !!document.activeElement?.closest('header, main, nav'))).toBe(false);
+  }
   for (let times = 0; times < 3; times += 1) await page.keyboard.press('Escape');
   await expect(offline(page)).toBeVisible();
 
@@ -79,6 +86,22 @@ test('what someone was typing is still there when the connection is back', async
   await expect(page.getByLabel('Title')).toHaveValue(title);
   await page.getByLabel('Title').press('Enter');
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
+});
+
+test('files come and go with the script of the offline page in place', async ({ page }) => {
+  await page.goto('/');
+  await ready(page);
+  await createProject(page, `Watched ${Date.now()}`);
+  expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  // More than one piece.
+  const buffer = Buffer.concat([Buffer.from('G28\n'), Buffer.alloc(9 * 1024 * 1024, '; a long comment\n')]);
+  await page.getByRole('button', { name: 'Add files' }).first().click();
+  await page.getByRole('dialog').getByLabel('Choose').first().setInputFiles({ name: 'long.gcode', mimeType: 'text/plain', buffer });
+  await page.getByRole('dialog').getByRole('button', { name: 'Send' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden({ timeout: 30_000 });
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download' }).first().click()]);
+  expect(download.suggestedFilename()).toBe('v001_long.gcode');
+  expect((await readFile(await download.path())).equals(buffer)).toBe(true);
 });
 
 test('Slicebook can be installed', async ({ page, context, browserName }) => {

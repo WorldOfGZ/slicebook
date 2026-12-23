@@ -58,9 +58,18 @@ function draw(layout: Layout, sheet: string, picture: (number: number) => string
     <h1>slicebook</h1><p>Your 3D printing projects, and every version of them.</p>${versions.join('')}</div>`;
 }
 
+/** The style sheet of the application that holds its fonts and colours. Its name depends on the build. */
+async function sheetOfTokens(): Promise<string> {
+  const read = async (path: string) => (await fetch(HERE + path)).text();
+  for (const [, sheet = ''] of (await read('/')).matchAll(/href="([^"]+\.css)"/g)) {
+    if (/--surface-page:/.test(await read(sheet))) return sheet;
+  }
+  throw new Error('no style sheet has the colours of the application');
+}
+
 /** The name, and three versions of the same object as Slicebook draws them. */
 export async function takeBanners(album: Album, page: Page, address: string, picture: (number: number) => string): Promise<void> {
-  const [, sheet = ''] = /href="([^"]+\/index-[^"]+\.css)"/.exec(await (await fetch(`${HERE}/`)).text()) ?? [];
+  const sheet = await sheetOfTokens();
   const show = async (name: string, layout: Layout, colorScheme: 'light' | 'dark') => {
     const body = draw(layout, sheet, picture);
     await page.route(`${address}/${name}`, (route) => route.fulfill({ contentType: 'text/html', body }));

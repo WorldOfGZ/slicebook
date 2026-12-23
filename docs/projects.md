@@ -128,6 +128,28 @@ The same pages, with the menu at the bottom. A tap on the object gives it the wh
   <img src="images/phone-project.webp" width="260" alt="A project on a phone">
 </p>
 
+### Install it as an application
+
+Slicebook then has its own icon, and opens without the bars of the browser. On a computer too, in a window of its own.
+
+Browsers ask for an address in `https://`: [Proxy and HTTPS](proxy.md) says how to have one. Then, in **Settings**, under
+**Display**, the line **Application** has the button, or says where the browser hides it:
+
+| With | Where |
+| --- | --- |
+| Chrome or Edge | **Install** |
+| An iPhone or an iPad | The Share menu of the browser, then Add to Home Screen. You sign in there once more |
+| Firefox on Android | The menu of the browser, then Add to Home screen |
+
+### When Slicebook cannot be reached
+
+Away from home, or while the server restarts, the page says **Offline**, and comes back by itself. It shows nothing from
+before, because it may have changed since. What you were typing in an open window is still there when it is back.
+
+<img src="images/phone-offline.webp" width="260" alt="An empty plate and the word Offline, with a button to try again">
+
+Over plain HTTP, this works for a page that is already open. Otherwise the browser shows its own error.
+
 ## Work with others
 
 **People**, in the menu of the project, gives access to someone who has an [account](accounts.md). It is only there once

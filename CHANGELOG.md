@@ -46,6 +46,10 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - **Print again** gathers what it takes to print something months later: the file, how it went, the spool and whether enough is left on
   it, the settings, the time and the cost. When a spool is too light, it names another one that has enough.
 - A project says what its prints cost together, and how much of it went into those that did not come out well.
+- Slicebook can be installed as an application, on a phone and on a computer: its own icon, and no bars of the browser. It takes an
+  address in https, and **Settings** say how to do it with your browser.
+- When the server cannot be reached, the page says **Offline** instead of showing what may have changed, and comes back by itself.
+  Nothing that was being typed is lost, and nothing of the library is kept on the device.
 - The plates of a project that is not sliced yet show their filaments, by material and by colour, painted ones included. When
   such a print is written down, its spools are looked for. For Bambu Studio, OrcaSlicer and Snapmaker Orca.
 - Two versions of a sliced file are compared down to their last setting. Only what changes is shown: if it is the infill, you only

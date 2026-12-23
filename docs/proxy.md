@@ -1,7 +1,8 @@
 # Proxy and HTTPS
 
 At home, Slicebook works over plain HTTP, with nothing in front. You need HTTPS when it is reachable from the
-Internet, or to send links to people elsewhere.
+Internet, to send links to people elsewhere, or to
+[install it as an application](projects.md#install-it-as-an-application) on a phone.
 
 HTTPS comes from something in front of Slicebook: a proxy that you run, or a tunnel. Whatever you choose:
 
@@ -169,4 +170,5 @@ of the application.
   services of the same machine. Add it in the proxy if all of them use HTTPS.
 - Neither Spoolman nor your printers have to be reachable from outside. The server asks them, not the browser.
 - A proxy has its own logs, usually with addresses and full public links.
-- `/api/v1/health` answers without an account, for a tool that watches your services.
+- `/api/v1/health` answers without an account, for a tool that watches your services. Open pages ask it too, to know whether
+  Slicebook is there.

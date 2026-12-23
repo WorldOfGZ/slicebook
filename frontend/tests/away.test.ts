@@ -27,6 +27,12 @@ const hide = (hidden: boolean) => {
 
 describe('whether Slicebook can be reached', () => {
   let stop: () => void;
+  /** Ask, with the moment that a first failure takes. */
+  const asked = async () => {
+    const done = ask();
+    await vi.advanceTimersByTimeAsync(500);
+    await done;
+  };
   beforeEach(() => {
     vi.useFakeTimers();
     stop = watchReach();
@@ -45,15 +51,33 @@ describe('whether Slicebook can be reached', () => {
     ['nor when it answers', false, () => answer(200)],
   ])('is out of reach %s', async (_, expected, health) => {
     serve({ 'HEAD /health': health });
-    await ask();
+    await asked();
     expect(away.value).toBe(expected);
+  });
+
+  it('is not out of reach for one failure, such as a phone that changes networks', async () => {
+    let times = 0;
+    serve({ 'HEAD /health': () => { if (!times++) throw new TypeError('Failed to fetch'); } });
+    await asked();
+    expect([times, away.value]).toEqual([2, false]);
+  });
+
+  it('is out of reach at once when it did not answer for long', async () => {
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(
+      () => new Promise((_, fail) => setTimeout(() => fail(new DOMException('', 'TimeoutError')), 8000)),
+    );
+    const done = ask();
+    await vi.advanceTimersByTimeAsync(8000);
+    await done;
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(away.value).toBe(true);
   });
 
   it('asks again until it answers, and not after that', async () => {
     const fetch = cut();
-    await ask();
+    await asked();
     await vi.advanceTimersByTimeAsync(11_000);
-    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(fetch).toHaveBeenCalledTimes(4);
     const requests = serve({ 'HEAD /health': undefined });
     await vi.advanceTimersByTimeAsync(5000);
     expect(away.value).toBe(false);
@@ -63,10 +87,10 @@ describe('whether Slicebook can be reached', () => {
 
   it('asks nothing while the page is out of sight, and at once when it is back', async () => {
     const fetch = cut();
-    await ask();
+    await asked();
     hide(true);
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledTimes(2);
     serve({ 'HEAD /health': undefined });
     hide(false);
     await vi.advanceTimersByTimeAsync(0);
@@ -77,9 +101,9 @@ describe('whether Slicebook can be reached', () => {
     const fetch = cut();
     const lost = () => unwrap(api.GET('/api/v1/me')).catch(({ code }) => code);
     expect(await Promise.all([lost(), lost()])).toEqual(['network', 'network']);
-    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(500);
     expect(away.value).toBe(true);
-    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(fetch).toHaveBeenCalledTimes(4);
   });
 
   it('is not in doubt when the page gave up a request', async () => {
@@ -184,7 +208,7 @@ describe('an open page', () => {
   it('starts when nothing answered at first', async () => {
     cut();
     await start();
-    expect(cover().exists()).toBe(true);
+    await vi.waitFor(() => expect(cover().exists()).toBe(true));
     serve({ ...routes, 'GET /session': { state: 'signed_out' } });
     await retry();
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/sign-in'));

@@ -119,7 +119,8 @@ Change the first number only, for example `"9000:8020"`, then open port 9000.
 ## Reach it from outside
 
 At home, plain HTTP works, on phones too. Before you open Slicebook to the Internet, or if you want to send links
-to people elsewhere, put it behind HTTPS: [Proxy and HTTPS](proxy.md).
+to people elsewhere, put it behind HTTPS: [Proxy and HTTPS](proxy.md). Browsers also want it to
+[install Slicebook as an application](projects.md#install-it-as-an-application).
 
 ## Build the image yourself
 

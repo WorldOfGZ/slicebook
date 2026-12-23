@@ -161,8 +161,6 @@ onBeforeUnmount(() => window.removeEventListener('popstate', onBack));
 
 <style scoped>
 main {
-  --gutter: max(var(--space-4), env(safe-area-inset-left));
-
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr auto;
@@ -289,10 +287,6 @@ ul {
 }
 
 @media (width >= 64rem) {
-  main {
-    --gutter: var(--space-10);
-  }
-
   .stage {
     grid-template:
       'header object files' auto / minmax(16rem, 1fr) minmax(0, 1.6fr) minmax(18rem, 24rem);

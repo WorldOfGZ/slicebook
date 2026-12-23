@@ -245,6 +245,10 @@ test('the pictures of the documentation', async ({ browser }) => {
   await album.take(small, 'phone-project');
   await small.goto(`${ADDRESS}/projects`);
   await album.take(small, 'phone-library');
+  await small.route('**/api/v1/health', (route) => route.abort());
+  await small.evaluate(() => window.dispatchEvent(new Event('offline')));
+  await expect(small.getByRole('heading', { name: 'Offline' })).toBeVisible();
+  await album.take(small, 'phone-offline');
 
   const versions = `${ADDRESS}/api/v1/projects/${camera.id}/files/${arm?.id}/versions`;
   await takeBanners(album, page, ADDRESS, (number) => `${versions}/${number}/picture`);

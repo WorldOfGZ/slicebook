@@ -10,6 +10,8 @@ import { hear } from '@/fresh';
 const HEALTH = '/api/v1/health';
 /** A busy server takes its time. One that is not there would let people wait for a minute. */
 const PATIENCE = 8_000;
+/** One failure proves nothing: a phone changes networks, and a page that someone leaves gives up its requests. */
+const DOUBT = 500;
 /** How often it is asked again until it answers. */
 const PACE = 5_000;
 /** What a proxy says in the place of a server that is not there, or Cloudflare with numbers of its own. */
@@ -33,12 +35,21 @@ async function answers(): Promise<boolean> {
   }
 }
 
+async function isThere(): Promise<boolean> {
+  const asked = performance.now();
+  if (await answers()) return true;
+  // Already out of reach, or waited for long enough.
+  if (away.value || performance.now() - asked > DOUBT) return false;
+  await new Promise((resolve) => setTimeout(resolve, DOUBT));
+  return answers();
+}
+
 let asking: Promise<void> | undefined;
 let timer = 0;
 
 /** Ask the server, then again and again until it answers. */
 export function ask(): Promise<void> {
-  asking ??= answers().then((there) => {
+  asking ??= isThere().then((there) => {
     asking = undefined;
     away.value = !there;
     wait();

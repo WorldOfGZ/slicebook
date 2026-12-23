@@ -179,6 +179,14 @@ Everything else is grey. The yellow is the application's own: it does not follow
 - What has to be done before the update comes first, in the colour of a danger and in words, whichever
   version it comes from.
 
+## Offline
+
+- When Slicebook cannot be reached, the empty plate takes the whole screen, with one yellow button to try again. Nothing stands on
+  it, because nothing is kept. Chosen by the maintainer in December 2026, among three.
+- It covers an open page too, menu and windows included. Nothing old stays in sight, and nothing that was typed is lost.
+- It goes away by itself. The button only moves for who presses it.
+- Installing is one line of the settings. No band and no window ever offers it.
+
 ## Before signing in
 
 - Installation, sign-in and one-time links show one printed object next to the form: above it on a

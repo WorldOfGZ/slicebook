@@ -9,5 +9,5 @@ export default defineConfig({
   expect: { timeout: 90_000 },
   workers: 1,
   reporter: [['list']],
-  use: { locale: 'en-US', timezoneId: 'UTC', viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 },
+  use: { serviceWorkers: 'block', locale: 'en-US', timezoneId: 'UTC', viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 },
 });

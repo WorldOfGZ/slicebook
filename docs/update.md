@@ -10,7 +10,8 @@
    docker compose pull && docker compose up -d
    ```
 
-It takes a few seconds. Nobody is signed out. A file that is being sent goes on by itself.
+It takes a few seconds. Nobody is signed out. A file that is being sent goes on by itself. Pages that are open say **Offline**
+meanwhile, then come back with the new version.
 
 There is no cache to clear: a browser checks the page each time it opens it, and the name of every script and style changes
 with what is in it. A tab that stayed open takes the new version by itself when you go to another page. This starts with 0.3:
