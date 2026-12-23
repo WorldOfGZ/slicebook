@@ -1,0 +1,28 @@
+{
+  // Copy this file to .vscode/settings.json, which git ignores, and adjust it to your machine.
+
+  // VERSION is the plain-text version number of the application, not the C++ <version> header
+  // (the C/C++ extension otherwise reports errors in it).
+  "files.associations": {
+    "VERSION": "plaintext"
+  },
+
+  // Backend tests. Without the coverage: a part of the tests would never reach the threshold.
+  // On Windows: ${workspaceFolder}/.venv/Scripts/python.exe
+  "python.defaultInterpreterPath": "${workspaceFolder}/.venv/bin/python",
+  "python.testing.unittestEnabled": false,
+  "python.testing.pytestEnabled": true,
+  "python.testing.cwd": "${workspaceFolder}/backend",
+  "python.testing.pytestArgs": ["tests", "--no-cov"],
+
+  // Interface tests, with the extension "Vitest" (vitest.explorer). The other vite.*.config.ts
+  // is the build of the public page, which has no test of its own.
+  "vitest.rootConfig": "frontend/vite.config.ts",
+
+  // The same tools as CI: ruff writes Python, and ESLint reads the interface.
+  "[python]": {
+    "editor.defaultFormatter": "charliermarsh.ruff",
+    "editor.formatOnSave": true
+  },
+  "eslint.workingDirectories": ["frontend"]
+}

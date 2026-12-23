@@ -12,6 +12,9 @@ pip install --require-hashes -r backend/requirements-dev.lock
 (cd e2e && npm install && npx playwright install chromium)
 ```
 
+With VS Code, copy `.vscode/settings.json.example` to `.vscode/settings.json`: the tests of the backend and of the interface
+then show up in its Testing panel. Those of `e2e/` need the container described [below](#check).
+
 ## Run
 
 Two terminals, with the virtual environment active in the first:

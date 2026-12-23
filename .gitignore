@@ -33,6 +33,8 @@ e2e/playwright-report/
 
 # Editors and OS
 .idea/
-.vscode/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json.example
 .DS_Store
 Thumbs.db
