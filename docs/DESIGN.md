@@ -98,6 +98,8 @@ Everything else is grey. The yellow is the application's own: it does not follow
 - Printers at work come above everything, for as long as they work, then the prints that they propose to
   write down. Those that wait, or do not answer, share one quiet line. Asked for by the maintainer in
   December 2026.
+- A job that nobody recognises has one button next to it, to say which project it comes from. It asks nothing by itself, and
+  only administrators read its name. Approved by the maintainer in December 2026.
 - Projects in progress first, then the last files. Prints come last, and only for those who write
   them down: nothing in the interface mentions them otherwise, except one button next to an object.
 - A file that was printed says it in a card above its details: how it went, what was measured, how far that is from what the
@@ -106,7 +108,18 @@ Everything else is grey. The yellow is the application's own: it does not follow
 - What a slicer announces is always called expected. A difference that the numbers on screen do not show is not told, and a
   print that failed gives no number.
 - Writing a print down starts with the result. Everything the file already says is folded, with a
-  summary in sight.
+  summary in sight. What the printer remembers is one button away, next to the photo: the list opens under it, and closes on the
+  choice.
+
+## Print settings
+
+- Four settings stand in a card of the details: layer, walls, infill, supports. Always these, with a dash when the file does not
+  tell, so that the eye knows where to look. The others are one click away, in a window by groups, like the details of a cost.
+  Chosen by the maintainer in December 2026, among three.
+- A small filled label marks what departs from the profile. It is not red: red is for what changed between two versions.
+- A comparison only shows the settings that change, the old value struck through before the new one, then says that the others are
+  the same. It never says so without having looked at all of them.
+- Settings that have no word of ours keep the name that the slicer gives them, in the font of code, folded or at the end.
 
 ## Costs
 

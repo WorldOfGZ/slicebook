@@ -27,6 +27,16 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - A file that was printed says so: how it went, the time and filament that it really took, and how far that is from what the
   slicer expected. Each plate that came out well has its date. The details of a file now say **Expected time** and
   **Expected filament**.
+- A print can be filled in from the printer, even days later: **Fill in from the printer** shows its last prints, and takes the
+  date, the time and the filament of the one you choose.
+- When a printer works on something that Slicebook does not recognise, **Choose its project** says where it comes from. The print
+  is then followed, and proposed at the end. Only administrators see the name of its file.
+- A sliced file shows how it was sliced: layer, walls, infill and supports at a glance, and **See all the settings** for the
+  profile, the temperatures, the speeds and the rest, with a mark on what you changed in the profile.
+- Two versions of a sliced file are compared down to their last setting. Only what changes is shown: if it is the infill, you only
+  see the infill. Files that are there already are read again after the update.
+- Files given by a public link no longer hold the names of your own profiles: they take the one of the official profile that each
+  comes from. The page of a file says when it contains such names.
 - The picture of a plate fills its place: the empty room that slicers leave around objects is cut. Files that are there already
   are read again after the update.
 
@@ -43,6 +53,7 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - **Your hourly rate**, in the settings of Cost, replaces **An hour of your work**, which did not say what to type.
 - When a file was made from another one with a long name, the button that changes it was out of sight.
 - An open list no longer has the colour of the field that it covers.
+- A file added to a project while it prints is now recognised on the home page, without waiting for the end.
 - When a print is written down with a spool, its colour, its name and its weight are on one line, whatever is said under them.
 - Dragging the picture of a sliced file, or any other of the page, no longer proposes to add it to the project.
 - The scroll bar of a long window no longer hides its round corners.
@@ -50,6 +61,8 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
   longer what was exported are named after. Their originals are never erased.
 - Closing the tab while files or photos are being sent asks first, on browsers that can. Those of an iPhone cannot.
 - Pressing **Save** right after typing a tag could do nothing: adding the tag moved the button away.
+- A project of PrusaSlicer downloaded from a public link made PrusaSlicer stop when it was opened.
+- A project of PrusaSlicer says its printer and the height of its layers, like those of the other slicers.
 - A 3MF of OrcaSlicer says that it comes from OrcaSlicer, and no longer from Bambu Studio. A G-code of Bambu Studio says
   where it comes from. This is for files sent from now on.
 - Files that are downloaded keep their name with programs that do not read names in every language.

@@ -74,8 +74,8 @@ const describe = ({ printer, seconds, grams: weight }: RememberedJob) =>
             </UiStatus>
             <span class="muted">{{ moment(job.printed_at) }}</span>
           </span>
-          <strong v-if="nameOf(job)">{{ nameOf(job) }}</strong>
-          <span class="muted">{{ describe(job) }}</span>
+          <strong>{{ nameOf(job) ?? describe(job) }}</strong>
+          <span v-if="nameOf(job)" class="muted">{{ describe(job) }}</span>
         </button>
       </li>
     </ul>
@@ -118,8 +118,9 @@ li button {
   cursor: pointer;
 }
 
-li button:hover {
-  background: var(--surface-hover);
+li button:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 .head {

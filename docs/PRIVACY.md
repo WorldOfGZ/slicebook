@@ -28,12 +28,13 @@ All of it is in `/data`, in the database unless stated otherwise. Files, notes a
 | The name a file had when it was sent as a version of another one | Find it again under the name it has on a computer. Not shown on public pages. | Until the version is deleted |
 | Who sent a version | Tell a team who to ask. Shown with the username of the moment. An identifier without a name is left when the account is deleted. | Until the version is deleted |
 | Files, notes, links | What Slicebook is for. Kept as they were sent: a 3MF may name its author. | Until they are deleted, then in the trash |
-| What a sliced file says: time, filament, printer, and **which kinds of personal data it holds** (account, author, dates, folders). The data itself is not copied. | Show it, and warn before sharing | Until the version is deleted |
+| What a sliced file says: time, filament, printer, and **which kinds of personal data it holds** (account, author, dates, folders, names of profiles). That data is not copied, except the next line. | Show it, and warn before sharing | Until the version is deleted |
+| The settings of a print, with the **names of the profiles** it was sliced with, which people sometimes name after themselves. Only the people of the project read them | Print again, and tell what changed | Until the version is deleted |
 | Pictures, sizes and light copies of objects, in `/data/pictures`. A light copy holds a shape and colours, nothing else. | Show the library, and large objects on small devices | Until the version is erased |
 | The photos that came in a 3MF, up to 24, in `/data/pictures`. Written again as every photo, without their names, which can lead to an account of a social network | Propose them as the picture of a project | Until the version is erased |
 | Prints: date, result, cause, printer, time, filament, remarks, photos, and who wrote them down | Print again what went well. **Nothing is written by itself**, and administrators can switch the journal off. | Until they are deleted, then in the trash |
 | Settings of integrations: addresses, prices, those of each material too, and passwords, which are encrypted | Reach what an administrator chose | Until they are changed. A password is forgotten when its address changes |
-| Printers: name, address, an encrypted key, the number of the last job looked at. If you give them: the name that files give it, its price, its upkeep, its hours, its power | Read what they are doing, and count what they cost. **What they do is not kept**, and a job that comes from no project is not even named. Those that files name are listed without being saved | Until they are forgotten |
+| Printers: name, address, an encrypted key, the number of the last job looked at. If you give them: the name that files give it, its price, its upkeep, its hours, its power | Read what they are doing, and count what they cost. **What they do is not kept.** The name of a job that comes from no project is shown to administrators only, and never saved. If someone says which project it comes from, that choice stays until the job ends. Those that files name are listed without being saved | Until they are forgotten |
 | Offers: the file of a project that a printer finished, when, how long, how much filament | Propose to write the print down | Until someone answers, 7 days at most |
 | Spools of a print, what it cost and its selling price: name, material, colour and weight of each filament, the prices of that day, and the printer if it has its own | Know what it took. Spoolman may forget a spool, the print does not | Until the print is deleted, then in the trash |
 | Photos | Show the result. Only the picture is kept, see below. A small copy is in `/data/previews`. | Until they are deleted, then in the trash |
@@ -68,8 +69,8 @@ accounts, dates, version comments, old versions, prints nor printers.
 
 To show a large object, the page gets a light copy of it, which holds a shape and colours.
 
-Files are given as copies without author, account identifier, dates, folders of a computer, nor
-address or key of a printer: 3MF, G-code (text and binary), STEP, STL and OBJ. Other formats are given
+Files are given as copies without author, account identifier, dates, folders of a computer, names of
+personal profiles, nor address or key of a printer: 3MF, G-code (text and binary), STEP, STL and OBJ. Other formats are given
 as they are, and the window that creates the link names them. The text of notes, names and
 descriptions is shown as it was written: reread it before sharing.
 
@@ -84,16 +85,20 @@ Projects stay, in the hands of the administrators: whoever does not want that de
 
 | Format | Removed |
 | --- | --- |
-| 3MF, sliced or not | Account and author, copyright, dates, addresses and keys of printers, folders of a computer, notes of the slicer, pictures and documents that the project carries along, properties of an office document. The position and the camera of photos used as textures |
-| G-code, binary or not | Date, addresses and keys of printers, scripts, notes of the slicer |
+| 3MF, sliced or not | Account and author, copyright, dates, names of personal profiles and the whole profiles that come with the project, addresses and keys of printers, folders of a computer, notes of the slicer, pictures and documents that the project carries along, properties of an office document. The position and the camera of photos used as textures |
+| G-code, binary or not | Date, names of personal profiles, addresses and keys of printers, scripts, notes of the slicer |
 | STEP | Name of the file, people, companies, addresses and dates |
 | STL, OBJ | Every free text: comments, names of objects, material files |
 
 A SolidWorks or FreeCAD file often holds the name of its author and folders of their computer. Its page says so. Nothing can
 be removed from it without damaging it: share an export instead.
 
-The names of settings that someone made, such as a filament called after them, are not recognised. Other
-formats are given as they are, and the window that creates the link names them.
+A personal profile takes the name of the official one that it comes from, so that whoever gets the file knows where to start. When
+the slicer does not tell, the name is emptied, unless it looks official: it says for which printer it is, after an `@`. A name of
+your own that is written this way, and that comes from no other profile, stays. So does the name of a printer that you use as
+its model. The page of a link does not show the settings of a print.
+
+Comparing two versions reads all their settings, in both files, when someone asks. Nothing of it is kept.
 
 ## Stored in the browser
 
@@ -145,7 +150,7 @@ Settings > Integrations:
 | --- | --- | --- |
 | Spoolman | Questions about its spools, with nothing of yours in them. It is never changed | When spools or their prices are shown, and when a print is written down |
 | Cost | Nothing: it is worked out by the server | |
-| Printers (Moonraker) | Questions about what the printer is doing, its last jobs and, when one has the size of a known file, its content. Never a command | Every 5 seconds to every minute |
+| Printers (Moonraker) | Questions about what the printer is doing, its last jobs and, when one has the size of a known file, its content. Never a command | Every 5 seconds to every minute, and when someone fills a print in from the printer |
 
 The server asks, not the browser: neither Spoolman nor a printer has to be open to the Internet.
 

@@ -15,7 +15,7 @@ decides anything ([ADR 0020](../adr/0020-integration-contract.md)). What it can 
 | --- | --- |
 | `FilamentSource` | Which spools are there? |
 | `CostProvider` | What does this print cost, and what would it sell for? |
-| `PrinterSource` | What are you doing? What ended since? What does this file hold? |
+| `PrinterSource` | What are you doing? What ended since, or lately? What does this file hold? |
 
 There is nothing to do in the interface: it makes the form from your settings, and shows your spools, costs or
 printers like any others.

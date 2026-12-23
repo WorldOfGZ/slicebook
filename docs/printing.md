@@ -9,6 +9,10 @@ On the page of a project, choose **Write a print down**. Only the result is aske
 **Failed**, then the cause when it went wrong. The file already says the printer, the time and the weight, and
 **Details** corrects them when it went otherwise. A photo and a few remarks are what helps most, months later.
 
+With a [printer](#printers) that is linked, **Fill in from the printer** shows its last prints. Choose one: its date, its
+result, the time and the filament that it took are filled in. It works days later too, for as long as the printer remembers
+the print.
+
 ![The window that writes a print down: the result, a photo, remarks, and the spool with its weight already filled in](images/print.webp)
 
 Prints appear on the page of their project. A file that was printed says so next to its details: how it went, the time and
@@ -34,12 +38,17 @@ The home page then shows the printers at work, with the project when the file co
 
 - The file is the same as one in Slicebook: it is certain.
 - Only its name fits: the page says "Recognised by its name".
-- It comes from no project: the printer is only shown as busy. Its name is neither shown nor kept.
+- Slicebook does not know it, or several projects have a file of this name: the page says that the printer "prints something
+  else". **Choose its project** tells where it comes from, and the print is followed like the others. If you add the file to a
+  project while it prints, it is recognised by itself within half a minute.
+
+Only administrators see the name of a print that Slicebook does not know. It is never kept.
 
 ![The home page: a printer at work, a print to write down, projects in progress, last files and last prints](images/home.webp)
 
 When a print of a project ends, the home page offers to write it down, already filled in with what really happened.
-Without an answer, the offer goes away after 7 days.
+Without an answer, the offer goes away after 7 days. If it is not the right project, choose **Do not write down**, then
+fill the print in from the printer in the right one.
 
 ## Filament
 

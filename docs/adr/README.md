@@ -34,3 +34,5 @@ decision that changes gets a new file that replaces the old one, which stays, ma
 | [0026](0026-prices-of-each-printer.md) | The prices of a printer are kept with it |
 | [0027](0027-prices-by-material.md) | A filament costs what its spool does |
 | [0028](0028-spools-are-read.md) | Spools are read, and never written |
+| [0029](0029-jobs-nobody-knows.md) | People say where a job comes from, when its name does not |
+| [0030](0030-settings-of-prints.md) | The settings of a print are read, compared, and shared without names |
