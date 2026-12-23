@@ -18,7 +18,7 @@ class Failed(Exception):
 def run(module: str, *arguments: str, seconds: int, kind: str = "") -> bytes:
     """Run a module of the application, and return what it prints.
 
-    The logs say how it went, with the kind of the file and its size, and never its name.
+    The logs say how it went and with which kind of file, and never its name.
     """
     started = time.monotonic()
     root = str(Path(__file__).resolve().parents[2])
