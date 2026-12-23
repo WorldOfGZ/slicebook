@@ -36,6 +36,8 @@ export function useMeasures() {
       Math.round(value) < 1000 ? t('units.g', { value: write(value, 0) }) : t('units.kg', { value: write(value / 1000) }),
     money: (value: number, currency: string) =>
       new Intl.NumberFormat(locale.value, { style: 'currency', currency }).format(value),
+    /** The same, while nobody knows the currency yet. */
+    amount: (value: number) => write(value, 2, 2),
     /** The price of one unit: a kWh costs 0.1985. */
     rate: (value: number, currency: string) =>
       new Intl.NumberFormat(locale.value, { style: 'currency', currency, maximumFractionDigits: 4 }).format(value),

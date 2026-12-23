@@ -106,7 +106,7 @@ describe('writing a print down', () => {
   it('shows the spools and the cost of a print', async () => {
     const spool = { id: '1', source: 'Spoolman', name: 'Prusament Orange', material: 'PETG', color: '#f0b010', grams: 41.2 };
     const print: Print = {
-      ...PRINT, cost: { total: 1.3, currency: 'EUR', parts: { filament: 1.3 }, basis: {}, sale: null },
+      ...PRINT, cost: { total: 1.3, currency: 'EUR', parts: { filament: 1.3 }, basis: {}, sale: null, filaments: [] },
       spools: [{ ...spool, told: 'yes' }, { ...spool, id: '2', name: 'Galaxy', told: 'unsure' }],
     };
     const { wrapper } = await openProject({ 'GET /projects/p1': { ...PROJECT, prints: [print] } });

@@ -109,8 +109,6 @@ def _describe(spool: _Spool, pages: str) -> Spool:
     filament = spool.filament
     vendor = filament.vendor.name if filament.vendor else None
     words = [word for word in (vendor, filament.name) if word]
-    price = filament.price if spool.price is None else spool.price
-    weight = spool.initial_weight or filament.weight
     # Several colours on one spool: the first one.
     color = _COLOR.match(filament.color_hex or filament.multi_color_hexes or "")
     return Spool(
@@ -119,14 +117,31 @@ def _describe(spool: _Spool, pages: str) -> Spool:
         material=filament.material,
         color=f"#{color[1].lower()}" if color else None,
         left=spool.remaining_weight,
-        price_per_kg=price / weight * 1000 if price is not None and weight else None,
+        price_per_kg=_price(spool),
         location=spool.location or None,
         brand=vendor,
         # The filament first: a spool may be added when it is already half empty.
         full=filament.weight or spool.initial_weight,
         used_at=_utc(spool.last_used),
         page=f"{pages}/spool/show/{spool.id}",
+        zero_price=spool.price == 0 and _price(spool) is not None,
     )
+
+
+def _price(spool: _Spool) -> float | None:
+    """The price of a kilogram. Zero is not one: Spoolman says it of what nobody typed as well.
+
+    Each price goes with its own weight. A spool of 500 g may be of a filament that is described by
+    the kilogram, and has the price of 500 g if it has one.
+    """
+    filament = spool.filament
+    for price, weight in (
+        (spool.price, spool.initial_weight or filament.weight),
+        (filament.price, filament.weight or spool.initial_weight),
+    ):
+        if price and weight:
+            return price / weight * 1000
+    return None
 
 
 def _utc(moment: datetime | None) -> datetime | None:

@@ -31,10 +31,10 @@ All of it is in `/data`, in the database unless stated otherwise. Files, notes a
 | What a sliced file says: time, filament, printer, and **which kinds of personal data it holds** (account, author, dates, folders). The data itself is not copied. | Show it, and warn before sharing | Until the version is deleted |
 | Pictures, sizes and light copies of objects, in `/data/pictures`. A light copy holds a shape and colours, nothing else. | Show the library, and large objects on small devices | Until the version is erased |
 | Prints: date, result, cause, printer, time, filament, remarks, photos, and who wrote them down | Print again what went well. **Nothing is written by itself**, and administrators can switch the journal off. | Until they are deleted, then in the trash |
-| Settings of integrations: addresses, prices, and passwords, which are encrypted | Reach what an administrator chose | Until they are changed. A password is forgotten when its address changes |
+| Settings of integrations: addresses, prices, those of each material too, and passwords, which are encrypted | Reach what an administrator chose | Until they are changed. A password is forgotten when its address changes |
 | Printers: name, address, an encrypted key, the number of the last job looked at. If you give them: the name that files give it, its price, its upkeep, its hours, its power | Read what they are doing, and count what they cost. **What they do is not kept**, and a job that comes from no project is not even named. Those that files name are listed without being saved | Until they are forgotten |
 | Offers: the file of a project that a printer finished, when, how long, how much filament | Propose to write the print down | Until someone answers, 7 days at most |
-| Spools of a print, what it cost and its selling price: name, colour, weight, the prices of that day, and the printer if it has its own | Know what it took. Spoolman may forget a spool, the print does not | Until the print is deleted, then in the trash |
+| Spools of a print, what it cost and its selling price: name, material, colour and weight of each filament, the prices of that day, and the printer if it has its own | Know what it took. Spoolman may forget a spool, the print does not | Until the print is deleted, then in the trash |
 | Photos | Show the result. Only the picture is kept, see below. A small copy is in `/data/previews`. | Until they are deleted, then in the trash |
 | Trash: what was deleted, by whom and when. Its files are in `/library/.trash`. | Undo a mistake | 30 days, adjustable in Settings > Server, or until someone erases it |
 | Copies of the database, in `/data/backups`. They hold everything this list says is in the database. | Undo an update that went wrong. Made only before an update that changes the database. | The last 3, for 30 days at most. What is deleted meanwhile, an account for example, stays in them until then |
@@ -47,7 +47,8 @@ Addresses are also held in memory for a few minutes, to limit attempts and reque
 slicer fetches a file that someone opens in it: it gives that version alone, for 5 minutes, and leaves no
 trace. The slicer gets the file as it was sent, with what it says about people.
 
-The spools of the Filament page are asked from their manager each time, and not kept. The card of a spool
+The spools of the Filament page are asked from their manager each time, and not kept. For costs, they are asked at most
+once a minute, while someone looks at a page that shows one, and only kept in memory. The card of a spool
 links to its page there: members then see the address that an administrator gave, and only a click opens it.
 
 ### Photos
@@ -141,7 +142,7 @@ Settings > Integrations:
 
 | Integration | What it sends | When |
 | --- | --- | --- |
-| Spoolman | The number of a spool and a weight in grams | When a print that used this spool is written down or corrected, and once a day for what it could not be told |
+| Spoolman | The number of a spool and a weight in grams | When a print that used this spool is written down or corrected, and once a day for what it could not be told. Reading the spools sends nothing |
 | Cost | Nothing: it is worked out by the server | |
 | Printers (Moonraker) | Questions about what the printer is doing, its last jobs and, when one has the size of a known file, its content. Never a command | Every 5 seconds to every minute |
 

@@ -7,6 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from slicebook.integrations.contract import Capability, Problem, Suggestion
 from slicebook.services.integration_settings import Kind
 
+type SettingValue = str | float | dict[str, float | None] | None
+
 
 class SettingField(BaseModel):
     """A setting to type. Its texts are ``<name>`` and ``<name>_hint`` in the integration's."""
@@ -16,7 +18,9 @@ class SettingField(BaseModel):
     name: str
     kind: Kind
     required: bool
-    value: str | float | None = Field(description="Never given for a secret")
+    value: str | float | dict[str, float] | None = Field(
+        description="Never given for a secret. For ``materials``, a price for each of them"
+    )
     known: bool = Field(description="Whether something is saved: the only thing said of a secret")
     group: str | None = Field(description="Its title is ``group_<group>`` in the texts")
     suggestion: Suggestion | None = Field(description="What can help to choose, when it is known")
@@ -58,17 +62,37 @@ class IntegrationUpdate(BaseModel):
     """Switch an integration on or off, and change its settings."""
 
     enabled: bool
-    settings: dict[str, str | float | None] = Field(
+    settings: dict[str, SettingValue] = Field(
         default={},
         max_length=50,
-        description="What is absent stays. A secret stays too, unless the address changes",
+        description="What is absent stays, and so does each material. A secret stays too, unless "
+        "the address changes",
     )
 
 
 class TriedSettings(BaseModel):
     """Settings to try without saving them. What is absent is as it was saved."""
 
-    settings: dict[str, str | float | None] = Field(default={}, max_length=50)
+    settings: dict[str, SettingValue] = Field(default={}, max_length=50)
+
+
+class MaterialView(BaseModel):
+    """A material of the sliced files, and what the spools at hand say of its price."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    name: str = Field(description="In capitals")
+    files: int
+    spools: int
+    unpriced: int = Field(description="The spools whose price is not known")
+    lowest: float | None = Field(
+        description="Of a kilogram. Null when no spool has a price: the settings then say it"
+    )
+    highest: float | None
+    zero: list[str] = Field(
+        description="The names of the spools that are given as worth nothing, and count at the "
+        "price of their filament"
+    )
 
 
 class SpoolView(BaseModel):
@@ -86,3 +110,7 @@ class SpoolView(BaseModel):
     used_at: datetime | None
     page: str | None = Field(description="Where a browser finds it in its manager")
     source: str | None = Field(description="The name of its manager")
+    zero_price: bool = Field(
+        description="Whether its manager says that it is worth nothing. Its filament then gives "
+        "the price"
+    )

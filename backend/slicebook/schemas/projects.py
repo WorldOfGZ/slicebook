@@ -315,6 +315,25 @@ class Sale(BaseModel):
     tax: float
 
 
+class FilamentCost(BaseModel):
+    """What one filament of a print costs."""
+
+    name: str | None = Field(description="Of its spool. Null when none is known for it")
+    material: str | None
+    color: str | None = Field(description="As #rrggbb")
+    grams: float
+    price_per_kg: float
+    price: float
+    price_of: Literal["spool", "spools", "material", "usual"] = Field(
+        description="Whose price it is: its spool, the other spools of its material, what the "
+        "settings say of its material, or of all the others"
+    )
+    zero_price: bool = Field(
+        description="Whether its spool is given as worth nothing: the price is then the one of "
+        "the filament that it is a spool of"
+    )
+
+
 class Cost(BaseModel):
     """What a print costs, and why."""
 
@@ -327,6 +346,11 @@ class Cost(BaseModel):
         description="The numbers it was worked out with, such as grams, filament_price or margin"
     )
     sale: Sale | None = Field(description="Null when neither a margin nor a tax is set")
+    filaments: list[FilamentCost] = Field(
+        default=[],
+        description="Adds up to the filament of ``parts``. Empty when it was not told apart, as "
+        "for the prints written down before v0.3",
+    )
     printer: str | None = Field(
         default=None, description="The printer whose own prices were used, if any"
     )

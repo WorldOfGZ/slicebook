@@ -141,10 +141,18 @@ A long form is easier to read in two groups, side by side: `Annotated[float, Gro
 whose title is `group_sale` in your texts. `Suggestion.FAILED_PRINTS`, next to it, proposes the share of failed prints of
 the journal under the field.
 
+**Spools.** `price_per_kg` is the price of a kilogram, so divide by the weight that the price was given for. If yours says
+that a spool is worth nothing, give the price of its kind with `zero_price=True`: people are warned.
+
 **Costs.** `CostProvider.cost` gets a `Work`: how long, which filament, how many plates, and whether the print was written down
 or is only an estimate. Answer with a `Cost`: a total, its parts, the numbers they come from, and a `Sale` apart, or `None`
 ([ADR 0025](../adr/0025-cost-and-sale.md)). The interface knows the names of the parts of
 [the one that comes with Slicebook](../../backend/slicebook/integrations/cost/integration.py), and shows others as they are.
+
+`Work.filament` has one `Used` for each filament ([ADR 0027](../adr/0027-prices-by-material.md)): its weight, its material and,
+when a spool says it, its price. Answer with as many `FilamentCost` in `Cost.filaments`, in the same order, and people see what
+each one costs. To ask for the price of each material, give a setting the type `MaterialPrices`: Slicebook makes one field for each
+material of the sliced files, except those whose spools have a price. Its keys are written like `Used.material`.
 
 A printer may have its own prices ([ADR 0026](../adr/0026-prices-of-each-printer.md)). `printer_type` is a Pydantic model
 of what you want to know of each one, where every field is `float | None` with `None` by default: empty means as in your settings.

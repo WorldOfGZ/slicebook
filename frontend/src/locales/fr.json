@@ -153,6 +153,7 @@
     "failures_how": "{share} des impressions",
     "filament": "Filament",
     "filament_how": "{weight} à {price} le kilo",
+    "filament_named": "{name}, {how}",
     "machine": "Usure de l'imprimante",
     "machine_how": "{time} à {price} l'heure",
     "machine_own": "{time} à {price} l'heure ({cost} sur {hours})",
@@ -160,9 +161,12 @@
     "margin_how": "{share} du prix hors TVA",
     "margin_how_alone": "{share} du prix de vente",
     "preparation": "Préparation",
-    "preparation_how": "{time} à {price} l'heure",
+    "preparation_how": "{time} de votre travail à {price} l'heure",
     "price": "Prix de vente",
     "price_how": "{cost} ÷ (1 - {share})",
+    "price_of_material": "votre prix",
+    "price_of_spools": "comme vos autres bobines",
+    "price_of_usual": "prix habituel",
     "rate_of": "tarif de {printer}",
     "sale": "Vente",
     "see": "Voir le calcul",
@@ -221,6 +225,7 @@
     "choose": "Choisissez une bobine pour voir sa fiche.",
     "elsewhere": "Les bobines se rangent et se corrigent dans votre gestionnaire de filament.",
     "low": "Bientôt vide",
+    "manager": "votre gestionnaire de filament",
     "material": "Matière",
     "never": "Jamais",
     "no_spare": "Pas d'autre en réserve.",
@@ -242,7 +247,9 @@
     "total": "{n} bobine, {weight} | {n} bobines, {weight}",
     "unknown": "Poids inconnu",
     "used": "Dernière utilisation",
-    "watch": "À surveiller"
+    "watch": "À surveiller",
+    "zero": "Son prix est à zéro dans {source}. Celui de son filament compte à la place.",
+    "zero_of": "Prix à zéro dans {source} : {names}. Celui du filament compte à la place."
   },
   "files": {
     "add": "Ajouter des fichiers",
@@ -488,6 +495,15 @@
     "writes_error": "Seulement ce qui n'a pas marché.",
     "writes_info": "Les problèmes, ce qui a été modifié et ce qui a été refusé.",
     "writes_warning": "Ce qui n'a pas marché, et ce qui a été remplacé ou laissé de côté."
+  },
+  "materials": {
+    "by_colour": "Chaque fichier prend celle de sa couleur.",
+    "files": "Dans aucun de vos fichiers. | Dans {n} de vos fichiers. | Dans {n} de vos fichiers.",
+    "no_price": "Sa bobine n'a pas de prix dans {source}. | Ses {n} bobines n'ont pas de prix dans {source}.",
+    "range": "{low} à {high}",
+    "spools": "{n} bobine dans {source}. | {n} bobines dans {source}.",
+    "unpriced": "{n} bobine n'a pas de prix. | {n} bobines n'ont pas de prix.",
+    "usual": "Vide : le prix habituel."
   },
   "members": {
     "add": "Ajouter",

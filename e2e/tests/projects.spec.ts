@@ -17,8 +17,16 @@ async function newProject(page: Page, title: string): Promise<string> {
   return new URL(page.url()).pathname;
 }
 
+/** The button moves when the object above it cannot be drawn: a click may then fall next to it. */
+async function openWindow(page: Page, button: string): Promise<void> {
+  await expect(async () => {
+    await page.getByRole('button', { name: button }).first().click({ timeout: 2_000 });
+    await expect(page.getByRole('dialog')).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+}
+
 async function send(page: Page, button: string, comment: string, name: string, buffer: Buffer) {
-  await page.getByRole('button', { name: button }).first().click();
+  await openWindow(page, button);
   const files = { name, mimeType: 'application/octet-stream', buffer };
   await page.getByRole('dialog').getByLabel('Choose').first().setInputFiles(files);
   await page.getByLabel('Comment').fill(comment);
@@ -197,7 +205,7 @@ test('a new version may come with another name', async ({ page, checkAccessibili
   await newProject(page, `Hook ${Date.now()}`);
   await send(page, 'Add files', 'First try', 'hook.stl', cube('first'));
   await expect(page.getByRole('heading', { name: 'hook.stl, v1' })).toBeVisible();
-  await page.getByRole('button', { name: 'Add files' }).first().click();
+  await openWindow(page, 'Add files');
   const files = ['hook_v2.stl', 'hook plate.stl'].map((name) => ({ name, mimeType: 'model/stl', buffer: cube(name) }));
   await page.getByRole('dialog').getByLabel('Choose').first().setInputFiles(files);
   await expect(page.getByLabel('What becomes of hook_v2.stl')).toHaveValue(/.+/);

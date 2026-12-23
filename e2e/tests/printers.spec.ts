@@ -123,6 +123,12 @@ G1 X1
 `;
 
 test('a printer that only files name has its own prices', async ({ page, checkAccessibility }) => {
+  // A first try that failed may have left them on.
+  await page.goto('/settings/integrations');
+  const costs = page.getByRole('switch', { name: 'Cost' });
+  await expect(costs).toBeVisible();
+  if (await costs.isChecked()) await costs.click();
+  await expect(costs).not.toBeChecked();
   const project = `Clock ${Date.now()}`;
   await createProject(page, project);
   await page.getByRole('button', { name: 'Add files' }).first().click();
@@ -130,6 +136,8 @@ test('a printer that only files name has its own prices', async ({ page, checkAc
   await page.getByRole('dialog').getByLabel('Choose').first().setInputFiles(file);
   await page.getByRole('button', { name: 'Send' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
+  // The server reads files once they are there: until then, nobody knows which printer it names.
+  await expect(page.getByText('10 h 00 min').first()).toBeVisible({ timeout: 20_000 });
   const address = page.url();
   // Without costs, printers are only there to be read.
   await page.goto('/settings/printers');
@@ -140,7 +148,7 @@ test('a printer that only files name has its own prices', async ({ page, checkAc
   await expect(page.getByRole('switch', { name: 'Cost' })).toBeChecked();
 
   await page.goto('/settings/printers');
-  await expect(page.getByText(/Not linked\. Named by \d+ files?\./).first()).toBeVisible();
+  await expect(page.getByRole('listitem').filter({ hasText: 'Old Faithful' })).toContainText(/Not linked\. Named by \d+ files?\./);
   await checkAccessibility();
   await page.getByRole('button', { name: 'Set up: Old Faithful' }).click();
   const dialog = page.getByRole('dialog');

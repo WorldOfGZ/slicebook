@@ -14,7 +14,10 @@ from PIL import Image
 
 from slicebook.metadata import bgcode, freecad, gcode, limit, solidworks, threemf
 
-_LARGEST = (800, 800)
+# In pixels, for the longest side.
+_LARGEST = 800
+# A slicer leaves a small picture in a G-code. Further than that, it would only be blurred.
+_ENLARGED = 3
 _MAX_PIXELS = 16_000_000
 _READERS = {
     ".3mf": threemf.read,
@@ -31,14 +34,20 @@ EXTENSIONS = frozenset(_READERS)
 
 
 def _save(content: bytes, path: Path) -> bool:
-    """Write the pixels of a picture again, and nothing else of it."""
+    """Write the pixels of a picture again, and nothing else of it.
+
+    Slicers draw the whole plate, with nothing around a small object: only what was drawn is kept.
+    """
     try:
         with Image.open(io.BytesIO(content), formats=("PNG", "JPEG", "QOI")) as sent:
             if sent.width * sent.height > _MAX_PIXELS:
                 return False
-            sent.thumbnail(_LARGEST)
-            picture = Image.new("RGBA", sent.size)
-            picture.paste(sent.convert("RGBA"))
+            whole = sent.convert("RGBA")
+            drawn = whole.crop(whole.getchannel("A").getbbox())
+            scale = min(_ENLARGED, _LARGEST / max(drawn.size))
+            size = (max(1, round(drawn.width * scale)), max(1, round(drawn.height * scale)))
+            picture = Image.new("RGBA", size)
+            picture.paste(drawn.resize(size, Image.Resampling.LANCZOS))
         picture.save(path, "WEBP", quality=85)
     except OSError, SyntaxError, ValueError:
         return False

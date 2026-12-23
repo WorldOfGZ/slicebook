@@ -23,8 +23,10 @@ const emit = defineEmits<{ forget: [name: string] }>();
 const { t, locale } = useI18n();
 const { percent } = useMeasures();
 
-const TYPES = { secret: 'password', url: 'url', text: 'text', number: 'text' } as const;
-const KEYBOARDS = { secret: undefined, url: 'url', text: undefined, number: 'decimal' } as const;
+type Kind = SettingField['kind'];
+/** The prices of materials have their own fields (MaterialPrices). */
+const TYPES: Partial<Record<Kind, string>> = { secret: 'password', url: 'url' };
+const KEYBOARDS: Partial<Record<Kind, 'url' | 'decimal'>> = { url: 'url', number: 'decimal' };
 
 const type = (name: string, value: string) => (values.value = { ...values.value, [name]: value });
 
@@ -43,7 +45,7 @@ function proposed({ name, suggestion }: SettingField) {
       :model-value="values[field.name] ?? ''"
       :label="textOf(texts, locale, field.name)"
       :hint="textOf(texts, locale, `${field.name}_hint`)"
-      :type="TYPES[field.kind]"
+      :type="TYPES[field.kind] ?? 'text'"
       :inputmode="KEYBOARDS[field.kind]"
       :pattern="field.kind === 'number' ? '[0-9]*[.,]?[0-9]*' : undefined"
       :placeholder="field.kind === 'secret' && field.known ? t('integrations.kept') : undefined"

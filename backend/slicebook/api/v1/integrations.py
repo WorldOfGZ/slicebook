@@ -14,13 +14,14 @@ from slicebook.schemas.integrations import (
     IntegrationState,
     IntegrationUpdate,
     IntegrationView,
+    MaterialView,
     SettingField,
     SpoolView,
     Suggested,
     TriedSettings,
 )
 from slicebook.schemas.projects import RecentFile
-from slicebook.services import costs, integrations, prints, spools
+from slicebook.services import costs, integrations, materials, prints, spools
 
 router = APIRouter(tags=["integrations"])
 
@@ -87,6 +88,12 @@ def try_costs(db: Db, caller: AdminDep, integration: str, body: TriedSettings) -
     estimate = costs.trial(db, integration, body.settings)
     files = describe_recent(db, caller.user, estimate, 50, FileRole.SLICED)
     return next((one for one in files if one.cost), None)
+
+
+@router.get("/materials", operation_id="listMaterials")
+def list_materials(db: Db, _caller: AdminDep) -> list[MaterialView]:
+    """The materials of the sliced files, the most used first, to give them a price."""
+    return [MaterialView.model_validate(one) for one in materials.used(db)]
 
 
 @router.get("/spools", operation_id="listSpools")

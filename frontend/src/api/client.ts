@@ -11,6 +11,7 @@ export type ImportFolder = Schemas['ImportFolder'];
 export type InstanceSettings = Schemas['InstanceSettings'];
 export type Integration = Schemas['IntegrationView'];
 export type Link = Schemas['Link'];
+export type Material = Schemas['MaterialView'];
 export type LogEntry = Schemas['LogEntry'];
 export type LogLevel = Schemas['Level'];
 export type Member = Schemas['Member'];

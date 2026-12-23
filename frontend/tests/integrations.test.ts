@@ -172,6 +172,69 @@ describe('integrations', () => {
     expect(dialog().find('.sums').exists()).toBe(false);
   });
 
+  describe('with a price for each material', () => {
+    const PRICED: Integration = {
+      ...COST,
+      enabled: true,
+      fields: [
+        ...COST.fields,
+        { name: 'materials', kind: 'materials', required: false, value: { PETG: 22, WOOD: 30 }, known: true, group: null, suggestion: null, nullable: false },
+      ],
+      texts: { en: { ...COST.texts.en, materials: 'By material' } },
+    };
+    const none = { spools: 0, unpriced: 0, lowest: null, highest: null, zero: [] };
+    const PLA = { name: 'PLA', files: 5, spools: 29, unpriced: 2, lowest: 13.11, highest: 14.95, zero: ['Burgundy', 'Red', 'Blue', 'Jade', 'Grey'] };
+    const example = {
+      project_id: 'p1', project: 'Lamp', file_id: 'f2', name: 'arm.gcode', version: 1, created_at: at, object: null, comment: '',
+      cost: { total: 1.5, currency: 'EUR', parts: {}, basis: {}, sale: null, filaments: [] },
+    };
+    const materials = () => dialog().find('[aria-label="By material"]');
+    const texts = () => materials().findAll('.known, .field').map((one) => one.text().replace(/\s+/g, ' '));
+    const show = async (list: unknown, more: Record<string, unknown> = {}, ...others: Integration[]) => {
+      const requests = await start({
+        'GET /materials': list, 'GET /recent-files': [], 'POST /integrations/cost/example': example, 'PUT /integrations/cost': PRICED, ...more,
+      }, PRICED, ...others);
+      await click('Set up: Cost');
+      return requests;
+    };
+
+    it('asks for the price of those that no spool knows', async () => {
+      const { sent } = await show([PLA, { ...none, name: 'PETG', files: 2 }, { ...none, name: 'TPU', files: 1, spools: 1, unpriced: 1 }], {}, { ...SPOOLMAN, enabled: true });
+      await vi.waitFor(() => expect(texts()[0]).toContain('€13.11 to €14.95'));
+      expect(texts()).toEqual([
+        'PLA €13.11 to €14.95 29 spools in Spoolman. Each file takes the one of its colour. 2 spools have no price. '
+          + 'Priced at zero in Spoolman: Burgundy, Red, Blue, +2. The price of the filament counts instead.',
+        'PETG In 2 of your files.',
+        'TPU In 1 of your files. Its spool has no price in Spoolman. Empty: the usual price.',
+        // It has a price, and no file uses it any more.
+        'WOOD In none of your files.',
+      ].map((text) => expect.stringMatching(text.replace(/[.+]/g, '\\$&').replace(/ /g, ' ?'))));
+      expect(field('PETG').element.value).toBe('22');
+      await field('TPU').setValue('27,5');
+      expect(texts()[2]).not.toContain('Empty');
+      await field('WOOD').setValue(' ');
+      const settings = { power: 100, failures: 0, margin: 0, materials: { PETG: 22, TPU: 27.5, WOOD: null } };
+      await vi.waitFor(() => expect(sent('POST /integrations/cost/example').at(-1)).toEqual({ settings }));
+      await submit();
+      expect(sent('PUT /integrations/cost')).toEqual([{ enabled: true, settings }]);
+    });
+
+    it('does without a currency, or the name of who knows the spools', async () => {
+      const one = { ...PLA, spools: 1, unpriced: 0, lowest: 14.95, zero: [] };
+      await show([one], { 'POST /integrations/cost/example': null });
+      expect(texts()[0]).toMatch(/^PLA ?14\.95 ?1 spool in your filament manager\. Each file takes the one of its colour\.$/);
+    });
+
+    it('leaves them out when they cannot be read, or when there is none', async () => {
+      await show(fail(503, 'unavailable'));
+      expect(materials().exists()).toBe(false);
+      expect(field('Power').element.value).toBe('100');
+      await field('Power').setValue('90');
+      await submit();
+      expect(page.find('[role="dialog"]').exists()).toBe(false);
+    });
+  });
+
   it('says what is missing when no file has a cost', async () => {
     await start({ 'GET /recent-files': [] }, { ...COST, enabled: true });
     expect(page.text()).toContain('None of your files says its time and its weight yet.');
@@ -213,7 +276,7 @@ describe('integrations', () => {
 });
 
 const spool = (id: string, material: string, color: string | null, left: number | null = 500): Spool => ({
-  id, name: `Spool ${id}`, material, color, left, location: null, brand: null, full: 1000, price_per_kg: null, used_at: null, page: null, source: null,
+  id, name: `Spool ${id}`, material, color, left, location: null, brand: null, full: 1000, price_per_kg: null, used_at: null, page: null, source: null, zero_price: false,
 });
 const plate = (...filaments: Plate['filaments']): Plate => ({
   number: 1, name: '', seconds: 3600, grams: 50, layers: null, objects: [], picture: false, filaments,

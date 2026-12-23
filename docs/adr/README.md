@@ -32,3 +32,4 @@ decision that changes gets a new file that replaces the old one; the old one sta
 | [0024](0024-logs-to-show.md) | The logs are made to be shown |
 | [0025](0025-cost-and-sale.md) | What a print costs is not what it sells for |
 | [0026](0026-prices-of-each-printer.md) | The prices of a printer are kept with it |
+| [0027](0027-prices-by-material.md) | A filament costs what its spool does |

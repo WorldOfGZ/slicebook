@@ -34,9 +34,9 @@ Works out what a sliced file and a print cost you, and what to sell them for, on
 
 | Setting | What it is |
 | --- | --- |
-| **Kilogram of filament** | Your usual price. If a spool of Spoolman has a price, that one is used |
+| **Kilogram of filament** | Your usual price, for materials that have [no price of their own](#what-each-filament-costs) |
 | **Average power, in watts** and **Price of a kWh** | The electricity, for as long as the file says. [Each printer](#what-each-printer-costs) may have its own power |
-| **Preparation, in minutes** and **An hour of your work** | Your time, for each plate |
+| **Preparation, in minutes** and **Your hourly rate** | Your time, for each plate. With 10 minutes at 15 an hour, it costs 2.50 |
 | **Wear, for an hour** | The price of a printer divided by the hours that you expect from it, for those that do not have [their own](#what-each-printer-costs) |
 | **Failed prints, in %** | What failed prints cost is shared among the others. At 10 %, nine prints pay for ten |
 | **Margin, in % of the price** | A part of the price, not of the cost: at 50 %, what costs 10 sells for 20 |
@@ -48,6 +48,25 @@ Works out what a sliced file and a print cost you, and what to sell them for, on
 - The example follows what you type, with the last sliced file. Nothing is saved before **Save**.
 
 Costs are shown in the details of a sliced file, on the page of a project and on prints.
+
+### What each filament costs
+
+A file with four filaments has four prices. For each one, Slicebook takes the first of these that it knows:
+
+1. In Spoolman, the spool of the same material whose colour is the nearest.
+2. What your other spools of that material usually cost.
+3. The price that you typed for it, under **Price of a kilogram, by material**. The materials of your sliced files are there
+   by themselves. Those that Spoolman prices have nothing to fill in.
+4. **Kilogram of filament**, your usual price.
+
+**See the details**, next to the cost of a file, has a line for each filament and says which price it took.
+
+- A spool at zero in Spoolman is not free: it is a price that nobody typed. Slicebook counts the price of its filament instead,
+  and warns you. Correct it in Spoolman.
+- A price goes with its weight: a spool of 500 g bought for 15 makes 30 a kilogram. If a kilogram looks too expensive, look
+  at the weight of the spool in Spoolman.
+- A price that you change in Spoolman shows up here within a minute or so. Prints that are written down keep the cost of
+  their day.
 
 ## Printers
 

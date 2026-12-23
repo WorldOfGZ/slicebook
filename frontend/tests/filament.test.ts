@@ -12,7 +12,7 @@ import { fail, open, serve } from './server';
 const page = new DOMWrapper(document.body);
 const spool = (id: string, name: string, more: Partial<Spool> = {}): Spool => ({
   id, name: `Snapmaker SnapSpeed ${name}`, brand: 'Snapmaker', material: 'PLA', color: '#8c9099', left: 900, full: 1000,
-  price_per_kg: null, location: 'R1 E1', used_at: null, page: `http://nas:7912/spool/show/${id}`, source: 'Spoolman', ...more,
+  price_per_kg: null, location: 'R1 E1', used_at: null, page: `http://nas:7912/spool/show/${id}`, source: 'Spoolman', zero_price: false, ...more,
 });
 const RED = spool('20', 'Red', { color: '#e72f1d', left: 68, used_at: '2026-12-19T12:00:00Z' });
 const SPOOLS = [
@@ -176,6 +176,17 @@ describe('the filament page', () => {
     expect(names()).toEqual(['Red', 'Red', 'Blue', 'Cool White', 'Black']);
     await wrapper.get('li button').trigger('click');
     expect(page.get('[role="dialog"]').text()).not.toContain('Place');
+  });
+
+  it('warns of a spool that costs nothing, to those who follow costs', async () => {
+    const free = spool('6', 'Burgundy', { zero_price: true });
+    const first = await start({ 'GET /spools': [free], 'GET /prints': [] });
+    await first.wrapper.get('li button').trigger('click');
+    const card = page.get('[role="dialog"]');
+    expect(card.text()).not.toContain('price');
+    useSession().features = ['filament_source', 'cost_provider'];
+    await flushPromises();
+    expect(card.text()).toContain('Its price is zero in Spoolman. The one of its filament counts instead.');
   });
 
   it('says little of a spool of which little is known', async () => {

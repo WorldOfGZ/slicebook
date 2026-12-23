@@ -142,8 +142,9 @@ def _save(
             version = db.get(FileVersion, version_id)
             if version is None:
                 return
-            version.details = details
-            version.analysis = Analysis.DONE if details else Analysis.FAILED
+            # What was read once stays, when a file that is read again is away.
+            version.details = details or version.details
+            version.analysis = Analysis.DONE if version.details else Analysis.FAILED
             # Not a change that someone made: the date of the project stays.
             db.execute(
                 update(Project)

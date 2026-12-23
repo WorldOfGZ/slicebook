@@ -36,6 +36,28 @@ def test_spools_are_described(server: FakeSpoolman) -> None:
     assert (galaxy.brand, galaxy.full, galaxy.location, galaxy.used_at) == (None, 500, None, None)
 
 
+def test_each_price_goes_with_its_own_weight(server: FakeSpoolman) -> None:
+    """A spool does not always hold a kilogram, whatever its filament says."""
+
+    def price(kind: dict[str, object], **spool: object) -> tuple[float | None, bool]:
+        filament = {"id": 1, "name": "Red", "material": "PLA", **kind}
+        server.spools = {1: {"id": 1, "filament": filament, **spool}}
+        (found,) = _client(server).spools()
+        return found.price_per_kg and round(found.price_per_kg, 2), found.zero_price
+
+    kilogram = {"price": 14.95, "weight": 1000}
+    # Half a kilogram that has a price of its own, or not.
+    assert price(kilogram, price=14.95, initial_weight=500) == (29.9, False)
+    assert price(kilogram, initial_weight=500) == (14.95, False)
+    assert price(kilogram, price=7) == (7, False)
+    # Nobody gives spools away: the filament says what it is worth, and people are told.
+    assert price(kilogram, price=0, initial_weight=1000) == (14.95, True)
+    assert price({"weight": 1000}, price=0) == (None, False)
+    assert price({"price": 14.95}, price=0) == (None, False)
+    assert price({"price": 14.95}, initial_weight=500) == (29.9, False)
+    assert price({}) == (None, False)
+
+
 def test_a_spool_has_a_page(server: FakeSpoolman) -> None:
     """Where the server finds Spoolman, or elsewhere for browsers. Never with the password."""
     orange, _ = _client(server, username="me", password="secret").spools()  # noqa: S106 - a test

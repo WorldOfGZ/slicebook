@@ -17,17 +17,9 @@ from slicebook.integrations import catalogue
 from slicebook.integrations.contract import Capability, FilamentSource, Manifest, Spool
 from slicebook.integrations.spoolman.integration import Spoolman
 from slicebook.models import IntegrationConfig
-from slicebook.services import integrations, spools, upkeep
+from slicebook.services import spools, upkeep
 
 SECRET = "s3cret-word"
-
-
-@pytest.fixture(autouse=True)
-def forget_states() -> Iterator[None]:
-    """States live as long as the application."""
-    integrations._states.clear()
-    yield
-    integrations._states.clear()
 
 
 @pytest.fixture
@@ -336,7 +328,7 @@ def test_a_mistake_of_ours_stays_inside(
 
 
 def test_costs_of_files_and_prints(admin: Browser, spoolman: FakeSpoolman) -> None:
-    """An estimate with the usual price, then the real one of the spool. It does not move after."""
+    """An estimate with the usual price, then the one of the spool. A print never moves after."""
     project = new_project(admin)
     add_version(admin, project, "plate.gcode.3mf", _bambu())
     for _ in range(400):
@@ -344,7 +336,6 @@ def test_costs_of_files_and_prints(admin: Browser, spoolman: FakeSpoolman) -> No
             break
         time.sleep(0.05)
     _switch(admin, "cost", filament_price=20, power=100, electricity_price=0.25)
-    _switch(admin, "spoolman", address=spoolman.address)
 
     def estimate() -> dict[str, Any] | None:
         return reload(admin, project)["files"][0]["versions"][0]["cost"]
@@ -362,6 +353,18 @@ def test_costs_of_files_and_prints(admin: Browser, spoolman: FakeSpoolman) -> No
             "electricity_price": 0.25,
         },
         "sale": None,
+        "filaments": [
+            {
+                "name": None,
+                "material": "PETG",
+                "color": "#f0b010",
+                "grams": 41.2,
+                "price_per_kg": 20,
+                "price": 0.82,
+                "price_of": "usual",
+                "zero_price": False,
+            }
+        ],
         "printer": None,
     }
     add_version(admin, project, "arm.stl")
@@ -371,6 +374,15 @@ def test_costs_of_files_and_prints(admin: Browser, spoolman: FakeSpoolman) -> No
     assert costs == [("arm.stl", None), ("plate.gcode.3mf", 0.89)]
     sliced = admin.send("GET", "/recent-files?role=sliced").json()
     assert [one["name"] for one in sliced] == ["plate.gcode.3mf"]
+    # A spool of that material and colour, at 29.90.
+    _switch(admin, "spoolman", address=spoolman.address)
+    found = estimate()
+    assert found is not None
+    assert (found["total"], found["basis"]["filament_price"]) == (1.3, 29.9)
+    assert (found["filaments"][0]["name"], found["filaments"][0]["price"]) == (
+        "Prusament Orange",
+        1.23,
+    )
     entry = _write(admin, project, seconds=7200, grams=120, spools=[{"id": "1", "grams": 100}])
     # 100 g at 29.90, 20 g at 20, and 0.05 of electricity.
     assert entry["cost"]["total"] == 3.44
@@ -385,8 +397,8 @@ def test_costs_of_files_and_prints(admin: Browser, spoolman: FakeSpoolman) -> No
     _switch(admin, "cost", margin=50, tax=20, failures=20)
     now = estimate()
     assert now is not None
-    assert (now["parts"]["failures"], now["total"]) == (0.22, 1.11)
-    assert now["sale"] == {"price": 2.66, "before_tax": 2.22, "margin": 1.11, "tax": 0.44}
+    assert (now["parts"]["failures"], now["total"]) == (0.32, 1.62)
+    assert now["sale"] == {"price": 3.89, "before_tax": 3.24, "margin": 1.62, "tax": 0.65}
     sold = _write(admin, project, seconds=7200, grams=100)["cost"]
     assert (sold["total"], sold["sale"]["price"], "failures" in sold["parts"]) == (
         2.05,

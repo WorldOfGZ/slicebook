@@ -32,6 +32,9 @@ const facts = computed(() =>
   }).filter(([, value]) => value),
 );
 
+/** For those who follow what things cost: it is corrected there. */
+const zero = computed(() => props.spool.zero_price && session.features.includes('cost_provider'));
+
 /** What it was used for, for those who write their prints down. */
 const SHOWN = 5;
 const prints = ref<PrintInProject[]>([]);
@@ -71,6 +74,9 @@ watch(
       <dd>{{ value }}</dd>
     </div>
   </dl>
+  <UiStatus v-if="zero" kind="warning">
+    {{ t('filament.zero', { source: spool.source ?? t('filament.manager') }) }}
+  </UiStatus>
   <template v-if="prints.length">
     <h3>{{ t('filament.prints') }}</h3>
     <PrintList :prints="prints" empty="" />

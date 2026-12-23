@@ -16,7 +16,7 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
 from threading import Lock, Thread
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 
 from pydantic import (
     BaseModel,
@@ -177,10 +177,13 @@ class _Link(_Known):
     url: Annotated[str, StringConstraints(max_length=2000, pattern=r"^https?://\S+$")]
 
 
+type _Color = Annotated[str, StringConstraints(pattern=r"^#[0-9a-f]{6}$")]
+
+
 class _Spool(_Known):
     name: Annotated[str, StringConstraints(max_length=200)]
     material: Annotated[str, StringConstraints(max_length=100)] | None = None
-    color: Annotated[str, StringConstraints(pattern=r"^#[0-9a-f]{6}$")] | None = None
+    color: _Color | None = None
     grams: Annotated[float, Field(gt=0, le=100_000)]
 
 
@@ -194,12 +197,24 @@ class _Sale(_Known):
     tax: _Amount
 
 
+class _FilamentCost(_Known):
+    name: Annotated[str, StringConstraints(max_length=200)] | None = None
+    material: Annotated[str, StringConstraints(max_length=100)] | None = None
+    color: _Color | None = None
+    grams: _Amount
+    price_per_kg: _Amount
+    price: _Amount
+    price_of: Literal["spool", "spools", "material", "usual"]
+    zero_price: bool = False
+
+
 class _Cost(_Known):
     total: _Amount
     currency: Annotated[str, StringConstraints(pattern=r"^[A-Z]{3}$")]
     parts: dict[_Name, _Amount] = {}
     basis: dict[_Name, _Amount] = {}
     sale: _Sale | None = None
+    filaments: list[_FilamentCost] = []
     printer: Annotated[str, StringConstraints(max_length=100)] | None = None
 
     @model_validator(mode="after")

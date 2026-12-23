@@ -1,5 +1,7 @@
 import { execFileSync } from 'node:child_process';
 
+import type { Locator } from '@playwright/test';
+
 import { createProject, expect, OWNER_STATE, test } from './fixtures';
 
 test.use({ storageState: OWNER_STATE });
@@ -67,9 +69,10 @@ test('Spoolman and costs are switched on without a restart', async ({ page, chec
   await prices.getByLabel('Tax, in %').fill('20');
   for (const [width, columns] of [[1280, 3], [800, 2], [390, 1], [320, 1]] as const) {
     await page.setViewportSize({ width, height: 800 });
-    const lefts = await prices.locator('input').evaluateAll((all) => all.map((one) => Math.round(one.getBoundingClientRect().left)));
+    const inputs = prices.getByRole('group', { name: /^(Costs|Sale)$/ }).locator('input');
+    const lefts = await inputs.evaluateAll((all) => all.map((one) => Math.round(one.getBoundingClientRect().left)));
     expect(new Set(lefts).size, `columns at ${width} px`).toBe(columns);
-    const heights = await prices.locator('input').evaluateAll((all) => all.map((one) => Math.round(one.getBoundingClientRect().top)));
+    const heights = await inputs.evaluateAll((all) => all.map((one) => Math.round(one.getBoundingClientRect().top)));
     // Eight costs, then the sale: next to them, below them, or everything in one column.
     expect(new Set(heights).size, `lines at ${width} px`).toBe({ 3: 4, 2: 5, 1: 10 }[columns]);
     expect(await prices.evaluate((one) => one.scrollWidth - one.clientWidth), `${width} px`).toBe(0);
@@ -84,15 +87,15 @@ test('Spoolman and costs are switched on without a restart', async ({ page, chec
   const file = { name: 'hinge.gcode', mimeType: 'text/plain', buffer: Buffer.from(GCODE) };
   await page.getByRole('dialog').getByLabel('Choose').first().setInputFiles(file);
   await page.getByRole('button', { name: 'Send' }).click();
-  // 40 g at 20 a kilogram, the usual price.
-  await expect(page.getByText('€0.80').first()).toBeVisible({ timeout: 20_000 });
+  // 40 g at 30 a kilogram: the spool that has its material and its colour.
+  await expect(page.getByText('€1.20').first()).toBeVisible({ timeout: 20_000 });
   await page.getByRole('button', { name: 'See the details' }).click();
   const costs = page.getByRole('dialog', { name: 'Costs and sale' });
-  await expect(costs.getByRole('region', { name: 'Costs' })).toContainText('40 g at €20.00 a kilogram');
-  await expect(costs.getByRole('region', { name: 'Costs' })).toContainText(/Total cost\s*€0\.80/);
+  await expect(costs.getByRole('region', { name: 'Costs' })).toContainText('Orange, 40 g at €30.00 a kilogram');
+  await expect(costs.getByRole('region', { name: 'Costs' })).toContainText(/Total cost\s*€1\.20/);
   // Half of the price is the margin, then comes the tax.
-  await expect(costs.getByRole('region', { name: 'Sale' })).toContainText(/Price before tax\s*€1\.60\s*€0\.80 ÷ \(1 - 50%\)/);
-  await expect(costs.getByRole('region', { name: 'Sale' })).toContainText(/Selling price\s*€1\.92/);
+  await expect(costs.getByRole('region', { name: 'Sale' })).toContainText(/Price before tax\s*€2\.40\s*€1\.20 ÷ \(1 - 50%\)/);
+  await expect(costs.getByRole('region', { name: 'Sale' })).toContainText(/Selling price\s*€2\.88/);
   await checkAccessibility();
   for (const width of [320, 390, 1024, 1280]) {
     await page.setViewportSize({ width, height: 800 });
@@ -154,21 +157,59 @@ test('Spoolman and costs are switched on without a restart', async ({ page, chec
 
   // The settings say where costs are seen, and lead to one.
   await page.goto('/settings/integrations');
-  await expect(page.getByRole('link', { name: 'For example, hinge.gcode: cost €0.80, selling price €1.92' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'For example, hinge.gcode: cost €1.20, selling price €2.88' })).toBeVisible();
   await checkAccessibility();
   // An example follows what is typed.
   await page.getByRole('button', { name: 'Set up: Cost' }).click();
   await expect(prices).toContainText('For example, hinge.gcode: 40 g, 2 h 00 min');
-  await expect(prices.locator('dl')).toContainText('€1.92');
+  await expect(prices.locator('dl')).toContainText('€2.88');
   await prices.getByLabel('Margin, in % of the price').fill('0');
   await prices.getByLabel('Tax, in %').fill('0');
   await expect(prices.locator('dl')).not.toContainText('Selling price');
-  await expect(prices.locator('dl')).toContainText('€0.80');
+  await expect(prices.locator('dl')).toContainText('€1.20');
+  // The spools say what their material costs. Without them, someone has to.
+  const materials = prices.getByRole('group', { name: 'Price of a kilogram, by material' });
+  await expect(materials).toContainText(/PETG\s*€30\.00\s*1 spool in Spoolman\./);
+  await expect(materials.getByLabel('PETG')).toHaveCount(0);
+  await checkAccessibility();
   await page.keyboard.press('Escape');
   await expect(prices).toBeHidden();
-  for (const name of ['Spoolman', 'Cost']) {
+  const off = async (name: string) => {
     await page.getByRole('switch', { name }).click();
     await expect(page.getByRole('switch', { name })).not.toBeChecked();
-  }
+  };
+  await off('Spoolman');
   await expect(page.getByRole('link', { name: 'Filament', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Set up: Cost' }).click();
+  await expect(materials.getByLabel('PETG')).toHaveAccessibleDescription(/^In \d+ of your files\. Empty: the usual price\.$/);
+  // On the same lines and columns as the prices above them, and as each other.
+  for (const width of [1280, 800, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    const lefts = (group: Locator) =>
+      group.locator('input').evaluateAll((all) => all.map((one) => Math.round(one.getBoundingClientRect().left)));
+    const columns = new Set(await lefts(prices.getByRole('group', { name: /^(Costs|Sale)$/ })));
+    expect((await lefts(materials)).every((left) => columns.has(left)), `columns at ${width} px`).toBe(true);
+    expect(new Set(await lefts(materials)).size, `columns at ${width} px`).toBeLessThanOrEqual(width >= 960 ? 3 : width >= 640 ? 2 : 1);
+    expect(await prices.evaluate((one) => one.scrollWidth - one.clientWidth), `${width} px`).toBe(0);
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await checkAccessibility();
+  await materials.getByLabel('PETG').fill('25');
+  await expect(prices.locator('dl')).toContainText('€1.00');
+  await prices.getByRole('button', { name: 'Save' }).click();
+  await expect(prices).toBeHidden();
+  const example = page.getByRole('link', { name: /^For example, hinge\.gcode/ });
+  await expect(example).toContainText('cost €1.00');
+  await example.click();
+  await page.getByRole('button', { name: 'See the details' }).click();
+  await expect(costs).toContainText('PETG, 40 g at €25.00 a kilogram, your price');
+  await page.keyboard.press('Escape');
+
+  // Left as it was for the tests that come next.
+  await page.goto('/settings/integrations');
+  await page.getByRole('button', { name: 'Set up: Cost' }).click();
+  await materials.getByLabel('PETG').fill('');
+  await prices.getByRole('button', { name: 'Save' }).click();
+  await expect(prices).toBeHidden();
+  await off('Cost');
 });

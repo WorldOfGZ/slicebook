@@ -3,8 +3,9 @@ import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { useAction } from '@/api/action';
-import { api, type Cost, type Integration, type RecentFile, unwrap } from '@/api/client';
+import { api, type Cost, type Integration, type Material, type RecentFile, unwrap } from '@/api/client';
 import HelpTip from '@/components/HelpTip.vue';
+import MaterialPrices from '@/components/MaterialPrices.vue';
 import SettingFields from '@/components/SettingFields.vue';
 import SumBox from '@/components/SumBox.vue';
 import UiButton from '@/components/UiButton.vue';
@@ -17,7 +18,7 @@ import UiSetting from '@/components/UiSetting.vue';
 import UiStatus from '@/components/UiStatus.vue';
 import UiSwitch from '@/components/UiSwitch.vue';
 import { useMeasures } from '@/i18n/format';
-import { saved, textOf, toSend, type Typed } from '@/settings';
+import { materials, saved, textOf, toSend, type Typed } from '@/settings';
 import { useSession } from '@/stores/session';
 import { useTrial } from '@/trial';
 
@@ -100,19 +101,68 @@ function edit(one: Integration, start = false): void {
   tried.value = false;
   saving.error.value = undefined;
   values.value = saved(one.fields);
+  void look(one);
 }
 
-/** The first group is the long one, with two columns. */
+const typed = ({ fields }: Integration) => ({
+  ...toSend(fields, values.value),
+  ...materials(fields, values.value),
+});
+
+/** The materials that people use, for the settings that want a price for each. Read again each time. */
+const used = ref<Material[]>();
+async function look(one: Integration): Promise<void> {
+  used.value = undefined;
+  if (!one.fields.some(({ kind }) => kind === 'materials')) return;
+  try {
+    const found = await unwrap(api.GET('/api/v1/materials'));
+    if (edited.value?.id === one.id) used.value = found;
+  } catch {
+    // The other settings are worth being changed without them.
+  }
+}
+/** With those that have a price, and that no file uses any more. */
+function materialsOf(prices: object): Material[] {
+  const known = used.value ?? [];
+  const others = Object.keys(prices).filter((name) => !known.some((one) => one.name === name));
+  const unused = { files: 0, spools: 0, unpriced: 0, lowest: null, highest: null, zero: [] };
+  return [...known, ...others.map((name) => ({ ...unused, name }))];
+}
+/** Whoever knows the spools, to say where their prices come from. */
+const manager = computed(() => {
+  const found = list.value.find((one) => one.enabled && one.capabilities.includes('filament_source'));
+  return found && text(found, 'name');
+});
+
+/** The first group is the long one, with two columns. Those of the materials come last. */
 const groups = computed(() => {
   const one = edited.value;
   if (!one) return [];
-  const names = [...new Set(one.fields.map(({ group }) => group))];
-  return names.map((name, index) => ({
-    name: name ?? '',
-    title: name ? text(one, `group_${name}`) : undefined,
-    double: index === 0,
-    fields: one.fields.filter(({ group }) => group === name),
-  }));
+  const plain = one.fields.filter(({ kind }) => kind !== 'materials');
+  const names = [...new Set(plain.map(({ group }) => group))];
+  return [
+    ...names.map((name, index) => ({
+      name: name ?? '',
+      title: name ? text(one, `group_${name}`) : undefined,
+      double: index === 0,
+      whole: false,
+      last: index === names.length - 1,
+      fields: plain.filter(({ group }) => group === name),
+      materials: [] as Material[],
+    })),
+    ...one.fields
+      .filter(({ kind }) => kind === 'materials' && used.value)
+      .map(({ name, value }) => ({
+        name,
+        title: text(one, name),
+        double: false,
+        whole: true,
+        last: false,
+        fields: [],
+        materials: materialsOf(value as object),
+      }))
+      .filter((group) => group.materials.length),
+  ];
 });
 
 /** What the prices that are being typed make of a file: a margin means little without it. */
@@ -122,7 +172,7 @@ const { answer: example, ...trial } = useTrial<RecentFile | null>(async () => {
   return unwrap(
     api.POST('/api/v1/integrations/{integration}/example', {
       params: { path: { integration: one.id } },
-      body: { settings: toSend(one.fields, values.value) },
+      body: { settings: typed(one) },
     }),
   );
 });
@@ -154,7 +204,7 @@ async function save(): Promise<void> {
   if (!one) return;
   tried.value = false;
   await saving.run(async () => {
-    const answer = await update(one, one.enabled || starting.value, toSend(one.fields, values.value));
+    const answer = await update(one, one.enabled || starting.value, typed(one));
     tried.value = !!answer.state?.problem;
     starting.value = false;
     if (!tried.value) editing.value = undefined;
@@ -234,7 +284,15 @@ const again = (one: Integration) =>
       @submit="save"
     >
       <UiFieldGroups :groups="groups">
-        <template v-for="(group, index) in groups" :key="group.name" #[group.name]>
+        <template v-for="group in groups" :key="group.name" #[group.name]>
+          <MaterialPrices
+            v-if="group.whole"
+            v-model="values"
+            :setting="group.name"
+            :materials="group.materials"
+            :source="manager"
+            :currency="example?.cost?.currency"
+          />
           <SettingFields
             v-model="values"
             :fields="group.fields"
@@ -244,7 +302,7 @@ const again = (one: Integration) =>
             @forget="forget(edited, $event)"
           />
           <SumBox
-            v-if="example?.cost && index === groups.length - 1"
+            v-if="example?.cost && group.last"
             :about="t('integrations.example', { file: example.name, list: measured(example.cost) })"
             :lines="sums(example.cost)"
           />

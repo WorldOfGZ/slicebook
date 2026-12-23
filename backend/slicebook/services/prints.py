@@ -64,11 +64,12 @@ def add(  # noqa: PLR0913, PLR0917 - a print, and where it comes from
 ) -> Print:
     """Write a print down. The offer that a printer made of it is then answered."""
     check_on(db)
-    known = spools.known(db, written.spools or ())
+    known, shelf = spools.known(db, written.spools or ()), costs.shelf(db)
     with changes.to(db, project_id) as project:
         entry = Print(created_by=user.id, spools=[])
-        _fill(db, entry, written, known)
+        _fill(entry, written, known)
         _tie(entry, project, printed)
+        entry.cost = costs.of_print(db, entry, _details(project, entry), shelf)
         project.prints.append(entry)
         if offer:
             printers.accepted(db, project_id, offer)
@@ -82,26 +83,26 @@ def change(
 ) -> Print:
     """Correct what was written."""
     check_on(db)
-    known = spools.known(db, written.spools or ())
+    known, shelf = spools.known(db, written.spools or ()), costs.shelf(db)
     with changes.to(db, project_id) as project:
         entry = changes.child(project.prints, print_id)
-        _fill(db, entry, written, known)
+        _fill(entry, written, known)
         # A version that is gone cannot be chosen again: the print keeps what it knows.
         if printed is not None or _exists(project, entry.version_id):
             _tie(entry, project, printed)
+        entry.cost = costs.of_print(db, entry, _details(project, entry), shelf)
     if entry.spools:
         spools.settle(db)
     return entry
 
 
-def _fill(db: Session, entry: Print, written: Written, known: spools.AtHand | None) -> None:
+def _fill(entry: Print, written: Written, known: spools.AtHand | None) -> None:
     for field in fields(written):
         if field.name != "spools":
             setattr(entry, field.name, getattr(written, field.name))
     # Without an integration that knows the spools, those of a print stay as they are.
     if written.spools is not None and known:
         entry.spools = spools.merge(entry.spools, written.spools, known)
-    entry.cost = costs.of_print(db, entry)
 
 
 def restore(project: Project, user: User, known: dict[str, Any]) -> Print:
@@ -124,9 +125,18 @@ def _tie(entry: Print, project: Project, printed: Printed) -> None:
 
 
 def _exists(project: Project, version_id: uuid.UUID | None) -> bool:
-    return version_id is None or any(
-        version.id == version_id for file in project.files for version in file.versions
-    )
+    return version_id is None or _version(project, version_id) is not None
+
+
+def _version(project: Project, version_id: uuid.UUID | None) -> FileVersion | None:
+    versions = (version for file in project.files for version in file.versions)
+    return next((version for version in versions if version.id == version_id), None)
+
+
+def _details(project: Project, entry: Print) -> dict[str, Any] | None:
+    """What the file says that was printed, while it is there."""
+    version = _version(project, entry.version_id)
+    return version.details if version else None
 
 
 def delete(db: Session, project_id: uuid.UUID, actor: User, print_id: uuid.UUID) -> None:

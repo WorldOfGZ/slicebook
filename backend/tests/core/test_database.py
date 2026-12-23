@@ -191,6 +191,29 @@ def test_printers_that_nothing_links_have_no_place_in_the_past() -> None:
         assert [tuple(row) for row in rows] == [("text", "text")]
 
 
+def test_files_are_read_again_for_the_pictures_of_their_plates() -> None:
+    """Those that were read. What they said stays until then."""
+    _start_from("0017")
+    with get_engine().connect() as connection:
+        _fill(connection)
+        connection.execute(text("UPDATE file_versions SET analysis = 'done', details = '{}'"))
+        connection.commit()
+
+    def versions() -> list[tuple[Any, ...]]:
+        with get_engine().connect() as connection:
+            query = text("SELECT analysis, details FROM file_versions")
+            return [tuple(row) for row in connection.execute(query)]
+
+    command.upgrade(alembic_config(), "0018")
+    assert versions() == [("pending", "{}")]
+    with get_engine().connect() as connection:
+        connection.execute(text("UPDATE file_versions SET analysis = 'none'"))
+        connection.commit()
+    command.downgrade(alembic_config(), "0017")
+    command.upgrade(alembic_config(), "0018")
+    assert versions() == [("none", "{}")]
+
+
 def test_cad_files_that_are_there_are_read_again() -> None:
     """They were kept without a look, in capitals or not. The others stay as they are."""
     _start_from("0014")

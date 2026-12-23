@@ -110,7 +110,7 @@ def test_files_sent_before_are_read_too(admin: Browser) -> None:
     _read(admin, project, 1)
     (folder(project) / "lost.gcode" / "v001_lost.gcode").unlink()
     with open_database() as db:
-        db.query(FileVersion).update({"analysis": Analysis.PENDING})
+        db.query(FileVersion).update({"analysis": Analysis.PENDING, "details": None})
         db.commit()
         while analysis.read_next(db):
             pass

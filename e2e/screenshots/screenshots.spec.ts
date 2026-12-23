@@ -59,6 +59,7 @@ async function furnish(api: Api, projects: Map<string, Project>): Promise<void> 
   const cost = {
     currency: 'EUR', filament_price: 22, power: 110, electricity_price: 0.25, machine_price: 0.1,
     preparation: 5, hourly_price: 15, failures: 8, margin: 40, tax: 20,
+    materials: { ASA: 28 },
   };
   await api.call('PUT', '/integrations/cost', { enabled: true, settings: cost });
   await expect
@@ -202,11 +203,14 @@ test('the pictures of the documentation', async ({ browser }) => {
     await album.take(page, `settings-${name}`, await downTo(page.locator('.settings')));
   }
 
-  await page.setViewportSize({ width: 1280, height: 1000 });
+  // Tall enough for the whole window, down to its button.
+  await page.setViewportSize({ width: 1280, height: 1160 });
   await page.goto(`${ADDRESS}/settings/integrations`);
   await button(page, 'Set up: Cost').click();
   await expect(dialog(page).locator('dl')).toBeVisible();
+  await expect(dialog(page).getByLabel('ASA')).toBeVisible();
   await album.take(page, 'cost-settings', await around(dialog(page)));
+  await page.setViewportSize({ width: 1280, height: 1000 });
   await page.goto(`${ADDRESS}/settings/printers`);
   await button(page, 'Set up: Workshop printer').click();
   await expect(dialog(page).locator('dl')).toBeVisible();

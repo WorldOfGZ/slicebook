@@ -3,11 +3,14 @@
 A printer may have its own prices (docs/adr/0026). They are kept with it, as that integration reads
 them. A sliced file names its printer in the words of the slicer, and a print in those of people:
 a printer answers to both names.
+
+Each filament has its own price (docs/adr/0027). The spools come first, whatever is typed.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, replace
-from typing import Any, Final
+from functools import cache
+from typing import Any, Final, NamedTuple
 
 from pydantic import BaseModel, ValidationError
 from sqlalchemy import select
@@ -19,12 +22,15 @@ from slicebook.integrations.contract import (
     Capability,
     CostProvider,
     IntegrationError,
+    PriceOf,
     Used,
     Work,
+    material_name,
 )
 from slicebook.models import FileVersion, Print, Printer
-from slicebook.services import integration_settings, integrations
+from slicebook.services import integration_settings, integrations, materials
 from slicebook.services.integration_settings import FormField, Values
+from slicebook.services.materials import Filament, Shelf
 
 type Cost = dict[str, Any]
 type Estimate = Callable[[FileVersion], Cost | None]
@@ -67,6 +73,41 @@ class Printers:
         return self._given.get(key) or self._sliced.get(key)
 
 
+class _Known(NamedTuple):
+    """A filament to price: what the integration is asked, then what people read."""
+
+    used: Used
+    # Of its spool.
+    name: str | None
+    material: str | None
+    color: str | None
+    # Of whom the price is, when the spools gave it.
+    price_of: str = ""
+    zero_price: bool = False
+
+
+def _look(spools: Shelf, one: Filament) -> _Known:
+    """A filament that nobody chose a spool for."""
+    price, material = spools.price(one), material_name(one.material or "")
+    if price is None:
+        return _Known(Used(one.grams, None, material), None, one.material, one.color)
+    used, spool = Used(one.grams, price.per_kg, material), price.spool
+    if spool is None:
+        return _Known(used, None, one.material, one.color, "spools")
+    return _Known(used, spool.name, one.material, one.color, "spool", spool.zero_price)
+
+
+def _chosen(spools: Shelf, spool: dict[str, Any]) -> _Known:
+    """A filament of a spool that someone chose, with the price that it had."""
+    grams, material = spool["grams"], spool["material"]
+    if spool["price_per_kg"] is None:
+        # Without its colour: another spool would pass for this one.
+        found = _look(spools, Filament(grams, material))
+        return found._replace(name=spool["name"], color=spool["color"])
+    used = Used(grams, spool["price_per_kg"], material_name(material or ""))
+    return _Known(used, spool["name"], material, spool["color"], "spool")
+
+
 def _typed(provider: CostProvider, values: Values) -> BaseModel | None:
     """What was typed for a printer. None when nothing was, or when nobody can read it now."""
     if provider.printer_type is None:
@@ -79,30 +120,68 @@ def _typed(provider: CostProvider, values: Values) -> BaseModel | None:
     return typed if any(value is not None for _name, value in typed) else None
 
 
-def _priced(provider: CostProvider, work: Work, printer: Printer | None) -> Cost | None:
+def _priced(
+    provider: CostProvider, work: Work, filaments: Sequence[_Known], printer: Printer | None
+) -> Cost | None:
     typed = _typed(provider, printer.costs) if printer else None
-    found = provider.cost(replace(work, printer=typed))
+    found = provider.cost(replace(work, filament=[one.used for one in filaments], printer=typed))
     if found is None:
         return None
-    return {**asdict(found), "printer": printer.name if printer and typed else None}
+    # An integration may work the filament out as a whole.
+    each = found.filaments if len(found.filaments) == len(filaments) else ()
+    return {
+        **asdict(found),
+        "filaments": [
+            {
+                "name": known.name,
+                "material": known.material,
+                "color": known.color,
+                "grams": round(known.used.grams, 2),
+                "price_per_kg": round(cost.price_per_kg, 2),
+                "price": cost.price,
+                "price_of": known.price_of if cost.price_of == PriceOf.GIVEN else cost.price_of,
+                "zero_price": known.zero_price,
+            }
+            for known, cost in zip(filaments, each, strict=False)
+        ],
+        "printer": printer.name if printer and typed else None,
+    }
 
 
 # Prints and files
 
 
-def of_print(db: Session, entry: Print) -> Cost | None:
-    """What a print costs with the prices of today, kept with it: prices change, not the past."""
+def shelf(db: Session) -> Shelf:
+    """The spools, when costs need their prices. To be asked before a project is being changed."""
+    return materials.shelf(db) if shown(db) else Shelf()
+
+
+def of_print(
+    db: Session, entry: Print, details: dict[str, Any] | None, spools: Shelf
+) -> Cost | None:
+    """What a print costs with the prices of today, kept with it: prices change, not the past.
+
+    What no spool gave is priced like in the file that was printed, whose ``details`` these are.
+    """
     provider = integrations.switched_on(db, CostProvider)
     if provider is None:
         return entry.cost
-    filament = [Used(used["grams"], used["price_per_kg"]) for used in entry.spools if used["grams"]]
-    rest = (entry.grams or 0) - sum(one.grams for one in filament)
+    chosen = [used for used in entry.spools if used["grams"]]
+    filaments = [_chosen(spools, used) for used in chosen]
+    rest = round((entry.grams or 0) - sum(used["grams"] for used in chosen), 2)
     if rest > 0:
-        filament.append(Used(rest))
-    work = Work(entry.seconds, filament, printed=True)
+        plates = [
+            plate
+            for plate in materials.sliced(details)
+            if entry.plate in {None, plate.get("number")}
+        ]
+        taken = [Filament(used["grams"], used["material"], used["color"]) for used in chosen]
+        others = materials.left(rest, materials.of_plates(plates), taken)
+        filaments += [_look(spools, one) for one in others]
+    work = Work(entry.seconds, [], printed=True)
     printer = Printers(db).of_print(entry.printer)
     try:
-        return integrations.ask(provider, lambda one: _priced(one, work, printer))
+        return integrations.ask(provider, lambda one: _priced(one, work, filaments, printer))
     except IntegrationError:
         return entry.cost
 
@@ -110,43 +189,41 @@ def of_print(db: Session, entry: Print) -> Cost | None:
 def estimator(db: Session) -> Estimate:
     """What a sliced file would cost to print, all its plates together."""
     provider = integrations.switched_on(db, CostProvider)
-    printers = Printers(db)
+    if provider is None:
+        return lambda _version: None
 
-    def estimate(version: FileVersion) -> Cost | None:
-        work = _work(version.details)
-        if provider is None or work is None:
-            return None
-        printer = printers.of_file(version.details)
+    def price(work: Work, filaments: Sequence[_Known], printer: Printer | None) -> Cost | None:
         try:
-            return integrations.ask(provider, lambda one: _priced(one, work, printer))
+            return integrations.ask(provider, lambda one: _priced(one, work, filaments, printer))
         except IntegrationError:
             return None
 
-    return estimate
+    return _of_files(db, price)
 
 
 def trial(db: Session, name: str, values: Values) -> Estimate:
     """The same, with settings that someone is typing."""
     provider = integrations.tried(db, name, CostProvider, values)
+    return _of_files(db, lambda *asked: _priced(provider, *asked))
+
+
+def _of_files(
+    db: Session, price: Callable[[Work, Sequence[_Known], Printer | None], Cost | None]
+) -> Estimate:
     printers = Printers(db)
+    # Not asked before a file needs it: most projects have nothing sliced.
+    spools = cache(lambda: materials.shelf(db))
 
     def estimate(version: FileVersion) -> Cost | None:
-        work = _work(version.details)
-        return _priced(provider, work, printers.of_file(version.details)) if work else None
+        plates = materials.sliced(version.details)
+        if not plates:
+            return None
+        filaments = [_look(spools(), one) for one in materials.of_plates(plates)]
+        seconds = sum(plate["seconds"] or 0 for plate in plates)
+        work = Work(seconds, [], plates=len(plates))
+        return price(work, filaments, printers.of_file(version.details))
 
     return estimate
-
-
-def _work(details: dict[str, Any] | None) -> Work | None:
-    """What a sliced file asks of the printer. None when it does not say it."""
-    plates = [
-        plate for plate in (details or {}).get("plates", []) if plate["seconds"] or plate["grams"]
-    ]
-    if not plates:
-        return None
-    seconds = sum(plate["seconds"] or 0 for plate in plates)
-    grams = sum(plate["grams"] or 0 for plate in plates)
-    return Work(seconds, [Used(grams)] if grams else [], plates=len(plates))
 
 
 # What is typed for each printer
@@ -213,7 +290,7 @@ def named(db: Session) -> list[tuple[str, Printer | None, int]]:
     given = FileVersion.details["printer"].as_string()
     query = select(FileVersion.file_id, FileVersion.details).where(given.is_not(None))
     for file_id, details in db.execute(query.order_by(FileVersion.id)):
-        if details is None or _work(details) is None:
+        if details is None or not materials.sliced(details):
             continue
         key = _key(details["printer"])
         names.setdefault(key, details["printer"])

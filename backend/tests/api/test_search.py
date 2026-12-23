@@ -265,6 +265,7 @@ def test_imported_prints_take_nothing_from_the_spools(admin: Browser) -> None:
         ]
         assert entry["cost"]["total"] == 0.36
         assert entry["cost"]["basis"] == {"grams": 12, "filament_price": 29.9}
+        assert [one["name"] for one in entry["cost"]["filaments"]] == ["Prusament Orange"]
         again = _project_named(admin, "Vase again")
         path = f"/projects/{again['id']}/prints/{entry['id']}"
         body = {"result": "partial", "spools": [{"id": "2", "grams": 3}]}
@@ -292,6 +293,7 @@ def test_the_margin_of_an_old_export_is_not_a_cost(admin: Browser) -> None:
         "parts": {"filament": 12},
         "basis": {},
         "sale": {"price": 18, "before_tax": 18, "margin": 6, "tax": 0},
+        "filaments": [],
         "printer": None,
     }
 

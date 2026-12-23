@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { useI18n } from 'vue-i18n';
+import { I18nT, useI18n } from 'vue-i18n';
 
 import type { Cost } from '@/api/client';
 import UiDialog from '@/components/UiDialog.vue';
+import UiStatus from '@/components/UiStatus.vue';
 import { useMeasures } from '@/i18n/format';
+import { shortNames } from '@/spools';
 
 /**
  * What a sliced file costs, and apart from it what it would sell for. Each amount comes with the
@@ -19,6 +21,9 @@ interface Line {
   name: string;
   amount: string;
   how?: string;
+  /** What it is made of, when there are several things, or one that has a colour. */
+  parts?: { name?: string | null; color: string | null; amount?: string; how: string }[];
+  warning?: string;
 }
 type Values = Record<string, string | number | false | undefined>;
 
@@ -37,6 +42,25 @@ const known = computed(() => {
   const { weight, time } = { weight: basis.value.grams, time: lasting(basis.value.seconds) };
   return [weight && grams(weight), time, printer && t('cost.rate_of', { printer })].filter(Boolean).join(', ');
 });
+
+/** Each filament at its own price: the one of its spool, or else where the price comes from. */
+const filaments = computed(() => {
+  const { filaments: found = [], currency } = props.cost;
+  const spools = found.map(({ name }, id) => ({ id: String(id), name: name ?? '', brand: null }));
+  const { names } = shortNames(spools.filter(({ name }) => name));
+  return found.map((one, id) => ({
+    name: names.get(String(id)) ?? one.material,
+    color: one.color,
+    // One alone costs what the line says already.
+    amount: found.length > 1 ? money(one.price, currency) : undefined,
+    how: [
+      t('cost.filament_how', { weight: grams(one.grams), price: money(one.price_per_kg, currency) }),
+      one.price_of !== 'spool' && t(`cost.price_of_${one.price_of}`),
+    ].filter(Boolean).join(', '),
+    zero: one.zero_price,
+  }));
+});
+const zeros = computed(() => filaments.value.filter(({ zero }) => zero).map(({ name }) => name).join(', '));
 
 const costs = computed<Line[]>(() => {
   const its = basis.value;
@@ -58,7 +82,12 @@ const costs = computed<Line[]>(() => {
   return Object.entries(props.cost.parts).map(([name, value]) => ({
     name: te(`cost.${name}`) ? t(`cost.${name}`) : name,
     amount: amount(value),
-    how: reasons[name],
+    ...(name === 'filament' && filaments.value.length
+      ? {
+          parts: filaments.value,
+          warning: zeros.value && t('filament.zero_of', { source: t('filament.manager'), names: zeros.value }),
+        }
+      : { how: reasons[name] }),
   }));
 });
 
@@ -100,6 +129,16 @@ const blocks = computed(() => [
             <dt>{{ line.name }}</dt>
             <dd class="amount">{{ line.amount }}</dd>
             <dd v-if="line.how" class="muted">{{ line.how }}</dd>
+            <dd v-for="(part, index) in line.parts" :key="index" class="muted part">
+              <span v-if="part.color" class="color" :style="{ background: part.color }" />
+              <I18nT v-if="part.name" keypath="cost.filament_named" tag="span" class="of" scope="global">
+                <template #name><span class="name">{{ part.name }}</span></template>
+                <template #how>{{ part.how }}</template>
+              </I18nT>
+              <span v-else class="of">{{ part.how }}</span>
+              <span v-if="part.amount">{{ part.amount }}</span>
+            </dd>
+            <dd v-if="line.warning" class="warning"><UiStatus kind="warning">{{ line.warning }}</UiStatus></dd>
           </div>
         </dl>
       </section>
@@ -145,9 +184,39 @@ dl > div {
   font-weight: var(--weight-strong);
 }
 
-.muted {
+.muted,
+.warning {
   grid-column: 1 / -1;
   font-size: var(--text-sm);
+}
+
+.part {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.of {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.name {
+  color: var(--text);
+}
+
+.color {
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 1px solid var(--line-control);
+  border-radius: 3px;
+}
+
+.warning {
+  margin-top: var(--space-1);
 }
 
 /* What the others add up to */

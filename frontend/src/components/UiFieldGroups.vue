@@ -10,6 +10,8 @@ interface Group {
   title?: string;
   /** Takes two of the three columns. */
   double?: boolean;
+  /** Comes after the others, on all the columns. */
+  whole?: boolean;
 }
 const props = defineProps<{ groups: readonly Group[] }>();
 
@@ -17,7 +19,7 @@ const placed = computed(() => {
   let column = 1;
   return props.groups.map((group) => {
     const start = column;
-    column += group.double ? 2 : 1;
+    if (!group.whole) column += group.double ? 2 : 1;
     return { ...group, start };
   });
 });
@@ -26,10 +28,10 @@ const placed = computed(() => {
 <template>
   <div class="groups" :class="{ several: groups.length > 1 }">
     <div
-      v-for="{ name, title, double, start } in placed"
+      v-for="{ name, title, double, whole, start } in placed"
       :key="name"
       class="group"
-      :class="{ double }"
+      :class="{ double, whole }"
       :style="{ '--start': start }"
       :role="title && 'group'"
       :aria-label="title"
@@ -101,6 +103,24 @@ const placed = computed(() => {
 
   .several h3 {
     grid-row: 1;
+  }
+
+  .several .whole {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    /* The same as around it, or its columns would be a little off. */
+    column-gap: inherit;
+    margin-top: var(--space-2);
+  }
+
+  .several .whole > :deep(*) {
+    grid-column: auto;
+  }
+
+  .several .whole h3 {
+    grid-row: auto;
+    grid-column: 1 / -1;
   }
 
   /* As many lines as two fields: next to them, it would push their lines apart. */

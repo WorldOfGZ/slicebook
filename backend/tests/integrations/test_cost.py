@@ -3,7 +3,7 @@
 import pytest
 from pydantic import ValidationError
 
-from slicebook.integrations.contract import Sale, Used, Work
+from slicebook.integrations.contract import FilamentCost, PriceOf, Sale, Used, Work
 from slicebook.integrations.cost.integration import Costs, PrinterPrices, Settings
 
 WORKSHOP = Settings(
@@ -50,6 +50,36 @@ def test_everything_adds_up() -> None:
         "margin": 40,
         "tax": 20,
     }
+
+
+def test_each_filament_has_its_own_price() -> None:
+    """The one that came with it, then the one of its material, then the usual one."""
+    settings = Settings.model_validate(
+        {"filament_price": 15, "materials": {" petg ": 22, "TPU": 0}}
+    )
+    filament = [
+        Used(45.4, 14.95, "PLA"),
+        Used(8.8, None, "PETG"),
+        Used(10, None, "TPU"),
+        Used(10, None, "ASA"),
+        Used(10),
+        # A price that came with it counts, whatever was typed.
+        Used(10, 30, "PETG"),
+    ]
+    cost = Costs(settings).cost(Work(None, filament))
+    assert cost is not None
+    assert cost.filaments == [
+        FilamentCost(0.68, 14.95, PriceOf.GIVEN),
+        FilamentCost(0.19, 22, PriceOf.MATERIAL),
+        # Zero was typed, and is a price.
+        FilamentCost(0, 0, PriceOf.MATERIAL),
+        FilamentCost(0.15, 15, PriceOf.USUAL),
+        FilamentCost(0.15, 15, PriceOf.USUAL),
+        FilamentCost(0.3, 30, PriceOf.GIVEN),
+    ]
+    # What people read adds up.
+    assert cost.parts == {"filament": 1.47}
+    assert cost.basis == {"grams": 94.2, "filament_price": 15.63}
 
 
 def test_a_printer_may_have_its_own_prices() -> None:
@@ -128,6 +158,9 @@ def test_prices_make_sense() -> None:
         {"margin": "a lot"},
         {"margin": 100},
         {"failures": 100},
+        {"materials": {"PLA": -1}},
+        {"materials": {"": 20}},
+        {"materials": {f"PLA {number}": 1 for number in range(201)}},
     ):
         with pytest.raises(ValidationError):
             Settings.model_validate(wrong)

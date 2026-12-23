@@ -153,6 +153,7 @@
     "failures_how": "{share} of the prints",
     "filament": "Filament",
     "filament_how": "{weight} at {price} a kilogram",
+    "filament_named": "{name}, {how}",
     "machine": "Wear of the printer",
     "machine_how": "{time} at {price} an hour",
     "machine_own": "{time} at {price} an hour ({cost} over {hours})",
@@ -160,9 +161,12 @@
     "margin_how": "{share} of the price before tax",
     "margin_how_alone": "{share} of the selling price",
     "preparation": "Preparation",
-    "preparation_how": "{time} at {price} an hour",
+    "preparation_how": "{time} of your work at {price} an hour",
     "price": "Selling price",
     "price_how": "{cost} ÷ (1 - {share})",
+    "price_of_material": "your price",
+    "price_of_spools": "as your other spools",
+    "price_of_usual": "usual price",
     "rate_of": "rate of {printer}",
     "sale": "Sale",
     "see": "See the details",
@@ -221,6 +225,7 @@
     "choose": "Choose a spool to see its card.",
     "elsewhere": "Spools are moved and corrected in your filament manager.",
     "low": "Almost empty",
+    "manager": "your filament manager",
     "material": "Material",
     "never": "Never",
     "no_spare": "No other one is waiting.",
@@ -242,7 +247,9 @@
     "total": "{n} spool, {weight} | {n} spools, {weight}",
     "unknown": "Unknown weight",
     "used": "Last used",
-    "watch": "To watch"
+    "watch": "To watch",
+    "zero": "Its price is zero in {source}. The one of its filament counts instead.",
+    "zero_of": "Priced at zero in {source}: {names}. The price of the filament counts instead."
   },
   "files": {
     "add": "Add files",
@@ -488,6 +495,15 @@
     "writes_error": "Only what did not work.",
     "writes_info": "Problems, what was changed and what was refused.",
     "writes_warning": "What did not work, and what was replaced or skipped."
+  },
+  "materials": {
+    "by_colour": "Each file takes the one of its colour.",
+    "files": "In none of your files. | In {n} of your files. | In {n} of your files.",
+    "no_price": "Its spool has no price in {source}. | Its {n} spools have no price in {source}.",
+    "range": "{low} to {high}",
+    "spools": "{n} spool in {source}. | {n} spools in {source}.",
+    "unpriced": "{n} spool has no price. | {n} spools have no price.",
+    "usual": "Empty: the usual price."
   },
   "members": {
     "add": "Add",

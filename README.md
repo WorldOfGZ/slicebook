@@ -3,6 +3,7 @@
   <img src="docs/images/banner.webp" alt="slicebook: your 3D printing projects, and every version of them. Three versions of a bracket stand side by side.">
 </picture>
 
+[![Website](https://img.shields.io/badge/website-slicebook.eu-blue?labelColor=2a2f32&color=f2b71c)](https://slicebook.eu)
 [![Release](https://img.shields.io/github/v/release/WorldOfGZ/slicebook?labelColor=2a2f32&color=f2b71c)](https://github.com/WorldOfGZ/slicebook/releases)
 [![CI](https://github.com/WorldOfGZ/slicebook/actions/workflows/ci.yml/badge.svg)](https://github.com/WorldOfGZ/slicebook/actions/workflows/ci.yml)
 [![Documentation](https://img.shields.io/badge/docs-read-blue?labelColor=2a2f32&color=f2b71c)](docs/README.md)
@@ -24,7 +25,8 @@ you need to print them again months later.
 - **Write down a print** when it is worth it: result, spool, cost, photo. Nothing is recorded behind your back.
 - **Connect**, if you want to, Klipper printers and Spoolman. Bambu Lab comes next.
 
-It works on a phone, a tablet and a computer, in English and French. [The documentation](docs/README.md) shows the rest.
+It works on a phone, a tablet and a computer, in English and French. Compare the versions of an object on
+[slicebook.eu](https://slicebook.eu); [the documentation](docs/README.md) shows the rest.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/comparison-dark.webp">

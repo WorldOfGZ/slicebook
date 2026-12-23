@@ -17,9 +17,17 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - Each printer can have its own prices, in **Settings > Printers**: what you paid, its upkeep, the hours you expect from it and
   its power. Slicebook works out what an hour costs. The printers that your sliced files name are there by themselves, linked
   or not.
+- Each filament of a file has its own price. With Spoolman, it is the one of the spool of the same material and colour. Without
+  it, the settings of Cost have a price for each material that your files use. **See the details** has a line for each filament.
+- A spool at zero in Spoolman is no longer free: the price of its filament counts, with a warning.
+- The picture of a plate fills its place: the empty room that slicers leave around objects is cut. Files that are there already
+  are read again after the update.
 
 ### Fixes
 
+- The price of a filament in Spoolman was divided by the weight of the spool, even when that was not the same. Each price now goes
+  with its own weight.
+- **Your hourly rate**, in the settings of Cost, replaces **An hour of your work**, which did not say what to type.
 - When a file was made from another one with a long name, the button that changes it was out of sight.
 - An open list no longer has the colour of the field that it covers.
 - Dragging the picture of a sliced file, or any other of the page, no longer proposes to add it to the project.
@@ -32,6 +40,7 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
   where it comes from. This is for files sent from now on.
 - Files that are downloaded keep their name with programs that do not read names in every language.
 - Slicebook waits for its daily clean-up, or its search for a new version, before it closes its database and stops.
+- The icon is sharp in the tab of a browser, where its layers ran into each other.
 
 ### Breaking changes
 

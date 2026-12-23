@@ -1495,6 +1495,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/materials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Materials
+         * @description The materials of the sliced files, the most used first, to give them a price.
+         */
+        get: operations["listMaterials"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/spools": {
         parameters: {
             query?: never;
@@ -2083,6 +2103,12 @@ export interface components {
             /** @description Null when neither a margin nor a tax is set */
             sale: components["schemas"]["Sale"] | null;
             /**
+             * Filaments
+             * @description Adds up to the filament of ``parts``. Empty when it was not told apart, as for the prints written down before v0.3
+             * @default []
+             */
+            filaments: components["schemas"]["FilamentCost"][];
+            /**
              * Printer
              * @description The printer whose own prices were used, if any
              */
@@ -2181,6 +2207,41 @@ export interface components {
             grams?: number | null;
             /** Metres */
             metres?: number | null;
+        };
+        /**
+         * FilamentCost
+         * @description What one filament of a print costs.
+         */
+        FilamentCost: {
+            /**
+             * Name
+             * @description Of its spool. Null when none is known for it
+             */
+            name: string | null;
+            /** Material */
+            material: string | null;
+            /**
+             * Color
+             * @description As #rrggbb
+             */
+            color: string | null;
+            /** Grams */
+            grams: number;
+            /** Price Per Kg */
+            price_per_kg: number;
+            /** Price */
+            price: number;
+            /**
+             * Price Of
+             * @description Whose price it is: its spool, the other spools of its material, what the settings say of its material, or of all the others
+             * @enum {string}
+             */
+            price_of: "spool" | "spools" | "material" | "usual";
+            /**
+             * Zero Price
+             * @description Whether its spool is given as worth nothing: the price is then the one of the filament that it is a spool of
+             */
+            zero_price: boolean;
         };
         /**
          * File
@@ -2433,11 +2494,11 @@ export interface components {
             enabled: boolean;
             /**
              * Settings
-             * @description What is absent stays. A secret stays too, unless the address changes
+             * @description What is absent stays, and so does each material. A secret stays too, unless the address changes
              * @default {}
              */
             settings: {
-                [key: string]: string | number | null;
+                [key: string]: components["schemas"]["SettingValue"];
             };
         };
         /**
@@ -2502,7 +2563,7 @@ export interface components {
          * @description What to type in a field.
          * @enum {string}
          */
-        Kind: "text" | "url" | "secret" | "number";
+        Kind: "text" | "url" | "secret" | "number" | "materials";
         /**
          * Level
          * @description How much is written: what a level says, and what the ones before it say.
@@ -2594,6 +2655,38 @@ export interface components {
              * @description Where an error went through the program
              */
             trace: string | null;
+        };
+        /**
+         * MaterialView
+         * @description A material of the sliced files, and what the spools at hand say of its price.
+         */
+        MaterialView: {
+            /**
+             * Name
+             * @description In capitals
+             */
+            name: string;
+            /** Files */
+            files: number;
+            /** Spools */
+            spools: number;
+            /**
+             * Unpriced
+             * @description The spools whose price is not known
+             */
+            unpriced: number;
+            /**
+             * Lowest
+             * @description Of a kilogram. Null when no spool has a price: the settings then say it
+             */
+            lowest: number | null;
+            /** Highest */
+            highest: number | null;
+            /**
+             * Zero
+             * @description The names of the spools that are given as worth nothing, and count at the price of their filament
+             */
+            zero: string[];
         };
         /**
          * Member
@@ -3788,9 +3881,11 @@ export interface components {
             required: boolean;
             /**
              * Value
-             * @description Never given for a secret
+             * @description Never given for a secret. For ``materials``, a price for each of them
              */
-            value: string | number | null;
+            value: string | number | {
+                [key: string]: number;
+            } | null;
             /**
              * Known
              * @description Whether something is saved: the only thing said of a secret
@@ -3809,6 +3904,9 @@ export interface components {
              */
             nullable: boolean;
         };
+        SettingValue: string | number | {
+            [key: string]: number | null;
+        } | null;
         /**
          * SettingsView
          * @description The settings, and what helps to choose them.
@@ -4044,6 +4142,11 @@ export interface components {
              * @description The name of its manager
              */
             source: string | null;
+            /**
+             * Zero Price
+             * @description Whether its manager says that it is worth nothing. Its filament then gives the price
+             */
+            zero_price: boolean;
         };
         /**
          * State
@@ -4190,7 +4293,7 @@ export interface components {
              * @default {}
              */
             settings: {
-                [key: string]: string | number | null;
+                [key: string]: components["schemas"]["SettingValue"];
             };
         };
         /**
@@ -9718,6 +9821,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listMaterials: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaterialView"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
             /** @description Too Many Requests */

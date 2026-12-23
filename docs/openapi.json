@@ -7810,6 +7810,70 @@
         }
       }
     },
+    "/api/v1/materials": {
+      "get": {
+        "tags": [
+          "integrations"
+        ],
+        "summary": "List Materials",
+        "description": "The materials of the sliced files, the most used first, to give them a price.",
+        "operationId": "listMaterials",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MaterialView"
+                  },
+                  "type": "array",
+                  "title": "Response Listmaterials"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      }
+    },
     "/api/v1/spools": {
       "get": {
         "tags": [
@@ -9883,6 +9947,15 @@
             ],
             "description": "Null when neither a margin nor a tax is set"
           },
+          "filaments": {
+            "items": {
+              "$ref": "#/components/schemas/FilamentCost"
+            },
+            "type": "array",
+            "title": "Filaments",
+            "description": "Adds up to the filament of ``parts``. Empty when it was not told apart, as for the prints written down before v0.3",
+            "default": []
+          },
           "printer": {
             "anyOf": [
               {
@@ -10148,6 +10221,86 @@
         "type": "object",
         "title": "Filament",
         "description": "What one filament does on a plate."
+      },
+      "FilamentCost": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Of its spool. Null when none is known for it"
+          },
+          "material": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material"
+          },
+          "color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color",
+            "description": "As #rrggbb"
+          },
+          "grams": {
+            "type": "number",
+            "title": "Grams"
+          },
+          "price_per_kg": {
+            "type": "number",
+            "title": "Price Per Kg"
+          },
+          "price": {
+            "type": "number",
+            "title": "Price"
+          },
+          "price_of": {
+            "type": "string",
+            "enum": [
+              "spool",
+              "spools",
+              "material",
+              "usual"
+            ],
+            "title": "Price Of",
+            "description": "Whose price it is: its spool, the other spools of its material, what the settings say of its material, or of all the others"
+          },
+          "zero_price": {
+            "type": "boolean",
+            "title": "Zero Price",
+            "description": "Whether its spool is given as worth nothing: the price is then the one of the filament that it is a spool of"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "material",
+          "color",
+          "grams",
+          "price_per_kg",
+          "price",
+          "price_of",
+          "zero_price"
+        ],
+        "title": "FilamentCost",
+        "description": "What one filament of a print costs."
       },
       "File": {
         "properties": {
@@ -10660,22 +10813,12 @@
           },
           "settings": {
             "additionalProperties": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "null"
-                }
-              ]
+              "$ref": "#/components/schemas/SettingValue"
             },
             "type": "object",
             "maxProperties": 50,
             "title": "Settings",
-            "description": "What is absent stays. A secret stays too, unless the address changes",
+            "description": "What is absent stays, and so does each material. A secret stays too, unless the address changes",
             "default": {}
           }
         },
@@ -10814,7 +10957,8 @@
           "text",
           "url",
           "secret",
-          "number"
+          "number",
+          "materials"
         ],
         "title": "Kind",
         "description": "What to type in a field."
@@ -11014,6 +11158,71 @@
         ],
         "title": "LogEntry",
         "description": "A line. In English, like the logs of the container: it is made to be shown to others."
+      },
+      "MaterialView": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "In capitals"
+          },
+          "files": {
+            "type": "integer",
+            "title": "Files"
+          },
+          "spools": {
+            "type": "integer",
+            "title": "Spools"
+          },
+          "unpriced": {
+            "type": "integer",
+            "title": "Unpriced",
+            "description": "The spools whose price is not known"
+          },
+          "lowest": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lowest",
+            "description": "Of a kilogram. Null when no spool has a price: the settings then say it"
+          },
+          "highest": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Highest"
+          },
+          "zero": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Zero",
+            "description": "The names of the spools that are given as worth nothing, and count at the price of their filament"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "files",
+          "spools",
+          "unpriced",
+          "lowest",
+          "highest",
+          "zero"
+        ],
+        "title": "MaterialView",
+        "description": "A material of the sliced files, and what the spools at hand say of its price."
       },
       "Member": {
         "properties": {
@@ -13659,11 +13868,17 @@
                 "type": "number"
               },
               {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
                 "type": "null"
               }
             ],
             "title": "Value",
-            "description": "Never given for a secret"
+            "description": "Never given for a secret. For ``materials``, a price for each of them"
           },
           "known": {
             "type": "boolean",
@@ -13712,6 +13927,32 @@
         ],
         "title": "SettingField",
         "description": "A setting to type. Its texts are ``<name>`` and ``<name>_hint`` in the integration's."
+      },
+      "SettingValue": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "SettingsView": {
         "properties": {
@@ -14204,6 +14445,11 @@
             ],
             "title": "Source",
             "description": "The name of its manager"
+          },
+          "zero_price": {
+            "type": "boolean",
+            "title": "Zero Price",
+            "description": "Whether its manager says that it is worth nothing. Its filament then gives the price"
           }
         },
         "type": "object",
@@ -14219,7 +14465,8 @@
           "brand",
           "used_at",
           "page",
-          "source"
+          "source",
+          "zero_price"
         ],
         "title": "SpoolView",
         "description": "A spool at hand."
@@ -14507,17 +14754,7 @@
         "properties": {
           "settings": {
             "additionalProperties": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "null"
-                }
-              ]
+              "$ref": "#/components/schemas/SettingValue"
             },
             "type": "object",
             "maxProperties": 50,

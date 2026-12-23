@@ -222,7 +222,7 @@ describe('the settings of printers', () => {
     const number = (name: string, value: number | null = null) =>
       ({ name, kind: 'number', required: false, value, known: value !== null, group: null, suggestion: null, nullable: true }) as const;
     const cost = (total: number, parts: Record<string, number>, basis: Record<string, number>): Cost =>
-      ({ total, currency: 'EUR', parts, basis, sale: null, printer: null });
+      ({ total, currency: 'EUR', parts, basis, sale: null, printer: null, filaments: [] });
     const POWER = { power: 100, electricity_price: 0.25 };
     const usual = cost(0.13, { machine: 0.1, electricity: 0.03 }, { machine_price: 0.1, ...POWER });
     const own = cost(0.23, { machine: 0.2, electricity: 0.03 }, {

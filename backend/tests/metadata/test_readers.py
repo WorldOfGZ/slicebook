@@ -176,7 +176,8 @@ def test_the_largest_thumbnail_is_kept(tmp_path: Path) -> None:
     details = _read(tmp_path, ".gcode", text.encode())
     assert details.plates[0].picture
     with Image.open(tmp_path / "plate_1.webp") as picture:
-        assert (picture.size, picture.format) == ((300, 300), "WEBP")
+        # Larger than it was, up to what is useful.
+        assert (picture.size, picture.format) == ((800, 800), "WEBP")
     broken = _read(tmp_path, ".gcode", b"; thumbnail begin 9x9 4\n; AAA\n; thumbnail end\n")
     assert not broken.plates[0].picture
 
@@ -325,6 +326,30 @@ def test_a_plate_without_a_good_picture_is_still_read(tmp_path: Path, content: b
     details = _read(tmp_path, ".gcode.3mf", _bambu(**{"Metadata/plate_1.png": content}))
     assert (details.plates[0].picture, details.plates[0].seconds is not None) == (False, True)
     assert not list(tmp_path.glob("*.webp"))
+
+
+def test_only_what_is_drawn_is_kept_of_a_picture(tmp_path: Path) -> None:
+    """Slicers draw the whole plate, and a small object is lost in it."""
+
+    def kept(size: tuple[int, int], box: tuple[int, int, int, int] | None) -> tuple[int, int]:
+        drawn = Image.new("RGBA", size)
+        if box:
+            drawn.paste((240, 176, 16, 255), box)
+        content = io.BytesIO()
+        drawn.save(content, "PNG")
+        _read(tmp_path, ".gcode.3mf", _bambu(**{"Metadata/plate_1.png": content.getvalue()}))
+        with Image.open(tmp_path / "plate_1.webp") as picture:
+            corner = picture.convert("RGBA").getpixel((picture.width // 2, picture.height // 2))
+            assert isinstance(corner, tuple)
+            assert corner[3] == (255 if box else 0)
+            return picture.size
+
+    # Never more than three times as large, nor more than 800 pixels.
+    assert kept((300, 300), (43, 72, 143, 122)) == (300, 150)
+    assert kept((512, 512), (6, 56, 506, 306)) == (800, 400)
+    assert kept((2000, 1000), (0, 0, 1600, 800)) == (800, 400)
+    assert kept((300, 300), (10, 10, 11, 200)) == (3, 570)
+    assert kept((100, 100), None) == (300, 300)
 
 
 def test_a_huge_picture_is_left_out(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

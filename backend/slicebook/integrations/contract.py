@@ -9,9 +9,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
-from typing import ClassVar
+from typing import Annotated, ClassVar
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
 
 class Capability(StrEnum):
@@ -110,6 +110,9 @@ class Spool:
     used_at: datetime | None = None
     # Its page where it is managed, for a browser: http or https, and without any password.
     page: str | None = None
+    # Whether it is given there as worth nothing. Its price is then the one of its kind: a price
+    # that nobody typed looks the same as a gift, and people are told.
+    zero_price: bool = False
 
 
 class FilamentSource(Integration):
@@ -124,12 +127,28 @@ class FilamentSource(Integration):
         """Take filament from a spool, or give it back when negative."""
 
 
+def material_name(text: str) -> str:
+    """A material as it is compared: "pla  cf" is "PLA CF". Nothing is guessed further."""
+    return " ".join(text.split()).upper()
+
+
+# The price of a kilogram of each material, for the settings of a ``CostProvider``. The form has one
+# field for each material that people use, except those whose spools have a price.
+MaterialPrices = dict[
+    Annotated[str, StringConstraints(min_length=1, max_length=100), AfterValidator(material_name)],
+    Annotated[float, Field(ge=0, le=10_000)],
+]
+
+
 @dataclass(frozen=True)
 class Used:
     """Filament of a print."""
 
     grams: float
+    # The one of its spool, or of those of its material. None when no spool says it.
     price_per_kg: float | None = None
+    # As ``material_name`` writes it.
+    material: str | None = None
 
 
 @dataclass(frozen=True)
@@ -156,6 +175,26 @@ class Sale:
     tax: float
 
 
+class PriceOf(StrEnum):
+    """Where the price of a filament comes from."""
+
+    # It came with the question.
+    GIVEN = "given"
+    # What was typed for its material.
+    MATERIAL = "material"
+    # What was typed for all the others.
+    USUAL = "usual"
+
+
+@dataclass(frozen=True)
+class FilamentCost:
+    """What one filament of a print costs."""
+
+    price: float
+    price_per_kg: float
+    price_of: PriceOf
+
+
 @dataclass(frozen=True)
 class Cost:
     """What a print costs, and why. The parts add up to the total."""
@@ -167,6 +206,8 @@ class Cost:
     basis: dict[str, float] = field(default_factory=dict)
     # Never a part of the cost. None for those who do not sell.
     sale: Sale | None = None
+    # One for each ``Work.filament``, in the same order. Empty when they cannot be told apart.
+    filaments: Sequence[FilamentCost] = ()
 
 
 class CostProvider(Integration):

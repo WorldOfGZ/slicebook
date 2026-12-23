@@ -103,6 +103,12 @@ Everything else is grey. The yellow is the application's own: it does not follow
 - Lists only show the cost, with the word in front of it.
 - What a printer costs is with the printer, in the settings: a window for each one, what links it on one column and its prices
   on two, with what an hour comes to while one types. Chosen by the maintainer in December 2026, among three.
+- The filament has one line for each colour, with its own price and a small square of the colour. Where a price comes from is
+  only said when it is not the one of the spool.
+- The price of each material is at the bottom of the settings of Cost, on the columns of the fields above. What the spools say
+  is written there like a value, not in a field: there is nothing to type. Chosen by the maintainer in December 2026, among
+  three.
+- A price that looks wrong is a warning next to what it changes, never a refusal: the cost is shown all the same.
 - A price that nobody typed is said to be the usual one, in the grey of a detail. One that was typed is written in full.
 
 ## Public page
