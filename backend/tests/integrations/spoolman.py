@@ -7,6 +7,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from typing import Any
 
+# How Slicebook names the two that are not archived: their number, and when they were added.
+ORANGE, GALAXY = "1-1764583200", "2-1764583200"
+_ADDED = "2025-12-01T10:00:00Z"
+
 
 class FakeSpoolman:
     """Its spools, what it was asked, and how it misbehaves."""
@@ -35,6 +39,7 @@ class FakeSpoolman:
         self.spools: dict[int, dict[str, Any]] = {
             1: {
                 "id": 1,
+                "registered": _ADDED,
                 "filament": orange,
                 "remaining_weight": 120.0,
                 "location": "Shelf 1",
@@ -43,12 +48,13 @@ class FakeSpoolman:
             },
             2: {
                 "id": 2,
+                "registered": _ADDED,
                 "filament": galaxy,
                 "price": 9.5,
                 "initial_weight": 500,
                 "archived": False,
             },
-            3: {"id": 3, "filament": galaxy, "archived": True},
+            3: {"id": 3, "registered": _ADDED, "filament": galaxy, "archived": True},
         }
         self.address = ""
 

@@ -4,10 +4,10 @@ from collections.abc import Iterator
 from datetime import UTC, datetime
 
 import pytest
-from integrations.spoolman import FakeSpoolman, fake_spoolman
+from integrations.spoolman import ORANGE, FakeSpoolman, fake_spoolman
 from pydantic import ValidationError
 
-from slicebook.integrations.contract import IntegrationError, Problem
+from slicebook.integrations.contract import IntegrationError, Problem, number_of
 from slicebook.integrations.outgoing import Outgoing
 from slicebook.integrations.spoolman.integration import Settings, Spoolman
 
@@ -28,12 +28,14 @@ def test_spools_are_described(server: FakeSpoolman) -> None:
     client = _client(server)
     client.check()
     orange, galaxy = client.spools()
-    assert (orange.id, orange.name, orange.material) == ("1", "Prusament Orange", "PETG")
+    assert (orange.id, number_of(orange.id)) == (ORANGE, "1")
+    assert (orange.name, orange.material) == ("Prusament Orange", "PETG")
     assert (orange.color, orange.left, orange.price_per_kg) == ("#f0b010", 120, 29.9)
     assert (galaxy.name, galaxy.color, galaxy.left) == ("Galaxy", "#111111", None)
     assert galaxy.price_per_kg == 19
     assert (orange.brand, orange.full, orange.location) == ("Prusament", 1000, "Shelf 1")
     assert orange.used_at == datetime(2026, 12, 20, 9, 30, tzinfo=UTC)
+    assert orange.added_at == datetime(2025, 12, 1, 10, tzinfo=UTC)
     assert (galaxy.brand, galaxy.full, galaxy.location, galaxy.used_at) == (None, 500, None, None)
 
 

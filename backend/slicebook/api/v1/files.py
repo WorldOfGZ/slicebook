@@ -110,6 +110,14 @@ def picture_of(version: FileVersion) -> ObjectPicture | None:
     return None
 
 
+def picture_of_plate(version: FileVersion, plate: int | None) -> ObjectPicture | None:
+    """The picture of a plate, or else of the object."""
+    for one in (version.details or {}).get("plates", []):
+        if one["number"] == plate and one["picture"]:
+            return describe_picture(version, plate)
+    return picture_of(version)
+
+
 def _state(upload: Upload) -> UploadState:
     return UploadState(id=upload.id, size=upload.size, received=uploads.received(upload))
 

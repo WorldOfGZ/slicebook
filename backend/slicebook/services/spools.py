@@ -11,11 +11,13 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from slicebook.core.errors import AppError, ErrorCode
 from slicebook.integrations import catalogue
-from slicebook.integrations.contract import FilamentSource, IntegrationError, Spool
+from slicebook.integrations.contract import FilamentSource, IntegrationError, Spool, number_of
+from slicebook.models import Print
 from slicebook.services import integrations
 
 type Used = dict[str, Any]
@@ -93,12 +95,48 @@ def _describe(source: str, spool_id: str, spool: Spool | None) -> Used:
     return {
         "source": source,
         "id": spool_id,
-        "name": spool.name if spool else f"#{spool_id}",
+        "name": spool.name if spool else f"#{number_of(spool_id)}",
         "material": spool.material if spool else None,
         "color": spool.color if spool else None,
         "price_per_kg": spool.price_per_kg if spool else None,
         "grams": 0,
     }
+
+
+def settle(db: Session) -> None:
+    """Tell the spools of older prints from the ones that got their number since.
+
+    Prints only had this number before 0.3. A spool that was added after someone last touched the
+    print is another one. One that is not there, or not any more, stays as it is.
+    """
+    source = integrations.switched_on(db, FilamentSource)
+    if source is None:
+        return
+
+    def alone(used: Used) -> bool:
+        return used["source"] == source[0] and number_of(used["id"]) == used["id"]
+
+    older = [entry for entry in db.scalars(select(Print)) if any(map(alone, entry.spools))]
+    if not older:
+        return
+    try:
+        there = {
+            number_of(one.id): one for one in integrations.ask(source, lambda one: one.spools())
+        }
+    except IntegrationError:
+        # The next time.
+        return
+    for entry in older:
+        ids = {
+            number: spool.id
+            for number, spool in there.items()
+            if spool.added_at is None or spool.added_at <= entry.updated_at
+        }
+        entry.spools = [
+            {**used, "id": ids.get(used["id"], used["id"])} if alone(used) else used
+            for used in entry.spools
+        ]
+    db.commit()
 
 
 def imported(about: dict[str, Any]) -> Used:

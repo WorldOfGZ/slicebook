@@ -5,7 +5,7 @@ import uuid
 from fastapi import APIRouter, status
 
 from slicebook.api.access import AdminDep, CallerDep, Db, EditorDep, runs_instance
-from slicebook.api.v1.files import describe_picture, picture_of
+from slicebook.api.v1.files import picture_of_plate
 from slicebook.core.errors import AppError, ErrorCode
 from slicebook.integrations import catalogue
 from slicebook.models import FileVersion, Printer, Project, Result, Role, User
@@ -37,13 +37,7 @@ _DONE = status.HTTP_204_NO_CONTENT
 
 
 def _drawn(version: FileVersion | None, plate: int | None) -> ObjectPicture | None:
-    """The picture of the plate, or else of the object."""
-    if version is None:
-        return None
-    for one in (version.details or {}).get("plates", []):
-        if one["number"] == plate and one["picture"]:
-            return describe_picture(version, plate)
-    return picture_of(version)
+    return picture_of_plate(version, plate) if version else None
 
 
 def _job(db: Db, user: User, match: Match | None) -> PrinterJob | None:

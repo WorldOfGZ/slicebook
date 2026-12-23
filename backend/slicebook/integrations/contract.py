@@ -92,6 +92,8 @@ class Integration(ABC):
 class Spool:
     """A spool of filament."""
 
+    # Its prints keep it, so it is never the one of another spool. Where the number of a spool that
+    # is gone is given again, a dash and what tells them apart follow it (``number_of``).
     id: str
     name: str
     material: str | None
@@ -107,11 +109,17 @@ class Spool:
     # What a new one holds, in grams: tells how full this one looks.
     full: float | None = None
     used_at: datetime | None = None
+    added_at: datetime | None = None
     # Its page where it is managed, for a browser: http or https, and without any password.
     page: str | None = None
     # Whether it is given there as worth nothing. Its price is then the one of its kind: a price
     # that nobody typed looks the same as a gift, and people are told.
     zero_price: bool = False
+
+
+def number_of(spool_id: str) -> str:
+    """What people know a spool by, where it is managed."""
+    return spool_id.partition("-")[0]
 
 
 class FilamentSource(Integration):

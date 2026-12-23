@@ -9,7 +9,7 @@ from fastapi import APIRouter, Query, status
 from pydantic import AwareDatetime
 
 from slicebook.api.access import CallerDep, Db, EditorDep
-from slicebook.api.v1.files import picture_of
+from slicebook.api.v1.files import picture_of, picture_of_plate
 from slicebook.models import FileRole, Result, User
 from slicebook.models import Print as Entry
 from slicebook.models.base import utc_now
@@ -156,15 +156,19 @@ def list_prints(  # noqa: PLR0913, PLR0917 - the filters of a list
 ) -> list[PrintInProject]:
     """The prints of every project the caller can see, the last ones first."""
     found = prints.recent(db, caller.user, before=before, result=result, spool=spool, limit=limit)
-    described = describe_prints(db, [entry for entry, _project in found])
+    entries = [entry for entry, _project in found]
+    described, printed = describe_prints(db, entries), prints.printed(db, entries)
     return [
         PrintInProject(
             project_id=project.id,
             project=project.title,
             editable=rights.can_edit(project, caller.user),
+            object=picture_of_plate(version, entry.plate)
+            if (version := printed.get(entry.version_id))
+            else None,
             print=one,
         )
-        for one, (_entry, project) in zip(described, found, strict=True)
+        for one, (entry, project) in zip(described, found, strict=True)
     ]
 
 

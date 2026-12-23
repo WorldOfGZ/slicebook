@@ -60,6 +60,7 @@ class _Spool(_Known):
     location: str | None = None
     # In UTC, and sent without saying so.
     last_used: datetime | None = None
+    registered: datetime | None = None
     archived: bool = False
 
 
@@ -105,8 +106,10 @@ def _describe(spool: _Spool, pages: str) -> Spool:
     words = [word for word in (vendor, filament.name) if word]
     # Several colours on one spool: the first one.
     color = _COLOR.match(filament.color_hex or filament.multi_color_hexes or "")
+    added = _utc(spool.registered)
     return Spool(
-        id=str(spool.id),
+        # When the last spool is deleted, the next one gets its number.
+        id=f"{spool.id}-{int(added.timestamp())}" if added else str(spool.id),
         name=" ".join(words) or filament.material or f"#{spool.id}",
         material=filament.material,
         color=f"#{color[1].lower()}" if color else None,
@@ -117,6 +120,7 @@ def _describe(spool: _Spool, pages: str) -> Spool:
         # The filament first: a spool may be added when it is already half empty.
         full=filament.weight or spool.initial_weight,
         used_at=_utc(spool.last_used),
+        added_at=added,
         page=f"{pages}/spool/show/{spool.id}",
         zero_price=spool.price == 0 and _price(spool) is not None,
     )

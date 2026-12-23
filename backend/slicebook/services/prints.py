@@ -195,6 +195,14 @@ def versions_of(
     return {version_id: (file_id, number) for version_id, file_id, number in rows}
 
 
+def printed(db: Session, entries: Sequence[Print]) -> dict[uuid.UUID | None, FileVersion]:
+    """What was printed, by version. One that is gone is not there."""
+    wanted = {entry.version_id for entry in entries if entry.version_id}
+    return {
+        one.id: one for one in db.scalars(select(FileVersion).where(FileVersion.id.in_(wanted)))
+    }
+
+
 def photos_of(
     db: Session, entries: Sequence[Print]
 ) -> defaultdict[uuid.UUID | None, list[uuid.UUID]]:

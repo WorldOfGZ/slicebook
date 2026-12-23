@@ -98,7 +98,8 @@ class MaterialView(BaseModel):
 class SpoolView(BaseModel):
     """A spool at hand."""
 
-    id: str
+    id: str = Field(description="Never the one of another spool, even once this one is gone")
+    number: str = Field(description="What it is called where it is managed")
     name: str
     material: str | None
     color: str | None = Field(description="As #rrggbb")
