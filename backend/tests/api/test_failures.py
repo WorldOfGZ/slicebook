@@ -15,6 +15,7 @@ from typing import Any
 import pytest
 import structlog
 from conftest import Browser
+from fastapi.testclient import TestClient
 from integrations.moonraker import FakePrinter, fake_printer
 from integrations.spoolman import fake_spoolman
 from library import CUBE, TALLER, add_version, folder, new_project, reload, upload
@@ -89,6 +90,30 @@ def test_the_daily_work_survives_a_failure(
     with structlog.testing.capture_logs() as logs, pytest.raises(KeyboardInterrupt):
         asyncio.run(loop())
     assert _events(logs) == [(event, "RuntimeError")] * 2
+
+
+def test_a_stop_waits_for_the_work_under_way(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The database would close while it is read. A failure does not hold the stop either."""
+    under_way: list[int] = []
+    left_when_it_closes: list[int] = []
+
+    class Database:
+        def dispose(self) -> None:
+            left_when_it_closes.append(len(under_way))
+
+    def slow() -> None:
+        under_way.append(1)
+        time.sleep(0.3)
+        under_way.pop()
+        raise RuntimeError("broken")
+
+    monkeypatch.setattr(main, "_DAY", 0)
+    monkeypatch.setattr(main, "_clean_up", slow)
+    monkeypatch.setattr(main, "_look_for_updates", slow)
+    monkeypatch.setattr(main, "get_engine", Database)
+    with TestClient(main.create_app()):
+        _wait_for(lambda: len(under_way), lambda count: count == 2)
+    assert left_when_it_closes == [0]
 
 
 def test_files_are_still_read_after_a_failure(

@@ -6,6 +6,9 @@ import lock_dependencies
 import pytest
 from lock_dependencies import BACKEND
 
+# Flaws that the audit leaves out, for one version only: docs/dev/dependency-pins.md says why.
+LEFT_OUT = {"CVE-2026-137940": ("pillow", "13.0.0")}
+
 
 @pytest.mark.parametrize("name", lock_dependencies.FILES)
 def test_the_lock_follows_the_requirements(name: str) -> None:
@@ -22,6 +25,15 @@ def test_every_package_has_its_fingerprints() -> None:
         text = (BACKEND / f"{name}.lock").read_text(encoding="utf-8")
         for block in re.split(r"^(?=[A-Za-z])", text, flags=re.MULTILINE)[1:]:
             assert "--hash=sha256:" in block, block.splitlines()[0]
+
+
+def test_a_flaw_is_left_out_for_one_version_only() -> None:
+    """An update may bring its fix: the audit has to look at it again."""
+    workflow = (BACKEND.parent / ".github/workflows/security.yml").read_text(encoding="utf-8")
+    assert set(re.findall(r"--ignore-vuln[ =](\S+)", workflow)) == set(LEFT_OUT)
+    locked = lock_dependencies.pins(BACKEND / "requirements-dev.lock")
+    for flaw, (package, version) in LEFT_OUT.items():
+        assert locked[package] == version, f"{package} changed: take {flaw} back in the audit"
 
 
 def test_what_is_tested_is_what_runs() -> None:

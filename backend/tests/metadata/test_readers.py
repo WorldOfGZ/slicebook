@@ -1,7 +1,9 @@
 """What sliced files say. Those of `fixtures` are real, the others follow the code of the slicers.
 
-The G-code of Snapmaker Orca is cut. The others come whole from the command line of each slicer, in
-a container: two boxes made for this, in two colours, and only the first one for PrusaSlicer.
+The G-code of Snapmaker Orca is cut. Its 3MF is a real project of four plates whose objects, names,
+pictures and folders were replaced: the settings and the way it is written are its own. The others
+come whole from the command line of each slicer, in a container: two boxes made for this, in two
+colours, and only the first one for PrusaSlicer.
 """
 
 import io
@@ -44,6 +46,24 @@ def test_gcode_of_snapmaker_orca(tmp_path: Path) -> None:
     (filament,) = plate.filaments
     assert (filament.type, filament.color, filament.grams) == ("PLA", "#f2754e", 1.68)
     assert filament.metres == pytest.approx(0.564, abs=0.001)
+
+
+def test_project_of_snapmaker_orca(tmp_path: Path) -> None:
+    """Four plates that were not sliced: what is on them, and neither time nor weight."""
+    path = FIXTURES / "snapmaker-orca-2.4.2.3mf"
+    details = Details.model_validate_json(main(path, ".3mf", tmp_path))
+    assert (details.slicer, details.printer) == ("Snapmaker Orca 2.4.2", "Snapmaker U1")
+    assert (details.nozzle, details.layer_height) == (0.4, 0.2)
+    assert [(plate.number, plate.name, plate.objects) for plate in details.plates] == [
+        (1, "Boxes", ["box_small", "box_large"]),
+        (2, "Lids", ["lid"]),
+        (3, "Tray", ["tray"]),
+        (4, "Feet", ["foot_left", "foot_right"]),
+    ]
+    assert all(plate.picture for plate in details.plates)
+    assert not any(plate.seconds or plate.grams or plate.filaments for plate in details.plates)
+    # Each part keeps the folder that it came from, and nothing else leads to someone.
+    assert details.personal == [Personal.PATHS]
 
 
 # What the same two boxes take, for each slicer.

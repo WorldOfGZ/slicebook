@@ -2,7 +2,7 @@
 
 import asyncio
 import time
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import asynccontextmanager, contextmanager, suppress
 
 from fastapi import FastAPI
@@ -31,6 +31,18 @@ _HOUR = 60 * 60
 _DAY = 24 * _HOUR
 
 
+async def _to_the_end(work: Callable[[], None]) -> None:
+    """Run it in a thread. A stop waits for it: the database must not close while it reads."""
+    running = asyncio.create_task(asyncio.to_thread(work))
+    try:
+        await asyncio.wait({running})
+    except asyncio.CancelledError:
+        with suppress(Exception):
+            await running
+        raise
+    await running
+
+
 def _clean_up() -> None:
     started = time.monotonic()
     with open_database() as db:
@@ -42,7 +54,7 @@ async def _clean_up_daily() -> None:
     while True:
         await asyncio.sleep(_DAY)
         try:
-            await asyncio.to_thread(_clean_up)
+            await _to_the_end(_clean_up)
         except Exception as exc:
             logger.error("daily clean-up failed", error=type(exc).__name__, exc_info=exc)
 
@@ -56,7 +68,7 @@ def _look_for_updates() -> None:
 async def _look_for_updates_daily() -> None:
     while True:
         try:
-            await asyncio.to_thread(_look_for_updates)
+            await _to_the_end(_look_for_updates)
         except Exception as exc:
             logger.error("looking for updates failed", error=type(exc).__name__, exc_info=exc)
         # Once a day, and every hour while there is no answer.

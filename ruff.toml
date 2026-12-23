@@ -4,8 +4,11 @@ src = ["backend"]
 
 [lint]
 # E/W pycodestyle, F pyflakes, I isort, UP pyupgrade, B bugbear, SIM simplify,
-# PL pylint, S bandit, RUF ruff, T20 no print().
-select = ["E", "F", "W", "I", "UP", "B", "SIM", "PL", "S", "RUF", "T20"]
+# PL pylint, S bandit, RUF ruff, T20 no print(), TID251 what is banned below.
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "PL", "S", "RUF", "T20", "TID251"]
+
+[lint.flake8-tidy-imports.banned-api]
+"PIL.ImageMath".msg = "It has a known flaw: docs/dev/dependency-pins.md"
 
 [lint.isort]
 known-first-party = ["slicebook"]

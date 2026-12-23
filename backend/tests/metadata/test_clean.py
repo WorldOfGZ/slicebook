@@ -106,6 +106,7 @@ def test_a_cleaned_project_still_says_its_time(tmp_path: Path) -> None:
         "orcaslicer-2.5.4.gcode.3mf",
         "prusaslicer-2.7.2.3mf",
         "prusaslicer-2.7.2.bgcode",
+        "snapmaker-orca-2.4.2.3mf",
     ],
 )
 def test_real_files_say_the_same_without_what_is_personal(tmp_path: Path, name: str) -> None:

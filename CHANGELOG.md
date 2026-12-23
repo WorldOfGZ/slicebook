@@ -18,6 +18,7 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - A 3MF of OrcaSlicer says that it comes from OrcaSlicer, and no longer from Bambu Studio. A G-code of Bambu Studio says
   where it comes from. This is for files sent from now on.
 - Files that are downloaded keep their name with programs that do not read names in every language.
+- Slicebook waits for its daily clean-up, or its search for a new version, before it closes its database and stops.
 
 ### Breaking changes
 

@@ -29,7 +29,10 @@ jobs:
         with:
           node-version: "26"
       - run: pip install --require-hashes -r backend/requirements-dev.lock
-      - run: pip-audit --disable-pip --require-hashes -r backend/requirements-dev.lock
+      # Each flaw left out is explained in docs/dev/dependency-pins.md, with when to take it back.
+      - run: >-
+          pip-audit --disable-pip --require-hashes -r backend/requirements-dev.lock
+          --ignore-vuln CVE-2026-137940
       - run: npm audit --audit-level=moderate
         working-directory: frontend
       - run: npm audit --audit-level=moderate
