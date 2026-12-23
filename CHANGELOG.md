@@ -7,7 +7,7 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 
 ### Features
 
-- None.
+- The files of a project can be limited to one role, such as the sources or the sliced files.
 
 ### Fixes
 

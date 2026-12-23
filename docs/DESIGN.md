@@ -42,6 +42,8 @@ Everything else is grey. The yellow is the application's own: it does not follow
   right, its versions side by side below. A yellow bar marks the file, the plate and the version
   shown. The object takes all the width that is left.
 - A list next to the object keeps its height whatever it holds, and scrolls. On a phone it unfolds.
+- The files can be limited to one role, by a small list without outline next to their number. It only comes with a
+  second role. Asked for by the maintainer in December 2026.
 - What a file holds, such as its plates and its objects, is in small outlined labels. Tags are filled
   and round, because they lead somewhere.
 - In the page, a finger that goes sideways turns the object and any other scrolls. A tap gives the

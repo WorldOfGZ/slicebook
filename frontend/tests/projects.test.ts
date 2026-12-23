@@ -2,7 +2,7 @@
 // @ts-expect-error - the types of Node are not loaded, so that the interface never uses them
 import { Blob as SendableBlob } from 'node:buffer';
 
-import { DOMWrapper, flushPromises } from '@vue/test-utils';
+import { DOMWrapper, flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiFailure, type Project, type ProjectFile } from '@/api/client';
@@ -14,6 +14,7 @@ import NotesSection from '@/views/project/NotesSection.vue';
 import { useSession } from '@/stores/session';
 import LibraryView from '@/views/LibraryView.vue';
 import TrashView from '@/views/TrashView.vue';
+import FileList from '@/views/project/FileList.vue';
 import ProjectView from '@/views/project/ProjectView.vue';
 
 import { fail, open, serve, signedIn } from './server';
@@ -410,6 +411,42 @@ describe('the files of a project', () => {
     await openProject({}, { files: files as ProjectFile[] });
     const labels = page.findAll('.list li').map((one) => one.findAll('.label').map((label) => label.text()));
     expect(labels).toEqual([[], ['2 plates', '3 objects'], [], ['1 plate', '1 object']]);
+  });
+
+  it('can be limited to one role', async () => {
+    const named = (name: string, role: ProjectFile['role']) => ({ ...ARM, id: name, name, role });
+    const files = [named('a.stl', 'mesh'), named('b.3mf', 'mesh'), named('b.gcode.3mf', 'sliced'), named('b.sldprt', 'source')];
+    await openProject({}, { files });
+    const list = page.get('section[aria-label="Files of the project"]');
+    const names = () => list.findAll('li strong').map((one) => one.text());
+    const filter = list.get('select');
+    expect(list.get('label').text()).toBe('Files shown');
+    // Only what the project has, in the order that a print is made.
+    expect(filter.findAll('option').map((one) => one.text())).toEqual(['All', 'Source (1)', 'Mesh (2)', 'Sliced file (1)']);
+    await filter.setValue('mesh');
+    expect(names()).toEqual(['a.stl', 'b.3mf']);
+    await filter.setValue('source');
+    expect(names()).toEqual(['b.sldprt']);
+    // How many the project has does not depend on what is shown, nor does the file on screen.
+    expect(list.get('h2').text()).toBe('4 files');
+    expect(page.get('h2').text()).toContain('a.stl');
+    await filter.setValue('all');
+    expect(names()).toHaveLength(4);
+  });
+
+  it('show again what is opened from elsewhere, and what is left', async () => {
+    const project = { ...PROJECT, files: [ARM, PLATE] };
+    const wrapper = mount(FileList, { props: { project, current: 'arm', editable: false } });
+    const names = () => wrapper.findAll('li strong').map((one) => one.text());
+    await wrapper.get('select').setValue('mesh');
+    expect(names()).toEqual(['arm.stl']);
+    await wrapper.setProps({ current: 'plate' });
+    expect(names()).toEqual(['arm.stl', 'plate.gcode']);
+    await wrapper.get('select').setValue('sliced');
+    await wrapper.setProps({ project: { ...PROJECT, files: [ARM] }, current: 'arm' });
+    expect(names()).toEqual(['arm.stl']);
+    // One role only: there is nothing to choose.
+    expect(wrapper.find('select').exists()).toBe(false);
   });
 
   it('are changed and deleted from the list', async () => {

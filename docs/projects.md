@@ -43,6 +43,9 @@ or give SolidWorks an output coordinate system whose Z goes up, in the options o
 An export can be tied to the CAD file that it comes from: **Say which**, on the line **Made from**. You then know which one
 to open to change the object. Slicebook cannot turn a SolidWorks file around nor convert it: only SolidWorks can.
 
+Next to the number of files, a small list limits them to one role: the sources, for example, or the sliced files. It is
+there as soon as a project has two roles.
+
 The three dots next to a file rename it, correct its role, or delete it. **Colour** is the one of the filament that
 the object is meant for.
 

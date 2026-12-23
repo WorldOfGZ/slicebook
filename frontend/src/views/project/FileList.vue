@@ -6,6 +6,7 @@ import type { Project, ProjectFile } from '@/api/client';
 import FileName from '@/components/FileName.vue';
 import UiButton from '@/components/UiButton.vue';
 import UiMenu from '@/components/UiMenu.vue';
+import UiSelect from '@/components/UiSelect.vue';
 import { useSizes } from '@/i18n/format';
 
 /**
@@ -21,10 +22,31 @@ const emit = defineEmits<{
 const { t } = useI18n();
 const size = useSizes();
 
+const ROLES = ['source', 'mesh', 'sliced', 'other'] as const;
+type Shown = 'all' | (typeof ROLES)[number];
+const has = (role: Shown) => props.project.files.filter((file) => file.role === role).length;
+const roles = computed(() => ROLES.filter(has));
+const wanted = ref<Shown>('all');
+/** The last file of a role may be deleted, or get another one, while only this role is shown. */
+const role = computed({
+  get: () => (roles.value.length > 1 && has(wanted.value) ? wanted.value : 'all'),
+  set: (value) => (wanted.value = value),
+});
+const options = computed(() => [
+  { value: 'all' as const, label: t('files.shown_all') },
+  ...roles.value.map((value) => ({
+    value,
+    label: t('files.shown_role', { role: t(`files.role_${value}`), n: has(value) }),
+  })),
+]);
+const shown = computed(() =>
+  props.project.files.filter((file) => role.value === 'all' || file.role === role.value),
+);
+
 /** On a phone, where a list that scrolls inside a page is a trap for the finger. */
 const FIRST = 5;
 const unfolded = ref(false);
-const folded = computed(() => !unfolded.value && props.project.files.length > FIRST + 1);
+const folded = computed(() => !unfolded.value && shown.value.length > FIRST + 1);
 
 const describe = ({ role, versions }: ProjectFile) =>
   [
@@ -59,14 +81,31 @@ function reveal(): void {
   if (!inSight) list.value.scrollTop = shown.offsetTop - clientHeight / 2;
 }
 onMounted(reveal);
-watch(() => props.current, reveal, { flush: 'post' });
+watch(
+  () => props.current,
+  (current) => {
+    // Just sent, or opened from elsewhere: what is on screen is never missing from the list.
+    if (!shown.value.some(({ id }) => id === current)) role.value = 'all';
+  },
+);
+watch([() => props.current, role], reveal, { flush: 'post' });
 </script>
 
 <template>
   <section :aria-label="t('files.all')">
-    <h2>{{ t('files.count', project.files.length) }}</h2>
+    <div class="head">
+      <h2>{{ t('files.count', project.files.length) }}</h2>
+      <UiSelect
+        v-if="roles.length > 1"
+        v-model="role"
+        class="filter"
+        :label="t('files.shown')"
+        :options="options"
+        icon="filter"
+      />
+    </div>
     <ul ref="list" :class="{ folded }">
-      <li v-for="file in project.files" :key="file.id">
+      <li v-for="file in shown" :key="file.id">
         <button type="button" class="file" :aria-current="file.id === current || undefined" @click="emit('select', file)">
           <strong><FileName :name="file.name" /></strong>
           <span class="about">
@@ -78,7 +117,7 @@ watch(() => props.current, reveal, { flush: 'post' });
       </li>
     </ul>
     <UiButton v-if="folded" class="unfold" @click="unfolded = true">
-      {{ t('files.show_all', { n: project.files.length }) }}
+      {{ t('files.show_all', { n: shown.length }) }}
     </UiButton>
     <UiButton v-if="editable" class="add" @click="emit('add')">{{ t('files.add') }}</UiButton>
   </section>
@@ -91,6 +130,18 @@ section {
   align-content: start;
   gap: var(--space-2);
   min-width: 0;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-4);
+}
+
+/* Easy to touch, and yet no higher than the title: the versions stay in sight. */
+.filter {
+  margin-block: calc((var(--touch) - 1lh) / -2);
 }
 
 h2 {

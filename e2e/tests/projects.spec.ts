@@ -132,6 +132,7 @@ test('files are dropped on the page, whatever their names', async ({ page, check
     const project = await response.json();
     const more = Array.from({ length: 10 }, (_, i) => ({
       ...project.files[0], id: `more-${i}`, name: `Four_in_Orbit_${i + 2}_back_grid_with_a_very_long_name.stl`,
+      role: i ? 'mesh' : 'sliced',
     }));
     project.files.push(...more);
     await route.fulfill({ response, json: project });
@@ -145,6 +146,10 @@ test('files are dropped on the page, whatever their names', async ({ page, check
   await page.setViewportSize({ width: 1440, height: 900 });
   expect((await files.getByRole('list').boundingBox())?.height).toBeLessThan(400);
   await page.setViewportSize({ width: 390, height: 844 });
+  await files.getByLabel('Files shown').selectOption('Sliced file (1)');
+  await expect(files.getByRole('listitem')).toHaveCount(1);
+  await expect(files.getByRole('heading', { name: '12 files' })).toBeVisible();
+  await files.getByLabel('Files shown').selectOption('All');
   await expect(files.getByRole('listitem')).toHaveCount(5);
   await files.getByRole('button', { name: 'Show all 12 files' }).click();
   await files.getByRole('button', { name: /^Four.*_11_back/ }).click();
@@ -226,12 +231,15 @@ test.describe('behind a proxy with its own sign-in', () => {
     // Another address is another browser for the page: it would end the session that the tests share.
     storageState: { cookies: [], origins: [] },
     baseURL: async ({ baseURL }, use) => {
+      const { hostname, port } = new URL(baseURL ?? '');
       const proxy = createServer((asked, answer) => {
         if (ended && asked.url?.startsWith('/api/v1/')) {
           answer.writeHead(302, { location: '/sign-in-of-the-proxy' }).end();
           return;
         }
-        const onward = request(new URL(asked.url ?? '/', baseURL), { method: asked.method, headers: asked.headers }, (found) => {
+        // Always to the same server: only the path comes from who asks.
+        const { url: path, method, headers } = asked;
+        const onward = request({ hostname, port, path, method, headers }, (found) => {
           answer.writeHead(found.statusCode ?? 502, found.headers);
           found.pipe(answer);
         });
