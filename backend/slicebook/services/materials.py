@@ -16,13 +16,13 @@ from sqlalchemy.orm import Session
 
 from slicebook.integrations.contract import FilamentSource, Spool, material_name
 from slicebook.models import FileVersion
-from slicebook.services import integrations
+from slicebook.services import colors, integrations
 
 type Plate = dict[str, Any]
 
-# How far two colours may be and still have the same name, from 0 to 441. As in the interface, which
+# How different two colours may look and still have the same name. As in the interface, which
 # proposes a spool for a print (filament.ts).
-_NEAR: Final = 60
+_NEAR: Final = 15
 
 
 @dataclass(frozen=True)
@@ -82,7 +82,7 @@ class Shelf:
 def _distance(one: str | None, other: str | None) -> float:
     if not one or not other:
         return math.inf
-    return math.dist(bytes.fromhex(one[1:7]), bytes.fromhex(other[1:7]))
+    return colors.difference(one, other)
 
 
 def shelf(db: Session) -> Shelf:

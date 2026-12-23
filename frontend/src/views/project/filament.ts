@@ -1,4 +1,8 @@
 import type { Plate, Print, Spool } from '@/api/client';
+import { difference } from '@/colors';
+
+/** What told which spool it is: what was in the printer, when it was last used, the colour of the file. */
+export type Clue = 'printer' | 'use' | 'color';
 
 /** Filament of a print, before it is saved: what is typed, and the spool it comes from. */
 export interface Row {
@@ -7,6 +11,20 @@ export interface Row {
   grams: string;
   /** The number of a spool, or nothing. */
   spool: string;
+  /** Of what was in the printer. */
+  brand?: string | null;
+  /** Whether this was in the printer. Otherwise, it is what the file asks for. */
+  loaded?: boolean;
+  /** Until someone chooses. */
+  clue?: Clue | undefined;
+  /** The spools that it may come from, the likeliest first. */
+  likely?: string[];
+}
+
+/** When a printer says that a print ended, and how many seconds it took. */
+export interface Ended {
+  at: Date;
+  seconds: number;
 }
 
 export const blank = (grams = ''): Row => ({ material: null, color: null, grams, spool: '' });
@@ -42,23 +60,74 @@ export function written({ spools, grams }: Print): Row[] {
 export const total = (rows: readonly Row[]) =>
   Math.round(rows.reduce((sum, { grams }) => sum + (Number(grams) || 0), 0) * 100) / 100;
 
-/** How far two colours may be and still have the same name, from 0 to 441. */
-const NEAR = 60;
+/** How different two colours may look and still have the same name. The server has the same (materials.py). */
+const NEAR = 15;
+/** Those that look nearly as close as the closest one: nothing tells which of them it is. */
+const AS_CLOSE = 8;
+/** Under this, it is the same colour, written by the same hand. */
+const SAME = 1;
+/** Managers of spools hear of a print up to this long after it ended, in milliseconds. */
+const LATE = 30 * 60_000;
 
-function distance(a: string, b: string): number {
-  const parts = (color: string) => [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16));
-  const [one, other] = [parts(a), parts(b)];
-  return Math.hypot(...one.map((value, i) => value - (other[i] ?? 0)));
+/** Whether a spool was used by a print: what is left of it then already counts that print. */
+export function servedFor({ used_at }: Spool, job?: Ended): boolean {
+  if (!used_at || !job) return false;
+  const after = new Date(used_at).getTime() - job.at.getTime();
+  return after >= -job.seconds * 1000 && after <= LATE;
 }
 
-/** The spool that a filament must come from. Only when there is no doubt: people choose otherwise. */
-export function obvious({ material, color }: Row, spools: readonly Spool[]): string {
-  if (!material || !color) return '';
-  const fitting = spools.filter(
-    (one) =>
-      one.material?.toLowerCase() === material.toLowerCase() &&
-      one.color &&
-      distance(one.color, color) <= NEAR,
-  );
-  return fitting.length === 1 ? (fitting[0]?.id ?? '') : '';
+const plain = (text: string) => text.trim().replace(/\s+/g, ' ').toLowerCase();
+const twins = (spools: readonly Spool[]) => new Set(spools.map(({ name, color }) => `${name} ${color}`)).size === 1;
+
+/** Those of the closest colour, or nearly. None when even that one is far. */
+function closest(spools: readonly Spool[], color: string | null): Spool[] {
+  const far = new Map(spools.map((one) => [one, one.color && color ? difference(one.color, color) : Infinity]));
+  const least = Math.min(...far.values());
+  if (least > NEAR) return [];
+  const most = least < SAME ? SAME : least + AS_CLOSE;
+  const distance = (one: Spool) => far.get(one) ?? Infinity;
+  return spools.filter((one) => distance(one) <= most).sort((a, b) => distance(a) - distance(b));
+}
+
+/** What fits one filament. */
+interface Fit {
+  row: Row;
+  /** All those of its material. */
+  spools: Spool[];
+  /** Those of its colour, and of its brand when it is known. */
+  sure: Spool[];
+  /** The same, whatever their brand. */
+  near: Spool[];
+}
+
+function fit(row: Row, all: readonly Spool[]): Fit {
+  const { material, color, brand } = row;
+  const spools = all.filter((one) => material && one.material && plain(one.material) === plain(material));
+  const ofBrand = spools.filter((one) => !brand || !one.brand || plain(one.brand) === plain(brand));
+  const sure = closest(ofBrand, color);
+  return { row, spools, sure, near: sure.length ? sure : closest(spools, color) };
+}
+
+/**
+ * Finds the spools that the filaments of a print come from, only when there is no doubt: a wrong one is
+ * worse than none. What was in the printer comes first, then which of those that fit was used around the
+ * print, and the colour of the file last: people often leave the ones of their slicer (docs/adr/0031).
+ */
+export function traced(rows: readonly Row[], spools: readonly Spool[], job?: Ended): Row[] {
+  const fits = rows.map((row) => fit(row, spools));
+  // Used by this print, and like nothing that it should have used: a colour of its file must be wrong.
+  const strange = spools.filter((one) => servedFor(one, job) && !fits.some(({ near }) => near.includes(one)));
+  return fits.map(({ row, spools: own, sure, near }) => {
+    if (row.spool) return row;
+    const odd = row.loaded ? [] : strange.filter((one) => own.includes(one));
+    const served = near.filter((one) => servedFor(one, job));
+    const likely = [...new Set([...served, ...(served.length ? [] : odd), ...near])].map(({ id }) => id);
+    const from = (one: Spool | undefined, clue: Clue): Row =>
+      one ? { ...row, spool: one.id, clue: row.loaded ? 'printer' : clue, likely } : { ...row, likely };
+    if (sure.length && served.length === 1) return from(served[0], sure.length > 1 ? 'use' : 'color');
+    if (served.length || odd.length) return from(undefined, 'use');
+    // Of spools that are all the same, the others are still in their box.
+    const opened = twins(sure) ? sure.filter(({ used_at }) => used_at) : [];
+    return from(sure.length === 1 ? sure[0] : opened.length === 1 ? opened[0] : undefined, 'color');
+  });
 }

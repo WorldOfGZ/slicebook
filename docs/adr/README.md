@@ -36,3 +36,4 @@ decision that changes gets a new file that replaces the old one, which stays, ma
 | [0028](0028-spools-are-read.md) | Spools are read, and never written |
 | [0029](0029-jobs-nobody-knows.md) | People say where a job comes from, when its name does not |
 | [0030](0030-settings-of-prints.md) | The settings of a print are read, compared, and shared without names |
+| [0031](0031-spools-of-a-print.md) | The printer says what it had loaded, before the file does |

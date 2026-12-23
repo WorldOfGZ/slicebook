@@ -34,6 +34,9 @@ Everything else is grey. The yellow is the application's own: it does not follow
 - Matter that was added is solid red. Matter that was removed is a transparent red ghost.
 - Volumes, sizes and settings that changed are listed next to it: the picture is never the only
   source.
+- The version just before is one click away. The older ones are behind an arrow at the end of that button, with their picture,
+  their date and their comment. Chosen by the maintainer in December 2026, among three.
+- Always with an older version, so that solid red always means added. With only two versions, there is no arrow.
 
 ## Projects
 

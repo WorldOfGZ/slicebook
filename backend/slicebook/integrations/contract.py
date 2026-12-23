@@ -237,6 +237,16 @@ class Job:
 
 
 @dataclass(frozen=True)
+class Loaded:
+    """What a printer has in one of its heads. Never what tells one spool from its twins."""
+
+    material: str | None
+    # As #rrggbb.
+    color: str | None
+    brand: str | None = None
+
+
+@dataclass(frozen=True)
 class PrinterState:
     """What a printer is doing now. Shown, and never kept."""
 
@@ -246,6 +256,9 @@ class PrinterState:
     progress: float | None = None
     # In seconds.
     left: int | None = None
+    # One for each ``Finished.filament`` that the job will have, in the same order. None for a head
+    # that says nothing, and empty for the printers that never do.
+    loaded: Sequence[Loaded | None] = ()
 
 
 @dataclass(frozen=True)
@@ -255,6 +268,9 @@ class JobFilament:
     material: str | None
     color: str | None
     grams: float
+    brand: str | None = None
+    # Whether this was really in the printer. Otherwise, it is only what the file asked for.
+    loaded: bool = False
 
 
 @dataclass(frozen=True)

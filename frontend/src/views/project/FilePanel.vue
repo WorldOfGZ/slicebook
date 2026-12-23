@@ -14,14 +14,13 @@ import UiField from '@/components/UiField.vue';
 import UiForm from '@/components/UiForm.vue';
 import UiMenu from '@/components/UiMenu.vue';
 import UiNotice from '@/components/UiNotice.vue';
-import UiSegments from '@/components/UiSegments.vue';
 import UiSelect from '@/components/UiSelect.vue';
 import UiTextArea from '@/components/UiTextArea.vue';
 import { formatOf } from '@/three/read';
 import { nextSide } from '@/three/turn';
 
 import ColorDialog from './ColorDialog.vue';
-import { before, find, originsOf, pictureOf, printsOf } from './files';
+import { find, originsOf, pictureOf, printsOf } from './files';
 import PlateList from './PlateList.vue';
 import PrintedCard from './PrintedCard.vue';
 import SourcesDialog from './SourcesDialog.vue';
@@ -35,10 +34,10 @@ const props = defineProps<{
   plate?: number;
   /** The object on screen, once it is there. */
   shown?: Shown;
+  /** The older version that this one is compared with. */
+  since?: Version;
   difference?: Difference;
 }>();
-/** Shows what changed since the version before, when there is one. */
-const comparing = defineModel<boolean>('comparing', { required: true });
 const emit = defineEmits<{
   changed: [];
   replaced: [file: ProjectFile];
@@ -52,15 +51,6 @@ const { busy, error, run } = useAction();
 const canEdit = computed(() => props.project.role !== 'viewer');
 const isCurrent = computed(() => props.version === props.file.versions.at(-1));
 const chosen = computed(() => ({ file: props.file, version: props.version }));
-const previous = computed(() => before(chosen.value));
-const views = computed(() => [
-  { value: 'alone' as const, label: t('compare.alone', { number: props.version.number }) },
-  { value: 'compared' as const, label: t('compare.with', { number: previous.value?.number }) },
-]);
-const view = computed({
-  get: () => (comparing.value ? 'compared' : 'alone'),
-  set: (value) => (comparing.value = value === 'compared'),
-});
 /** What the numbers of a comparison do not say. */
 const told = computed(() => {
   const { same, recolored } = props.difference ?? {};
@@ -180,17 +170,17 @@ const remove = () =>
       </div>
       <UiNotice v-if="error && !task" kind="danger">{{ t(`errors.${error}`) }}</UiNotice>
       <p v-if="version.comment" class="comment">{{ version.comment }}</p>
-      <UiSegments v-if="previous" v-model="view" :label="t('compare.title')" :options="views" />
-      <p v-if="comparing && told" role="status">{{ t(`compare.${told}`) }}</p>
+      <slot name="compare" />
+      <p v-if="since && told" role="status">{{ t(`compare.${told}`) }}</p>
     </section>
 
-    <PrintedCard v-if="prints.length && !comparing" class="known" :prints="prints" :plates="plates" @see="emit('print', $event)" />
+    <PrintedCard v-if="prints.length && !since" class="known" :prints="prints" :plates="plates" @see="emit('print', $event)" />
     <VersionDetails
       class="known"
-      :class="{ comparing }"
+      :class="{ comparing: since }"
       :project="project"
       :chosen="chosen"
-      :comparing="comparing"
+      :since="since"
       :difference="difference"
       :shape="shown?.shape"
     >

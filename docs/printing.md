@@ -52,9 +52,19 @@ fill the print in from the printer in the right one.
 
 ## Filament
 
-With [Spoolman](integrations.md#spoolman), you choose the spools when you write a print down. The **Filament** page shows
-your spools on their shelves: their colour, what is left, what runs out and whether another one waits. It also says which
-prints each one was used for.
+With [Spoolman](integrations.md#spoolman), you choose the spools when you write a print down. Slicebook proposes them, and says
+under each one how it was found:
+
+- **From what was in the printer.** A Snapmaker U1 knows the brand, the material and the colour of the spool in each head, from
+  the chip of the spool or from what you typed on its screen. Slicebook reads this while it prints, so it has to be on.
+- **From when it was last used.** Several spools fit, and Spoolman says that this one was used around that print.
+- **From the colour in the file.** If your slicer keeps the colours it starts with, this one is often wrong: choose the real ones
+  before you slice, or on the printer.
+
+When there is a doubt, nothing is chosen, and the likeliest spools come first in the list. You can always choose another one.
+
+The **Filament** page shows your spools on their shelves: their colour, what is left, what runs out and whether another one waits.
+It also says which prints each one was used for.
 
 ![The Filament page: spools on their shelves, with their colour and what is left](images/filament.webp)
 

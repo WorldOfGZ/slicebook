@@ -1,12 +1,18 @@
 <script setup lang="ts" generic="T extends string">
-import { useId } from 'vue';
+import { computed, useId } from 'vue';
 
 import UiIcon, { type IconName } from './UiIcon.vue';
 
-/** With an icon, or bare next to a visible name, the label is only read aloud. */
-defineProps<{
+interface Option {
+  value: T;
   label: string;
-  options: readonly { value: T; label: string }[];
+  /** Those that follow each other with the same one are under its name. */
+  group?: string;
+}
+/** With an icon, or bare next to a visible name, the label is only read aloud. */
+const props = defineProps<{
+  label: string;
+  options: readonly Option[];
   hint?: string;
   icon?: IconName;
   bare?: boolean;
@@ -15,6 +21,7 @@ defineProps<{
 }>();
 const value = defineModel<T>({ required: true });
 const id = useId();
+const groups = computed(() => [...Map.groupBy(props.options, ({ group }) => group)]);
 </script>
 
 <template>
@@ -26,9 +33,14 @@ const id = useId();
     </div>
     <!-- The browser's own list: the best control on a phone, and accessible as is. -->
     <select :id="id" v-model="value" :required="required" :aria-describedby="hint && `${id}-hint`">
-      <option v-for="option in options" :key="option.value" :value="option.value">
-        {{ option.label }}
-      </option>
+      <template v-for="[name, own] in groups" :key="name">
+        <optgroup v-if="name" :label="name">
+          <option v-for="option in own" :key="option.value" :value="option.value">{{ option.label }}</option>
+        </optgroup>
+        <template v-else>
+          <option v-for="option in own" :key="option.value" :value="option.value">{{ option.label }}</option>
+        </template>
+      </template>
     </select>
     <p v-if="hint" :id="`${id}-hint`" class="hint">{{ hint }}</p>
   </div>
@@ -70,7 +82,8 @@ select {
 
 /* The list, once open, which some browsers draw with the colours of the control. It covers what is
    below, often another field: neither the grey of a field, nor the one of a window. */
-option {
+option,
+optgroup {
   background: var(--surface-hover);
 }
 

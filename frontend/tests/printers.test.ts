@@ -60,7 +60,9 @@ const OFFER: Offer = {
   id: 'o1', project_id: 'p1', project: 'Game', version: { file_id: 'f1', number: 1 }, file_name: 'game.3mf',
   number: 1, plate: 2, sure: false, printer: 'U1', printed_at: '2026-12-21T17:19:00Z', result: 'failed',
   seconds: 5400, grams: 12.5, object: null,
-  filament: [{ material: 'PLA', color: '#111111', grams: 12 }, { material: 'PLA', color: '#ffffff', grams: 0.5 }],
+  filament: [
+    { material: 'PLA', color: '#111111', grams: 12, loaded: false }, { material: 'PLA', color: '#ffffff', grams: 0.5, loaded: false },
+  ],
 };
 
 describe('the home page', () => {
@@ -255,7 +257,7 @@ describe('writing down what a printer proposes', () => {
 describe('filling a print in from the printer', () => {
   const DONE: RememberedJob = {
     printer: 'U1', printed_at: '2026-12-21T17:19:00Z', result: 'failed', seconds: 5400, grams: 12.5,
-    filament: [{ material: 'PLA', color: '#111111', grams: 12.5 }], file: null, version: null, plate: null, offer: null,
+    filament: [{ material: 'PLA', color: '#111111', grams: 12.5, loaded: false }], file: null, version: null, plate: null, offer: null,
   };
   const day = (number: number, more: Partial<RememberedJob> = {}): RememberedJob =>
     ({ ...DONE, printed_at: `2026-12-${number}T10:00:00Z`, ...more });

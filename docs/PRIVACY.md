@@ -35,7 +35,7 @@ All of it is in `/data`, in the database unless stated otherwise. Files, notes a
 | Prints: date, result, cause, printer, time, filament, remarks, photos, and who wrote them down | Print again what went well. **Nothing is written by itself**, and administrators can switch the journal off. | Until they are deleted, then in the trash |
 | Settings of integrations: addresses, prices, those of each material too, and passwords, which are encrypted | Reach what an administrator chose | Until they are changed. A password is forgotten when its address changes |
 | Printers: name, address, an encrypted key, the number of the last job looked at. If you give them: the name that files give it, its price, its upkeep, its hours, its power | Read what they are doing, and count what they cost. **What they do is not kept.** The name of a job that comes from no project is shown to administrators only, and never saved. If someone says which project it comes from, that choice stays until the job ends. Those that files name are listed without being saved | Until they are forgotten |
-| Offers: the file of a project that a printer finished, when, how long, how much filament | Propose to write the print down | Until someone answers, 7 days at most |
+| Offers: the file of a project that a printer finished, when, how long, how much filament, and the brand, material and colour of what was in the printer | Propose to write the print down, with its spools | Until someone answers, 7 days at most |
 | Spools of a print, what it cost and its selling price: name, material, colour and weight of each filament, the prices of that day, and the printer if it has its own | Know what it took. Spoolman may forget a spool, the print does not | Until the print is deleted, then in the trash |
 | Photos | Show the result. Only the picture is kept, see below. A small copy is in `/data/previews`. | Until they are deleted, then in the trash |
 | Trash: what was deleted, by whom and when. Its files are in `/library/.trash`. | Undo a mistake | 30 days, adjustable in Settings > Server, or until someone erases it |
@@ -48,6 +48,9 @@ A username typed wrongly at sign-in is not recorded: people sometimes type their
 Addresses are also held in memory for a few minutes, to limit attempts and requests. So is the address where a
 slicer fetches a file that someone opens in it: it gives that version alone, for 5 minutes, and leaves no
 trace. The slicer gets the file as it was sent, with what it says about people.
+
+What is in the heads of a printer is only held in memory while it prints. The number that the chip of a spool carries is never
+asked.
 
 The spools of the Filament page are asked from their manager each time, and not kept. For costs, they are asked at most
 once a minute, while someone looks at a page that shows one, and only kept in memory. The card of a spool
@@ -150,7 +153,7 @@ Settings > Integrations:
 | --- | --- | --- |
 | Spoolman | Questions about its spools, with nothing of yours in them. It is never changed | When spools or their prices are shown, and when a print is written down |
 | Cost | Nothing: it is worked out by the server | |
-| Printers (Moonraker) | Questions about what the printer is doing, its last jobs and, when one has the size of a known file, its content. Never a command | Every 5 seconds to every minute, and when someone fills a print in from the printer |
+| Printers (Moonraker) | Questions about what the printer is doing, what is in its heads, its last jobs and, when one has the size of a known file, its content. Never a command | Every 5 seconds to every minute, and when someone fills a print in from the printer |
 
 The server asks, not the browser: neither Spoolman nor a printer has to be open to the Internet.
 

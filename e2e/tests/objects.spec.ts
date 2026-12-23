@@ -174,6 +174,33 @@ test('an object is shown, kept as a picture, and compared', async ({ page, check
   await page.goBack();
   await expect(large).toBeHidden();
 
+  // With a third one, the others are behind the arrow, also when the object has the whole screen.
+  const arrow = 'Choose the version to compare with';
+  await expect(page.getByRole('button', { name: arrow })).toHaveCount(0);
+  await send(page, 'Add a version', 'box.stl', box(40, 30, 20));
+  await page.getByRole('button', { name: arrow }).click();
+  const older = page.getByRole('menuitemradio');
+  await expect(older).toHaveText([/^Version 2/, /^Version 1/]);
+  await expect(older.first()).toBeChecked();
+  await checkAccessibility();
+  await older.last().click();
+  await expect(page.getByRole('radio', { name: 'Compared with v1' })).toBeChecked();
+  await expect(page.getByText('12.0 cm³ → 24.0 cm³')).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Enlarge' }).click();
+  const whole = page.getByRole('dialog', { name: 'box.stl, v3' });
+  await whole.getByRole('button', { name: arrow }).click();
+  await expect(older.first()).toBeInViewport({ ratio: 1 });
+  await checkAccessibility();
+  await page.keyboard.press('Escape');
+  await expect(older).toHaveCount(0);
+  await expect(whole).toBeVisible();
+  await whole.getByRole('button', { name: arrow }).click();
+  await older.first().click();
+  await expect(whole.getByRole('radio', { name: 'Compared with v2' })).toBeChecked();
+  await page.goBack();
+  await expect(whole).toBeHidden();
+  await expect(page.getByText('16.8 cm³ → 24.0 cm³')).toBeVisible({ timeout: 30_000 });
+
   await page.getByRole('link', { name: 'Projects' }).first().click();
   await expect(page.locator('li img').first()).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Same scale' })).toBeChecked();

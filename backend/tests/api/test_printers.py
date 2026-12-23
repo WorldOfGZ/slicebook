@@ -22,6 +22,7 @@ from slicebook.services import printers, upkeep
 from slicebook.services.recognition import core
 
 SECRET = "s3cret-word"
+PETG = {"material": "PETG", "color": "#f0b010", "grams": 5}
 
 
 @pytest.fixture(autouse=True)
@@ -132,7 +133,7 @@ def test_a_file_of_slicebook_is_recognised(admin: Browser, u1: FakePrinter) -> N
     (offer,) = _offers(admin)
     assert (offer["project"], offer["result"], offer["printer"]) == ("Desk lamp", "success", "U1")
     assert (offer["seconds"], offer["grams"]) == (1234, 15)
-    assert offer["filament"][1] == {"material": "PETG", "color": "#f0b010", "grams": 5}
+    assert offer["filament"][1] == {**PETG, "brand": None, "loaded": False}
     assert reload(admin, project)["prints"] == []
     # Never twice, also after a restart.
     printers._watched.clear()
@@ -535,7 +536,7 @@ def test_a_print_is_filled_in_from_the_printer(admin: Browser, u1: FakePrinter) 
     assert (gift["version"], gift["offer"]) == (None, None)
     assert (shade["printer"], shade["seconds"], shade["result"]) == ("U1", 1234, "success")
     assert shade["version"] == {"file_id": file["id"], "number": 1}
-    assert shade["filament"][1] == {"material": "PETG", "color": "#f0b010", "grams": 5}
+    assert shade["filament"][1] == {**PETG, "brand": None, "loaded": False}
     (offer,) = _offers(admin)
     assert shade["offer"] == offer["id"]
     assert "gift" not in _dump()
@@ -551,6 +552,67 @@ def test_a_print_is_filled_in_from_the_printer(admin: Browser, u1: FakePrinter) 
     assert admin.send("POST", f"/projects/{other['id']}/prints", body).status_code == 201
     assert _offers(admin) == []
     assert [job["file"] for job in _memory(admin, project)["jobs"]] == [gift["file"]]
+
+
+BLACK = ("Acme", "PLA", "202020FF")
+ORANGE = ("Acme", "PETG", "F08020FF")
+
+
+def _used(filament: list[dict[str, Any]]) -> list[tuple[Any, ...]]:
+    names = ("brand", "material", "color", "grams", "loaded")
+    return [tuple(one[name] for name in names) for one in filament]
+
+
+def test_an_offer_says_what_was_in_the_printer(admin: Browser, u1: FakePrinter) -> None:
+    """Rather than the colours of the file, also when the spools are taken out before the end."""
+    project = new_project(admin, "Lamp")
+    add_version(admin, project, "shade.stl")
+    _add(admin, u1)
+    u1.start("shade_PLA_1h.gcode")
+    u1.load(ORANGE, BLACK, order=[1, 0])
+    _look()
+    # Out of reach for a while, then the first one is already back in its box.
+    u1.mood = 503
+    _look()
+    u1.mood = None
+    u1.load(ORANGE, None, order=[1, 0])
+    _look()
+    _end(u1)
+    (offer,) = _offers(admin)
+    expected = [("Acme", "PLA", "#202020", 10, True), ("Acme", "PETG", "#f08020", 5, True)]
+    assert _used(offer["filament"]) == expected
+    # The printer itself only remembers the file.
+    (job,) = _memory(admin, project)["jobs"]
+    assert (job["offer"], _used(job["filament"])) == (offer["id"], expected)
+    assert "Acme" in _dump()
+    admin.send("DELETE", f"/offers/{offer['id']}")
+    (job,) = _memory(admin, project)["jobs"]
+    assert _used(job["filament"])[0] == (None, "PLA", "#111111", 10, False)
+    assert "Acme" not in _dump()
+
+
+def test_what_is_loaded_goes_with_its_job(admin: Browser, u1: FakePrinter) -> None:
+    """Never with the next one, nor with one that Slicebook did not see."""
+    project = new_project(admin, "Lamp")
+    add_version(admin, project, "shade.stl")
+    _add(admin, u1)
+    # A single head says something: the other filament is the one of the file.
+    u1.load(BLACK)
+    u1.start("shade_PLA_1h.gcode")
+    _look()
+    _end(u1)
+    # The same file again, quicker than a look.
+    u1.start("shade_PLA_1h.gcode")
+    _end(u1)
+    # Something else, of which nothing is kept.
+    u1.start("secret gift_PLA_1h.gcode")
+    _look()
+    _end(u1)
+    assert next(iter(printers._watched.values())).loaded is None
+    newest, first = _offers(admin)
+    assert [one[4] for one in _used(newest["filament"])] == [False, False]
+    assert _used(first["filament"])[0] == ("Acme", "PLA", "#202020", 10, True)
+    assert first["filament"][1]["material"] == "PLA"
 
 
 def test_who_may_read_what_a_printer_remembers(

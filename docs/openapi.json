@@ -12730,6 +12730,24 @@
           "grams": {
             "type": "number",
             "title": "Grams"
+          },
+          "brand": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand",
+            "description": "Only of what was in the printer"
+          },
+          "loaded": {
+            "type": "boolean",
+            "title": "Loaded",
+            "description": "This was in the printer. Otherwise, it is only what the file asks for",
+            "default": false
           }
         },
         "type": "object",

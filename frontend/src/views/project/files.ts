@@ -74,9 +74,14 @@ export function photosIn(file: ProjectFile): FilePhoto[] {
   }));
 }
 
-/** The version just before, to compare with. */
-export function before({ file, version }: Chosen): Version | undefined {
-  return file.versions[file.versions.indexOf(version) - 1];
+/** The versions before this one, the last one first. */
+export const olderThan = ({ file, version }: Chosen): Version[] =>
+  file.versions.slice(0, file.versions.indexOf(version)).toReversed();
+
+/** What a version is compared with: the older one that someone picked, or else the one just before. */
+export function before(chosen: Chosen, picked?: number): Version | undefined {
+  const older = olderThan(chosen);
+  return older.find(({ number }) => number === picked) ?? older[0];
 }
 
 const total = (plates: Plate[], of: 'seconds' | 'grams') =>

@@ -1,10 +1,10 @@
 import { DOMWrapper, flushPromises } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { Integration, Plate, Print, Project, Spool } from '@/api/client';
+import type { Integration, Offer, Plate, Print, Project, Spool } from '@/api/client';
 import { router } from '@/router';
 import { useSession } from '@/stores/session';
-import { announced, blank, obvious, total, written } from '@/views/project/filament';
+import { announced, blank, type Row, total, traced, written } from '@/views/project/filament';
 import PrintDialog from '@/views/project/PrintDialog.vue';
 import IntegrationsPage from '@/views/settings/IntegrationsPage.vue';
 
@@ -292,12 +292,69 @@ describe('filament', () => {
     expect(total(announced(plates))).toBe(15.3);
   });
 
+  const row = (color: string | null, more: Partial<Row> = {}): Row => ({ material: 'PLA', color, grams: '5', spool: '', ...more });
+  /** The spool of each filament, and how it was found: `7 printer`, or `? 3 1` when there is a doubt. */
+  const trace = (rows: Row[], spools: Spool[], job?: { at: Date; seconds: number }) =>
+    traced(rows, spools, job).map(({ spool: id, clue, likely }) => (id ? `${id} ${clue}` : ['?', ...(likely ?? [])].join(' ')));
+
   it('comes from a spool only when there is no doubt', () => {
-    const row = { material: 'PETG', color: '#f0b010', grams: '5', spool: '' };
     const spools = [spool('1', 'petg', '#f2b71c'), spool('2', 'PETG', '#2f6f8f'), spool('3', 'PLA', '#f0b010'), spool('4', 'PETG', null)];
-    expect(obvious(row, spools)).toBe('1');
-    expect(obvious(row, [...spools, spool('5', 'PETG', '#f0b010')])).toBe('');
-    expect(obvious({ ...row, color: null }, spools)).toBe('');
+    const orange = row('#f0b010', { material: 'PETG' });
+    expect(trace([orange], spools)).toEqual(['1 color']);
+    // The very same colour wins over one that looks like it. Two of them are a doubt.
+    expect(trace([orange], [...spools, spool('5', 'PETG', '#f0b010')])).toEqual(['5 color']);
+    expect(trace([orange], [...spools, spool('5', 'PETG', '#eeb830')])).toEqual(['? 1 5']);
+    expect(trace([row('#f0b010', { material: 'PETG', spool: '9' })], spools)).toEqual(['9 undefined']);
+    for (const other of [row(null), row('#00ff00'), row('#f0b010', { material: null }), row('#f0b010', { material: 'ABS' })]) {
+      expect(trace([other], spools)).toEqual(['?']);
+    }
+  });
+
+  const AT = new Date('2026-12-21T17:00:00Z');
+  const JOB = { at: AT, seconds: 3600 };
+  const used = (one: Spool, minutes: number): Spool => ({ ...one, used_at: new Date(AT.getTime() + minutes * 60_000).toISOString() });
+  /** Whites that nobody can tell from the white of a slicer, and two spools of the same red. */
+  const [CREAM, PALE, RED, SPARE, BROWN] = [
+    spool('1', 'PLA', '#f5f0dc'), spool('2', 'PLA', '#dfe3e6'), { ...spool('3', 'PLA', '#e03020'), name: 'Red' },
+    { ...spool('4', 'PLA', '#e03020'), name: 'Red' }, spool('5', 'PLA', '#cb8748'),
+  ];
+
+  it('is found among those that look the same by the one that was used', () => {
+    const file = [row('#ffffff'), row('#ff0000')];
+    const all = [CREAM, PALE, RED, SPARE, BROWN];
+    expect(trace(file, all, JOB)).toEqual(['? 2 1', '? 3 4']);
+    const after = [CREAM, used(PALE, 7), used(RED, 7), SPARE, BROWN];
+    expect(trace(file, after, JOB)).toEqual(['2 use', '3 use']);
+    // Without a printer that says when it ended, only the red that was opened is known.
+    expect(trace(file, after)).toEqual(['? 2 1', '3 color']);
+    // A colour that ended early, another print long after, and both whites at once.
+    expect(trace([row('#ffffff')], [CREAM, used(PALE, -59)], JOB)).toEqual(['2 use']);
+    expect(trace([row('#ffffff')], [CREAM, used(PALE, 31)], JOB)).toEqual(['? 2 1']);
+    expect(trace([row('#ffffff')], [CREAM, used(PALE, -61)], JOB)).toEqual(['? 2 1']);
+    expect(trace([row('#ffffff')], [used(CREAM, 1), used(PALE, 1), RED], JOB)).toEqual(['? 2 1']);
+  });
+
+  it('is a doubt when another one was used than those of its colour', () => {
+    // The default red of a slicer, printed in brown.
+    expect(trace([row('#ff0000')], [RED, used(BROWN, 5)], JOB)).toEqual(['? 5 3']);
+    expect(trace([row('#00ff00')], [RED, used(BROWN, 5)], JOB)).toEqual(['? 5']);
+    // It is the one of another filament of the same print, or of another material.
+    expect(trace([row('#ff0000'), row('#cb8748')], [RED, used(BROWN, 5)], JOB)).toEqual(['3 color', '5 color']);
+    expect(trace([row('#ff0000')], [RED, used({ ...BROWN, material: 'PETG' }, 5)], JOB)).toEqual(['3 color']);
+  });
+
+  it('is first of all what was in the printer', () => {
+    const loaded = (color: string, brand: string | null = 'Acme') => row(color, { loaded: true, brand });
+    const [acme, other] = [{ ...BROWN, brand: 'ACME' }, { ...BROWN, id: '6', brand: 'Other' }];
+    expect(trace([loaded('#cb8748')], [other, acme])).toEqual(['5 printer']);
+    expect(trace([loaded('#cb8748')], [other, BROWN])).toEqual(['5 printer']);
+    // Whatever else was used in the meantime.
+    expect(trace([loaded('#cb8748')], [acme, used(RED, 1)], JOB)).toEqual(['5 printer']);
+    expect(trace([loaded('#e03020')], [RED, used(SPARE, 1)], JOB)).toEqual(['4 printer']);
+    // Another brand is only likely, and nothing is known of a brand that nobody typed.
+    expect(trace([loaded('#cb8748')], [other])).toEqual(['? 6']);
+    expect(trace([loaded('#cb8748', null)], [other])).toEqual(['6 printer']);
+    expect(trace([loaded('#00ff00')], [other, used(RED, 1)], JOB)).toEqual(['?']);
   });
 
   it('is read again from a print, with what no spool gave', () => {
@@ -312,7 +369,7 @@ describe('a print and its spools', () => {
   const details = { slicer: null, printer: 'U1', nozzle: null, layer_height: null, personal: [], plates: [plate(filament('PETG', '#f0b010', 41.2))] };
   const version = { number: 1, details };
   const project = { id: 'p1', prints: [], files: [{ id: 'f1', name: 'plate.gcode', role: 'sliced', versions: [version] }] } as unknown as Project;
-  const write = async (routes: Record<string, unknown>, print?: Print) => {
+  const write = async (routes: Record<string, unknown>, print?: Print, offer?: Offer) => {
     const requests = serve({ 'GET /prints': [], 'POST /projects/p1/prints': { id: 'new' }, 'PUT /projects/p1/prints/old': { id: 'old' }, ...routes });
     await router.push('/projects/p1');
     const chosen = { file: project.files[0], version: project.files[0]?.versions[0] };
@@ -322,7 +379,7 @@ describe('a print and its spools', () => {
       defineComponent({
         setup() {
           onBeforeMount(() => (useSession().features = ['filament_source']));
-          return () => h(PrintDialog, { project, chosen, print, open: true } as never);
+          return () => h(PrintDialog, { project, chosen, print, offer, open: true } as never);
         },
       }),
     );
@@ -340,6 +397,44 @@ describe('a print and its spools', () => {
     await dialog().findAll('fieldset input[type="number"]')[1]?.setValue('3');
     await submit();
     expect(sent()).toMatchObject({ grams: 44.2, spools: [{ id: '1', grams: 41.2 }, { id: '2', grams: 3 }] });
+  });
+
+  it('says where each spool comes from, and shows the likeliest first', async () => {
+    const at = '2026-12-21T17:00:00Z';
+    const offer = {
+      id: 'o1', project_id: 'p1', plate: null, printer: 'U1', printed_at: at, result: 'success', seconds: 3600, grams: 50,
+      filament: [
+        { material: 'PETG', color: '#cb8748', grams: 30, brand: 'Acme', loaded: true },
+        { material: 'PLA', color: '#ffffff', grams: 15, brand: null, loaded: false },
+        { material: 'PETG', color: '#2f6f8f', grams: 5, brand: 'Acme', loaded: true },
+        { material: 'PLA', color: '#ff0000', grams: 5, brand: null, loaded: false },
+      ],
+    } as Offer;
+    const spools = [
+      spool('1', 'PLA', '#dfe3e6'), spool('2', 'PLA', '#f5f0dc'), spool('3', 'PLA', '#e03020', 0),
+      // Used by this print: what is left is what it did not take.
+      { ...spool('4', 'PETG', '#cb8748', 10), used_at: at },
+    ];
+    const sent = await write({ 'GET /spools': spools }, undefined, offer);
+    const told = () => dialog().findAll('fieldset .row').map((one) => one.findAll('p').map((line) => line.text()).join(' '));
+    expect(told()).toEqual([
+      'From what was in the printer.',
+      'The file wants PLA. The likeliest spools come first in the list.',
+      'In the printer: PETG.',
+      'From the colour in the file. Only 0 g is left on this spool.',
+    ]);
+    const lists = dialog().findAll('fieldset .row select');
+    const groups = (at: number) => lists[at]?.findAll('optgroup').map((one) => [one.attributes('label'), one.findAll('option').map((line) => line.element.value).join(' ')]);
+    expect(groups(1)).toEqual([['Most likely', '1 2'], ['Others', '3 4']]);
+    // Found, or without any clue: a plain list.
+    expect(groups(0)).toEqual([]);
+    expect(groups(2)).toEqual([]);
+    expect(lists[1]?.find('option').text()).toBe('No spool');
+    // Someone knows better: it does not come from the printer any more.
+    await lists[0]?.setValue('2');
+    expect(told()[0]).toBe('');
+    await submit();
+    expect(sent()).toMatchObject({ offer: 'o1', spools: [{ id: '2', grams: 30 }, { id: '3', grams: 5 }] });
   });
 
   it('is written down without them when they do not answer', async () => {

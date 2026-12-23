@@ -144,6 +144,11 @@ class OfferedFilament(BaseModel):
     material: str | None
     color: str | None
     grams: float
+    brand: str | None = Field(default=None, description="Only of what was in the printer")
+    loaded: bool = Field(
+        default=False,
+        description="This was in the printer. Otherwise, it is only what the file asks for",
+    )
 
 
 class RememberedJob(BaseModel):

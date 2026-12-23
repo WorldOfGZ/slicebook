@@ -39,7 +39,8 @@ async function show(comparing: boolean, ...its: Details[]) {
     members: [{ user_id: 'owner-id', username: 'owner', role: 'owner' }],
   };
   const chosen = { file, version: versions.at(-1) ?? version(1, details()) };
-  const wrapper = mount(VersionDetails, { props: { project, chosen, comparing }, global: { plugins: [router] }, attachTo: document.body });
+  const since = comparing ? versions.at(-2) : undefined;
+  const wrapper = mount(VersionDetails, { props: { project, chosen, since }, global: { plugins: [router] }, attachTo: document.body });
   await flushPromises();
   return { wrapper, file, project };
 }
@@ -219,7 +220,7 @@ describe('two versions of a print', () => {
     expect(area(wrapper).get('[role="status"]').text()).toContain('Reading');
     const versions = three.map((one, at) => version(at + 1, one));
     const longer = { ...file, versions };
-    await wrapper.setProps({ project: { ...project, files: [longer] }, chosen: { file: longer, version: versions.at(-1) ?? version(1, details()) } });
+    await wrapper.setProps({ project: { ...project, files: [longer] }, chosen: { file: longer, version: versions.at(-1) ?? version(1, details()) }, since: versions.at(-2) });
     await flushPromises();
     give?.(answer(change('late')));
     await flushPromises();

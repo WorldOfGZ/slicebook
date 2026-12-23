@@ -173,7 +173,7 @@ describe('what a version costs', () => {
     } as unknown as Version;
     const file = { id: 'f1', name: 'arm.gcode', role: 'sliced', versions: [version] } as unknown as ProjectFile;
     const project = { id: 'p1', files: [file], members: [] } as unknown as Project;
-    const wrapper = mount(VersionDetails, { props: { project, chosen: { file, version }, comparing: false }, attachTo: document.body });
+    const wrapper = mount(VersionDetails, { props: { project, chosen: { file, version } }, attachTo: document.body });
     onTestFinished(() => wrapper.unmount());
     const button = wrapper.findAll('button').find((one) => one.text() === 'See the details');
     await button?.trigger('click');

@@ -163,6 +163,75 @@ describe('an object', () => {
     expect(stage.setFree).toHaveBeenLastCalledWith(false);
   });
 
+  /** The list of the other versions, once its arrow is pressed: next to the object, or on the whole screen. */
+  const others = async (within: { find: (selector: string) => DOMWrapper<Element> }) => {
+    await within.find('[aria-label="Choose the version to compare with"]').trigger('keydown', { key: 'Enter' });
+    await flushPromises();
+    return page.findAll('[role="menuitemradio"]');
+  };
+  const LONG = { ...ARM, versions: [version(1, { comment: 'First try.' }), version(2), version(3), version(4)] };
+  const compared = () => vi.mocked(compare).mock.calls.at(-1)?.[1].url.match(/versions\/(\d)/)?.[1];
+
+  it('is compared with any older version', async () => {
+    const { wrapper } = await show([LONG]);
+    await vi.waitFor(() => expect(wrapper.find('canvas').exists()).toBe(true), PATIENCE);
+    // The one just before is still a click away.
+    await wrapper.get('input[value="compared"]').setValue();
+    await vi.waitFor(() => expect(wrapper.text()).toContain('7.7 cm³'), PATIENCE);
+    expect(compared()).toBe('3');
+    const lines = await others(wrapper);
+    expect(lines.map((one) => one.text().replace(/\s+/g, ' '))).toEqual(['Version 3 Dec 23, 2026', 'Version 2 Dec 22, 2026', 'Version 1 Dec 21, 2026First try.']);
+    expect(lines.map((one) => one.attributes('aria-checked'))).toEqual(['true', 'false', 'false']);
+    expect(lines.every((one) => one.find('img').exists())).toBe(true);
+    let answer = (): void => undefined;
+    const found = await vi.mocked(compare).getMockImplementation()?.({ url: '', format: 'stl' }, { url: '', format: 'stl' }, () => undefined);
+    vi.mocked(compare).mockImplementation(() => new Promise((done) => (answer = () => done({ ...found, added: 1200 } as never))));
+    await lines[2]?.trigger('click');
+    await vi.waitFor(() => expect(compared()).toBe('1'), PATIENCE);
+    expect(wrapper.text()).toContain('Compared with v1');
+    // Nothing is left of the other comparison while this one is worked out.
+    expect(wrapper.text()).not.toContain('7.7 cm³');
+    answer();
+    await vi.waitFor(() => expect(wrapper.text()).toContain('1.2 cm³'), PATIENCE);
+    // It is still that one after a look at the object alone, and the last one for another version.
+    await wrapper.get('input[value="alone"]').setValue();
+    await wrapper.get('input[value="compared"]').setValue();
+    await vi.waitFor(() => expect(compared()).toBe('1'), PATIENCE);
+    await wrapper.findAll('button').find((one) => one.text().startsWith('Version 3'))?.trigger('click');
+    await flushPromises();
+    expect(wrapper.get<HTMLInputElement>('input[value="alone"]').element.checked).toBe(true);
+    expect(wrapper.text()).toContain('Compared with v2');
+  });
+
+  it('has no list when there is a single other version, nor a comparison with a newer one', async () => {
+    const { wrapper } = await show([ARM]);
+    expect(wrapper.text()).toContain('Compared with v1');
+    expect(wrapper.find('[aria-label="Choose the version to compare with"]').exists()).toBe(false);
+    await wrapper.findAll('button').find((one) => one.text().startsWith('Version 1'))?.trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('Compared with');
+  });
+
+  it('is compared from the list on the whole screen, where Escape closes the list first', async () => {
+    const { wrapper } = await show([LONG]);
+    await vi.waitFor(() => expect(wrapper.find('canvas').exists()).toBe(true), PATIENCE);
+    await click('Enlarge');
+    const whole = () => page.find('[role="dialog"]');
+    await vi.waitFor(() => expect(whole().exists()).toBe(true), PATIENCE);
+    expect((await others(whole())).length).toBe(3);
+    // In the window: what is behind it is out of reach.
+    expect(whole().findAll('[role="menuitemradio"]')).toHaveLength(3);
+    const escape = (target: EventTarget | null) => target?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    escape(document.activeElement);
+    await flushPromises();
+    expect(page.findAll('[role="menuitemradio"]')).toHaveLength(0);
+    expect(whole().exists()).toBe(true);
+    await (await others(whole()))[1]?.trigger('click');
+    await vi.waitFor(() => expect(compared()).toBe('2'), PATIENCE);
+    escape(document);
+    await vi.waitFor(() => expect(whole().exists()).toBe(false), PATIENCE);
+  });
+
   it('stays on screen when the comparison does not finish', async () => {
     vi.mocked(compare).mockRejectedValueOnce(new Error('no news'));
     const { wrapper } = await show([ARM]);
@@ -506,6 +575,21 @@ describe('a sliced file', () => {
     expect(wrapper.text()).toContain('2 h 00 min → 2 h 36 min');
     expect(wrapper.text()).toContain('0.28 mm → 0.2 mm');
     expect(compare).not.toHaveBeenCalled();
+  });
+
+  it('is compared with the version that one picks, without pictures when none has one', async () => {
+    const timed = (number: number, seconds: number) => {
+      const one = sliced(number);
+      return { ...one, details: one.details && { ...one.details, plates: [plate(1, { seconds, picture: false })] } };
+    };
+    const { wrapper } = await show([{ ...PLATE, versions: [timed(1, 3600), timed(2, 7200), timed(3, 9360)] }]);
+    await wrapper.get('[aria-label="Choose the version to compare with"]').trigger('keydown', { key: 'Enter' });
+    await flushPromises();
+    const lines = page.findAll('[role="menuitemradio"]');
+    expect(lines.some((one) => one.find('.picture').exists())).toBe(false);
+    await lines[1]?.trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain('1 h 00 min → 2 h 36 min');
   });
 
   it('is tied to what it was made from', async () => {

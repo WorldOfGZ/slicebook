@@ -29,10 +29,15 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
   **Expected filament**.
 - A print can be filled in from the printer, even days later: **Fill in from the printer** shows its last prints, and takes the
   date, the time and the filament of the one you choose.
+- When a print is written down, its spools are found much more often: from what was in the heads of a Snapmaker U1, then from the
+  spool that Spoolman saw used around that print, and from the colour of the file last. The window says which, and when there is
+  a doubt the likeliest spools come first in the list.
 - When a printer works on something that Slicebook does not recognise, **Choose its project** says where it comes from. The print
   is then followed, and proposed at the end. Only administrators see the name of its file.
 - A sliced file shows how it was sliced: layer, walls, infill and supports at a glance, and **See all the settings** for the
   profile, the temperatures, the speeds and the rest, with a mark on what you changed in the profile.
+- A version can be compared with any older one, and no longer only with the one before: the arrow at the end of
+  **Compared with** opens them, with their picture, their date and their comment.
 - Two versions of a sliced file are compared down to their last setting. Only what changes is shown: if it is the infill, you only
   see the infill. Files that are there already are read again after the update.
 - Files given by a public link no longer hold the names of your own profiles: they take the one of the official profile that each
@@ -53,6 +58,8 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - **Your hourly rate**, in the settings of Cost, replaces **An hour of your work**, which did not say what to type.
 - When a file was made from another one with a long name, the button that changes it was out of sight.
 - An open list no longer has the colour of the field that it covers.
+- Colours are compared as the eye sees them: a brown is no longer taken for a burgundy, and the red of a slicer finds a red spool.
+- A spool whose weight already counts the print is no longer said to be too light for it.
 - A file added to a project while it prints is now recognised on the home page, without waiting for the end.
 - When a print is written down with a spool, its colour, its name and its weight are on one line, whatever is said under them.
 - Dragging the picture of a sliced file, or any other of the page, no longer proposes to add it to the project.

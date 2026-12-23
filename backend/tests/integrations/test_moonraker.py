@@ -9,6 +9,7 @@ from slicebook.integrations.contract import (
     IntegrationError,
     Job,
     JobFilament,
+    Loaded,
     PrinterActivity,
     Problem,
 )
@@ -50,6 +51,51 @@ def test_a_file_that_nobody_described(printer: FakePrinter) -> None:
     printer.position = 500
     state = _client(printer).state()
     assert (state.progress, state.left, state.job) == (0.25, None, Job("test.gcode"))
+
+
+def test_what_is_loaded_for_each_filament(printer: FakePrinter) -> None:
+    """The file numbers its filaments, and the printer says which head prints each one."""
+    client = _client(printer)
+    printer.start("a.gcode", filament_weight=[10, 0, 5])
+    assert client.state().loaded == []
+    brown, red = ("Acme", "PLA", "CB8748FF"), ("NONE", "PETG", "E72F1DFF")
+    printer.load(None, ("Acme", "PLA", "FFFFFFFF"), brown, red, order=[2, 1, 3])
+    assert client.state().loaded == [Loaded("PLA", "#cb8748", "Acme"), Loaded("PETG", "#e72f1d")]
+    # A spool that was taken out, a head that is not there, and one that only has a colour.
+    printer.load(brown, None, order=[1, 0, 7])
+    assert client.state().loaded == [None, None]
+    printer.load(("Acme", "NONE", "CB8748FF"))
+    assert client.state().loaded == [None, None]
+    printer.heads["extruder_map_table"] = [0]
+    printer.heads["filament_type"] = ["PLA"]
+    assert client.state().loaded == [Loaded("PLA", "#cb8748", "Acme"), None]
+    # Another printer, for which the same word is something else.
+    printer.heads["filament_exist"] = "yes"
+    assert client.state().loaded == []
+
+
+def test_nothing_that_tells_a_spool_from_its_twins_is_asked(
+    printer: FakePrinter, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A Snapmaker reads the chip of a spool, with its number."""
+    client = _client(printer)
+    asked: list[str] = []
+    real = client._server.get
+
+    def noted(path: str) -> object:
+        asked.append(path)
+        return real(path)
+
+    monkeypatch.setattr(client._server, "get", noted)
+    printer.start("a.gcode")
+    client.state()
+    (query,) = (path for path in asked if "objects" in path)
+    assert query.partition("?")[2].split("&") == [
+        "print_stats",
+        "virtual_sdcard",
+        "print_task_config=filament_vendor,filament_type,filament_color_rgba,filament_exist,"
+        "extruder_map_table",
+    ]
 
 
 def test_jobs_that_ended_are_read_from_the_history(printer: FakePrinter) -> None:

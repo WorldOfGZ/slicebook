@@ -1,7 +1,7 @@
 """A pretend printer, which answers like a Snapmaker U1 does."""
 
 import json
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
@@ -21,6 +21,8 @@ class FakePrinter:
         self.jobs: list[dict[str, Any]] = []
         self.files: dict[str, bytes] = {}
         self.metadata: dict[str, dict[str, Any]] = {}
+        # What its heads hold. Only a Snapmaker says it: the others answer with nothing.
+        self.heads: dict[str, Any] = {}
         self.asked: list[tuple[str, str]] = []
         self.keys: set[str | None] = set()
         self.address = ""
@@ -42,6 +44,19 @@ class FakePrinter:
         }
         self.state, self.file, self.position = "printing", file, 100
         self.jobs.append(self._job("in_progress"))
+
+    def load(self, *heads: tuple[str, str, str] | None, order: Sequence[int] = ()) -> None:
+        """Put spools in its heads: a brand, a material and a colour. None for an empty one."""
+        self.heads = {
+            "filament_vendor": [one[0] if one else "NONE" for one in heads],
+            "filament_type": [one[1] if one else "NONE" for one in heads],
+            "filament_color_rgba": [one[2] if one else "FFFFFFFF" for one in heads],
+            "filament_exist": [one is not None for one in heads],
+            # As long as this, whatever the file holds.
+            "extruder_map_table": [*(order or range(len(heads))), *[0] * 28],
+            # What tells one spool from its twins. Nobody should ask for it.
+            "filament_sku": [34126 for _ in heads],
+        }
 
     def _job(self, status: str) -> dict[str, Any]:
         return {
@@ -89,7 +104,15 @@ def fake_printer() -> Iterator[FakePrinter]:
             if path == "/printer/objects/query":
                 card = {"progress": fake.position / 2000, "file_position": fake.position}
                 stats = {"state": fake.state, "filename": fake.file}
-                return {"status": {"print_stats": stats, "virtual_sdcard": card}}
+                wanted = query.get("print_task_config", [""])[0].split(",")
+                heads = {name: value for name, value in fake.heads.items() if name in wanted}
+                return {
+                    "status": {
+                        "print_stats": stats,
+                        "virtual_sdcard": card,
+                        "print_task_config": heads,
+                    }
+                }
             if path == "/server/files/metadata":
                 return fake.metadata.get(query["filename"][0])
             if path == "/server/history/list":

@@ -3271,6 +3271,17 @@ export interface components {
             color: string | null;
             /** Grams */
             grams: number;
+            /**
+             * Brand
+             * @description Only of what was in the printer
+             */
+            brand?: string | null;
+            /**
+             * Loaded
+             * @description This was in the printer. Otherwise, it is only what the file asks for
+             * @default false
+             */
+            loaded: boolean;
         };
         /**
          * PasswordChange

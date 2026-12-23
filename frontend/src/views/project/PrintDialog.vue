@@ -18,7 +18,7 @@ import { useLeaving } from '@/leaving';
 import { redraw } from '@/photo';
 import { useSession } from '@/stores/session';
 
-import { announced, blank, obvious, type Row, total, written } from './filament';
+import { announced, blank, type Ended, type Row, total, traced, written } from './filament';
 import FilamentRows from './FilamentRows.vue';
 import { type Chosen, find, keyOf, versionsOf } from './files';
 import PrinterJobs from './PrinterJobs.vue';
@@ -88,8 +88,9 @@ function foresee(): void {
 const spools = ref<Spool[]>([]);
 const withSpools = computed(() => session.features.includes('filament_source'));
 const spoolsAway = ref(false);
-const guess = (found: Row[]) =>
-  found.map((row) => ({ ...row, spool: row.spool || obvious(row, spools.value) }));
+/** When a printer says that it ended: what was used then is a clue. */
+const ended = ref<Ended>();
+const guess = (found: Row[]) => traced(found, spools.value, ended.value);
 async function fetchSpools(): Promise<void> {
   spoolsAway.value = false;
   if (!withSpools.value) return;
@@ -120,6 +121,7 @@ function follow(offer: Offer | RememberedJob): void {
   printer.value = offer.printer;
   if (offer.plate && plates.value.length > 1) plate.value = String(offer.plate);
   setTime(offer.seconds);
+  ended.value = { at: new Date(offer.printed_at), seconds: offer.seconds ?? 0 };
   if (offer.filament.length) {
     rows.value = guess(offer.filament.map((one) => ({ ...one, grams: String(one.grams), spool: '' })));
   }
@@ -186,7 +188,7 @@ watch(
   (now) => {
     if (!now) return;
     const { print, chosen } = props;
-    error.value = saved = taken.value = undefined;
+    error.value = saved = taken.value = ended.value = undefined;
     drop();
     result.value = print?.result ?? 'success';
     cause.value = print?.cause ?? '';
@@ -315,7 +317,7 @@ async function save(): Promise<void> {
       </div>
       <UiTextArea v-model="notes" :label="t('prints.notes')" maxlength="5000" />
 
-      <FilamentRows v-if="withSpools && !spoolsAway" v-model="rows" :spools="spools" />
+      <FilamentRows v-if="withSpools && !spoolsAway" v-model="rows" :spools="spools" :job="ended" />
       <p v-if="spoolsAway" class="muted" role="status">{{ t('spools.away') }}</p>
 
       <details :open="!!print">

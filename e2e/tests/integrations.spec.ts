@@ -120,10 +120,12 @@ test('Spoolman and costs are switched on without a restart', async ({ page, chec
       expect(names[0], `names at ${width} px`).toBeLessThanOrEqual(field?.y ?? 0);
     }
   };
+  await level('From the colour in the file.');
   await writing.getByLabel('Grams').fill('90');
   await level('Only 80 g is left on this spool.');
   await writing.getByLabel('Spool 1').selectOption('');
-  await level('The file wants PETG.');
+  await level('The file wants PETG. The likeliest spools come first in the list.');
+  await expect(writing.locator('optgroup').first().locator('option')).toHaveText(/^Orange/);
   await writing.getByLabel('Spool 1').selectOption('1');
   await writing.getByLabel('Grams').fill('40');
   await page.getByRole('button', { name: 'Save' }).click();

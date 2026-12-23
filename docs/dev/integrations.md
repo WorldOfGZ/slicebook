@@ -166,7 +166,8 @@ other exception is caught too, and shown as a mistake of the integration.
 
 **Printers.** Only read. The contract has no question that would move something, and it stays that way
 ([ADR 0021](../adr/0021-printers-are-read.md)). With `several = true` in the manifest, there can be several, each with
-its settings, in **Settings > Printers**.
+its settings, in **Settings > Printers**. If a printer knows what is in its heads, give it in `PrinterState.loaded`: the spools of
+a print are then found without a doubt ([ADR 0031](../adr/0031-spools-of-a-print.md)). Never read the number of a spool there.
 
 **A new kind of question** is a new class in `contract.py`, and a change in what asks it. Open an issue first.
 

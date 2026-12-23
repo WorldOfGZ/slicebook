@@ -15,6 +15,7 @@ from slicebook.integrations.contract import (
     IntegrationError,
     Job,
     JobFilament,
+    Loaded,
     PrinterActivity,
     PrinterSource,
     PrinterState,
@@ -32,6 +33,10 @@ _COLOR = re.compile(r"^#?([0-9a-fA-F]{6})")
 _JOBS = 25
 # Less filament than this on a plate is a purge line.
 _CRUMBS = 0.05
+# What the heads of a Snapmaker hold. It reads a chip on the spools: its number is never asked.
+_HEADS = "filament_vendor,filament_type,filament_color_rgba,filament_exist,extruder_map_table"
+# How it writes that it does not know.
+_NOTHING = {"", "NONE"}
 
 
 class Settings(BaseModel):
@@ -56,9 +61,21 @@ class _Card(_Known):
     file_position: int | None = None
 
 
+class _Heads(_Known):
+    # One for each head.
+    filament_vendor: list[str] = []
+    filament_type: list[str] = []
+    filament_color_rgba: list[str] = []
+    filament_exist: list[bool] = []
+    # The head that prints each filament of the file.
+    extruder_map_table: list[int] = []
+
+
 class _Status(_Known):
     print_stats: _PrintStats
     virtual_sdcard: _Card
+    # Klipper answers with nothing for what a printer does not have.
+    print_task_config: Any = None
 
 
 class _Metadata(_Known):
@@ -119,7 +136,7 @@ class Moonraker(PrinterSource):
         class Answer(_Known):
             status: _Status
 
-        path = "/printer/objects/query?print_stats&virtual_sdcard"
+        path = f"/printer/objects/query?print_stats&virtual_sdcard&print_task_config={_HEADS}"
         status = self._read(Answer, path).status
         activity = _ACTIVITIES.get(status.print_stats.state, PrinterActivity.IDLE)
         file = status.print_stats.filename
@@ -133,6 +150,7 @@ class Moonraker(PrinterSource):
             Job(file, about.size, about.slicer),
             progress=round(progress, 4),
             left=round(about.estimated_time * (1 - progress)) if about.estimated_time else None,
+            loaded=_loaded(status.print_task_config, about),
         )
 
     def last_job(self) -> str:
@@ -201,6 +219,8 @@ def _describe(job: _Job) -> Finished:
     share = 1.0
     if about.filament_total and job.filament_used:
         share = min(1.5, job.filament_used / about.filament_total)
+    materials = (about.filament_type or "").split(";")
+    colors = about.filament_colors or (about.filament_colour or "").split(";")
     return Finished(
         id=job.job_id,
         job=Job(job.filename, about.size, about.slicer),
@@ -208,33 +228,56 @@ def _describe(job: _Job) -> Finished:
         ended_at=datetime.fromtimestamp(job.end_time or 0, UTC),
         seconds=round(job.print_duration) or None,
         filament=[
-            JobFilament(one.material, one.color, round(one.grams * share, 2))
-            for one in _filament(about)
+            JobFilament(_at(materials, rank), _color(_at(colors, rank)), round(grams * share, 2))
+            for rank, grams in _weights(about)
         ],
     )
 
 
-def _filament(about: _Metadata) -> list[JobFilament]:
-    materials = (about.filament_type or "").split(";")
-    colors = about.filament_colors or (about.filament_colour or "").split(";")
+def _weights(about: _Metadata) -> list[tuple[int, float]]:
+    """The filaments that are used, with their rank in the file."""
     weights = about.filament_weights or about.filament_weight
     if not weights:
         weights = [about.filament_weight_total] if about.filament_weight_total else []
+    return [(rank, grams) for rank, grams in enumerate(weights) if grams >= _CRUMBS]
 
-    def at(values: list[str], rank: int) -> str:
-        return values[rank].strip() if rank < len(values) else ""
 
+def _loaded(said: Any, about: _Metadata) -> list[Loaded | None]:
+    """What is in the head of each filament, for the printers that say it."""
+    try:
+        heads = _Heads.model_validate(said or {})
+    except ValidationError:
+        # Another printer, which means something else by it.
+        return []
+    if not heads.extruder_map_table:
+        return []
     found = []
-    for rank, grams in enumerate(weights):
-        if grams < _CRUMBS:
-            continue
-        color = _COLOR.match(at(colors, rank))
-        found.append(
-            JobFilament(
-                at(materials, rank) or None, f"#{color[1].lower()}" if color else None, grams
-            )
-        )
+    for rank, _grams in _weights(about):
+        table = heads.extruder_map_table
+        head = table[rank] if rank < len(table) else -1
+        found.append(_head(heads, head) if 0 <= head < len(heads.filament_exist) else None)
     return found
+
+
+def _head(heads: _Heads, head: int) -> Loaded | None:
+    material = _at(heads.filament_type, head)
+    if not heads.filament_exist[head] or material is None:
+        return None
+    return Loaded(
+        material,
+        _color(_at(heads.filament_color_rgba, head)),
+        _at(heads.filament_vendor, head),
+    )
+
+
+def _at(values: list[str], rank: int) -> str | None:
+    value = values[rank].strip() if rank < len(values) else ""
+    return None if value in _NOTHING else value
+
+
+def _color(text: str | None) -> str | None:
+    color = _COLOR.match(text or "")
+    return f"#{color[1].lower()}" if color else None
 
 
 INTEGRATION = Moonraker

@@ -15,13 +15,13 @@ import UiConfirm from '@/components/UiConfirm.vue';
 import UiEmpty from '@/components/UiEmpty.vue';
 import UiIcon from '@/components/UiIcon.vue';
 import UiMenu from '@/components/UiMenu.vue';
-import UiSegments from '@/components/UiSegments.vue';
 import { isCut } from '@/framing';
 import { useSizes } from '@/i18n/format';
 import { canOpen, hasSlicers } from '@/slicers';
 import { useSession } from '@/stores/session';
 import { prepare } from '@/three/reader';
 
+import CompareChoice from './CompareChoice.vue';
 import CoverDialog from './CoverDialog.vue';
 import FileList from './FileList.vue';
 import FilePanel from './FilePanel.vue';
@@ -153,23 +153,13 @@ const heavy = computed(
 );
 
 const comparing = ref(false);
+/** The older version to compare with, once someone picked another one than the last. */
+const picked = ref<number>();
+const base = computed(() => chosen.value && before(chosen.value, picked.value));
+const since = computed(() => (comparing.value ? base.value : undefined));
 const previous = computed(() => {
-  const old = chosen.value && before(chosen.value);
-  if (!comparing.value || !project.value || !chosen.value || !old) return undefined;
-  return sourceOf(project.value, { file: chosen.value.file, version: old });
-});
-
-/** The same choice as next to the object, for when it has the whole screen. */
-const views = computed(() => [
-  { value: 'alone' as const, label: t('compare.alone', { number: version.value?.number }) },
-  {
-    value: 'compared' as const,
-    label: t('compare.with', { number: chosen.value && before(chosen.value)?.number }),
-  },
-]);
-const view = computed({
-  get: () => (comparing.value ? 'compared' : 'alone'),
-  set: (value) => (comparing.value = value === 'compared'),
+  if (!project.value || !chosen.value || !since.value) return undefined;
+  return sourceOf(project.value, { file: chosen.value.file, version: since.value });
 });
 
 /** The object on the whole screen is a place of its own, so that "back" leaves it. */
@@ -192,9 +182,11 @@ watch(
     failed.value = false;
     if (nextFile === oldFile && nextNumber === oldNumber) return;
     comparing.value = false;
-    plate.value = undefined;
+    plate.value = picked.value = undefined;
   },
 );
+// What was found with another version says nothing of this one.
+watch(() => base.value?.number, () => (difference.value = undefined));
 
 function replace(changed: ProjectFile): void {
   if (!project.value) return;
@@ -460,11 +452,14 @@ function drop(files: File[]): void {
           <template #waiting>
             <ProjectPicture :project-id="project.id" :object="chosen && pictureOf(chosen, plate)" :photo-id="null" full />
           </template>
-          <UiSegments
-            v-if="chosen && before(chosen)"
-            v-model="view"
-            :label="t('compare.title')"
-            :options="views"
+          <!-- The same choice as next to the object, for when it has the whole screen. -->
+          <CompareChoice
+            v-if="chosen && base"
+            v-model:comparing="comparing"
+            :project-id="project.id"
+            :chosen="chosen"
+            :since="base.number"
+            @pick="picked = $event"
           />
         </ObjectViewer>
         <template v-else>
@@ -484,20 +479,31 @@ function drop(files: File[]): void {
       <FilePanel
         v-if="file && version"
         ref="panel"
-        v-model:comparing="comparing"
         class="panel"
         :project="project"
         :file="file"
         :version="version"
         :plate="plate ?? 1"
         :shown="shown"
+        :since="since"
         :difference="difference"
         @changed="load"
         @replaced="replace"
         @select="select"
         @plate="plate = $event"
         @print="see"
-      />
+      >
+        <template #compare>
+          <CompareChoice
+            v-if="chosen && base"
+            v-model:comparing="comparing"
+            :project-id="project.id"
+            :chosen="chosen"
+            :since="base.number"
+            @pick="picked = $event"
+          />
+        </template>
+      </FilePanel>
 
       <FileList
         v-if="file"

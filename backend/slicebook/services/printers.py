@@ -24,6 +24,8 @@ from slicebook.integrations.contract import (
     Finished,
     IntegrationError,
     Job,
+    JobFilament,
+    Loaded,
     Manifest,
     PrinterActivity,
     PrinterSource,
@@ -80,6 +82,8 @@ class _Watched:
     look_back: int = _LOOKS_BACK
     # How many looks at a job that nobody recognises.
     unknown: int = 0
+    # What was in the printer for each filament of the last job that was under way, and its file.
+    loaded: tuple[str, Sequence[Loaded | None]] | None = None
     _read: tuple[Job, str] | None = None
 
     def digest(self, job: Job) -> str:
@@ -87,6 +91,31 @@ class _Watched:
         if self._read is None or self._read[0] != job:
             self._read = job, self.source.digest(job)
         return self._read[1]
+
+    def remember(self, job: Job, loaded: Sequence[Loaded | None]) -> None:
+        """Keep what is loaded: a printer forgets a spool as soon as it is taken out."""
+        before = self.loaded[1] if self.loaded and self.job == job else ()
+        if len(before) == len(loaded):
+            loaded = [now or then for now, then in zip(loaded, before, strict=True)]
+        self.loaded = job.file, loaded
+
+    def used(self, done: Finished) -> list[JobFilament]:
+        """The filament of a job that ended: what was in the printer, or else what its file says."""
+        known, self.loaded = self.loaded, None
+        if known is None or known[0] != done.job.file or len(known[1]) != len(done.filament):
+            return done.filament
+        return [
+            replace(
+                one,
+                material=loaded.material or one.material,
+                color=loaded.color or one.color,
+                brand=loaded.brand,
+                loaded=True,
+            )
+            if loaded
+            else one
+            for one, loaded in zip(done.filament, known[1], strict=True)
+        ]
 
 
 _watched: dict[uuid.UUID, _Watched] = {}
@@ -266,6 +295,8 @@ def _look(db: Session, printer: Printer) -> None:
         printer.claimed = None
         db.commit()
     watched.live = Live(state=state, match=_match(db, printer, watched, state.job, another=another))
+    if state.job:
+        watched.remember(state.job, state.loaded)
     watched.job = state.job
 
 
@@ -307,8 +338,10 @@ def _collect(db: Session, printer: Printer, watched: _Watched) -> None:
         db.commit()
         return
     for done in watched.source.finished(printer.last_job):
+        # Forgotten with the job, also when it comes from no project.
+        filament = watched.used(done)
         if instance.read(db).print_journal and done.ended_at > utc_now() - OFFERED:
-            _propose(db, printer, watched, done)
+            _propose(db, printer, watched, replace(done, filament=filament))
         # With the offer, in one step: it is never made twice.
         printer.last_job = done.id
         # A printer does one thing at a time: what someone said was about this one.
@@ -401,7 +434,7 @@ class Remembered:
     # In the project where it would be written down.
     match: recognition.Match | None
     # What the printer already proposed of it.
-    offer: uuid.UUID | None
+    offer: Offer | None
 
 
 def remembered(
@@ -425,7 +458,7 @@ def remembered(
             away.append(printer.name)
     found.sort(key=lambda one: one[1].ended_at, reverse=True)
     rows = recognition.last_versions(db, project_id)
-    proposed = {(offer.printer, offer.printed_at): offer.id for offer, _in in offers(db, user)}
+    proposed = {(offer.printer, offer.printed_at): offer for offer, _in in offers(db, user)}
     written = {
         (name, _minute(printed_at))
         for name, printed_at in db.execute(select(Print.printer, Print.printed_at))

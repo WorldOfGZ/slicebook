@@ -2,21 +2,21 @@
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import type { Project } from '@/api/client';
+import type { Project, Version } from '@/api/client';
 import HelpTip from '@/components/HelpTip.vue';
 import type { Difference, Shown } from '@/components/ObjectViewer.vue';
 import { useDates, useMeasures, useSizes } from '@/i18n/format';
 
 import CostDialog from './CostDialog.vue';
-import { before, type Chosen, madeFrom, totals } from './files';
+import { type Chosen, madeFrom, totals } from './files';
 import SlicingCard from './SlicingCard.vue';
 import SlicingChanges from './SlicingChanges.vue';
 
-/** What is known about a version, or what changed since the one before. */
+/** What is known about a version, or what changed since an older one. */
 const props = defineProps<{
   project: Project;
   chosen: Chosen;
-  comparing: boolean;
+  since?: Version;
   difference?: Difference;
   /** Measured on the object on screen, before the server knows it. */
   shape?: Shown['shape'];
@@ -98,7 +98,7 @@ const rest = computed<Row[]>(() => {
 
 /** Both versions, when their settings can be compared. */
 const settings = computed(() => {
-  const old = before(props.chosen);
+  const old = props.since;
   const [details, previous] = [version.value.details, old?.details];
   return old && details?.slicing && previous?.slicing && { since: old.number, details, previous };
 });
@@ -110,7 +110,7 @@ function change(name: string, now: Text, then: Text): Row[] {
 }
 
 const changed = computed<Row[]>(() => {
-  const old = before(props.chosen);
+  const old = props.since;
   if (!old) return [];
   const [now, then] = [totals(version.value), totals(old)];
   const [details, previous] = [version.value.details, old.details];
@@ -137,7 +137,7 @@ const changed = computed<Row[]>(() => {
 
 /** In two lists when the settings of the print stand between them. */
 const lists = computed<Row[][]>(() => {
-  if (props.comparing) return [changed.value];
+  if (props.since) return [changed.value];
   return version.value.details?.slicing ? [print.value, rest.value] : [[...print.value, ...rest.value]];
 });
 
@@ -152,7 +152,7 @@ const personal = computed(() =>
     <template v-for="(rows, at) in lists" :key="at">
       <SlicingCard v-if="at && version.details" :details="version.details" :file="title" />
       <dl v-if="rows.length || at === lists.length - 1">
-        <template v-if="comparing && difference">
+        <template v-if="since && difference">
           <div>
             <dt><span class="mark added" />{{ t('files.added') }}</dt>
             <dd>{{ volume(difference.added) }}</dd>
@@ -169,7 +169,7 @@ const personal = computed(() =>
             <button v-if="explained" type="button" @click="pricing = true">{{ t('cost.see') }}</button>
           </dd>
         </div>
-        <template v-if="!comparing && at === lists.length - 1">
+        <template v-if="!since && at === lists.length - 1">
           <slot />
           <div>
             <dt>{{ t('files.hash') }}</dt>
@@ -179,19 +179,19 @@ const personal = computed(() =>
       </dl>
     </template>
     <SlicingChanges
-      v-if="comparing && settings"
+      v-if="settings"
       v-bind="settings"
       :project-id="project.id"
       :file-id="chosen.file.id"
       :number="version.number"
     />
-    <details v-if="variants.length && !comparing">
+    <details v-if="variants.length && !since">
       <summary>{{ t('files.variants', { n: variants.length }) }}</summary>
       <ul><li v-for="name in variants" :key="name">{{ name }}</li></ul>
     </details>
     <p v-if="version.analysis === 'pending'" class="muted">{{ t('files.reading') }}</p>
     <p v-if="version.analysis === 'failed'" class="muted">{{ t('files.unreadable') }}</p>
-    <p v-if="personal && !comparing" class="personal">
+    <p v-if="personal && !since" class="personal">
       <span>{{ t('personal.contains', { list: personal }) }}</span>
       <HelpTip :topic="chosen.file.cleaned ? 'personal' : 'personal_stays'" :subject="t('personal.title')" />
     </p>

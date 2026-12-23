@@ -130,13 +130,17 @@ def list_printer_jobs(db: Db, access: EditorDep, caller: CallerDep) -> PrinterMe
                 result=Result.SUCCESS if one.done.worked else Result.FAILED,
                 seconds=one.done.seconds,
                 grams=printers.grams(one.done),
-                filament=[OfferedFilament.model_validate(used) for used in one.done.filament],
+                # The offer knows what was in the printer. The printer itself forgot it.
+                filament=[
+                    OfferedFilament.model_validate(used)
+                    for used in (one.offer.filament if one.offer else one.done.filament)
+                ],
                 file=_name(one.done.job.file) if names else None,
                 version=Source(file_id=one.match.file_id, number=one.match.number)
                 if one.match
                 else None,
                 plate=one.match.plate if one.match else None,
-                offer=one.offer,
+                offer=one.offer.id if one.offer else None,
             )
             for one in found
         ],

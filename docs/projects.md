@@ -81,6 +81,7 @@ name it was sent with.
 - **Restore this version** makes an old one the current one again. It becomes a new version, and nothing is lost.
 - **Compared with v1** shows on the object what was added, in red, and what was removed, as a red ghost. The volume,
   the size, the time and the weight are compared next to it. When only the colours changed, it says so and shows them.
+  From three versions on, the arrow at the end of this button opens the other ones: pick any older version.
 
   ![A comparison: what was added is red, what was removed is a red ghost](images/comparison.webp)
 
