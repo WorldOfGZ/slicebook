@@ -55,6 +55,12 @@ select {
   background: var(--surface-control);
 }
 
+/* The list, once open, which some browsers draw with the colours of the control. It covers what is
+   below, often another field: neither the grey of a field, nor the one of a window. */
+option {
+  background: var(--surface-hover);
+}
+
 .inline {
   display: flex;
   align-items: center;
@@ -68,8 +74,4 @@ select {
   field-sizing: content;
 }
 
-/* The list itself, which some browsers draw with the colours of the control */
-.inline option {
-  background: var(--surface-raised);
-}
 </style>

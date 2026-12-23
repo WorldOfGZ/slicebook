@@ -186,9 +186,10 @@ ul {
   padding-left: var(--space-6);
 }
 
+/* A name stands on the first line of a value that has several. */
 dl :deep(> div) {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   gap: var(--space-4);
 }
@@ -205,6 +206,7 @@ dl :deep(dd) {
   min-width: 0;
   margin: 0;
   overflow: hidden;
+  overflow-wrap: anywhere;
   font-weight: var(--weight-strong);
   text-align: right;
   text-overflow: ellipsis;

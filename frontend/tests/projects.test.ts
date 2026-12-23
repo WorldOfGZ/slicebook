@@ -409,7 +409,7 @@ describe('the files of a project', () => {
     });
     const files = [ARM, holding('game', plate(1, 'a', 'b'), plate(2, 'c')), holding('lone', plate(1)), holding('one', plate(1, 'a'))];
     await openProject({}, { files: files as ProjectFile[] });
-    const labels = page.findAll('.list li').map((one) => one.findAll('.label').map((label) => label.text()));
+    const labels = page.findAll('.list li').map((one) => one.findAll('.label:not(.role)').map((label) => label.text()));
     expect(labels).toEqual([[], ['2 plates', '3 objects'], [], ['1 plate', '1 object']]);
   });
 
@@ -421,6 +421,7 @@ describe('the files of a project', () => {
     const names = () => list.findAll('li strong').map((one) => one.text());
     const filter = list.get('select');
     expect(list.get('label').text()).toBe('Files shown');
+    expect(list.findAll('.role').map((one) => one.text())).toEqual(['Mesh', 'Mesh', 'Sliced file', 'Source']);
     // Only what the project has, in the order that a print is made.
     expect(filter.findAll('option').map((one) => one.text())).toEqual(['All', 'Source (1)', 'Mesh (2)', 'Sliced file (1)']);
     await filter.setValue('mesh');

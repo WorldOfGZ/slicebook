@@ -7,10 +7,13 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 
 ### Features
 
-- The files of a project can be limited to one role, such as the sources or the sliced files.
+- The files of a project can be limited to one role, such as the sources or the sliced files. An icon and a label tell the
+  role of each one.
 
 ### Fixes
 
+- When a file was made from another one with a long name, the button that changes it was out of sight.
+- An open list no longer has the colour of the field that it covers.
 - Importing a project that Slicebook exported checks it: files that are missing are told before, and versions that are no
   longer what was exported are named after. Their originals are never erased.
 - Closing the tab while files or photos are being sent asks first, on browsers that can. Those of an iPhone cannot.

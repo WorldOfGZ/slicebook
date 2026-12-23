@@ -44,6 +44,8 @@ Everything else is grey. The yellow is the application's own: it does not follow
 - A list next to the object keeps its height whatever it holds, and scrolls. On a phone it unfolds.
 - The files can be limited to one role, by a small list without outline next to their number. It only comes with a
   second role. Asked for by the maintainer in December 2026.
+- The role of a file is an icon before its name, and a filled square label under it: always the word as well. Both are
+  grey, like the rest. Chosen by the maintainer in December 2026, among three.
 - What a file holds, such as its plates and its objects, is in small outlined labels. Tags are filled
   and round, because they lead somewhere.
 - In the page, a finger that goes sideways turns the object and any other scrolls. A tap gives the

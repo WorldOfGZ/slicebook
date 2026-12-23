@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n';
 import type { Project, ProjectFile } from '@/api/client';
 import FileName from '@/components/FileName.vue';
 import UiButton from '@/components/UiButton.vue';
+import UiIcon from '@/components/UiIcon.vue';
 import UiMenu from '@/components/UiMenu.vue';
 import UiSelect from '@/components/UiSelect.vue';
 import { useSizes } from '@/i18n/format';
@@ -48,12 +49,10 @@ const FIRST = 5;
 const unfolded = ref(false);
 const folded = computed(() => !unfolded.value && shown.value.length > FIRST + 1);
 
-const describe = ({ role, versions }: ProjectFile) =>
-  [
-    t(`files.role_${role}`),
-    t('files.short_version', { number: versions.at(-1)?.number }),
-    size(versions.at(-1)?.size ?? 0),
-  ].join(', ');
+const ICONS = { source: 'source', mesh: 'projects', sliced: 'sliced', other: 'document' } as const;
+
+const describe = ({ versions }: ProjectFile) =>
+  [t('files.short_version', { number: versions.at(-1)?.number }), size(versions.at(-1)?.size ?? 0)].join(', ');
 
 /** What the current version holds, when the file says it: those of a slicer do. */
 function labels({ versions }: ProjectFile): string[] {
@@ -107,8 +106,10 @@ watch([() => props.current, role], reveal, { flush: 'post' });
     <ul ref="list" :class="{ folded }">
       <li v-for="file in shown" :key="file.id">
         <button type="button" class="file" :aria-current="file.id === current || undefined" @click="emit('select', file)">
+          <UiIcon :name="ICONS[file.role]" />
           <strong><FileName :name="file.name" /></strong>
           <span class="about">
+            <span class="label role">{{ t(`files.role_${file.role}`) }}</span>
             <span class="muted">{{ describe(file) }}</span>
             <span v-for="label in labels(file)" :key="label" class="label">{{ label }}</span>
           </span>
@@ -165,7 +166,8 @@ li {
 
 .file {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
   flex: 1;
   min-width: 0;
   min-height: var(--touch);
@@ -177,11 +179,19 @@ li {
   cursor: pointer;
 }
 
+.file .icon {
+  grid-row: span 2;
+  align-self: start;
+  width: 1.375rem;
+  height: 1.375rem;
+  stroke-width: 1.3;
+}
+
 .about {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 var(--space-1);
+  gap: var(--space-1);
 }
 
 .about .muted {
@@ -195,6 +205,14 @@ li {
   border-radius: calc(var(--radius-sm) / 2);
   color: var(--text-muted);
   font-size: var(--text-xs);
+}
+
+/* Filled, because it says what the file is, and the others what it holds */
+.role {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--surface-page);
+  font-weight: var(--weight-strong);
 }
 
 ul :deep(button:focus-visible) {
@@ -211,11 +229,12 @@ ul :deep(button:focus-visible) {
 
 strong {
   min-width: 0;
+  font-size: var(--text-sm);
   font-weight: var(--weight-strong);
 }
 
 .muted {
-  font-size: var(--text-sm);
+  font-size: var(--text-xs);
 }
 
 .add {

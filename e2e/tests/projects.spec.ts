@@ -133,6 +133,9 @@ test('files are dropped on the page, whatever their names', async ({ page, check
     const more = Array.from({ length: 10 }, (_, i) => ({
       ...project.files[0], id: `more-${i}`, name: `Four_in_Orbit_${i + 2}_back_grid_with_a_very_long_name.stl`,
       role: i ? 'mesh' : 'sliced',
+      versions: project.files[0].versions.map((version: object) => ({
+        ...version, sources: i ? [] : [{ file_id: project.files[0].id, number: 1 }],
+      })),
     }));
     project.files.push(...more);
     await route.fulfill({ response, json: project });
@@ -149,6 +152,15 @@ test('files are dropped on the page, whatever their names', async ({ page, check
   await files.getByLabel('Files shown').selectOption('Sliced file (1)');
   await expect(files.getByRole('listitem')).toHaveCount(1);
   await expect(files.getByRole('heading', { name: '12 files' })).toBeVisible();
+  // The long name of what it was made from leaves the button that changes it in sight.
+  await files.getByRole('listitem').getByRole('button').first().click();
+  const origin = page.locator('dl > div', { hasText: 'Made from' });
+  await expect(origin.getByRole('button', { name: 'Change' })).toBeVisible();
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await origin.locator('dd').evaluate((frame) => frame.scrollWidth - frame.clientWidth)).toBe(0);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
   await files.getByLabel('Files shown').selectOption('All');
   await expect(files.getByRole('listitem')).toHaveCount(5);
   await files.getByRole('button', { name: 'Show all 12 files' }).click();

@@ -215,7 +215,7 @@ const remove = () =>
             type="button"
             @click="emit('select', origin.file, origin.version.number)"
           >
-            {{ t('files.name_version', { name: origin.file.name, number: origin.version.number }) }}
+            <FileName :name="t('files.name_version', { name: origin.file.name, number: origin.version.number })" />
           </button>
           <button v-if="canEdit" type="button" @click="tracing = true">
             {{ t(origins.length ? 'common.change' : 'sources.choose') }}
@@ -382,8 +382,10 @@ dd button:disabled {
   border-radius: 50%;
 }
 
+/* A long name goes to the next line: it would push the button below out of sight. */
 .origins {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: end;
 }
 </style>
