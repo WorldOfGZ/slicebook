@@ -838,6 +838,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/files/{file_id}/good": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose Version
+         * @description Choose the good version of a file: links give it, and the project shows it.
+         *
+         *     It stays when newer versions are sent. In the trash, it leaves its place to the last one.
+         */
+        put: operations["chooseVersion"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/files/{file_id}/versions/{number}/side": {
         parameters: {
             query?: never;
@@ -2375,7 +2397,7 @@ export interface components {
         };
         /**
          * File
-         * @description A file and its versions, the current one last.
+         * @description A file and its versions, the oldest first.
          */
         File: {
             /**
@@ -2396,6 +2418,11 @@ export interface components {
              * @description Whether public links give it without personal data
              */
             cleaned: boolean;
+            /**
+             * Good
+             * @description The version that someone chose to share and to print. Null: the last one
+             */
+            good: number | null;
             /** Versions */
             versions: components["schemas"]["Version"][];
         };
@@ -2438,6 +2465,17 @@ export interface components {
         };
         /** @description What small pictures show of a photo that they cut: from its top or its left (0) to its other end (100) */
         Framing: number;
+        /**
+         * GoodVersion
+         * @description Choose the version to share and to print.
+         */
+        GoodVersion: {
+            /**
+             * Number
+             * @description Null to go back to the last one
+             */
+            number: number | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -3474,6 +3512,8 @@ export interface components {
              * @description Whether the caller may correct it
              */
             editable: boolean;
+            /** @description What was printed, while it is there */
+            object: components["schemas"]["ObjectPicture"] | null;
             print: components["schemas"]["Print"];
         };
         /**
@@ -3764,7 +3804,7 @@ export interface components {
             files: number;
             /**
              * Version
-             * @description Current version, when the project has a single file
+             * @description The good version, or the last one, when the project has a single file
              */
             version: number | null;
             /**
@@ -4517,8 +4557,16 @@ export interface components {
          * @description A spool at hand.
          */
         SpoolView: {
-            /** Id */
+            /**
+             * Id
+             * @description Never the one of another spool, even once this one is gone
+             */
             id: string;
+            /**
+             * Number
+             * @description What it is called where it is managed
+             */
+            number: string;
             /** Name */
             name: string;
             /** Material */
@@ -7849,6 +7897,69 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["FileColor"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["File"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    chooseVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoodVersion"];
             };
         };
         responses: {

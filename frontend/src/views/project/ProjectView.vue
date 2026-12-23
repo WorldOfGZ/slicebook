@@ -23,9 +23,10 @@ import { prepare } from '@/three/reader';
 
 import CompareChoice from './CompareChoice.vue';
 import CoverDialog from './CoverDialog.vue';
+import { printable } from './again';
 import FileList from './FileList.vue';
 import FilePanel from './FilePanel.vue';
-import { before, type Chosen, contentOf, photosIn, pictureOf, sourceOf, standIns } from './files';
+import { before, type Chosen, contentOf, currentOf, photosIn, pictureOf, sourceOf, standIns } from './files';
 import LinksSection from './LinksSection.vue';
 import MembersDialog from './MembersDialog.vue';
 import NotesSection from './NotesSection.vue';
@@ -33,6 +34,7 @@ import PhotoDialog from './PhotoDialog.vue';
 import PhotosSection from './PhotosSection.vue';
 import PrintsSection from './PrintsSection.vue';
 import ProjectDialog from './ProjectDialog.vue';
+import ReprintDialog from './ReprintDialog.vue';
 import ShareDialog from './ShareDialog.vue';
 import ShareGate from './ShareGate.vue';
 import SlicerButton from './SlicerButton.vue';
@@ -86,7 +88,8 @@ const file = computed(
 );
 const version = computed(
   () =>
-    file.value?.versions.find((one) => one.number === number.value) ?? file.value?.versions.at(-1),
+    file.value &&
+    (file.value.versions.find((one) => one.number === number.value) ?? currentOf(file.value)),
 );
 
 const chosen = computed(
@@ -118,7 +121,7 @@ function look(next: ProjectFile): void {
 }
 
 /** From the file to its line in the journal, further down. */
-function see({ id }: Print): void {
+function see({ id }: Pick<Print, 'id'>): void {
   const line = document.getElementById(`print-${id}`);
   line?.focus({ preventScroll: true });
   line?.scrollIntoView({ block: 'center' });
@@ -289,17 +292,17 @@ function onFailed(problem: unknown): void {
 }
 
 /** The server reads sliced files in the background: look again until it is done. */
-let again = 0;
+let next = 0;
 watch(project, (now) => {
-  clearTimeout(again);
+  clearTimeout(next);
   const reading = now?.files.some(({ versions }) =>
     versions.some(({ analysis }) => analysis === 'pending'),
   );
-  if (reading) again = window.setTimeout(load, 1500);
+  if (reading) next = window.setTimeout(load, 1500);
 });
-onBeforeUnmount(() => clearTimeout(again));
+onBeforeUnmount(() => clearTimeout(next));
 
-/** Writing a print down, also straight from the home page, or from what a printer proposes. */
+/** The home page leads to a print, or to a new one, which may be what a printer proposes. */
 const offer = ref<Offer>();
 const session = useSession();
 const canWrite = computed(() => canEdit.value && session.journal !== 'off');
@@ -307,8 +310,9 @@ const printing = ref(false);
 watch(
   () => [route.query.print, !!project.value],
   ([asked, ready]) => {
-    if (asked !== 'new' || !ready) return;
-    printing.value = canWrite.value;
+    if (!asked || !ready) return;
+    if (asked === 'new') printing.value = canWrite.value;
+    else void nextTick(() => see({ id: asked.toString() }));
     void router.replace({ query: { ...route.query, print: undefined } });
   },
   { immediate: true },
@@ -332,8 +336,21 @@ watch(
 );
 /** The next print has nothing to do with it. */
 watch(printing, (now) => {
-  if (!now) offer.value = undefined;
+  if (!now) offer.value = again.value = undefined;
 });
+
+/** What the printer gets to make what is shown again. */
+const reprint = computed(() => project.value && chosen.value && printable(project.value, chosen.value));
+const reprinting = ref(false);
+/** What was printed again, which may not be what the page shows. */
+const again = shallowRef<{ chosen: Chosen; plate?: number }>();
+const toWrite = computed(() => again.value ?? { chosen: chosen.value, plate: plate.value });
+function writeAgain(plate?: number): void {
+  if (!reprint.value) return;
+  again.value = { chosen: reprint.value, plate };
+  reprinting.value = false;
+  printing.value = true;
+}
 
 const shareVisible = ref(false);
 /** Over plain HTTP, a link rarely works for a visitor: say why before. */
@@ -400,9 +417,10 @@ function upload(forFile?: ProjectFile, files: File[] = []): void {
   uploading.value = true;
 }
 
+/** What has just been sent is shown, even when another version is the good one. */
 async function added(last: ProjectFile): Promise<void> {
   await load();
-  select(last);
+  select(last, last.versions.at(-1)?.number);
 }
 
 /** Files can be dropped anywhere on the page, or on the window that sends them. */
@@ -531,6 +549,7 @@ function drop(files: File[]): void {
         <UiButton v-if="canEdit" :variant="openable ? 'secondary' : 'primary'" @click="upload(file)">
           {{ t(file ? 'files.add_version' : 'files.add') }}
         </UiButton>
+        <UiButton v-if="reprint" @click="reprinting = true">{{ t('reprint.title') }}</UiButton>
         <UiButton
           v-if="chosen && !openable"
           :href="contentOf(project, chosen)"
@@ -557,7 +576,8 @@ function drop(files: File[]): void {
           v-if="session.journal !== 'off'"
           v-model:adding="printing"
           :project="project"
-          :chosen="chosen"
+          :chosen="toWrite.chosen"
+          :plate="toWrite.plate"
           :offer="offer"
           :editable="canWrite"
           @changed="load"
@@ -574,6 +594,15 @@ function drop(files: File[]): void {
     <ProjectDialog v-model:open="editing" :project="project" @saved="project = $event" />
     <ShareGate v-if="isOwner" v-model:open="gateVisible" @proceed="shareVisible = true" />
     <ShareDialog v-if="isOwner" v-model:open="shareVisible" :project="project" :chosen="chosen" />
+    <ReprintDialog
+      v-if="reprint"
+      v-model:open="reprinting"
+      :project="project"
+      :chosen="reprint"
+      :shown-plate="reprint.version === version ? plate : undefined"
+      :editable="canWrite"
+      @write="writeAgain"
+    />
     <MembersDialog v-model:open="sharing" :project="project" @changed="project = $event" />
     <CoverDialog v-model:open="covering" :project="project" @chosen="covered" />
     <PhotoDialog v-model="framing" :project-id="project.id" editable @changed="load" />

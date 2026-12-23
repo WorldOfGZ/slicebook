@@ -12,10 +12,11 @@ from contextlib import suppress
 from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
-from slicebook.metadata import profiles, slicing, values
+from slicebook.metadata import planned, profiles, slicing, values
 from slicebook.metadata.details import Details, Filament, Personal, Plate
 from slicebook.metadata.gcode import Pictures
-from slicebook.metadata.settings import LONGEST_NAME, Settings, lines
+from slicebook.metadata.planned import Standing
+from slicebook.metadata.settings import LONGEST_NAME, Settings, lines, texts
 from slicebook.metadata.xml import Attributes, Broken, Enough, parse
 
 _MODEL = "3D/3dmodel.model"
@@ -54,7 +55,7 @@ def read(path: Path) -> tuple[Details, Pictures]:
         details = _project(settings)
         personal = _read_model(archive, details) if _MODEL in names else set[Personal]()
         if _PARTS in names:
-            personal |= _read_parts(archive, details)
+            personal |= _read_parts(archive, details, settings)
         used = _read_slices(archive, details) if _SLICED in names else set[int]()
         details.slicing = slicing.describe(settings, used)
         if details.slicing:
@@ -187,9 +188,10 @@ def _read_model(archive: ZipFile, details: Details) -> set[Personal]:
     return {kind for name, kind in _PERSONAL.items() if texts.get(name, "").strip()}
 
 
-def _read_parts(archive: ZipFile, details: Details) -> set[Personal]:
+def _read_parts(archive: ZipFile, details: Details, settings: Settings) -> set[Personal]:
     """The plates and what stands on them."""
-    objects: dict[str, str] = {}
+    objects: dict[str, Standing] = {}
+    standing: list[list[str]] = []
     personal: set[Personal] = set()
     inside, current = "", ""
 
@@ -199,30 +201,55 @@ def _read_parts(archive: ZipFile, details: Details) -> set[Personal]:
             inside = tag
             if tag == "object":
                 current = attributes.get("id", "")
+                objects[current] = Standing()
             elif tag == "plate":
                 details.plates.append(Plate(number=len(details.plates) + 1))
+                standing.append([])
+            elif current in objects:
+                objects[current].parts.append((attributes.get("subtype", ""), {}))
         elif tag == "assemble":
             raise Enough
         elif tag == "metadata":
             key, value = attributes.get("key", ""), attributes.get("value", "")
-            if inside == "object" and key == "name":
-                objects[current] = value
-            elif key == "source_file" and re.search(r"[/\\]", value):
+            if key == "source_file" and re.search(r"[/\\]", value):
                 personal.add(Personal.PATHS)
-            elif inside == "plate":
-                _describe_plate(details.plates[-1], key, value, objects)
+            if inside == "plate":
+                if key == "object_id" and value in objects:
+                    standing[-1].append(value)
+                _describe_plate(details.plates[-1], key, value)
+            elif inside == "object":
+                objects[current].own[key] = value
+            elif inside == "part" and objects[current].parts:
+                objects[current].parts[-1][1][key] = value
 
     parse(take(archive, _PARTS), start)
+    for plate, ids in zip(details.plates, standing, strict=True):
+        plate.objects = [values.words(objects[one].own.get("name", "")) or "" for one in ids]
+    _plan(archive, details, settings, [{one: objects[one] for one in ids} for ids in standing])
     return personal
 
 
-def _describe_plate(plate: Plate, key: str, value: str, objects: dict[str, str]) -> None:
+def _plan(
+    archive: ZipFile, details: Details, settings: Settings, standing: list[dict[str, Standing]]
+) -> None:
+    """The filaments of each plate. Once it is sliced, the slicer says it itself."""
+    if not any(standing):
+        return
+    several = len(texts(settings.get("filament_colour"))) > 1
+    painted = planned.painted(archive, _MODEL) if several else {}
+    named = planned.HEIGHTS in archive.namelist()
+    heights = planned.heights(take(archive, planned.HEIGHTS)) if several and named else {}
+    for plate, objects in zip(details.plates, standing, strict=True):
+        if objects:
+            used = planned.used(objects, painted, settings) | heights.get(plate.number, set())
+            plate.filaments = planned.filaments(used, settings)
+
+
+def _describe_plate(plate: Plate, key: str, value: str) -> None:
     if key == "plater_id" and value.isdigit():
         plate.number = int(value)
     elif key == "plater_name":
         plate.name = values.words(value) or ""
-    elif key == "object_id" and value in objects:
-        plate.objects.append(values.words(objects[value]) or "")
 
 
 def _read_slices(archive: ZipFile, details: Details) -> set[int]:
@@ -239,7 +266,7 @@ def _read_slices(archive: ZipFile, details: Details) -> set[int]:
             key, value = attributes.get("key", ""), attributes.get("value", "")
             if key == "index" and value.isdigit():
                 plate = known.setdefault(int(value), Plate(number=int(value)))
-                plate.objects = []
+                plate.objects, plate.filaments = [], []
             elif key == "prediction":
                 plate.seconds = int(values.number(value) or 0) or None
             elif key == "weight":

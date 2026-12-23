@@ -19,6 +19,7 @@ import { usePreferences } from '@/stores/preferences';
 import { useSession } from '@/stores/session';
 
 import BrowsersDialog from './BrowsersDialog.vue';
+import InstallSetting from './InstallSetting.vue';
 import TwoStepSetting from './TwoStepSetting.vue';
 
 const { t } = useI18n();
@@ -99,6 +100,7 @@ function save(): void {
     <UiSetting v-if="hasSlicers()" :name="t('slicers.title')" :action="t('common.change')" @act="choosing = true">
       {{ slicers || t('slicers.none') }}
     </UiSetting>
+    <InstallSetting />
   </UiSection>
   <SlicersDialog v-model:open="choosing" />
   <BrowsersDialog v-model:open="browsing" />

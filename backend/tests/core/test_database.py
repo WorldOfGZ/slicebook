@@ -255,9 +255,10 @@ def test_photos_that_are_there_stay_centred() -> None:
         assert connection.scalar(text("SELECT framing FROM photos")) == 50
 
 
-def test_3mf_that_are_there_are_read_again_for_their_photos() -> None:
+@pytest.mark.parametrize(("before", "after"), [("0019", "0020"), ("0023", "0024")])
+def test_3mf_that_are_there_are_read_again(before: str, after: str) -> None:
     """Those that were read, whatever the case of their name. What they said stays until then."""
-    _start_from("0019")
+    _start_from(before)
     with get_engine().connect() as connection:
         _fill(connection)
         connection.commit()
@@ -268,10 +269,10 @@ def test_3mf_that_are_there_are_read_again_for_their_photos() -> None:
             values = {"analysis": analysis}
             connection.execute(text("UPDATE file_versions SET analysis = :analysis"), values)
             connection.commit()
-        command.upgrade(alembic_config(), "0020")
+        command.upgrade(alembic_config(), after)
         with get_engine().connect() as connection:
             found = connection.scalar(text("SELECT analysis FROM file_versions"))
-        command.downgrade(alembic_config(), "0019")
+        command.downgrade(alembic_config(), before)
         return found or ""
 
     assert state("TAPIS.3MF", "done") == "pending"

@@ -276,7 +276,7 @@ describe('integrations', () => {
 });
 
 const spool = (id: string, material: string, color: string | null, left: number | null = 500): Spool => ({
-  id, name: `Spool ${id}`, material, color, left, location: null, brand: null, full: 1000, price_per_kg: null, used_at: null, page: null, source: null, zero_price: false,
+  id, number: id, name: `Spool ${id}`, material, color, left, location: null, brand: null, full: 1000, price_per_kg: null, used_at: null, page: null, source: null, zero_price: false,
 });
 const plate = (...filaments: Plate['filaments']): Plate => ({
   number: 1, name: '', seconds: 3600, grams: 50, layers: null, objects: [], picture: false, filaments,
@@ -367,7 +367,7 @@ describe('filament', () => {
 
 describe('a print and its spools', () => {
   const details = { slicer: null, printer: 'U1', nozzle: null, layer_height: null, personal: [], plates: [plate(filament('PETG', '#f0b010', 41.2))] };
-  const version = { number: 1, details };
+  const version = { number: 1, details, sources: [] };
   const project = { id: 'p1', prints: [], files: [{ id: 'f1', name: 'plate.gcode', role: 'sliced', versions: [version] }] } as unknown as Project;
   const write = async (routes: Record<string, unknown>, print?: Print, offer?: Offer) => {
     const requests = serve({ 'GET /prints': [], 'POST /projects/p1/prints': { id: 'new' }, 'PUT /projects/p1/prints/old': { id: 'old' }, ...routes });

@@ -114,10 +114,10 @@ function onLeave(event: FocusEvent): void {
 watch(
   [() => route.fullPath, () => route.matched.length > 0],
   ([, there], [, before]) => {
-    // The bar is there before the first page: what was typed meanwhile stays.
-    const early = there && before === false && words.value;
-    if (early) return;
-    close();
+    // The bar is there before the first page: what was opened and typed meanwhile stays.
+    const early = there && before === false;
+    if (early && words.value) return;
+    if (!early) close();
     words.value = route.path === '/search' ? (route.query.q?.toString() ?? '') : '';
     hits.value = undefined;
   },

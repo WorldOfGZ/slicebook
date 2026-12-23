@@ -85,6 +85,11 @@
   "app": {
     "unreachable": "Slicebook does not answer"
   },
+  "away": {
+    "note": "The page comes back by itself as soon as the connection does.",
+    "text": "Slicebook does not answer from this device. Nothing is kept here, so that you never see something out of date.",
+    "title": "Offline"
+  },
   "browsers": {
     "close": "Sign out",
     "close_others": "Sign all others out",
@@ -289,6 +294,11 @@
     "forget": "Take {name} off the list",
     "go_on": "Keep sending",
     "goes": "What becomes of {name}",
+    "good": "The good version",
+    "good_last_other": "For now, it is v{number}, because it is the last.",
+    "good_last_this": "For now, it is this one, because it is the last.",
+    "good_other": "For now, it is v{number}.",
+    "good_this": "The one to share and to print.",
     "hash": "SHA-256",
     "layer_height": "Layer height",
     "mass": "Mass by design",
@@ -398,6 +408,15 @@
     "text": "Copy your folders into \"_import\", inside your library, then come back here. Each folder becomes a project.",
     "title": "Import folders",
     "versions": "{name} ({n} version) | {name} ({n} versions)"
+  },
+  "install": {
+    "act": "Install",
+    "apple": "In the Share menu of the browser, choose Add to Home Screen",
+    "clear": "Browsers only install it from an address in https://",
+    "done": "Installed on this device",
+    "menu": "In the menu of the browser, if it is there: Install, or Add to Home Screen",
+    "offered": "Slicebook gets its own icon and its own window, without the bars of the browser",
+    "title": "Application"
   },
   "integrations": {
     "costs": "Shown in the details of a sliced file, in the page of a project, and on the prints that you write down.",
@@ -722,6 +741,7 @@
     "file": "File",
     "gap_less": "{gap} less than expected",
     "gap_more": "{gap} more than expected",
+    "good": "The good version of {name} is v{number}",
     "grams": "Filament (g)",
     "hours": "Hours",
     "minutes": "Minutes",
@@ -734,6 +754,11 @@
     "printer": "Printer",
     "result": "Result",
     "see": "See the print | See the prints",
+    "spent": "Cost of the prints:",
+    "spent_failed": "{n} failed | {n} failed",
+    "spent_partial": "{n} partial | {n} partial",
+    "spent_success": "{n} good | {n} good",
+    "spent_without": "{n} print is not counted: it has no cost in {currency}. | {n} prints are not counted: they have no cost in {currency}.",
     "success": "Good",
     "text": "Only those that people chose to write down.",
     "title": "Prints",
@@ -763,6 +788,26 @@
     "tags_hint": "Type a word, then Enter.",
     "title": "Title",
     "unavailable": "This project cannot be shown"
+  },
+  "reprint": {
+    "away": "The spools do not answer: nothing says how much is left.",
+    "barely": "Barely enough is left",
+    "cost_all": "{cost} for the {n} plates",
+    "enough": "Enough is left",
+    "for_printer": "for {name}",
+    "heats": "Nozzle and bed",
+    "instead": "Another one has enough: {spool}.",
+    "missing": "{weight} is missing",
+    "needs": "It takes {needed}, the spool has {left}.",
+    "needs_only": "It takes {needed}.",
+    "never": "No print was written down.",
+    "no_spool": "No spool of this material and colour",
+    "not_good": "This is not the good version: that one is v{number}.",
+    "time": "Time",
+    "time_cost": "Time and cost",
+    "time_expected": "{time} expected",
+    "time_last": "{time} last time",
+    "title": "Print again"
   },
   "roles": {
     "admin": "Administrator",

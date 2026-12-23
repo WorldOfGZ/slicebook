@@ -40,6 +40,9 @@ Closing the window while files are on their way stops them, after a question. Th
 A file is refused when its content does not match its extension: it is often one that was cut short. The largest
 size accepted, 500 MB, can be changed in **Settings > Server**.
 
+Each plate shows its filaments, by their material and their colour. The 3MF of Bambu Studio, OrcaSlicer and Snapmaker Orca
+tell them before slicing too, painted ones included. What each one weighs is only known once the plate is sliced.
+
 ![A G-code: the print that came of it, its time, its weight, its cost, its settings, and the version that it was made from](images/sliced-file.webp)
 
 An object stands on its side? Some CAD programs, such as SolidWorks, have another idea of what is up. **Lay it down** turns
@@ -78,7 +81,11 @@ Cura only gives the height of its layers. A 3MF that you save in PrusaSlicer has
 in the band below the object. Its name can be anything: Slicebook proposes the file that it belongs to, and keeps the
 name it was sent with.
 
-- **Restore this version** makes an old one the current one again. It becomes a new version, and nothing is lost.
+- **The good version** is the one to share and to print. It is the last one, until you tick this box on another: a new version can
+  then be a mere try. A check mark shows it in the band. It opens first, and it is the one that a public link and the list of
+  projects show. When a print comes out well with another version, the window that writes it down proposes to tick the box
+  for you. Untick it to go back to the last one.
+- **Restore this version** brings an old one back. It becomes a new version, and nothing is lost.
 - **Compared with v1** shows on the object what was added, in red, and what was removed, as a red ghost. The volume,
   the size, the time and the weight are compared next to it. When only the colours changed, it says so and shows them.
   From three versions on, the arrow at the end of this button opens the other ones: pick any older version.

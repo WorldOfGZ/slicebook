@@ -4,6 +4,7 @@ import { type App, createApp, h } from 'vue';
 
 import { useAction } from '@/api/action';
 import { api, ApiFailure, connection, type LogEntry, unwrap } from '@/api/client';
+import { watchParts } from '@/fresh';
 import { forgetProblems, tell, watchProblems } from '@/problems';
 import { useSession } from '@/stores/session';
 import LogsPage from '@/views/settings/LogsPage.vue';
@@ -233,6 +234,33 @@ describe('problems of the interface', () => {
     await flushPromises();
     app.unmount();
     expect(requests.map(({ body }) => (body as { name: string }).name)).toEqual(['RangeError', 'Error', 'SyntaxError']);
+  });
+
+  it('wait for the server when a part of the page is missing', async () => {
+    const health = Promise.withResolvers<Response>();
+    const requests = serve({ 'POST /logs': undefined, 'HEAD /health': () => health.promise });
+    const reported = vi.fn();
+    globalThis.reportError = reported;
+    watchParts('/api/v1/health', () => '/', tell);
+    const payload = new Error('Unable to preload CSS');
+    window.dispatchEvent(Object.assign(new Event('vite:preloadError'), { payload }));
+    // Whoever wanted it fails too.
+    const app = createApp(() => h('button', { onClick: () => { throw payload; } }));
+    watchProblems(app, () => '/');
+    const place = document.createElement('div');
+    app.mount(place);
+    place.querySelector('button')?.click();
+    const refused = Object.assign(new Event('unhandledrejection', { cancelable: true }), { reason: payload });
+    window.dispatchEvent(refused);
+    await flushPromises();
+    expect(refused.defaultPrevented).toBe(true);
+    expect(requests.map(({ route }) => route)).toEqual(['HEAD /health']);
+    expect(reported).not.toHaveBeenCalled();
+    // No update: a part should not be missing.
+    health.resolve(new Response());
+    await vi.waitFor(() => expect(requests).toHaveLength(2));
+    expect(requests[1]).toMatchObject({ route: 'POST /logs', body: { reason: payload.message } });
+    app.unmount();
   });
 
   it('include an answer that is not from Slicebook, and not a sign-in in front of it', async () => {

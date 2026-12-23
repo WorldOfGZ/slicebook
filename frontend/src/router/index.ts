@@ -6,6 +6,7 @@ import {
   type RouteRecordRaw,
 } from 'vue-router';
 
+import { isLate } from '@/fresh';
 import { useSession } from '@/stores/session';
 import HomeView from '@/views/HomeView.vue';
 
@@ -123,4 +124,14 @@ export const router = createRouter({
   // Opening something above the page does not move it.
   scrollBehavior: (to, from, saved) => saved ?? (to.path === from.path ? false : { top: 0 }),
 });
-router.beforeEach((to) => redirect(to));
+/** Where one is going, or is. */
+export let heading = '/';
+router.beforeEach((to, from) => {
+  heading = to.fullPath;
+  // The page of another version cannot be followed by one of this version. What is open on it stays for
+  // as long as it is the same page.
+  if (!isLate() || !from.matched.length || to.path === from.path) return redirect(to);
+  window.location.assign(to.fullPath);
+  // Nothing else happens until then.
+  return new Promise<never>(() => undefined);
+});

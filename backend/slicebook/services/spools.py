@@ -36,7 +36,7 @@ class AtHand:
     """What the integration that knows the spools says of them."""
 
     source: str
-    # Empty when it does not answer.
+    # By identifier, and by number for programs that only know this one. Empty without an answer.
     spools: dict[str, Spool]
 
 
@@ -72,7 +72,8 @@ def known(db: Session, chosen: Sequence[Chosen]) -> AtHand | None:
         answer = integrations.ask(found, lambda one: one.spools()) if chosen else []
     except IntegrationError:
         answer = []
-    return AtHand(found[0], {spool.id: spool for spool in answer})
+    numbers = {number_of(spool.id): spool for spool in answer}
+    return AtHand(found[0], numbers | {spool.id: spool for spool in answer})
 
 
 def merge(old: Sequence[Used], chosen: Sequence[Chosen], known: AtHand) -> list[Used]:
@@ -94,7 +95,7 @@ def merge(old: Sequence[Used], chosen: Sequence[Chosen], known: AtHand) -> list[
 def _describe(source: str, spool_id: str, spool: Spool | None) -> Used:
     return {
         "source": source,
-        "id": spool_id,
+        "id": spool.id if spool else spool_id,
         "name": spool.name if spool else f"#{number_of(spool_id)}",
         "material": spool.material if spool else None,
         "color": spool.color if spool else None,

@@ -28,6 +28,22 @@ async function pretend(page: Page, version: object): Promise<void> {
   });
 }
 
+test('a page that was open during an update goes on with the new version', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Home', level: 1 })).toBeVisible();
+  await page.evaluate(() => Object.assign(window, { old: true }));
+  // What an update leaves: other scripts, and a server that says so.
+  await page.route('**/assets/**', (route) => route.fulfill({ status: 404 }));
+  await page.route('**/api/v1/health', (route) => route.fulfill({ headers: { 'X-Slicebook-Build': 'index-next.js' } }));
+  await page.route('**/settings', async (route) => {
+    await page.unroute('**/assets/**');
+    await route.continue();
+  });
+  await page.getByRole('link', { name: 'Settings' }).first().click();
+  await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
+  expect(await page.evaluate(() => 'old' in window)).toBe(false);
+});
+
 test('a new version is told, then read', async ({ page, checkAccessibility }) => {
   await pretend(page, { installed: '1.0.0', available: '1.3.0', asked: true });
   await page.route('**/api/v1/updates', (route) => route.fulfill({ json: LATE }));

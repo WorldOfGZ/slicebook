@@ -8,7 +8,7 @@
   "scripts": {
     "dev": "vite",
     "build": "npm run typecheck && npm run build:app && npm run build:share && npm run check:dist",
-    "build:app": "vite build",
+    "build:app": "vite build && node scripts/build-sw.mjs",
     "build:share": "vite build --config vite.share.config.ts",
     "check:dist": "node scripts/check-dist.mjs",
     "lint": "eslint . --max-warnings 0",

@@ -1,4 +1,5 @@
 import type { components } from '@/api/schema';
+import { hear } from '@/fresh';
 
 type Schemas = components['schemas'];
 export type PublicView = Schemas['PublicView'];
@@ -30,6 +31,7 @@ async function ask<T>(path: string, options?: RequestInit): Promise<T> {
   } catch {
     throw new Refused('network');
   }
+  hear(answer);
   if (answer.ok) return (await answer.json()) as T;
   const { code } = (await answer.json().catch(() => ({}))) as { code?: ErrorCode };
   throw new Refused(code ?? (answer.status === 404 ? 'not_found' : 'network'));

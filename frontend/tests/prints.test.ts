@@ -37,7 +37,7 @@ const PROJECT: Project = {
   members: [{ user_id: 'owner-id', username: 'owner', role: 'owner' }],
   files: [
     {
-      id: 'plate', name: 'plate.gcode.3mf', role: 'sliced', color: null, cleaned: true,
+      id: 'plate', name: 'plate.gcode.3mf', role: 'sliced', color: null, cleaned: true, good: null,
       versions: [
         {
           number: 1, size: 1000, sha256: 'x', comment: '', sent_as: null, created_at: '2026-12-21T18:00:00Z',
@@ -207,6 +207,53 @@ describe('prints of a project', () => {
   });
 });
 
+describe('what a project cost', () => {
+  const spent = (total: number, currency = 'EUR') => ({ total, currency, parts: { filament: total }, basis: {}, sale: null, filaments: [] });
+  const told = (id: string, result: Print['result'], cost: Print['cost'], more: Partial<Print> = {}): Print =>
+    ({ ...PRINT, id, result, cause: null, cost, seconds: 3600, grams: 20, photos: [], ...more });
+  const show = async (prints: Print[]) => {
+    const { wrapper } = await openProject({ 'GET /projects/p1': { ...PROJECT, prints } });
+    const card = wrapper.find('.spent');
+    return { wrapper, card, lines: card.exists() ? card.findAll('.head, li, .spent > .muted').map((one) => one.text()) : [] };
+  };
+
+  it('is told apart from what the tries cost', async () => {
+    const { card, lines } = await show([
+      told('a', 'failed', spent(0.86)), told('b', 'partial', spent(2.41)), told('c', 'success', spent(2.67)), told('d', 'success', spent(6.46)),
+    ]);
+    expect(lines).toEqual(['Cost of the prints:€12.404 prints, 4 h 00 min, 80 g', '€9.132 good', '€3.271 partial, 1 failed']);
+    expect(card.findAll('.bar span').map((one) => [one.classes('lost'), one.attributes('style')])).toEqual([
+      [false, expect.stringContaining('9.13')], [true, expect.stringContaining('3.27')],
+    ]);
+  });
+
+  it('compares nothing when all of them went the same way', async () => {
+    const good = await show([told('a', 'success', spent(1)), told('b', 'success', spent(2))]);
+    expect(good.lines).toEqual(['Cost of the prints:€3.002 prints, 2 h 00 min, 40 g']);
+    good.wrapper.unmount();
+    const { card, lines } = await show([told('a', 'failed', spent(1)), told('b', 'failed', spent(2))]);
+    expect(lines.slice(1)).toEqual(['€3.002 failed']);
+    expect(card.findAll('.bar span')).toHaveLength(1);
+  });
+
+  it('says what it could not count, and never adds two currencies up', async () => {
+    const { lines } = await show([
+      told('a', 'success', spent(9, 'USD')), told('b', 'success', null), told('c', 'success', spent(2)), told('d', 'failed', spent(1), { grams: null }),
+    ]);
+    // Without the weight of one of them, a total would be wrong.
+    expect(lines[0]).toBe('Cost of the prints:€3.002 prints, 2 h 00 min');
+    expect(lines.at(-1)).toBe('2 prints are not counted: they have no cost in EUR.');
+  });
+
+  it.each([
+    ['a single print', [told('a', 'success', spent(1))]],
+    ['prints without a cost', [told('a', 'success', null), told('b', 'failed', null)]],
+    ['prints that cost nothing', [told('a', 'success', spent(0)), told('b', 'failed', spent(0))]],
+  ])('says nothing of %s', async (_, prints) => {
+    expect((await show(prints)).card.exists()).toBe(false);
+  });
+});
+
 describe('what came of a file', () => {
   const GOOD: Print = { ...PRINT, id: 'pr2', result: 'success', cause: null, printed_at: '2026-12-23T12:00:00Z', photos: [] };
   const withPlates = (plates: ReturnType<typeof plate>[]): Project => {
@@ -234,6 +281,18 @@ describe('what came of a file', () => {
     await card.get('button').trigger('click');
     expect(document.activeElement?.id).toBe('print-pr2');
     expect(look).toHaveBeenCalledOnce();
+  });
+
+  it('is where the home page leads', async () => {
+    const look = vi.fn();
+    Element.prototype.scrollIntoView = look;
+    const { wrapper } = await openProject({}, '/projects/p1?file=plate&print=pr1');
+    await flushPromises();
+    expect(document.activeElement?.id).toBe('print-pr1');
+    expect(look).toHaveBeenCalledOnce();
+    expect(router.currentRoute.value.query.print).toBeUndefined();
+    expect(page.find('[role="dialog"]').exists()).toBe(false);
+    wrapper.unmount();
   });
 
   it('is told plate by plate, from the last print that went well', async () => {
@@ -290,7 +349,8 @@ it('the journal lists every project, page by page', async () => {
 
 describe('a print of the journal', () => {
   const own = { ...PRINT, spools: [], photos: [] };
-  const line = (id: string, more = {}) => ({ project_id: 'p1', project: 'Lamp', editable: true, print: { ...own, id }, ...more });
+  const object = { file_id: 'plate', number: 1, plate: 2, picture: null };
+  const line = (id: string, more = {}) => ({ project_id: 'p1', project: 'Lamp', editable: true, object, print: { ...own, id }, ...more });
   const start = async (routes = {}) => {
     const requests = serve({
       'GET /prints': [line('pr1'), line('pr2', { editable: false })], 'GET /projects/p1': { ...PROJECT, prints: [own] },
@@ -314,6 +374,13 @@ describe('a print of the journal', () => {
     expect(asked('PUT /projects/p1/prints/pr1')[0]?.body).toMatchObject({ notes: 'Glue helps.', result: 'failed' });
     expect(page.find('[role="dialog"]').exists()).toBe(false);
     expect(asked('GET /prints')).toHaveLength(before + 1);
+  });
+
+  it('shows what was printed, while it is there', async () => {
+    const { wrapper } = await start({ 'GET /prints': [line('pr1'), line('pr2', { object: null })] });
+    const [first, second] = wrapper.findAll('li').map((one) => one.get('.picture'));
+    expect(first?.get('img').attributes('src')).toBe('/api/v1/projects/p1/files/plate/versions/1/picture?plate=2');
+    expect(second?.find('img').exists()).toBe(false);
   });
 
   it('is deleted there, after a question', async () => {
@@ -346,10 +413,14 @@ describe('home', () => {
     sent_as: null,
   comment: '', created_at: '2026-12-21T18:00:00Z', object: null, cost: null,
   });
+  const drawn = { file_id: 'plate', number: 1, plate: 2, picture: null };
+  const last = (print: Partial<Print>, object: typeof drawn | null = drawn) => ({
+    project_id: 'Lamp', project: 'Lamp', editable: true, object, print: { ...PRINT, ...print },
+  });
   const routes = {
     'GET /projects': [summary('Lamp', 'active'), summary('Vase', 'done')],
     'GET /recent-files': [{ ...recent('sliced'), cost: { total: 0.89, currency: 'EUR', parts: {}, basis: {}, sale: null } }, recent('mesh')],
-    'GET /prints': [{ project_id: 'Lamp', project: 'Lamp', print: PRINT }],
+    'GET /prints': [last({})],
   };
 
   it('shows where work goes on', async () => {
@@ -359,10 +430,37 @@ describe('home', () => {
     expect(wrapper.text()).toContain('Lampv1, in progress');
     expect(wrapper.text()).not.toContain('Vase');
     expect(wrapper.text()).toContain('mesh.x, v2');
-    expect(wrapper.findAll('.aside .text .muted').slice(0, 2).map((one) => one.text())).toEqual(['Lamp, Dec 21, 2026, cost €0.89', 'Lamp, Dec 21, 2026']);
+    expect(wrapper.findAll('.files .muted').map((one) => one.text())).toEqual(['Lamp, Dec 21, 2026, cost €0.89', 'Lamp, Dec 21, 2026']);
     expect(wrapper.text()).toContain('Last prints');
     await click('Write down: sliced.x');
     expect(push).toHaveBeenCalledWith({ path: '/projects/Lamp', query: { file: 'sliced', print: 'new' } });
+  });
+
+  it('sums each print up in one line, that leads to it', async () => {
+    const used = (name: string, color: string | null) => ({ id: name, source: 'Spoolman', name, material: 'PLA', color, grams: 5 });
+    serve({
+      ...routes,
+      'GET /prints': [
+        last({ plate: 2, spools: [used('Red', '#e72f1d'), used('Unknown', null)] }),
+        last({ id: 'pr2', version: null, seconds: null, grams: null }, null),
+        last({ id: 'pr3', version: null, file_name: null, number: null, photos: [], seconds: null }, null),
+      ],
+    });
+    const wrapper = await open(HomeView, {}, 'used');
+    const lines = wrapper.findAll('a[href*="print="]');
+    expect(lines.map((one) => [one.get('strong').text(), one.get('.muted').text().replace(/\s+/g, ' ')])).toEqual([
+      ['plate.gcode.3mf, v1', 'Failed Dec 20, 2026, Lamp, Plate 2, 2 h 36 min, 41 g'],
+      ['plate.gcode.3mf, v1', 'Failed Dec 20, 2026, Lamp'],
+      ['Lamp', 'Failed Dec 20, 2026, 41 g'],
+    ]);
+    expect(lines[0]?.attributes('href')).toBe('/projects/Lamp?file=plate&print=pr1');
+    // What was printed, or else a photo of it, or else the empty plate.
+    expect(lines.map((one) => one.find('img').exists() && one.get('img').attributes('src'))).toEqual([
+      '/api/v1/projects/Lamp/files/plate/versions/1/picture?plate=2', '/api/v1/projects/Lamp/photos/ph1/preview', false,
+    ]);
+    // The colours have names, for those who cannot see them.
+    expect(lines[0]?.get('[role="img"]').attributes('aria-label')).toBe('Red, Unknown');
+    expect(lines[1]?.find('[role="img"]').exists()).toBe(false);
   });
 
   it('does not mention prints to those who have none', async () => {

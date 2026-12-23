@@ -74,6 +74,26 @@ test('a file keeps all its versions', async ({ page, isMobile, checkAccessibilit
   await expect(page.getByText('same as v1')).toBeVisible();
   await checkAccessibility();
   await fitsEveryWidth(page);
+
+  // The last one is the good one, until someone says otherwise.
+  await expect(page.getByText('For now, it is this one, because it is the last.')).toBeVisible();
+  const good = page.getByRole('checkbox', { name: 'The good version' });
+  await page.getByRole('button', { name: /^Version 2/ }).click();
+  await good.click();
+  await expect(good).toBeChecked();
+  await expect(page.getByText('The one to share and to print.')).toBeVisible();
+  await checkAccessibility();
+  await fitsEveryWidth(page);
+  // It opens first, and a new one does not take its place.
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'arm.stl, v2' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Version 2 The good version/ })).toBeVisible();
+  await send(page, 'Add a version', 'Only to see', 'arm.stl', cube('third'));
+  await expect(page.getByRole('heading', { name: 'arm.stl, v4' })).toBeVisible();
+  await expect(good).not.toBeChecked();
+  await expect(page.getByText('For now, it is v2.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'arm.stl, v2' })).toBeVisible();
 });
 
 test('a slicer fetches a file without being signed in', async ({ page, isMobile, checkAccessibility }) => {

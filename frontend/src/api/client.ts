@@ -1,5 +1,7 @@
 import createClient from 'openapi-fetch';
 
+import { hear } from '@/fresh';
+
 import type { components, paths } from './schema';
 
 type Schemas = components['schemas'];
@@ -93,6 +95,8 @@ export const connection: {
   csrfToken?: string;
   onSignedOut?: () => void;
   onFrontSignIn?: () => void;
+  /** Nothing answered: perhaps nothing does (reach.ts). */
+  onLost?: () => void;
   /** Something that nobody expected, for the logs of the server (problems.ts). */
   onProblem?: (problem: unknown, level?: 'error' | 'warning') => void;
   /** Asks for the password again, and tells whether it was given. */
@@ -106,6 +110,7 @@ api.use({
     }
     return request;
   },
+  onResponse: ({ response }) => hear(response),
 });
 
 type Reply<T> = { data?: T; error?: unknown; response: Response };
@@ -116,6 +121,8 @@ export async function unwrap<T>(request: Promise<Reply<T>>): Promise<T> {
   try {
     reply = await request;
   } catch (cause) {
+    // Unless the page itself gave it up.
+    if ((cause as Error).name !== 'AbortError') connection.onLost?.();
     throw new ApiFailure('network', String(cause));
   }
   if (reply.response.ok) return reply.data as T;
@@ -126,7 +133,10 @@ export async function unwrap<T>(request: Promise<Reply<T>>): Promise<T> {
   const front = type === 'opaqueredirect' || (status === 401 && !code);
   if (front) connection.onFrontSignIn?.();
   // Only a problem with what is in front of the server gives an answer that is not ours.
-  else if (!code) connection.onProblem?.(new Error(`answer ${status} that is not from Slicebook`), 'warning');
+  else if (!code) {
+    connection.onLost?.();
+    connection.onProblem?.(new Error(`answer ${status} that is not from Slicebook`), 'warning');
+  }
   const unexplained = front ? 'front_sign_in' : status === 413 ? 'too_large' : 'network';
   throw new ApiFailure(code ?? unexplained, message ?? 'Unexpected answer');
 }

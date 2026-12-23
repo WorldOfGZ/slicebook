@@ -7,6 +7,7 @@ import ProjectPicture from '@/components/ProjectPicture.vue';
 import MaterialPrices from '@/components/MaterialPrices.vue';
 import SumBox from '@/components/SumBox.vue';
 import UiButton from '@/components/UiButton.vue';
+import UiCheck from '@/components/UiCheck.vue';
 import UiDialog from '@/components/UiDialog.vue';
 import UiEmpty from '@/components/UiEmpty.vue';
 import UiField from '@/components/UiField.vue';
@@ -57,6 +58,7 @@ const prices = ref<Record<string, string>>({ 'materials/PETG': '22' });
 const SUMS = [{ name: 'Wear', amount: '0.20 EUR' }, { name: 'One hour', amount: '0.23 EUR' }];
 
 const name = ref('Support camera');
+const chosen = ref(true);
 const tags = ref(['camera']);
 const material = ref('pla');
 const journal = ref(true);
@@ -110,6 +112,8 @@ const dialog = ref(false);
         <UiSelect v-model="material" label="Material" :options="MATERIALS" />
         <UiSwitch v-model="journal" label="Keep a print journal" />
         <UiSwitch label="Not available" disabled />
+        <UiCheck v-model="chosen" label="The good version" hint="The one to share and to print." />
+        <UiCheck label="Not available" disabled />
       </div>
     </section>
 

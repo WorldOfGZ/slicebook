@@ -6,6 +6,7 @@ import { useAction } from '@/api/action';
 import { api, type Offer, type Print, PRINT_CAUSES, PRINT_RESULTS, type Project, type RememberedJob, type Spool, unwrap } from '@/api/client';
 import { patiently, sendFile } from '@/api/upload';
 import UiButton from '@/components/UiButton.vue';
+import UiCheck from '@/components/UiCheck.vue';
 import UiDialog from '@/components/UiDialog.vue';
 import UiField from '@/components/UiField.vue';
 import UiForm from '@/components/UiForm.vue';
@@ -20,13 +21,15 @@ import { useSession } from '@/stores/session';
 
 import { announced, blank, type Ended, type Row, total, traced, written } from './filament';
 import FilamentRows from './FilamentRows.vue';
-import { type Chosen, find, keyOf, versionsOf } from './files';
+import { type Chosen, currentOf, find, keyOf, madeOf, versionsOf } from './files';
 import PrinterJobs from './PrinterJobs.vue';
 
 /** Writes a print down, next to the printer: a result, a photo, and the rest is already filled in. */
 const props = defineProps<{
   project: Project;
   chosen?: Chosen;
+  /** Of `chosen`, when it has several. */
+  shownPlate?: number;
   print?: Print;
   /** What a printer says of a print that ended: people only correct it. */
   offer?: Offer;
@@ -75,6 +78,17 @@ const gone = computed(() => {
 });
 const picked = computed(() => versions.value.find((one) => keyOf(one) === printed.value));
 const plates = computed(() => picked.value?.version.details?.plates ?? []);
+
+/**
+ * A print that came out well may be of a version that is not the good one yet, or be sliced from one.
+ * It is proposed, and never done without a word: one good print is not always the end.
+ */
+const trials = computed(() => {
+  if (props.print || result.value !== 'success' || !picked.value) return [];
+  return [picked.value, ...madeOf(props.project, picked.value)].filter(({ file, version }) => currentOf(file) !== version);
+});
+const better = ref<string[]>([]);
+const tick = (key: string, on: boolean) => (better.value = [...better.value.filter((one) => one !== key), ...(on ? [key] : [])]);
 
 /** What the file announces: people only correct it when it was different. */
 function foresee(): void {
@@ -189,6 +203,7 @@ watch(
     if (!now) return;
     const { print, chosen } = props;
     error.value = saved = taken.value = ended.value = undefined;
+    better.value = [];
     drop();
     result.value = print?.result ?? 'success';
     cause.value = print?.cause ?? '';
@@ -204,7 +219,7 @@ watch(
       setTime(print.seconds);
       rows.value = written(print);
     } else {
-      if (plates.value.length > 1) plate.value = String(plates.value[0]?.number);
+      if (plates.value.length > 1) plate.value = String(props.shownPlate ?? plates.value[0]?.number);
       foresee();
       if (props.offer) follow(props.offer);
     }
@@ -272,6 +287,14 @@ async function save(): Promise<void> {
     );
     saved = written.id;
     session.journal = 'used';
+    for (const one of trials.value.filter((trial) => better.value.includes(keyOf(trial)))) {
+      await unwrap(
+        api.PUT('/api/v1/projects/{project_id}/files/{file_id}/good', {
+          params: { path: { ...project, file_id: one.file.id } },
+          body: { number: one.version.number },
+        }),
+      );
+    }
     const total = photos.value.length;
     for (const photo of [...photos.value]) {
       const uploadId = await sendFile(props.project.id, photo.image, (share) => {
@@ -299,6 +322,14 @@ async function save(): Promise<void> {
     <UiForm :submit="t('common.save')" :busy="busy" :error="error" @submit="save">
       <UiSegments v-model="result" :label="t('prints.result')" :options="results" />
       <UiSelect v-if="result !== 'success'" v-model="cause" :label="t('prints.cause')" :options="causes" />
+      <UiCheck
+        v-for="one in trials"
+        :key="keyOf(one)"
+        :model-value="better.includes(keyOf(one))"
+        :label="t('prints.good', { name: one.file.name, number: one.version.number })"
+        :hint="t('files.good_other', { number: currentOf(one.file)?.number })"
+        @update:model-value="tick(keyOf(one), $event)"
+      />
 
       <div class="photos">
         <img v-for="photo in photos" :key="photo.address" :src="photo.address" alt="" />

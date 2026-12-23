@@ -36,6 +36,9 @@ Everything else is grey. The yellow is the application's own: it does not follow
   source.
 - The version just before is one click away. The older ones are behind an arrow at the end of that button, with their picture,
   their date and their comment. Chosen by the maintainer in December 2026, among three.
+- The good version is a box to tick in a card of the details, with what it means under it. The card only comes with a second version.
+  In the band, a small black check mark follows its number: the yellow bar is for the one on screen. Chosen by the
+  maintainer in December 2026, among three.
 - Always with an older version, so that solid red always means added. With only two versions, there is no arrow.
 
 ## Projects
@@ -105,6 +108,9 @@ Everything else is grey. The yellow is the application's own: it does not follow
   only administrators read its name. Approved by the maintainer in December 2026.
 - Projects in progress first, then the last files. Prints come last, and only for those who write
   them down: nothing in the interface mentions them otherwise, except one button next to an object.
+- A print takes one line there, like a file: its picture, how it went, when, and the colours of its spools. On a computer they
+  stand under the projects, where there is room, and the files keep the other column. The journal has the same picture, and all the
+  rest. Chosen by the maintainer in December 2026, among three.
 - A file that was printed says it in a card above its details: how it went, what was measured, how far that is from what the
   slicer expected, and the way to the journal. The card only exists for those files. Chosen by the maintainer in December
   2026, among three.
@@ -113,6 +119,15 @@ Everything else is grey. The yellow is the application's own: it does not follow
 - Writing a print down starts with the result. Everything the file already says is folded, with a
   summary in sight. What the printer remembers is one button away, next to the photo: the list opens under it, and closes on the
   choice.
+
+## Printing again
+
+- One window has all the answers, in the order of the questions: which file, how it went, with which spool, with which settings,
+  how long and how much. It is reached from the page of the project, and nothing has to be done in it. Chosen by the maintainer
+  in December 2026, among three.
+- What is left on a spool is a bar: in black what the print takes, in the colour of the filament what stays. The verdict is
+  under it in words, then the numbers. A spool that is too light is a warning that names another one, never a refusal.
+- Its yellow button gives the file, or opens it in a slicer. On a phone, it comes first.
 
 ## Print settings
 
@@ -132,6 +147,9 @@ Everything else is grey. The yellow is the application's own: it does not follow
 - Costs come first, the sale next to them, and below them on a phone. They are never added up in one list.
 - Without a margin nor a tax, there is no sale anywhere.
 - Lists only show the cost, with the word in front of it.
+- What a project cost stands in a card above its prints: the total, then a bar shared between what came out well, in black, and
+  what did not, in the colour of a danger, each with its amount and its words. Without anything lost, there is no bar. What
+  could not be counted is said. Chosen by the maintainer in December 2026, among three.
 - What a printer costs is with the printer, in the settings: a window for each one, what links it on one column and its prices
   on two, with what an hour comes to while one types. Chosen by the maintainer in December 2026, among three.
 - The filament has one line for each colour, with its own price and a small square of the colour. Where a price comes from is

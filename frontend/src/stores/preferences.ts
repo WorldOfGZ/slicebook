@@ -39,6 +39,11 @@ export const usePreferences = defineStore('preferences', () => {
     // public/theme.js does the same before the first paint.
     if (value === 'system') delete document.documentElement.dataset.theme;
     else document.documentElement.dataset.theme = value;
+    for (const bar of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
+      const { scheme } = bar.dataset;
+      const chosen = scheme === value ? 'all' : 'not all';
+      bar.setAttribute('media', value === 'system' ? `(prefers-color-scheme: ${scheme})` : chosen);
+    }
   }
 
   function setLocale(value: string): void {

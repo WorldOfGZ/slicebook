@@ -11,10 +11,10 @@ import { fail, open, serve } from './server';
 
 const page = new DOMWrapper(document.body);
 const spool = (id: string, name: string, more: Partial<Spool> = {}): Spool => ({
-  id, name: `Snapmaker SnapSpeed ${name}`, brand: 'Snapmaker', material: 'PLA', color: '#8c9099', left: 900, full: 1000,
-  price_per_kg: null, location: 'R1 E1', used_at: null, page: `http://nas:7912/spool/show/${id}`, source: 'Spoolman', zero_price: false, ...more,
+  id, number: id.split('-')[0] ?? id, name: `Snapmaker SnapSpeed ${name}`, brand: 'Snapmaker', material: 'PLA', color: '#8c9099', left: 900, full: 1000,
+  price_per_kg: null, location: 'R1 E1', used_at: null, page: `http://nas:7912/spool/show/${id.split('-')[0]}`, source: 'Spoolman', zero_price: false, ...more,
 });
-const RED = spool('20', 'Red', { color: '#e72f1d', left: 68, used_at: '2026-12-19T12:00:00Z' });
+const RED = spool('20-1764583200', 'Red', { color: '#e72f1d', left: 68, used_at: '2026-12-19T12:00:00Z' });
 const SPOOLS = [
   RED,
   spool('4', 'Red', { color: '#e72f1d', left: 1000, location: 'Stock' }),
@@ -22,7 +22,7 @@ const SPOOLS = [
   spool('10', 'Black', { color: '#080a0d', left: 644, location: 'R1 E2' }),
   spool('2', 'Cool White', { color: '#d9dfe5', location: null }),
 ];
-const ids = (spools: readonly Spool[]) => spools.map(({ id }) => id).join(' ');
+const ids = (spools: readonly Spool[]) => spools.map(({ number }) => number).join(' ');
 
 describe('spools', () => {
   it('stand in their places, as people number them', () => {
@@ -44,7 +44,7 @@ describe('spools', () => {
   it('are named without what they all start with', () => {
     const { names, common } = shortNames(SPOOLS);
     expect(names.get('2')).toBe('Cool White');
-    expect(names.get('20')).toBe('Red');
+    expect(names.get(RED.id)).toBe('Red');
     expect(common).toEqual(['Snapmaker SnapSpeed']);
     // Alone of its brand, there is nothing to compare it with.
     const others = [...SPOOLS, spool('40', '', { brand: 'Prusament', name: 'Prusament Galaxy Black' }), spool('41', '', { brand: null, name: '#41' })];

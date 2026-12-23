@@ -6,6 +6,7 @@
 """
 
 import os
+import re
 from contextlib import suppress
 from pathlib import Path
 
@@ -17,7 +18,7 @@ from starlette.types import Scope
 
 from slicebook.api.access import Db
 from slicebook.core.errors import AppError
-from slicebook.core.http import READER_SECURITY_POLICY
+from slicebook.core.http import READER_SECURITY_POLICY, SHARE_PREFIX, BuildMiddleware
 from slicebook.services import shares
 
 # Asset names contain a hash of their content, so they never change.
@@ -25,6 +26,8 @@ _IMMUTABLE = {"Cache-Control": "public, max-age=31536000, immutable"}
 _READER = "reader.worker-"
 # HTML must be revalidated, or browsers keep pointing at assets of the previous version.
 _REVALIDATE = {"Cache-Control": "no-cache"}
+# The script that starts a page. Its name changes with anything that the page is made of.
+_START = re.compile(r'<script type="module"[^>]* src="[^"]*/assets/([^"/]+)"')
 
 
 class _HashedAssets(StaticFiles):
@@ -51,11 +54,21 @@ def _built_file(app_dir: Path, name: str) -> Path | None:
     return None
 
 
+def _build(page: Path) -> str | None:
+    found = _START.search(page.read_text(encoding="utf-8")) if page.is_file() else None
+    return found[1] if found else None
+
+
 def install_frontends(app: FastAPI, static_dir: Path) -> None:
     """Serve the frontends found in ``static_dir``. Call it after every API router."""
     app_dir, share_dir = static_dir / "app", static_dir / "share"
     app.mount("/s/assets", _HashedAssets(directory=share_dir / "assets"), name="share-assets")
     app.mount("/assets", _HashedAssets(directory=app_dir / "assets"), name="app-assets")
+    builds = {
+        "/api/": _build(app_dir / "index.html"),
+        SHARE_PREFIX: _build(share_dir / "index.html"),
+    }
+    app.add_middleware(BuildMiddleware, builds={at: one for at, one in builds.items() if one})
     pages = APIRouter(include_in_schema=False)
 
     @pages.api_route("/s/{path:path}", methods=["GET", "HEAD"])

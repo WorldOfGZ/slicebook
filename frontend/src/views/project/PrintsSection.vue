@@ -10,11 +10,14 @@ import UiSection from '@/components/UiSection.vue';
 import type { Chosen } from './files';
 import PrintDialog from './PrintDialog.vue';
 import PrintEditor from './PrintEditor.vue';
+import SpentCard from './SpentCard.vue';
 
 /** The prints of a project. Nothing is here for those who do not write them down. */
 const props = defineProps<{
   project: Project;
   chosen?: Chosen;
+  /** The plate that was shown when someone wanted to write a print down. */
+  plate?: number;
   /** A print that a printer proposes. */
   offer?: Offer;
   editable: boolean;
@@ -35,11 +38,12 @@ const prints = computed(() =>
     <template v-if="editable" #action>
       <UiButton @click="adding = true">{{ t('prints.add') }}</UiButton>
     </template>
+    <SpentCard :prints="prints.map(({ print }) => print)" />
     <PrintList :prints="prints" empty="" :editable="editable" @edit="edited = $event" />
   </UiSection>
 
   <template v-if="editable">
-    <PrintDialog v-model:open="adding" :project="project" :chosen="chosen" :offer="offer" @saved="emit('changed')" />
+    <PrintDialog v-model:open="adding" :project="project" :chosen="chosen" :shown-plate="plate" :offer="offer" @saved="emit('changed')" />
     <PrintEditor v-if="edited" :key="edited.id" :project="project" :print="edited" @close="edited = undefined" @changed="emit('changed')" />
   </template>
 </template>

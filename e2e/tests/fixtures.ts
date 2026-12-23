@@ -29,7 +29,8 @@ export const test = base.extend<{ watch: void; checkAccessibility: (...ignored: 
       });
       page.on('console', (message) => {
         // The browser itself reports every refusal of the server, such as a wrong password.
-        const expected = /status of 4\d\d/.test(message.text());
+        // So it does for what a test cuts from the network.
+        const expected = /status of 4\d\d|INTERNET_DISCONNECTED|connection appears to be offline/.test(message.text());
         if (message.type() === 'error' && !expected) problems.push(`console: ${message.text()}`);
       });
       page.on('request', (request) => {

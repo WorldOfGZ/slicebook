@@ -6,7 +6,8 @@ defineProps<{ rows: readonly T[]; empty: string }>();
 <template>
   <p v-if="!rows.length" class="muted">{{ empty }}</p>
   <ul v-else>
-    <li v-for="row in rows" :key="row.id">
+    <li v-for="row in rows" :key="row.id" :class="{ pictured: $slots.picture }">
+      <slot name="picture" :row="row" />
       <div class="text"><slot :row="row" /></div>
       <div v-if="$slots.actions" class="actions"><slot name="actions" :row="row" /></div>
     </li>
@@ -35,6 +36,16 @@ li {
   border-top: 1px solid var(--line);
 }
 
+.pictured {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+}
+
+/* Rows that stand side by side start at the same height, however long they are. */
+.pictured > :not(.actions) {
+  align-self: start;
+}
+
 .text {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -53,5 +64,15 @@ li {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+@media (width < 40rem) {
+  .pictured {
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+  }
+
+  .pictured .actions {
+    grid-column: 2;
+  }
 }
 </style>

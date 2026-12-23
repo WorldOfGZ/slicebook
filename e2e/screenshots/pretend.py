@@ -46,6 +46,7 @@ def spool(number, about):
     }
     return {
         "id": number,
+        "registered": "2026-01-05T10:00:00Z",
         "filament": filament,
         "remaining_weight": left,
         "location": place,

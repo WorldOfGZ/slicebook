@@ -91,6 +91,19 @@ def test_a_link_opens_on_what_was_chosen(admin: Browser, visitor: TestClient) ->
         assert shown["first"] == (None if first is None else shown["files"][first]["id"])
 
 
+def test_a_link_gives_the_good_version(admin: Browser, visitor: TestClient) -> None:
+    """Not a trial that came after it."""
+    project = new_project(admin)
+    file = add_version(admin, project).json()
+    add_version(admin, project, content=TALLER)
+    path = _share(admin, project)
+    good = f"/projects/{project['id']}/files/{file['id']}/good"
+    for number, size in ((None, len(TALLER)), (1, len(CUBE)), (None, len(TALLER))):
+        assert admin.send("PUT", good, {"number": number}).status_code == 200
+        (shown,) = _data(visitor, path).json()["files"]
+        assert shown["size"] == size
+
+
 def test_files_are_given_without_what_they_say_about_people(
     admin: Browser, visitor: TestClient
 ) -> None:

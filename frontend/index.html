@@ -4,8 +4,14 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
+    <!-- --surface-page, for the bars of a phone. theme.js follows the choice of the settings. -->
+    <meta name="theme-color" data-scheme="light" media="(prefers-color-scheme: light)" content="#c9cdce" />
+    <meta name="theme-color" data-scheme="dark" media="(prefers-color-scheme: dark)" content="#2a2f32" />
     <title>Slicebook</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-180.png" />
+    <!-- With its cookies: a sign-in in front of the server would refuse it otherwise. -->
+    <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
     <script src="/theme.js"></script>
   </head>
   <body>

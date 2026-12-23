@@ -2,6 +2,7 @@
 import { onBeforeUnmount, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import { isTyping } from '@/leaving';
 import { useSession } from '@/stores/session';
 
 import UiButton from './UiButton.vue';
@@ -14,7 +15,7 @@ import UiDialog from './UiDialog.vue';
  */
 const { t } = useI18n();
 const session = useSession();
-const typing = !!document.querySelector('[role="dialog"] form');
+const typing = isTyping();
 
 const reload = () => window.location.reload();
 

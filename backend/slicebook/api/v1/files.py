@@ -17,6 +17,7 @@ from slicebook.schemas.projects import (
     File,
     FileColor,
     FileUpdate,
+    GoodVersion,
     Handover,
     NewUpload,
     NewVersion,
@@ -64,6 +65,7 @@ def describe_files(db: Db, found: Sequence[ProjectFile]) -> list[File]:
             role=file.role,
             color=file.color,
             cleaned=shares.cleaned(file.name),
+            good=file.chosen.number if file.chosen else None,
             versions=[
                 Version(
                     number=version.number,
@@ -231,6 +233,16 @@ def delete_version(db: Db, access: EditorDep, file_id: uuid.UUID, number: int) -
 def paint_file(db: Db, access: EditorDep, file_id: uuid.UUID, body: FileColor) -> File:
     """Choose the colour an object is shown in."""
     file = files.paint(db, access.project.id, file_id, body.color)
+    return describe_files(db, [file])[0]
+
+
+@router.put("/files/{file_id}/good", operation_id="chooseVersion")
+def choose_version(db: Db, access: EditorDep, file_id: uuid.UUID, body: GoodVersion) -> File:
+    """Choose the good version of a file: links give it, and the project shows it.
+
+    It stays when newer versions are sent. In the trash, it leaves its place to the last one.
+    """
+    file = files.choose(db, access.project.id, file_id, body.number)
     return describe_files(db, [file])[0]
 
 

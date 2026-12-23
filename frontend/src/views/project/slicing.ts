@@ -97,6 +97,19 @@ export function useSlicing() {
     ];
   }
 
+  /** Those that someone checks before printing again, in few words. What the file does not tell is left out. */
+  function reminders(details: Details): { name: string; value: string }[] {
+    const { slicing: its } = details;
+    const more = (value: string, detail?: string) => (detail ? `${value} ${detail}` : value);
+    const heats = its && [all(its.filaments.map(({ nozzle }) => nozzle), celsius), all(its.filaments.map(({ bed }) => bed), heat)];
+    const width = its && brim(its).filter((part): part is string => !!part);
+    return [
+      ...essentials(details).map(({ name, value, more: detail }) => ({ name, value: more(value, detail) })),
+      { name: t('slicing.brim'), value: width?.at(-1) ?? '-' },
+      { name: t('reprint.heats'), value: heats?.every(Boolean) ? heats.join(' / ') : '-' },
+    ].filter(({ value }) => value !== '-');
+  }
+
   function groups({ layer_height: layer, slicing: its }: Details): Group[] {
     if (!its) return [];
     const { infill, pattern, top_layers: top, bottom_layers: bottom, raft, bed } = its;
@@ -175,5 +188,5 @@ export function useSlicing() {
     });
   }
 
-  return { essentials, groups, changes };
+  return { essentials, reminders, groups, changes };
 }

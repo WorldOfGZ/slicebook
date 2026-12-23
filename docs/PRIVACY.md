@@ -67,8 +67,8 @@ and writes the picture alone, under a neutral name. The original is not kept.
 ### Public links
 
 Whoever has a link sees the project without an account. The page shows titles, the description, the
-current files, and, unless its owner says otherwise, notes, links and photos. It never shows
-accounts, dates, version comments, old versions, prints nor printers.
+good version of each file, and, unless its owner says otherwise, notes, links and photos. It never shows
+accounts, dates, version comments, other versions, prints nor printers.
 
 To show a large object, the page gets a light copy of it, which holds a shape and colours.
 

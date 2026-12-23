@@ -5,7 +5,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import NamedTuple
 
-from sqlalchemy import ColumnElement, func, null, select, true, union_all
+from sqlalchemy import ColumnElement, case, func, null, select, true, union_all
 from sqlalchemy.orm import InstrumentedAttribute, Session, load_only
 
 from slicebook.core.errors import AppError, ErrorCode
@@ -25,6 +25,8 @@ from slicebook.services import audit, changes, rights, trash
 from slicebook.storage import library, locks
 
 type Drawn = tuple[FileVersion, int | None]
+
+_GOOD = FileVersion.number == ProjectFile.good
 
 
 class Cover(NamedTuple):
@@ -71,7 +73,9 @@ def list_visible(db: Session, user: User) -> list[Overview]:
         select(
             ProjectFile.project_id,
             func.count(ProjectFile.id.distinct()),
-            func.max(FileVersion.number),
+            func.coalesce(
+                func.max(case((_GOOD, FileVersion.number))), func.max(FileVersion.number)
+            ),
         )
         .outerjoin(FileVersion)
         .group_by(ProjectFile.project_id)
@@ -126,11 +130,12 @@ def drawn(
 ) -> dict[uuid.UUID, Drawn]:
     """What there is to show of each project or file: an object before a plate, then the first file.
 
-    A version has no picture until someone looks at it: the one before stands in for it. The
-    database chooses: a library has thousands of versions, and shows one for each project.
+    A file shows its good version, or the last one. A version has no picture until someone looks at
+    it: the one before stands in for it. The database chooses: a library has thousands of versions,
+    and shows one for each project.
     """
     about = (of.label("owner"), FileVersion.id.label("version_id"))
-    last_first = (ProjectFile.id, FileVersion.number.desc())
+    last_first = (ProjectFile.id, case((_GOOD, 0), else_=1), FileVersion.number.desc())
     objects = (
         select(
             *about,

@@ -24,6 +24,8 @@ the spool on the shelf, with the look of a measure.
 - What was told before the update stays in Spoolman. What was still waiting to be told never will be.
 - There is nothing to send again later, nor any doubt to show about what was counted. The code and the texts for it are gone.
 - `told` leaves the spools of a print in the API.
+- Spoolman gives the number of the last spool again, once it is deleted. A print then names its spools by their number and the
+  date that they were added. Those written down before v0.3.0 get that date at the next start, when it is not after them.
 
 ## Alternatives
 

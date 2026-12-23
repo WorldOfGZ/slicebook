@@ -133,10 +133,23 @@ class ProjectFile(Base):
     color: Mapped[str | None] = mapped_column(String(7), default=None)
     # The number of a deleted version is never given again.
     last_number: Mapped[int] = mapped_column(default=0)
+    # The number of the version to share and to print (docs/adr/0032). Without one, the last. It
+    # stays while that version is in the trash: it may come back.
+    good: Mapped[int | None] = mapped_column(default=None)
 
     versions: Mapped[list[FileVersion]] = relationship(
         cascade="all, delete-orphan", order_by="FileVersion.number"
     )
+
+    @property
+    def chosen(self) -> FileVersion | None:
+        """The version that someone chose as the good one, if it is still there."""
+        return next((one for one in self.versions if one.number == self.good), None)
+
+    @property
+    def shown(self) -> FileVersion:
+        """The version that stands for the file."""
+        return self.chosen or self.versions[-1]
 
 
 class FileVersion(Base):

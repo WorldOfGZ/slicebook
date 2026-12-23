@@ -2,17 +2,27 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import type { Print, PrintInProject } from '@/api/client';
+import type { ObjectPicture, Print, PrintInProject } from '@/api/client';
 import { useDates, useMeasures } from '@/i18n/format';
 
 import PrintResult from './PrintResult.vue';
+import ProjectPicture from './ProjectPicture.vue';
 import UiButton from './UiButton.vue';
 import UiRows from './UiRows.vue';
+import UiSwatch from './UiSwatch.vue';
 
 /** Prints that were written down. With their project when they come from several. */
 const props = defineProps<{
-  prints: { project_id: string; project?: PrintInProject['project']; editable?: boolean; print: Print }[];
+  prints: {
+    project_id: string;
+    project?: PrintInProject['project'];
+    object?: ObjectPicture | null;
+    editable?: boolean;
+    print: Print;
+  }[];
   empty: string;
+  /** With what was printed next to each one, where they come from several projects. */
+  pictures?: boolean;
   /** They can be corrected here, except those that say otherwise. */
   editable?: boolean;
 }>();
@@ -40,6 +50,9 @@ const title = (print: Print) => fileOf(print) || t(`prints.${print.result}`);
 
 <template>
   <UiRows :rows="rows" :empty="empty">
+    <template v-if="pictures" #picture="{ row: { project_id, object } }">
+      <ProjectPicture :project-id="project_id" :object="object" />
+    </template>
     <template #default="{ row: { print, project, project_id } }">
       <!-- What leads to a print from elsewhere on the page lands here. -->
       <span :id="`print-${print.id}`" class="head" tabindex="-1">
@@ -51,7 +64,7 @@ const title = (print: Print) => fileOf(print) || t(`prints.${print.result}`);
       <span v-if="print.cause">{{ t(`prints.cause_${print.cause}`) }}</span>
       <span v-if="describe(print)" class="muted">{{ describe(print) }}</span>
       <span v-for="spool in print.spools" :key="spool.id + spool.name" class="muted spool">
-        <span class="swatch" :style="{ background: spool.color ?? 'none' }" />
+        <UiSwatch :color="spool.color" />
         {{ `${spool.name}, ${grams(spool.grams)}` }}
       </span>
       <span v-if="print.notes" class="notes">{{ print.notes }}</span>
@@ -101,14 +114,6 @@ strong {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-}
-
-.swatch {
-  flex: none;
-  width: 0.875rem;
-  height: 0.875rem;
-  border: 1px solid var(--line-control);
-  border-radius: 50%;
 }
 
 .notes {

@@ -9,6 +9,10 @@ export interface Chosen {
   version: Version;
 }
 
+/** The good version of a file, or the last one until someone chooses. */
+export const currentOf = ({ versions, good }: ProjectFile): Version | undefined =>
+  versions.find(({ number }) => number === good) ?? versions.at(-1);
+
 export const contentOf = (project: Project, { file, version }: Chosen) =>
   `/api/v1/projects/${project.id}/files/${file.id}/versions/${version.number}/content`;
 
@@ -50,8 +54,8 @@ export function standIns(project: Project): StandIn[] {
   const files = project.files.map((file) => ({
     id: file.id,
     name: file.name,
-    object: file.versions
-      .toReversed()
+    object: [currentOf(file) ?? [], file.versions.toReversed()]
+      .flat()
       .map((version) => pictureOf({ file, version }))
       .find((picture) => picture),
     shape: !!formatOf(file.name),
@@ -124,6 +128,10 @@ export function versionsOf(project: Project): Chosen[] {
 /** The files that another one can come from. */
 export const originsOf = (project: Project, file: ProjectFile) =>
   project.files.filter(({ id, role }) => id !== file.id && (file.role === 'sliced' ? role !== 'sliced' : role === 'source'));
+
+/** What a version was made from. */
+export const madeOf = (project: Project, { version }: Chosen): Chosen[] =>
+  version.sources.flatMap(({ file_id, number }) => find(project, file_id, number) ?? []);
 
 /** The files that were made from a version. */
 export function madeFrom(project: Project, { file, version }: Chosen): Chosen[] {

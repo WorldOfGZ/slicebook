@@ -135,7 +135,9 @@ A long form is easier to read in two groups, side by side: `Annotated[float, Gro
 whose title is `group_sale` in your texts. `Suggestion.FAILED_PRINTS`, next to it, proposes the share of failed prints of
 the journal under the field.
 
-**Spools.** `price_per_kg` is the price of a kilogram, so divide by the weight that the price was given for. If yours says
+**Spools.** A print keeps the `id` of its spools, so it never becomes the one of another spool. If yours gives the number of a
+deleted spool again, add a dash and what tells them apart, such as the date that the spool was added: people only see what comes
+before the dash. `added_at` is that date. `price_per_kg` is the price of a kilogram, so divide by the weight that the price was given for. If yours says
 that a spool is worth nothing, give the price of its kind with `zero_price=True`: people are warned.
 
 **Costs.** `CostProvider.cost` gets a `Work`: how long, which filament, how many plates, and whether the print was written down

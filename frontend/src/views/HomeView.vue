@@ -4,8 +4,7 @@ import { useI18n } from 'vue-i18n';
 
 import { useAction } from '@/api/action';
 import { api, type Offer, type Printer, type PrintInProject, type ProjectSummary, type RecentFile, unwrap } from '@/api/client';
-import PrintList from '@/components/PrintList.vue';
-import ProjectPicture from '@/components/ProjectPicture.vue';
+import PictureLink from '@/components/PictureLink.vue';
 import ProjectTiles from '@/components/ProjectTiles.vue';
 import UiButton from '@/components/UiButton.vue';
 import UiNotice from '@/components/UiNotice.vue';
@@ -14,6 +13,7 @@ import { useDates, useMeasures } from '@/i18n/format';
 import { useSession } from '@/stores/session';
 
 import EmptyLibrary from './EmptyLibrary.vue';
+import LastPrints from './home/LastPrints.vue';
 import OfferList from './home/OfferList.vue';
 import PrinterStrip from './home/PrinterStrip.vue';
 import UpdateQuestion from './home/UpdateQuestion.vue';
@@ -121,35 +121,35 @@ const addressOf = ({ project_id, file_id }: RecentFile) => ({
       <p v-else class="muted">{{ t('home.no_active') }}</p>
     </UiSection>
 
-    <div class="aside">
-      <UiSection v-if="files.length" :title="t('home.files')">
-        <ul>
-          <li v-for="file in files" :key="file.file_id">
-            <RouterLink :to="addressOf(file)">
-              <ProjectPicture :project-id="file.project_id" :object="file.object" />
-              <span class="text">
-                <strong>{{ t('files.name_version', { name: file.name, number: file.number }) }}</strong>
-                <span class="muted">{{ about(file) }}</span>
-              </span>
-            </RouterLink>
-            <UiButton
-              v-if="canWrite && file.role === 'sliced' && editable(file)"
-              :aria-label="t('common.action_on', { action: t('prints.write'), subject: file.name })"
-              @click="$router.push({ ...addressOf(file), query: { file: file.file_id, print: 'new' } })"
-            >
-              {{ t('prints.write') }}
-            </UiButton>
-          </li>
-        </ul>
-      </UiSection>
+    <UiSection v-if="files.length" class="files" :title="t('home.files')">
+      <ul>
+        <li v-for="file in files" :key="file.file_id">
+          <PictureLink
+            class="file"
+            :to="addressOf(file)"
+            :name="t('files.name_version', { name: file.name, number: file.number })"
+            :project-id="file.project_id"
+            :object="file.object"
+          >
+            {{ about(file) }}
+          </PictureLink>
+          <UiButton
+            v-if="canWrite && file.role === 'sliced' && editable(file)"
+            :aria-label="t('common.action_on', { action: t('prints.write'), subject: file.name })"
+            @click="$router.push({ ...addressOf(file), query: { file: file.file_id, print: 'new' } })"
+          >
+            {{ t('prints.write') }}
+          </UiButton>
+        </li>
+      </ul>
+    </UiSection>
 
-      <UiSection v-if="prints.length && canWrite" :title="t('home.prints')">
-        <template #action>
-          <RouterLink to="/prints">{{ t('home.all') }}</RouterLink>
-        </template>
-        <PrintList :prints="prints" empty="" />
-      </UiSection>
-    </div>
+    <UiSection v-if="prints.length && canWrite" :title="t('home.prints')">
+      <template #action>
+        <RouterLink to="/prints">{{ t('home.all') }}</RouterLink>
+      </template>
+      <LastPrints :prints="prints" />
+    </UiSection>
   </div>
 
   <ProjectDialog v-model:open="creating" @saved="$router.push(`/projects/${$event.id}`)" />
@@ -169,8 +169,7 @@ header {
   max-width: 44rem;
 }
 
-.columns,
-.aside {
+.columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
@@ -184,7 +183,7 @@ ul {
   list-style: none;
 }
 
-.aside li {
+li {
   --button-side: var(--space-4);
 
   display: flex;
@@ -193,42 +192,25 @@ ul {
   border-top: 1px solid var(--line);
 }
 
-.aside li:last-child {
+li:last-child {
   border-bottom: 1px solid var(--line);
 }
 
-.aside li a {
-  display: grid;
+.file {
   flex: 1;
-  grid-template-columns: 4.5rem minmax(0, 1fr);
-  align-items: center;
-  gap: var(--space-3);
-  min-width: 0;
-  padding-block: var(--space-2);
-  text-decoration: none;
-}
-
-.aside li a:hover strong {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
-
-.text {
-  display: grid;
-}
-
-.text strong {
-  font-weight: var(--weight-strong);
-}
-
-.text .muted {
-  font-size: var(--text-sm);
 }
 
 @media (width >= 64rem) {
   .columns {
+    grid-template-rows: auto 1fr;
     grid-template-columns: minmax(0, 1.6fr) minmax(20rem, 1fr);
     column-gap: var(--space-12);
+  }
+
+  /* The prints come under the projects, whatever the length of this list. */
+  .files {
+    grid-row: 1 / span 2;
+    grid-column: 2;
   }
 
   .tiles {

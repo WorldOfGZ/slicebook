@@ -63,7 +63,7 @@ const again = () => load(false, Math.min(MOST, Math.max(PAGE, prints.value?.leng
   <p class="muted">{{ t('prints.text') }}</p>
   <UiNotice v-if="error" kind="danger">{{ t(`errors.${error}`) }}</UiNotice>
   <div v-if="prints" class="content">
-    <PrintList :prints="prints" :empty="t('prints.empty')" editable @edit="edit" />
+    <PrintList :prints="prints" :empty="t('prints.empty')" pictures editable @edit="edit" />
     <UiButton v-if="more" :busy="busy" @click="load(true)">{{ t('activity.older') }}</UiButton>
   </div>
   <PrintEditor v-if="edited" :key="edited.print.id" v-bind="edited" @close="edited = undefined" @changed="again" />

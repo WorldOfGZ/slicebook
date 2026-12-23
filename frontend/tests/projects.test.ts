@@ -49,10 +49,10 @@ const ARM: ProjectFile = {
   name: 'arm.stl',
   role: 'mesh',
   color: null,
-  cleaned: true,
+  cleaned: true, good: null,
   versions: [version(1), version(2)],
 };
-const PLATE: ProjectFile = { id: 'plate', name: 'plate.gcode', role: 'sliced', color: null, cleaned: true, versions: [version(1)] };
+const PLATE: ProjectFile = { id: 'plate', name: 'plate.gcode', role: 'sliced', color: null, cleaned: true, good: null, versions: [version(1)] };
 const NOTE = {
   id: 'n1',
   title: 'Assembly',

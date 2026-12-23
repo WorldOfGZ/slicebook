@@ -1,14 +1,18 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue';
+import { computed, onScopeDispose, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
 import AppNav from '@/components/AppNav.vue';
+import AwayCover from '@/components/AwayCover.vue';
 import ConfirmPassword from '@/components/ConfirmPassword.vue';
 import FrontSignIn from '@/components/FrontSignIn.vue';
 import PreferencesBar from '@/components/PreferencesBar.vue';
 import UiEmpty from '@/components/UiEmpty.vue';
 import UiButton from '@/components/UiButton.vue';
+import { isLate } from '@/fresh';
+import { wouldLose } from '@/leaving';
+import { away, watchReach } from '@/reach';
 import { useSession } from '@/stores/session';
 
 const { t } = useI18n();
@@ -23,6 +27,20 @@ async function retry(): Promise<void> {
   await session.load();
   if (session.state) await router.replace({ path: route.path, query: route.query, force: true });
 }
+
+/** The page on screen, which starts again with another number. */
+const visit = ref(0);
+onScopeDispose(watchReach());
+// Back after a while: what was on screen may have changed, unless someone was in the middle of something.
+watch(away, (now) => {
+  if (now) return;
+  if (!session.state) return void retry();
+  if (wouldLose()) return;
+  // The server was updated meanwhile.
+  if (isLate()) return window.location.reload();
+  visit.value += 1;
+  void session.load();
+});
 
 // The session may end on the server at any time: go and sign in, then come back.
 watch(
@@ -47,16 +65,15 @@ watch(
         {{ t('common.retry') }}
       </UiButton>
     </UiEmpty>
-    <RouterView v-else />
+    <RouterView v-else :key="visit" />
   </main>
   <ConfirmPassword v-if="session.confirming" />
   <FrontSignIn v-if="session.front" />
+  <AwayCover v-if="away" />
 </template>
 
 <style>
 #app {
-  --gutter: max(var(--space-4), env(safe-area-inset-left));
-
   display: grid;
   grid-template-rows: auto 1fr;
   min-height: 100dvh;
@@ -72,13 +89,6 @@ watch(
   padding: var(--space-6) var(--gutter);
 }
 
-.wordmark {
-  font-size: var(--text-lg);
-  font-weight: 700;
-  font-stretch: var(--stretch-display);
-  letter-spacing: -0.02em;
-}
-
 .stranger {
   display: flex;
   flex-wrap: wrap;
@@ -86,11 +96,5 @@ watch(
   justify-content: space-between;
   gap: 0 var(--space-3);
   padding: var(--space-2) var(--gutter) 0;
-}
-
-@media (width >= 64rem) {
-  #app {
-    --gutter: var(--space-10);
-  }
 }
 </style>

@@ -85,7 +85,9 @@ class ProjectSummary(BaseModel):
     tags: list[str]
     updated_at: datetime
     files: int
-    version: int | None = Field(description="Current version, when the project has a single file")
+    version: int | None = Field(
+        description="The good version, or the last one, when the project has a single file"
+    )
     cover: uuid.UUID | None = Field(description="A photo that stands for it, without an object")
     cover_framing: Framing = Field(description="The framing of that photo")
     object: ObjectPicture | None = Field(description="The object that stands for it")
@@ -153,13 +155,16 @@ class Sources(BaseModel):
 
 
 class File(BaseModel):
-    """A file and its versions, the current one last."""
+    """A file and its versions, the oldest first."""
 
     id: uuid.UUID
     name: str
     role: FileRole
     color: str | None = Field(description="Colour of the filament, as #rrggbb, when chosen")
     cleaned: bool = Field(description="Whether public links give it without personal data")
+    good: int | None = Field(
+        description="The version that someone chose to share and to print. Null: the last one"
+    )
     versions: list[Version]
 
 
@@ -174,6 +179,12 @@ class FileColor(BaseModel):
     """Choose the colour of the filament."""
 
     color: Color | None
+
+
+class GoodVersion(BaseModel):
+    """Choose the version to share and to print."""
+
+    number: int | None = Field(description="Null to go back to the last one")
 
 
 class VersionSide(BaseModel):

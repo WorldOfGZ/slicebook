@@ -28,7 +28,7 @@ const facts = computed(() =>
     brand: props.spool.brand,
     place: props.spool.location ?? (havePlaces(props.spools) && t('filament.nowhere')),
     used: props.spool.used_at ? day(props.spool.used_at) : t('filament.never'),
-    number: props.spool.id,
+    number: props.spool.number,
   }).filter(([, value]) => value),
 );
 

@@ -4218,6 +4218,108 @@
         }
       }
     },
+    "/api/v1/projects/{project_id}/files/{file_id}/good": {
+      "put": {
+        "tags": [
+          "files"
+        ],
+        "summary": "Choose Version",
+        "description": "Choose the good version of a file: links give it, and the project shows it.\n\nIt stays when newer versions are sent. In the trash, it leaves its place to the last one.",
+        "operationId": "chooseVersion",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "File Id"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoodVersion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/File"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/projects/{project_id}/files/{file_id}/versions/{number}/side": {
       "put": {
         "tags": [
@@ -10874,6 +10976,18 @@
             "title": "Cleaned",
             "description": "Whether public links give it without personal data"
           },
+          "good": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Good",
+            "description": "The version that someone chose to share and to print. Null: the last one"
+          },
           "versions": {
             "items": {
               "$ref": "#/components/schemas/Version"
@@ -10889,10 +11003,11 @@
           "role",
           "color",
           "cleaned",
+          "good",
           "versions"
         ],
         "title": "File",
-        "description": "A file and its versions, the current one last."
+        "description": "A file and its versions, the oldest first."
       },
       "FileColor": {
         "properties": {
@@ -10993,6 +11108,28 @@
         "maximum": 100.0,
         "minimum": 0.0,
         "description": "What small pictures show of a photo that they cut: from its top or its left (0) to its other end (100)"
+      },
+      "GoodVersion": {
+        "properties": {
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number",
+            "description": "Null to go back to the last one"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number"
+        ],
+        "title": "GoodVersion",
+        "description": "Choose the version to share and to print."
       },
       "HTTPValidationError": {
         "properties": {
@@ -13202,6 +13339,17 @@
             "title": "Editable",
             "description": "Whether the caller may correct it"
           },
+          "object": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ObjectPicture"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What was printed, while it is there"
+          },
           "print": {
             "$ref": "#/components/schemas/Print"
           }
@@ -13211,6 +13359,7 @@
           "project_id",
           "project",
           "editable",
+          "object",
           "print"
         ],
         "title": "PrintInProject",
@@ -13823,7 +13972,7 @@
               }
             ],
             "title": "Version",
-            "description": "Current version, when the project has a single file"
+            "description": "The good version, or the last one, when the project has a single file"
           },
           "cover": {
             "anyOf": [
@@ -15555,7 +15704,13 @@
         "properties": {
           "id": {
             "type": "string",
-            "title": "Id"
+            "title": "Id",
+            "description": "Never the one of another spool, even once this one is gone"
+          },
+          "number": {
+            "type": "string",
+            "title": "Number",
+            "description": "What it is called where it is managed"
           },
           "name": {
             "type": "string",
@@ -15688,6 +15843,7 @@
         "type": "object",
         "required": [
           "id",
+          "number",
           "name",
           "material",
           "color",

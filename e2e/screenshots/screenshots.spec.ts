@@ -173,6 +173,11 @@ test('the pictures of the documentation', async ({ browser }) => {
   await album.take(page, 'print-settings', await around(dialog(page)));
   await page.keyboard.press('Escape');
 
+  await button(page, 'Print again').click();
+  await expect(dialog(page).getByText('Enough is left')).toBeVisible();
+  await album.take(page, 'print-again', await around(dialog(page)));
+  await page.keyboard.press('Escape');
+
   // Windows.
   await page.goto(`${mount}?file=${arm?.id}`);
   await button(page, 'Add a version').click();

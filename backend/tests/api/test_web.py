@@ -1,5 +1,7 @@
 """Delivery of the interface and of the public share page."""
 
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -25,6 +27,22 @@ def test_an_unknown_share_link_is_not_found(web_client: TestClient, path: str) -
     response = web_client.get(path)
     assert response.status_code == 404
     assert "<title>share</title>" in response.text
+
+
+def test_answers_say_which_build_the_server_has(web_client: TestClient) -> None:
+    """A page that was open during an update knows then that it is the old one."""
+    for path in ("/api/v1/health", "/api/v1/projects", "/api/v2/unknown"):
+        assert web_client.get(path).headers["x-slicebook-build"] == "index-app.js"
+    # The page of visitors is another one.
+    for path in ("/s/some-token", "/s/some-token/data"):
+        assert web_client.get(path).headers["x-slicebook-build"] == "index-share.js"
+    # Pages and scripts are the build itself.
+    assert "x-slicebook-build" not in web_client.get("/projects").headers
+
+
+def test_a_server_without_interface_says_nothing_of_it(client: TestClient) -> None:
+    """In development, the interface is somewhere else."""
+    assert "x-slicebook-build" not in client.get("/api/v1/health").headers
 
 
 def test_share_assets_live_under_the_public_prefix(web_client: TestClient) -> None:
@@ -54,6 +72,28 @@ def test_built_files_are_served(web_client: TestClient, path: str, content: str)
     response = web_client.get(path)
     assert response.status_code == 200
     assert response.text == content
+
+
+@pytest.mark.parametrize(
+    ("path", "kind"),
+    [
+        ("/manifest.webmanifest", "application/manifest+json"),
+        ("/sw.js", "text/javascript"),
+        ("/offline.html", "text/html"),
+        ("/icons/icon-192.png", "image/png"),
+    ],
+)
+def test_the_installed_application_follows_updates(
+    web_client: TestClient, static_dir: Path, path: str, kind: str
+) -> None:
+    """Browsers refuse them with another type, and must see the next version of each."""
+    built = static_dir / "app" / path[1:]
+    built.parent.mkdir(exist_ok=True)
+    built.write_bytes(b"built")
+    response = web_client.get(path)
+    assert response.content == b"built"
+    assert response.headers["content-type"].startswith(kind)
+    assert response.headers["cache-control"] == "no-cache"
 
 
 @pytest.mark.parametrize(

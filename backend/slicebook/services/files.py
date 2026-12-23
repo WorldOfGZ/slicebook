@@ -259,6 +259,18 @@ def paint(db: Session, project_id: uuid.UUID, file_id: uuid.UUID, color: str | N
     return file
 
 
+def choose(
+    db: Session, project_id: uuid.UUID, file_id: uuid.UUID, number: int | None
+) -> ProjectFile:
+    """Say which version is the good one, or go back to the last."""
+    with changes.to(db, project_id) as project:
+        file = changes.child(project.files, file_id)
+        if number is not None:
+            _version(project, file_id, number)
+        file.good = number
+    return file
+
+
 def turn(
     db: Session, project_id: uuid.UUID, file_id: uuid.UUID, number: int, side: int
 ) -> ProjectFile:

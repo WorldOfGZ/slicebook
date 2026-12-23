@@ -16,6 +16,7 @@ from library import (
     folder,
     manifest,
     new_project,
+    picture,
     reload,
     send_piece,
     sha256,
@@ -224,6 +225,46 @@ def test_restoring_adds_a_version(admin: Browser) -> None:
     (folder(project) / "bracket.stl" / "v002_bracket.stl").write_bytes(b"damaged")
     answer = admin.send("POST", _path(project, file, "/versions/2/restore"))
     assert (answer.status_code, answer.json()["code"]) == (409, "file_damaged")
+
+
+def test_the_good_version_is_not_always_the_last(admin: Browser) -> None:
+    """A newer one may be a trial. The good one is chosen, and stays when others are sent."""
+    project = new_project(admin)
+    file = add_version(admin, project).json()
+    add_version(admin, project, content=TALLER)
+    for number in (1, 2):
+        drawn = admin.http.put(
+            f"/api/v1{_path(project, file, f'/versions/{number}/picture')}",
+            params={"x": 1, "y": 1, "z": 1, "volume": 1, "scale": 1, "color": "#f0b010"},
+            content=picture((640, 480), "PNG"),
+            headers={"Content-Type": "application/octet-stream"},
+        )
+        assert drawn.json()["good"] is None
+
+    def shown() -> tuple[int, int, int | None]:
+        """What the list of projects shows, by its number and by its picture, and the library."""
+        (card,) = admin.send("GET", "/projects").json()
+        return card["version"], card["object"]["number"], manifest(project)["files"][0]["good"]
+
+    assert shown() == (2, 2, None)
+    good = _path(project, file, "/good")
+    assert admin.send("PUT", good, {"number": 1}).json()["good"] == 1
+    assert shown() == (1, 1, 1)
+    assert add_version(admin, project).json()["good"] == 1
+    assert shown() == (1, 1, 1)
+
+    # In the trash, it leaves its place to the last one, and takes it again if it comes back.
+    assert admin.send("DELETE", _path(project, file, "/versions/1")).status_code == 204
+    assert reload(admin, project)["files"][0]["good"] is None
+    assert shown() == (3, 2, None)
+    (entry,) = admin.send("GET", "/trash").json()
+    assert admin.send("POST", f"/trash/{entry['id']}/restore").is_success
+    assert reload(admin, project)["files"][0]["good"] == 1
+
+    unknown = admin.send("PUT", good, {"number": 9})
+    assert (unknown.status_code, unknown.json()["code"]) == (404, "not_found")
+    assert admin.send("PUT", good, {"number": None}).json()["good"] is None
+    assert shown() == (3, 2, None)
 
 
 def test_a_comment_can_be_written_later(admin: Browser) -> None:

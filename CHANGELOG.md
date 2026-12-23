@@ -32,13 +32,22 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - When a print is written down, its spools are found much more often: from what was in the heads of a Snapmaker U1, then from the
   spool that Spoolman saw used around that print, and from the colour of the file last. The window says which, and when there is
   a doubt the likeliest spools come first in the list.
-- **Prints** corrects or deletes a print, without a detour by its project.
+- **Prints** corrects or deletes a print, without a detour by its project, and shows what was printed.
+- The last prints of the home page take one line each, with their picture and the colours of their spools. On a computer, they are
+  under the projects. A click leads to the print.
 - When a printer works on something that Slicebook does not recognise, **Choose its project** says where it comes from. The print
   is then followed, and proposed at the end. Only administrators see the name of its file.
 - A sliced file shows how it was sliced: layer, walls, infill and supports at a glance, and **See all the settings** for the
   profile, the temperatures, the speeds and the rest, with a mark on what you changed in the profile.
 - A version can be compared with any older one, and no longer only with the one before: the arrow at the end of
   **Compared with** opens them, with their picture, their date and their comment.
+- **The good version** says which version of a file is the one to share and to print, when it is not the last one. It opens first, and
+  the list of projects and public links show it. When a print comes out well with another version, its window proposes it.
+- **Print again** gathers what it takes to print something months later: the file, how it went, the spool and whether enough is left on
+  it, the settings, the time and the cost. When a spool is too light, it names another one that has enough.
+- A project says what its prints cost together, and how much of it went into those that did not come out well.
+- The plates of a project that is not sliced yet show their filaments, by material and by colour, painted ones included. When
+  such a print is written down, its spools are looked for. For Bambu Studio, OrcaSlicer and Snapmaker Orca.
 - Two versions of a sliced file are compared down to their last setting. Only what changes is shown: if it is the infill, you only
   see the infill. Files that are there already are read again after the update.
 - Files given by a public link no longer hold the names of your own profiles: they take the one of the official profile that each
@@ -59,9 +68,13 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - **Your hourly rate**, in the settings of Cost, replaces **An hour of your work**, which did not say what to type.
 - When a file was made from another one with a long name, the button that changes it was out of sight.
 - An open list no longer has the colour of the field that it covers.
+- A tab that was open during an update could stay on its page, whatever was chosen. It now goes on with the new version. Tabs
+  that were open before this one have to be loaded again, once.
+- On a phone, the search opened before the page was there closed by itself.
 - Colours are compared as the eye sees them: a brown is no longer taken for a burgundy, and the red of a slicer finds a red spool.
 - A print whose spool was deleted or archived in Spoolman shows the name of that spool when you change it, and no longer
   its number.
+- A new spool that got the number of a deleted one in Spoolman no longer gets its prints.
 - A spool whose weight already counts the print is no longer said to be too light for it.
 - A file added to a project while it prints is now recognised on the home page, without waiting for the end.
 - When a print is written down with a spool, its colour, its name and its weight are on one line, whatever is said under them.

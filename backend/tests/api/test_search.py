@@ -221,6 +221,19 @@ def test_an_export_keeps_what_stands_for_it(admin: Browser, kind: str) -> None:
     assert after["cover"] == after[kind][-1]["id"] != chosen["id"]
 
 
+def test_an_export_keeps_the_good_version(admin: Browser) -> None:
+    """Without it, a trial would take its place."""
+    project = new_project(admin, "Desk lamp")
+    file = add_version(admin, project).json()
+    add_version(admin, project)
+    path = f"/projects/{project['id']}"
+    admin.send("PUT", f"{path}/files/{file['id']}/good", {"number": 1})
+    with zipfile.ZipFile(io.BytesIO(admin.send_raw(f"{path}/export").content)) as archive:
+        archive.extractall(_waiting())
+    _import(admin, "desk-lamp", "Copy")
+    assert _project_named(admin, "Copy")["files"][0]["good"] == 1
+
+
 def test_an_old_file_that_is_imported_is_not_the_last_one(admin: Browser) -> None:
     """Files are listed in the order of the dates that they show."""
     add_version(admin, new_project(admin, "New"), "new.stl")

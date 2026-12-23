@@ -51,11 +51,28 @@ test('a print is written down from the home page in seconds, with a photo', asyn
   await expect(page.getByRole('img', { name: `Photo of ${name}, v1` })).toBeVisible();
   expect(Date.now() - start).toBeLessThan(15_000);
 
+  // The home page says it in one line, that leads to the journal of the project.
+  await page.route('**/api/v1/prints?*', async (route) => {
+    const response = await route.fetch({ url: route.request().url().replace(/limit=\d+/, 'limit=200') });
+    const prints = (await response.json()) as { project: string }[];
+    await route.fulfill({ response, json: prints.filter((one) => one.project === title) });
+  });
+  await page.goto('/');
+  const last = page.getByRole('region', { name: 'Last prints' });
+  await expect(last.getByRole('listitem')).toHaveCount(1);
+  await checkAccessibility();
+  await last.getByRole('link', { name: `${name}, v1` }).click();
+  await expect(page.locator('[id^="print-"]')).toBeFocused();
+  await expect(page.locator('[id^="print-"]')).toBeInViewport();
+
   await page.getByRole('link', { name: 'Prints' }).click();
   await expect(page.getByRole('link', { name: title })).toBeVisible();
   await checkAccessibility();
-  // It is corrected there too, without a detour by its project.
+  // What was printed starts at the height of the first words, whatever follows them.
   const line = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: title }) });
+  const tops = await line.locator('.picture, .status').evaluateAll((all) => all.map((one) => Math.round(one.getBoundingClientRect().top)));
+  expect(tops).toEqual([tops[0], tops[0]]);
+  // It is corrected there too, without a detour by its project.
   await line.getByRole('button', { name: `Change: ${name}, v1` }).click();
   const here = page.getByRole('dialog', { name: 'Change the print' });
   await here.getByLabel('Remarks').fill('Too fast.');

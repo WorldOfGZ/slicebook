@@ -37,7 +37,7 @@ const version = (number: number, more: Partial<Version> = {}): Version => ({
   ...more,
 });
 const ARM: ProjectFile = {
-  id: 'arm', name: 'arm.stl', role: 'mesh', color: null, cleaned: true, versions: [version(1), version(2)],
+  id: 'arm', name: 'arm.stl', role: 'mesh', color: null, cleaned: true, good: null, versions: [version(1), version(2)],
 };
 const plate = (number: number, more = {}) => ({
   number, name: '', seconds: 9360, grams: 41.2, layers: 320, objects: ['Arm.stl'], picture: true,
@@ -53,7 +53,7 @@ const sliced = (number: number, more: Partial<Version> = {}) =>
     ...more,
   });
 const PLATE: ProjectFile = {
-  id: 'plate', name: 'plate.gcode.3mf', role: 'sliced', color: null, cleaned: true, versions: [sliced(3)],
+  id: 'plate', name: 'plate.gcode.3mf', role: 'sliced', color: null, cleaned: true, good: null, versions: [sliced(3)],
 };
 
 const project = (...files: ProjectFile[]): Project => ({
@@ -500,8 +500,11 @@ describe('an object', () => {
     await brought.findAll('input')[1]?.setValue();
     await dialog.get('form').trigger('submit');
     await vi.waitFor(() => expect(page.find('[role="slider"]').exists()).toBe(true), PATIENCE);
+    // The page reads again and draws the last version in its own time.
+    const own = (route: string) => route.startsWith('GET ') || route.endsWith('/picture');
+    const written = () => requests.filter(({ route }) => !own(route)).map(({ route, body }) => [route, body]);
     // It joins the photos of the project first, and stands for it as one of them.
-    expect(requests.slice(-2).map(({ route, body }) => [route, body])).toEqual([
+    expect(written()).toEqual([
       ['POST /projects/p1/files/man/versions/2/photos/2', undefined],
       ['PUT /projects/p1/cover', { item_id: 'taken' }],
     ]);
@@ -511,7 +514,7 @@ describe('an object', () => {
     await photo.get('[role="slider"]').trigger('keydown', { key: 'Home' });
     await photo.get('form').trigger('submit');
     await vi.waitFor(() => expect(page.find('[role="dialog"]').exists()).toBe(false), PATIENCE);
-    expect(requests.at(-2)?.body).toEqual({ caption: 'man', framing: 0 });
+    expect(written().at(-1)).toEqual(['PATCH /projects/p1/photos/taken', { caption: 'man', framing: 0 }]);
   });
 
   it('shows its picture and how far it is while it loads', async () => {
@@ -615,7 +618,7 @@ describe('a sliced file', () => {
       program: 'SolidWorks 2023', material: 'POLYURETHANE', mass: 498.74, variant: 'Runway 09', variants: ['Runway 05', 'Runway 09'], photos: 0,
     };
     const source: ProjectFile = {
-      id: 'cad', name: 'arm.SLDPRT', role: 'source', color: null, cleaned: false,
+      id: 'cad', name: 'arm.SLDPRT', role: 'source', color: null, cleaned: false, good: null,
       versions: [version(1, { details, shape: null, picture: null, created_at: '2026-12-20T18:00:00Z' })],
     };
     const tied = { ...ARM, versions: [version(1), version(2, { sources: [{ file_id: 'cad', number: 1 }] })] };
@@ -646,14 +649,23 @@ describe('a sliced file', () => {
   it('shows its other plates', async () => {
     const details = PLATE.versions[0]?.details;
     if (!details) throw new Error('unreachable');
-    const plates = [plate(1), plate(2, { name: 'Feet', seconds: null, grams: null, filaments: [], picture: false })];
+    const planned = ['#d9dfe5', '#e72f1d'].map((color) => ({ type: 'PLA', color, grams: null, metres: null }));
+    const plates = [
+      plate(1),
+      plate(2, { name: 'Feet', seconds: null, grams: null, filaments: [], picture: false }),
+      plate(3, { seconds: null, grams: null, filaments: planned }),
+    ];
     const several = { ...PLATE, name: 'project.3mf', versions: [sliced(3, { details: { ...details, plates } })] };
     const { wrapper } = await show([several], {
       'PUT /projects/p1/files/plate/versions/3/picture': several,
     });
     await vi.waitFor(() => expect(vi.mocked(load).mock.calls.at(-1)?.[0].plate).toBe(1), PATIENCE);
-    const second = wrapper.findAll('.plates button')[1];
+    const [first, second, third] = wrapper.findAll('.plates button');
+    expect(first?.text()).toBe('Plate 12 h 36 min, 41 g, PETG');
     expect(second?.text()).toBe('Plate 2, FeetArm.stl');
+    // Not sliced yet: what is on it, then the filaments it needs, without a weight.
+    expect(third?.findAll('.muted').map((one) => one.text())).toEqual(['Arm.stl', 'PLA']);
+    expect(third?.findAll('.colors span')).toHaveLength(2);
     await second?.trigger('click');
     await vi.waitFor(() => expect(vi.mocked(load).mock.calls.at(-1)?.[0].plate).toBe(2), PATIENCE);
   });

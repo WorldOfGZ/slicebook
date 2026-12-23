@@ -164,6 +164,7 @@ class _File(_Known):
     name: _Name
     role: FileRole | None = None
     color: str | None = None
+    good: int | None = None
     versions: list[_Version] = []
 
 
@@ -549,6 +550,8 @@ def _bring_history(
             file.role = described.role or file.role
             if described.color and re.fullmatch("#[0-9a-f]{6}", described.color):
                 file.color = described.color
+            good = _version(found, file.name, described.good)
+            file.good = good.number if good else None
             for version in described.versions:
                 _trace(found, file, version)
             if about.cover and about.cover.file == described.name:

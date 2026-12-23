@@ -221,6 +221,9 @@ def test_a_number_that_is_given_again_is_another_spool(
         changed = admin.send("PUT", path, body).json()["spools"]
         assert [(one["id"], one["name"]) for one in changed] == [(spool, name)]
     assert len(admin.send("GET", f"/prints?spool={after['id']}").json()) == 1
+    # A program may only know the number: it is the one of today.
+    named = _write(admin, project, spools=[{"id": "2", "grams": 1}])["spools"]
+    assert [(one["id"], one["name"]) for one in named] == [(after["id"], "Blue")]
 
 
 def _used(*ids: str) -> list[str]:

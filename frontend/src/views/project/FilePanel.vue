@@ -8,6 +8,7 @@ import type { Difference, Shown } from '@/components/ObjectViewer.vue';
 import FileName from '@/components/FileName.vue';
 import HelpTip from '@/components/HelpTip.vue';
 import ProjectPicture from '@/components/ProjectPicture.vue';
+import UiCheck from '@/components/UiCheck.vue';
 import UiConfirm from '@/components/UiConfirm.vue';
 import UiDialog from '@/components/UiDialog.vue';
 import UiField from '@/components/UiField.vue';
@@ -20,7 +21,7 @@ import { formatOf } from '@/three/read';
 import { nextSide } from '@/three/turn';
 
 import ColorDialog from './ColorDialog.vue';
-import { find, originsOf, pictureOf, printsOf } from './files';
+import { currentOf, madeOf, originsOf, pictureOf, printsOf } from './files';
 import PlateList from './PlateList.vue';
 import PrintedCard from './PrintedCard.vue';
 import SourcesDialog from './SourcesDialog.vue';
@@ -65,9 +66,7 @@ const preview = computed(() => {
   const known = !only || only.seconds || only.grams || only.filaments.length || only.objects.length;
   return known || others.length || props.version.details?.slicer ? undefined : pictureOf(chosen.value, only.number);
 });
-const origins = computed(() =>
-  props.version.sources.flatMap(({ file_id, number }) => find(props.project, file_id, number) ?? []),
-);
+const origins = computed(() => madeOf(props.project, chosen.value));
 /** A plate is made from meshes, and a mesh from the file of a CAD program, when it is there. */
 const traceable = computed(() => props.file.role === 'sliced' || (props.file.role === 'mesh' && originsOf(props.project, props.file).length > 0));
 const painting = ref(false);
@@ -83,6 +82,22 @@ const ofFile = computed(() => ({
 const ofVersion = computed(() => ({
   path: { ...ofFile.value.path, number: props.version.number },
 }));
+
+/** Which version is the good one, and why when nobody chose. */
+const goodHint = computed(() => {
+  const { good } = props.file;
+  const current = currentOf(props.file);
+  const same = current === props.version;
+  if (good) return same ? t('files.good_this') : t('files.good_other', { number: good });
+  return same ? t('files.good_last_this') : t('files.good_last_other', { number: current?.number });
+});
+function choose(good: boolean): void {
+  if (busy.value) return;
+  const number = good ? props.version.number : null;
+  void run(async () => {
+    emit('replaced', await unwrap(api.PUT(`${BASE}/good`, { params: ofFile.value, body: { number } })));
+  });
+}
 
 /** Lay the object on another side. It turns at once, and its picture follows. */
 function lay(side: number): void {
@@ -118,12 +133,15 @@ const menu = computed(() => [
   { label: t('files.delete'), danger: true, act: () => start('delete_file') },
 ]);
 
-async function change(work: () => Promise<unknown>, next?: ProjectFile): Promise<void> {
-  if (!(await run(work))) return;
+/** `next` says what to show afterwards. */
+async function change<T>(work: () => Promise<T>, next: (done: T) => [file?: ProjectFile, number?: number]): Promise<void> {
+  let done: T | undefined;
+  if (!(await run(async () => void (done = await work())))) return;
   task.value = undefined;
-  emit('select', next);
+  emit('select', ...next(done as T));
   emit('changed');
 }
+const stay = (): [ProjectFile, number] => [props.file, props.version.number];
 
 const save = () =>
   task.value === 'comment'
@@ -134,7 +152,7 @@ const save = () =>
             body: { comment: comment.value },
           }),
         );
-      }, props.file)
+      }, stay)
     : change(
         () =>
           unwrap(
@@ -143,22 +161,25 @@ const save = () =>
               body: { name: name.value, role: role.value },
             }),
           ),
-        props.file,
+        stay,
       );
 
 const restore = () =>
   change(
     () => unwrap(api.POST(`${BASE}/versions/{number}/restore`, { params: ofVersion.value })),
-    props.file,
+    (restored) => [props.file, restored.versions.at(-1)?.number],
   );
 
 const remove = () =>
   task.value === 'delete_version'
     ? change(
         () => unwrap(api.DELETE(`${BASE}/versions/{number}`, { params: ofVersion.value })),
-        props.file,
+        () => [props.file],
       )
-    : change(() => unwrap(api.DELETE(BASE, { params: ofFile.value })));
+    : change(
+        () => unwrap(api.DELETE(BASE, { params: ofFile.value })),
+        () => [],
+      );
 </script>
 
 <template>
@@ -170,6 +191,14 @@ const remove = () =>
       </div>
       <UiNotice v-if="error && !task" kind="danger">{{ t(`errors.${error}`) }}</UiNotice>
       <p v-if="version.comment" class="comment">{{ version.comment }}</p>
+      <UiCheck
+        v-if="canEdit && file.versions.length > 1"
+        class="good"
+        :model-value="file.good === version.number"
+        :label="t('files.good')"
+        :hint="goodHint"
+        @update:model-value="choose"
+      />
       <slot name="compare" />
       <p v-if="since && told" role="status">{{ t(`compare.${told}`) }}</p>
     </section>
@@ -345,6 +374,13 @@ h3 {
 
 .comment {
   white-space: pre-line;
+}
+
+.good {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  --surface-control: var(--surface-page);
 }
 
 .color {

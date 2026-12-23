@@ -4,6 +4,8 @@ import { computed } from 'vue';
 import type { ObjectPicture } from '@/api/client';
 import { framed } from '@/framing';
 
+import UiPlate from './UiPlate.vue';
+
 /** A photo that came with a 3MF. */
 export interface FilePhoto {
   file_id: string;
@@ -45,22 +47,12 @@ const look = computed(() => {
   if (props.object?.picture) return { width: `${(props.share ?? 1) * 100}%` };
   return props.object ? {} : framed(props.framing);
 });
-
-/** Lines of the plate, seen from the angle of every object. */
-const LINES = [1, 2, 3, 4, 5].flatMap((step) => {
-  const x = 100 - step * 15;
-  const y = 10 + step * 8.66;
-  return [`M${x} ${y} l90 51.96`, `M${200 - x} ${y} l-90 51.96`];
-});
 </script>
 
 <template>
   <div class="picture" :class="{ full, photo: !object && (photoId || filePhoto), drawn: object }">
     <img v-if="address" :src="address" alt="" :style="look" :loading="full ? 'eager' : 'lazy'" draggable="false" />
-    <svg v-else viewBox="0 0 200 126" aria-hidden="true">
-      <path class="plate" d="M100 10 190 61.96 100 113.92 10 61.96z" />
-      <path v-for="line in LINES" :key="line" :d="line" />
-    </svg>
+    <UiPlate v-else />
   </div>
 </template>
 
@@ -95,20 +87,5 @@ const LINES = [1, 2, 3, 4, 5].flatMap((step) => {
   width: auto;
   height: auto;
   max-height: 60dvh;
-}
-
-svg {
-  width: 100%;
-  max-width: 34rem;
-  fill: none;
-  stroke: var(--line);
-}
-
-path {
-  vector-effect: non-scaling-stroke;
-}
-
-.plate {
-  stroke: var(--line-control);
 }
 </style>

@@ -32,7 +32,7 @@ const version = (number: number, its: Details): Version => ({
 /** The last of these versions, alone or compared with the one before. */
 async function show(comparing: boolean, ...its: Details[]) {
   const versions = its.map((one, at) => version(at + 1, one));
-  const file: ProjectFile = { id: 'plate', name: 'hook.gcode.3mf', role: 'sliced', color: null, cleaned: true, versions };
+  const file: ProjectFile = { id: 'plate', name: 'hook.gcode.3mf', role: 'sliced', color: null, cleaned: true, good: null, versions };
   const project: Project = {
     id: 'p1', title: 'Hook', description: '', status: 'active', role: 'owner', tags: [], cover: null, folder: 'hook',
     created_at: '2026-12-21T18:00:00Z', updated_at: '2026-12-21T18:00:00Z', files: [file], notes: [], photos: [], links: [], prints: [],

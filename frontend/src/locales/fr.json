@@ -85,6 +85,11 @@
   "app": {
     "unreachable": "Slicebook ne répond pas"
   },
+  "away": {
+    "note": "La page revient toute seule dès que la connexion est là.",
+    "text": "Slicebook ne répond pas depuis cet appareil. Rien n'est gardé ici, pour ne jamais vous montrer une information périmée.",
+    "title": "Hors ligne"
+  },
   "browsers": {
     "close": "Déconnecter",
     "close_others": "Déconnecter tous les autres",
@@ -289,6 +294,11 @@
     "forget": "Retirer {name} de la liste",
     "go_on": "Continuer l'envoi",
     "goes": "Ce que devient {name}",
+    "good": "La bonne version",
+    "good_last_other": "Pour l'instant, c'est la v{number}, parce que c'est la dernière.",
+    "good_last_this": "Pour l'instant, c'est elle, parce que c'est la dernière.",
+    "good_other": "Pour l'instant, c'est la v{number}.",
+    "good_this": "Celle que l'on partage et que l'on imprime.",
     "hash": "SHA-256",
     "layer_height": "Hauteur de couche",
     "mass": "Masse prévue",
@@ -398,6 +408,15 @@
     "text": "Copiez vos dossiers dans \"_import\", à l'intérieur de votre bibliothèque, puis revenez ici. Chaque dossier devient un projet.",
     "title": "Importer des dossiers",
     "versions": "{name} ({n} version) | {name} ({n} versions)"
+  },
+  "install": {
+    "act": "Installer",
+    "apple": "Dans le menu Partager du navigateur, choisissez Sur l'écran d'accueil",
+    "clear": "Les navigateurs ne l'installent que depuis une adresse en https://",
+    "done": "Installée sur cet appareil",
+    "menu": "Dans le menu du navigateur, s'il le propose : Installer, ou Ajouter à l'écran d'accueil",
+    "offered": "Slicebook a sa propre icône et sa propre fenêtre, sans les barres du navigateur",
+    "title": "Application"
   },
   "integrations": {
     "costs": "Affiché dans les détails d'un fichier slicé, dans la page d'un projet, et sur les impressions que vous notez.",
@@ -722,6 +741,7 @@
     "file": "Fichier",
     "gap_less": "{gap} de moins que prévu",
     "gap_more": "{gap} de plus que prévu",
+    "good": "La bonne version de {name} est la v{number}",
     "grams": "Filament (g)",
     "hours": "Heures",
     "minutes": "Minutes",
@@ -734,6 +754,11 @@
     "printer": "Imprimante",
     "result": "Résultat",
     "see": "Voir l'impression | Voir les impressions",
+    "spent": "Coût des impressions :",
+    "spent_failed": "{n} ratée | {n} ratées",
+    "spent_partial": "{n} partielle | {n} partielles",
+    "spent_success": "{n} réussie | {n} réussies",
+    "spent_without": "{n} impression n'est pas comptée : elle n'a pas de coût en {currency}. | {n} impressions ne sont pas comptées : elles n'ont pas de coût en {currency}.",
     "success": "Réussie",
     "text": "Seulement celles que l'on a choisi de noter.",
     "title": "Impressions",
@@ -763,6 +788,26 @@
     "tags_hint": "Tapez un mot, puis Entrée.",
     "title": "Titre",
     "unavailable": "Ce projet ne s'affiche pas"
+  },
+  "reprint": {
+    "away": "Les bobines ne répondent pas : rien ne dit ce qu'il en reste.",
+    "barely": "Il en reste tout juste assez",
+    "cost_all": "{cost} pour les {n} plaques",
+    "enough": "Il en reste assez",
+    "for_printer": "pour {name}",
+    "heats": "Buse et plateau",
+    "instead": "Une autre en a assez : {spool}.",
+    "missing": "Il manque {weight}",
+    "needs": "Il en faut {needed}, la bobine en a {left}.",
+    "needs_only": "Il en faut {needed}.",
+    "never": "Aucune impression notée.",
+    "no_spool": "Aucune bobine de cette matière et de cette couleur",
+    "not_good": "Ce n'est pas la bonne version : c'est la v{number}.",
+    "time": "Temps",
+    "time_cost": "Temps et coût",
+    "time_expected": "{time} prévues",
+    "time_last": "{time} la dernière fois",
+    "title": "Réimprimer"
   },
   "roles": {
     "admin": "Administrateur",

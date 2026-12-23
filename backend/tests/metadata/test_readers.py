@@ -49,7 +49,10 @@ def test_gcode_of_snapmaker_orca(tmp_path: Path) -> None:
 
 
 def test_project_of_snapmaker_orca(tmp_path: Path) -> None:
-    """Four plates that were not sliced: what is on them, and neither time nor weight."""
+    """Four plates that were not sliced: what is on them, and neither time nor weight.
+
+    Their filaments are in test_planned.py.
+    """
     path = FIXTURES / "snapmaker-orca-2.4.2.3mf"
     details = Details.model_validate_json(main(path, ".3mf", tmp_path))
     assert (details.slicer, details.printer) == ("Snapmaker Orca 2.4.2", "Snapmaker U1")
@@ -61,7 +64,7 @@ def test_project_of_snapmaker_orca(tmp_path: Path) -> None:
         (4, "Feet", ["foot_left", "foot_right"]),
     ]
     assert all(plate.picture for plate in details.plates)
-    assert not any(plate.seconds or plate.grams or plate.filaments for plate in details.plates)
+    assert not any(plate.seconds or plate.grams for plate in details.plates)
     # Each part keeps the folder that it came from, and nothing else leads to someone.
     assert details.personal == [Personal.PATHS]
 

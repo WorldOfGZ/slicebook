@@ -25,10 +25,15 @@ const { duration, grams } = useMeasures();
 /** A plate can hold a hundred objects: name the first ones. */
 const NAMED = 3;
 
-function describe({ seconds, grams: weight, filaments, objects }: Plate): string {
-  const types = [...new Set(filaments.map(({ type }) => type).filter(Boolean))].join(' + ');
-  const known = [seconds && duration(seconds), weight && grams(weight), types].filter(Boolean);
-  if (known.length) return known.join(', ');
+const described = ({ seconds, grams: weight, filaments }: Plate) =>
+  [
+    seconds && duration(seconds),
+    weight && grams(weight),
+    [...new Set(filaments.map(({ type }) => type).filter(Boolean))].join(' + '),
+  ].filter(Boolean).join(', ');
+/** Until it is sliced, a plate is known by what stands on it. */
+function standing({ seconds, grams: weight, objects }: Plate): string {
+  if (seconds || weight) return '';
   const more = objects.length - NAMED;
   return more > 1
     ? t('files.objects_more', { names: objects.slice(0, NAMED).join(', '), n: more })
@@ -54,7 +59,8 @@ const drawn = (plate: Plate) =>
         <ProjectPicture :project-id="projectId" :object="drawn(plate)" />
         <span class="text">
           <strong>{{ nameOf(plate) }}</strong>
-          <span class="muted">{{ describe(plate) }}</span>
+          <span v-if="standing(plate)" class="muted">{{ standing(plate) }}</span>
+          <span v-if="described(plate)" class="muted">{{ described(plate) }}</span>
           <UiStatus v-if="printed(plate)" kind="success">{{ t('files.plate_printed', { date: day(printed(plate) ?? '') }) }}</UiStatus>
           <span v-if="plate.filaments.some(({ color }) => color)" class="colors" aria-hidden="true">
             <span
