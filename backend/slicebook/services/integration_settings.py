@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
 
-from pydantic import SecretStr, ValidationError
+from pydantic import BaseModel, SecretStr, ValidationError
 from pydantic.fields import FieldInfo
 
 from slicebook.core import crypto
@@ -44,43 +44,52 @@ class FormField:
     # Those of a group come one after the other.
     group: str | None = None
     suggestion: Suggestion | None = None
+    # Whether an empty field is an answer of its own, and not a zero.
+    nullable: bool = False
 
 
 def start(name: str, settings: Values) -> Integration:
     """An integration, ready to answer."""
     kind = catalogue.load(name)
     try:
-        return kind(kind.settings_type.model_validate(_open(name, settings)))  # type: ignore[call-arg]
+        opened = _open(kind.settings_type, settings)
+        return kind(kind.settings_type.model_validate(opened))  # type: ignore[call-arg]
     except ValidationError as exc:
         raise IntegrationError(Problem.SETTINGS) from exc
 
 
 def validated(name: str, old: Values, new: Values) -> Values:
     """The settings to keep. Refuses those that the integration would not accept."""
-    settings = _merged(name, old, new)
+    return accepted(catalogue.load(name).settings_type, old, new)
+
+
+def accepted(model: type[BaseModel], old: Values, new: Values) -> Values:
+    """The same, for anything that is typed in a form."""
+    settings = _merged(model, old, new)
     try:
-        catalogue.load(name).settings_type.model_validate(_open(name, settings))
+        model.model_validate(_open(model, settings))
     except ValidationError as exc:
         raise AppError(ErrorCode.WRONG_SETTINGS, "Check the settings", 422) from exc
     return settings
 
 
-def _fields(name: str) -> dict[str, FieldInfo]:
-    return catalogue.load(name).settings_type.model_fields
-
-
 def _kind(field: FieldInfo) -> Kind:
     if field.annotation == SecretStr | None:
         return Kind.SECRET
-    if field.annotation in {int, float}:
+    if field.annotation in {int, float, float | None}:
         return Kind.NUMBER
     return Kind.URL if IS_ADDRESS in field.metadata else Kind.TEXT
 
 
 def form(name: str, settings: Values) -> list[FormField]:
     """What to type, and what is saved."""
+    return fields(catalogue.load(name).settings_type, settings)
+
+
+def fields(model: type[BaseModel], settings: Values) -> list[FormField]:
+    """The same, for anything that is typed in a form."""
     found = []
-    for key, field in _fields(name).items():
+    for key, field in model.model_fields.items():
         kind = _kind(field)
         value = settings.get(key, None if field.is_required() else field.default)
         secret = kind == Kind.SECRET
@@ -95,21 +104,22 @@ def form(name: str, settings: Values) -> list[FormField]:
                 suggestion=next(
                     (one for one in field.metadata if isinstance(one, Suggestion)), None
                 ),
+                nullable=field.annotation == float | None,
             )
         )
     return found
 
 
-def _merged(name: str, old: Values, new: Values) -> Values:
+def _merged(model: type[BaseModel], old: Values, new: Values) -> Values:
     """What to keep: a secret that is not given stays, unless it would go to another address."""
-    fields = {key: _kind(field) for key, field in _fields(name).items()}
-    if unknown := new.keys() - fields.keys():
+    kinds = {key: _kind(field) for key, field in model.model_fields.items()}
+    if unknown := new.keys() - kinds.keys():
         raise AppError(ErrorCode.WRONG_SETTINGS, f"Unknown settings: {sorted(unknown)}", 422)
     moved = any(
-        kind == Kind.URL and key in new and new[key] != old.get(key) for key, kind in fields.items()
+        kind == Kind.URL and key in new and new[key] != old.get(key) for key, kind in kinds.items()
     )
     merged: Values = {}
-    for key, kind in fields.items():
+    for key, kind in kinds.items():
         if kind != Kind.SECRET:
             if key in new or key in old:
                 merged[key] = new.get(key, old.get(key))
@@ -120,10 +130,10 @@ def _merged(name: str, old: Values, new: Values) -> Values:
     return merged
 
 
-def _open(name: str, settings: Values) -> Values:
+def _open(model: type[BaseModel], settings: Values) -> Values:
     """The settings as the integration reads them."""
     opened = dict(settings)
-    for key, field in _fields(name).items():
+    for key, field in model.model_fields.items():
         if _kind(field) == Kind.SECRET and opened.get(key):
             opened[key] = _decrypt(opened[key])
     return opened

@@ -13,14 +13,27 @@ export type Typed = Record<string, string>;
 export const saved = (fields: readonly SettingField[]): Typed =>
   Object.fromEntries(fields.map(({ name, value }) => [name, String(value ?? '')]));
 
+export type Sent = Record<string, string | number | null>;
+
+/** The numbers that a form sends. An empty one is zero, unless it means something by itself. */
+export function numbers(fields: readonly SettingField[], values: Typed): Record<string, number | null> {
+  const asked = fields.filter(({ kind }) => kind === 'number');
+  return Object.fromEntries(
+    asked.map(({ name, nullable }) => {
+      const typed = (values[name] ?? '').trim();
+      return [name, nullable && !typed ? null : Number(typed.replace(',', '.')) || 0];
+    }),
+  );
+}
+
 /** What a form sends. */
-export function toSend(fields: readonly SettingField[], values: Typed): Record<string, string | number> {
-  const settings: Record<string, string | number> = {};
+export function toSend(fields: readonly SettingField[], values: Typed): Sent {
+  const settings: Sent = numbers(fields, values);
   for (const { name, kind, known } of fields) {
+    if (kind === 'number') continue;
     const typed = (values[name] ?? '').trim();
-    if (kind === 'number') settings[name] = Number(typed.replace(',', '.')) || 0;
     // Nothing typed over a secret: it stays.
-    else if (typed || kind !== 'secret' || !known) settings[name] = typed;
+    if (typed || kind !== 'secret' || !known) settings[name] = typed;
   }
   return settings;
 }

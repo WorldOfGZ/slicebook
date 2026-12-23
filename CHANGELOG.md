@@ -14,6 +14,9 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - The cost can also count the time you spend on each plate, and a share for the prints that fail. From 10 prints written
   down, the settings propose the share that your journal gives. A tax can be added to the price.
 - The settings of Cost show what your prices give for one of your files, while you type.
+- Each printer can have its own prices, in **Settings > Printers**: what you paid, its upkeep, the hours you expect from it and
+  its power. Slicebook works out what an hour costs. The printers that your sliced files name are there by themselves, linked
+  or not.
 
 ### Fixes
 

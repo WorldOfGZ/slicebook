@@ -13,7 +13,7 @@ import { useMeasures } from '@/i18n/format';
 const props = defineProps<{ cost: Cost; file: string }>();
 const open = defineModel<boolean>('open', { required: true });
 const { t, te } = useI18n();
-const { duration, grams, money, percent, rate } = useMeasures();
+const { duration, grams, hours, money, percent, price, rate } = useMeasures();
 
 interface Line {
   name: string;
@@ -33,8 +33,9 @@ const how = (key: string, values: Values) =>
   Object.values(values).every(Boolean) ? t(`cost.${key}`, values as Record<string, string>) : undefined;
 
 const known = computed(() => {
+  const { printer } = props.cost;
   const { weight, time } = { weight: basis.value.grams, time: lasting(basis.value.seconds) };
-  return [weight && grams(weight), time].filter(Boolean).join(', ');
+  return [weight && grams(weight), time, printer && t('cost.rate_of', { printer })].filter(Boolean).join(', ');
 });
 
 const costs = computed<Line[]>(() => {
@@ -43,7 +44,14 @@ const costs = computed<Line[]>(() => {
   const reasons: Record<string, string | undefined> = {
     filament: how('filament_how', { weight: !!its.grams && grams(its.grams), price: at(its.filament_price) }),
     electricity: how('electricity_how', { power: its.power, time, price: at(its.electricity_price) }),
-    machine: how('machine_how', { time, price: at(its.machine_price) }),
+    machine: its.machine_cost && its.machine_hours
+      ? how('machine_own', {
+          time,
+          price: at(its.machine_price),
+          cost: price(its.machine_cost, props.cost.currency),
+          hours: hours(its.machine_hours),
+        })
+      : how('machine_how', { time, price: at(its.machine_price) }),
     preparation: how('preparation_how', { time: lasting((its.minutes ?? 0) * 60), price: at(its.hourly_price) }),
     failures: how('failures_how', { share: share(its.failures) }),
   };

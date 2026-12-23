@@ -277,19 +277,22 @@ def test_the_margin_of_an_old_export_is_not_a_cost(admin: Browser) -> None:
     """Until v0.2, it was one of its parts."""
     old = {"total": 18, "currency": "EUR", "parts": {"filament": 12, "margin": 6}}
     print_ = {"printed_at": "2026-12-01T10:00:00Z", "result": "success", "cost": old}
+    newer = {**print_, "cost": {"total": 1, "currency": "EUR", "parts": {}, "printer": "U1"}}
     folder = _waiting() / "sold"
     folder.mkdir(parents=True)
-    about = {"format": 1, "title": "Sold", "prints": [print_]}
+    about = {"format": 1, "title": "Sold", "prints": [print_, newer]}
     (folder / "_slicebook.json").write_text(json.dumps(about), encoding="utf-8")
     admin.send("PUT", "/integrations/cost", {"enabled": True, "settings": {}})
     _import(admin, "sold", "Sold")
-    (entry,) = _project_named(admin, "Sold")["prints"]
-    assert entry["cost"] == {
+    costs = {one["cost"]["printer"]: one["cost"] for one in _project_named(admin, "Sold")["prints"]}
+    assert set(costs) == {None, "U1"}
+    assert costs[None] == {
         "total": 12,
         "currency": "EUR",
         "parts": {"filament": 12},
         "basis": {},
         "sale": {"price": 18, "before_tax": 18, "margin": 6, "tax": 0},
+        "printer": None,
     }
 
 

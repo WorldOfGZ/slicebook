@@ -22,7 +22,7 @@ from slicebook.schemas.projects import (
     Source,
     UsedSpool,
 )
-from slicebook.services import accounts, prints, spools
+from slicebook.services import accounts, costs, prints, spools
 
 in_project = APIRouter(prefix="/projects/{project_id}/prints", tags=["prints"])
 router = APIRouter(tags=["prints"])
@@ -31,7 +31,7 @@ router = APIRouter(tags=["prints"])
 def describe_prints(db: Db, entries: Sequence[Entry]) -> list[Print]:
     """Prints with what is left of the versions they come from, whatever their projects."""
     authors = accounts.names(db, {entry.created_by for entry in entries})
-    costs = spools.costs_shown(db)
+    priced = costs.shown(db)
     source = spools.source(db)
     versions = prints.versions_of(db, entries)
     photos = prints.photos_of(db, entries)
@@ -51,7 +51,7 @@ def describe_prints(db: Db, entries: Sequence[Entry]) -> list[Print]:
             seconds=entry.seconds,
             grams=entry.grams,
             spools=[_used(spool, source) for spool in entry.spools if spool["grams"]],
-            cost=Cost.model_validate(entry.cost) if costs and entry.cost else None,
+            cost=Cost.model_validate(entry.cost) if priced and entry.cost else None,
             notes=entry.notes,
             author=authors.get(entry.created_by),
             photos=photos[entry.id],
@@ -61,7 +61,7 @@ def describe_prints(db: Db, entries: Sequence[Entry]) -> list[Print]:
 
 
 def describe_recent(
-    db: Db, user: User, estimate: spools.Estimate, limit: int, role: FileRole | None
+    db: Db, user: User, estimate: costs.Estimate, limit: int, role: FileRole | None
 ) -> Iterator[RecentFile]:
     """The files that changed last, one after the other: some callers stop early."""
     for version, file, project in prints.recent_versions(db, user, limit, role):
@@ -175,4 +175,4 @@ def list_recent_files(
     role: FileRole | None = None,
 ) -> list[RecentFile]:
     """The files that changed last, in every project the caller can see."""
-    return list(describe_recent(db, caller.user, spools.estimator(db), limit, role))
+    return list(describe_recent(db, caller.user, costs.estimator(db), limit, role))

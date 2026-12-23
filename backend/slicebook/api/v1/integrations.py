@@ -20,7 +20,7 @@ from slicebook.schemas.integrations import (
     TriedSettings,
 )
 from slicebook.schemas.projects import RecentFile
-from slicebook.services import integrations, prints, spools
+from slicebook.services import costs, integrations, prints, spools
 
 router = APIRouter(tags=["integrations"])
 
@@ -84,7 +84,7 @@ def try_costs(db: Db, caller: AdminDep, integration: str, body: TriedSettings) -
 
     For an integration that says what a print costs. Null when no file gives its time or weight.
     """
-    estimate = spools.trial(db, integration, body.settings)
+    estimate = costs.trial(db, integration, body.settings)
     files = describe_recent(db, caller.user, estimate, 50, FileRole.SLICED)
     return next((one for one in files if one.cost), None)
 

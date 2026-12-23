@@ -142,6 +142,8 @@ class Work:
     plates: int = 1
     # Those that fail are written down too, with what they cost: this one does not pay for them.
     printed: bool = False
+    # What was typed for the printer, as a ``printer_type``. None when nothing was.
+    printer: BaseModel | None = None
 
 
 @dataclass(frozen=True)
@@ -169,6 +171,10 @@ class Cost:
 
 class CostProvider(Integration):
     """Knows what a print costs."""
+
+    # What to type for each printer, next to its name. None when they all cost the same. Every
+    # field can be left empty: that printer then costs what the settings say.
+    printer_type: ClassVar[type[BaseModel] | None] = None
 
     @abstractmethod
     def cost(self, work: Work) -> Cost | None:

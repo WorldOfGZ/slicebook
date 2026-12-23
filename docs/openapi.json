@@ -7942,13 +7942,13 @@
           "printers"
         ],
         "summary": "Add Printer",
-        "description": "Add a printer. One that does not answer is added all the same, with the reason.",
+        "description": "Add a printer. One that does not answer is added all the same, with the reason.\n\nWithout a kind, nothing reads it: it is only there for its prices.",
         "operationId": "addPrinter",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NewPrinter"
+                "$ref": "#/components/schemas/PrinterUpdate"
               }
             }
           },
@@ -8061,6 +8061,94 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/printers/hour": {
+      "post": {
+        "tags": [
+          "printers"
+        ],
+        "summary": "Try Printer Costs",
+        "description": "What an hour of a printer would cost with these prices. Nothing is saved.",
+        "operationId": "tryPrinterCosts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TriedPrices"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Cost"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Tryprintercosts"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -9794,6 +9882,18 @@
               }
             ],
             "description": "Null when neither a margin nor a tax is set"
+          },
+          "printer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printer",
+            "description": "The printer whose own prices were used, if any"
           }
         },
         "type": "object",
@@ -10963,6 +11063,25 @@
         "title": "Membership",
         "description": "A project an account was let into."
       },
+      "NamedPrinter": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "files": {
+            "type": "integer",
+            "title": "Files"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "files"
+        ],
+        "title": "NamedPrinter",
+        "description": "A printer that sliced files are made for, and that was not described yet."
+      },
       "NewImport": {
         "properties": {
           "name": {
@@ -11215,47 +11334,6 @@
         ],
         "title": "NewPrint",
         "description": "Write a print down. Only the result is needed."
-      },
-      "NewPrinter": {
-        "properties": {
-          "name": {
-            "type": "string",
-            "maxLength": 100,
-            "minLength": 1,
-            "title": "Name"
-          },
-          "settings": {
-            "additionalProperties": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "type": "object",
-            "maxProperties": 50,
-            "title": "Settings",
-            "description": "What is absent stays. A secret stays too, unless the address changes",
-            "default": {}
-          },
-          "kind": {
-            "type": "string",
-            "title": "Kind"
-          }
-        },
-        "type": "object",
-        "required": [
-          "name",
-          "kind"
-        ],
-        "title": "NewPrinter",
-        "description": "Add a printer."
       },
       "NewProject": {
         "properties": {
@@ -12197,6 +12275,41 @@
         "title": "PrinterActivity",
         "description": "What a printer is doing."
       },
+      "PrinterCosts": {
+        "properties": {
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/SettingField"
+            },
+            "type": "array",
+            "title": "Fields"
+          },
+          "hour": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Cost"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An hour of work: wear and electricity"
+          },
+          "own": {
+            "type": "boolean",
+            "title": "Own",
+            "description": "False while it costs what the settings of costs say"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fields",
+          "hour",
+          "own"
+        ],
+        "title": "PrinterCosts",
+        "description": "What a printer costs. Its texts are those of the integration for costs."
+      },
       "PrinterJob": {
         "properties": {
           "project_id": {
@@ -12300,9 +12413,45 @@
             "type": "string",
             "title": "Name"
           },
+          "slicer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slicer Name",
+            "description": "How sliced files call it, if not by its name"
+          },
+          "files": {
+            "type": "integer",
+            "title": "Files",
+            "description": "How many sliced files are made for it"
+          },
+          "costs": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PrinterCosts"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null while costs are switched off"
+          },
           "kind": {
-            "type": "string",
-            "title": "Kind"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind",
+            "description": "What reads it. Null when it is only there for its prices"
           },
           "fields": {
             "items": {
@@ -12331,6 +12480,9 @@
         "required": [
           "id",
           "name",
+          "slicer_name",
+          "files",
+          "costs",
           "kind",
           "fields",
           "looked",
@@ -12354,12 +12506,45 @@
             },
             "type": "array",
             "title": "Printers"
+          },
+          "named": {
+            "items": {
+              "$ref": "#/components/schemas/NamedPrinter"
+            },
+            "type": "array",
+            "title": "Named",
+            "description": "Those that sliced files are made for, besides. Empty while costs are off"
+          },
+          "costs": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PrinterCosts"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For one that is not described yet"
+          },
+          "cost_texts": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "object",
+            "title": "Cost Texts",
+            "description": "By language: price, hours..."
           }
         },
         "type": "object",
         "required": [
           "kinds",
-          "printers"
+          "printers",
+          "named",
+          "costs",
+          "cost_texts"
         ],
         "title": "PrinterSetup",
         "description": "The printers, and what can be added."
@@ -12390,6 +12575,48 @@
             "maxProperties": 50,
             "title": "Settings",
             "description": "What is absent stays. A secret stays too, unless the address changes",
+            "default": {}
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind",
+            "description": "What reads it. Absent: as before, or nothing for a new one"
+          },
+          "slicer_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slicer Name",
+            "description": "Empty: the same as its name. Absent: it stays"
+          },
+          "costs": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "maxProperties": 50,
+            "title": "Costs",
+            "description": "What is absent stays. Null: as the others",
             "default": {}
           }
         },
@@ -13465,6 +13692,11 @@
               }
             ],
             "description": "What can help to choose, when it is known"
+          },
+          "nullable": {
+            "type": "boolean",
+            "title": "Nullable",
+            "description": "Whether an empty number means something, unlike a zero"
           }
         },
         "type": "object",
@@ -13475,7 +13707,8 @@
           "value",
           "known",
           "group",
-          "suggestion"
+          "suggestion",
+          "nullable"
         ],
         "title": "SettingField",
         "description": "A setting to type. Its texts are ``<name>`` and ``<name>_hint`` in the integration's."
@@ -14244,6 +14477,31 @@
         ],
         "title": "TrashKind",
         "description": "What an entry was."
+      },
+      "TriedPrices": {
+        "properties": {
+          "costs": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "maxProperties": 50,
+            "title": "Costs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "costs"
+        ],
+        "title": "TriedPrices",
+        "description": "The prices of a printer, to try without saving them."
       },
       "TriedSettings": {
         "properties": {

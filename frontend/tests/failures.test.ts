@@ -213,6 +213,15 @@ describe('what a version costs', () => {
     });
   });
 
+  it('names the printer that has its own rate, and says what the rate is made of', async () => {
+    const basis = { ...BASIS, machine_price: 0.2, machine_cost: 1000, machine_hours: 5000 };
+    const { dialog, lines } = await show({ basis, printer: 'Snapmaker U1' });
+    expect(dialog.text()).toContain('arm.gcode, v1: 38 g, 2 h 18 min, rate of Snapmaker U1');
+    expect(lines().Costs).toContainEqual([
+      'Wear of the printer', '€0.23', '2 h 18 min at €0.20 an hour (€1,000 over 5,000 h)',
+    ]);
+  });
+
   it('says no more than what counts in the price', async () => {
     const margin = await show({ sale: { price: 4.32, before_tax: 4.32, margin: 1.73, tax: 0 } });
     expect(margin.lines().Sale).toEqual([

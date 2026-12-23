@@ -67,7 +67,11 @@ async function furnish(api: Api, projects: Map<string, Project>): Promise<void> 
       return (await api.call<{ state: { problem: string | null } }>('PUT', '/integrations/spoolman', { enabled: true, settings })).state.problem;
     })
     .toBeNull();
-  await api.call('POST', '/printers', { kind: 'moonraker', name: 'Workshop printer', settings: { address: 'http://127.0.0.1:7125' } });
+  // An hour of the first one costs what the usual one does. The other one is not linked.
+  await api.call('POST', '/printers', {
+    kind: 'moonraker', name: 'Workshop printer', settings: { address: 'http://127.0.0.1:7125' }, costs: { price: 250, upkeep: 50, hours: 3000 },
+  });
+  await api.call('POST', '/printers', { name: 'Travel printer', costs: { price: 200, upkeep: 40, hours: 4000, power: 80 } });
   // A print of a project ends once the printer is known.
   const printing = async () => (await api.call<{ activity: string }[]>('GET', '/printers'))[0]?.activity;
   await expect.poll(printing, { timeout: 30_000 }).toBe('printing');
@@ -203,6 +207,10 @@ test('the pictures of the documentation', async ({ browser }) => {
   await button(page, 'Set up: Cost').click();
   await expect(dialog(page).locator('dl')).toBeVisible();
   await album.take(page, 'cost-settings', await around(dialog(page)));
+  await page.goto(`${ADDRESS}/settings/printers`);
+  await button(page, 'Set up: Workshop printer').click();
+  await expect(dialog(page).locator('dl')).toBeVisible();
+  await album.take(page, 'printer-costs', await around(dialog(page)));
 
   // A visitor, on a computer and on a phone, then the owner on a phone.
   const visitor = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'light' });

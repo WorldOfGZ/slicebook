@@ -157,6 +157,7 @@ def test_a_password_is_never_shown_again(admin: Browser, spoolman: FakeSpoolman)
         "known": True,
         "group": None,
         "suggestion": None,
+        "nullable": False,
     }
     with open_database() as db:
         assert SECRET not in str(db.scalars(select(IntegrationConfig)).one().settings)
@@ -361,6 +362,7 @@ def test_costs_of_files_and_prints(admin: Browser, spoolman: FakeSpoolman) -> No
             "electricity_price": 0.25,
         },
         "sale": None,
+        "printer": None,
     }
     add_version(admin, project, "arm.stl")
     # The home page shows it, and the settings find an example.

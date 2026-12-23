@@ -26,7 +26,7 @@ from slicebook.models import (
     TrashKind,
     User,
 )
-from slicebook.services import changes, instance, printers, spools, trash
+from slicebook.services import changes, costs, instance, printers, spools, trash
 
 
 @dataclass(frozen=True)
@@ -101,7 +101,7 @@ def _fill(db: Session, entry: Print, written: Written, known: spools.AtHand | No
     # Without an integration that knows the spools, those of a print stay as they are.
     if written.spools is not None and known:
         entry.spools = spools.merge(entry.spools, written.spools, known)
-    entry.cost = spools.cost(db, entry)
+    entry.cost = costs.of_print(db, entry)
 
 
 def restore(project: Project, user: User, known: dict[str, Any]) -> Print:

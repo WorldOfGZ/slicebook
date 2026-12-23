@@ -158,7 +158,7 @@ test('Spoolman and costs are switched on without a restart', async ({ page, chec
   await checkAccessibility();
   // An example follows what is typed.
   await page.getByRole('button', { name: 'Set up: Cost' }).click();
-  await expect(prices).toContainText('For example, hinge.gcode: 2 h 00 min, 40 g');
+  await expect(prices).toContainText('For example, hinge.gcode: 40 g, 2 h 00 min');
   await expect(prices.locator('dl')).toContainText('€1.92');
   await prices.getByLabel('Margin, in % of the price').fill('0');
   await prices.getByLabel('Tax, in %').fill('0');

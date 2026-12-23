@@ -31,8 +31,8 @@ const field = (label: string) => {
 const SPOOLMAN: Integration = {
   id: 'spoolman', capabilities: ['filament_source'], outgoing: true, enabled: false, state: null,
   fields: [
-    { name: 'address', kind: 'url', required: true, value: null, known: false, group: null, suggestion: null },
-    { name: 'password', kind: 'secret', required: false, value: null, known: false, group: null, suggestion: null },
+    { name: 'address', kind: 'url', required: true, value: null, known: false, group: null, suggestion: null, nullable: false },
+    { name: 'password', kind: 'secret', required: false, value: null, known: false, group: null, suggestion: null, nullable: false },
   ],
   suggestions: {},
   texts: { en: { name: 'Spoolman', summary: 'Your spools', help: 'It sends the weight.', address: 'Address', address_hint: 'Like http://nas', password: 'Password', password_hint: 'Encrypted' } },
@@ -40,9 +40,9 @@ const SPOOLMAN: Integration = {
 const COST: Integration = {
   id: 'cost', capabilities: ['cost_provider'], outgoing: false, enabled: false, state: null,
   fields: [
-    { name: 'power', kind: 'number', required: false, value: 100, known: true, group: 'costs', suggestion: null },
-    { name: 'failures', kind: 'number', required: false, value: 0, known: true, group: 'costs', suggestion: 'failed_prints' },
-    { name: 'margin', kind: 'number', required: false, value: 0, known: true, group: 'sale', suggestion: null },
+    { name: 'power', kind: 'number', required: false, value: 100, known: true, group: 'costs', suggestion: null, nullable: false },
+    { name: 'failures', kind: 'number', required: false, value: 0, known: true, group: 'costs', suggestion: 'failed_prints', nullable: false },
+    { name: 'margin', kind: 'number', required: false, value: 0, known: true, group: 'sale', suggestion: null, nullable: false },
   ],
   suggestions: {},
   // Only in the reference language: it is still shown.
@@ -119,7 +119,7 @@ describe('integrations', () => {
     const basis = { seconds: 8280, grams: 38 };
     const tried = (cost: number, price: number) => ({
       project_id: 'p1', project: 'Lamp', file_id: 'f2', name: 'arm.gcode', version: 1, created_at: at, object: null, comment: '',
-      cost: { total: cost, currency: 'EUR', parts: {}, basis, sale: { price, before_tax: price, margin: 1, tax: 0 } },
+      cost: { total: cost, currency: 'EUR', parts: {}, basis, printer: 'U1', sale: { price, before_tax: price, margin: 1, tax: 0 } },
     });
     let answer: unknown = tried(1.5, 2.5);
     const { sent } = await start({
@@ -132,9 +132,9 @@ describe('integrations', () => {
     const groups = () => dialog().findAll('[role="group"]');
     expect(groups().map((one) => one.attributes('aria-label'))).toEqual(['Costs', 'Sale']);
     expect(groups()[0]?.findAll('label').map((one) => one.text())).toEqual(['Power', 'Failed prints']);
-    const example = () => dialog().find('.example');
+    const example = () => dialog().find('.sums');
     await vi.waitFor(() => expect(example().exists()).toBe(true));
-    expect(example().text()).toContain('For example, arm.gcode: 2 h 18 min, 38 g');
+    expect(example().text()).toContain('For example, arm.gcode: 38 g, 2 h 18 min, rate of U1');
     expect(example().text()).toMatch(/Total cost\s*€1\.50\s*Selling price\s*€2\.50/);
 
     // The share is proposed, and typed only when one asks for it.
@@ -169,7 +169,7 @@ describe('integrations', () => {
     answer({ project_id: 'p1', project: 'Lamp', file_id: 'f2', name: 'arm.gcode', cost });
     await flushPromises();
     expect(dialog().text()).toContain('It sends the weight.');
-    expect(dialog().find('.example').exists()).toBe(false);
+    expect(dialog().find('.sums').exists()).toBe(false);
   });
 
   it('says what is missing when no file has a cost', async () => {

@@ -1534,6 +1534,8 @@ export interface paths {
         /**
          * Add Printer
          * @description Add a printer. One that does not answer is added all the same, with the reason.
+         *
+         *     Without a kind, nothing reads it: it is only there for its prices.
          */
         post: operations["addPrinter"];
         delete?: never;
@@ -1556,6 +1558,26 @@ export interface paths {
         get: operations["getPrinterSetup"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/printers/hour": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try Printer Costs
+         * @description What an hour of a printer would cost with these prices. Nothing is saved.
+         */
+        post: operations["tryPrinterCosts"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2060,6 +2082,11 @@ export interface components {
             };
             /** @description Null when neither a margin nor a tax is set */
             sale: components["schemas"]["Sale"] | null;
+            /**
+             * Printer
+             * @description The printer whose own prices were used, if any
+             */
+            printer?: string | null;
         };
         /**
          * Details
@@ -2597,6 +2624,16 @@ export interface components {
             since: string;
         };
         /**
+         * NamedPrinter
+         * @description A printer that sliced files are made for, and that was not described yet.
+         */
+        NamedPrinter: {
+            /** Name */
+            name: string;
+            /** Files */
+            files: number;
+        };
+        /**
          * NewImport
          * @description Turn a folder into a project.
          */
@@ -2708,24 +2745,6 @@ export interface components {
              * @default
              */
             notes: string;
-        };
-        /**
-         * NewPrinter
-         * @description Add a printer.
-         */
-        NewPrinter: {
-            /** Name */
-            name: string;
-            /**
-             * Settings
-             * @description What is absent stays. A secret stays too, unless the address changes
-             * @default {}
-             */
-            settings: {
-                [key: string]: string | number | null;
-            };
-            /** Kind */
-            kind: string;
         };
         /**
          * NewProject
@@ -3156,6 +3175,21 @@ export interface components {
          */
         PrinterActivity: "idle" | "printing" | "paused" | "stopped";
         /**
+         * PrinterCosts
+         * @description What a printer costs. Its texts are those of the integration for costs.
+         */
+        PrinterCosts: {
+            /** Fields */
+            fields: components["schemas"]["SettingField"][];
+            /** @description An hour of work: wear and electricity */
+            hour: components["schemas"]["Cost"] | null;
+            /**
+             * Own
+             * @description False while it costs what the settings of costs say
+             */
+            own: boolean;
+        };
+        /**
          * PrinterJob
          * @description What a printer works on, when it comes from a project that the caller can see.
          */
@@ -3210,8 +3244,23 @@ export interface components {
             id: string;
             /** Name */
             name: string;
-            /** Kind */
-            kind: string;
+            /**
+             * Slicer Name
+             * @description How sliced files call it, if not by its name
+             */
+            slicer_name: string | null;
+            /**
+             * Files
+             * @description How many sliced files are made for it
+             */
+            files: number;
+            /** @description Null while costs are switched off */
+            costs: components["schemas"]["PrinterCosts"] | null;
+            /**
+             * Kind
+             * @description What reads it. Null when it is only there for its prices
+             */
+            kind: string | null;
             /** Fields */
             fields: components["schemas"]["SettingField"][];
             /**
@@ -3230,6 +3279,22 @@ export interface components {
             kinds: components["schemas"]["PrinterKind"][];
             /** Printers */
             printers: components["schemas"]["PrinterSettings"][];
+            /**
+             * Named
+             * @description Those that sliced files are made for, besides. Empty while costs are off
+             */
+            named: components["schemas"]["NamedPrinter"][];
+            /** @description For one that is not described yet */
+            costs: components["schemas"]["PrinterCosts"] | null;
+            /**
+             * Cost Texts
+             * @description By language: price, hours...
+             */
+            cost_texts: {
+                [key: string]: {
+                    [key: string]: string;
+                };
+            };
         };
         /**
          * PrinterUpdate
@@ -3245,6 +3310,24 @@ export interface components {
              */
             settings: {
                 [key: string]: string | number | null;
+            };
+            /**
+             * Kind
+             * @description What reads it. Absent: as before, or nothing for a new one
+             */
+            kind?: string | null;
+            /**
+             * Slicer Name
+             * @description Empty: the same as its name. Absent: it stays
+             */
+            slicer_name?: string | null;
+            /**
+             * Costs
+             * @description What is absent stays. Null: as the others
+             * @default {}
+             */
+            costs: {
+                [key: string]: number | null;
             };
         };
         /**
@@ -3720,6 +3803,11 @@ export interface components {
             group: string | null;
             /** @description What can help to choose, when it is known */
             suggestion: components["schemas"]["Suggestion"] | null;
+            /**
+             * Nullable
+             * @description Whether an empty number means something, unlike a zero
+             */
+            nullable: boolean;
         };
         /**
          * SettingsView
@@ -4082,6 +4170,16 @@ export interface components {
          * @enum {string}
          */
         TrashKind: "project" | "file" | "version" | "note" | "photo" | "link" | "print";
+        /**
+         * TriedPrices
+         * @description The prices of a printer, to try without saving them.
+         */
+        TriedPrices: {
+            /** Costs */
+            costs: {
+                [key: string]: number | null;
+            };
+        };
         /**
          * TriedSettings
          * @description Settings to try without saving them. What is absent is as it was saved.
@@ -9736,7 +9834,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NewPrinter"];
+                "application/json": components["schemas"]["PrinterUpdate"];
             };
         };
         responses: {
@@ -9821,6 +9919,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    tryPrinterCosts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TriedPrices"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cost"] | null;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
             /** @description Too Many Requests */

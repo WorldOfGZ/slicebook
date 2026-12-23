@@ -20,6 +20,7 @@ class SettingField(BaseModel):
     known: bool = Field(description="Whether something is saved: the only thing said of a secret")
     group: str | None = Field(description="Its title is ``group_<group>`` in the texts")
     suggestion: Suggestion | None = Field(description="What can help to choose, when it is known")
+    nullable: bool = Field(description="Whether an empty number means something, unlike a zero")
 
 
 class Suggested(BaseModel):

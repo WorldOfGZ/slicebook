@@ -36,10 +36,28 @@ class Settings(BaseModel):
     tax: Annotated[float, _SALE] = Field(default=0, ge=0, le=100)
 
 
+class PrinterPrices(BaseModel):
+    """What one printer costs. What is left empty is as in the settings (docs/adr/0026)."""
+
+    price: float | None = Field(default=None, ge=0, le=1_000_000)
+    # For its whole life, like the price.
+    upkeep: float | None = Field(default=None, ge=0, le=1_000_000)
+    hours: float | None = Field(default=None, ge=0, le=1_000_000)
+    power: float | None = Field(default=None, ge=0, le=20_000)
+
+    @property
+    def spent(self) -> float | None:
+        """What its hours have to pay for, when enough is known to share it out."""
+        if not self.hours or (self.price is None and self.upkeep is None):
+            return None
+        return (self.price or 0) + (self.upkeep or 0)
+
+
 class Costs(CostProvider):
     """Filament, electricity, wear, preparation and failures. Then a margin and a tax, apart."""
 
     settings_type = Settings
+    printer_type = PrinterPrices
 
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
@@ -52,6 +70,11 @@ class Costs(CostProvider):
         hours = (work.seconds or 0) / _HOUR
         grams = sum(used.grams for used in work.filament)
         minutes = known.preparation * work.plates
+        its = work.printer if isinstance(work.printer, PrinterPrices) else PrinterPrices()
+        power = known.power if its.power is None else its.power
+        wear, spent = known.machine_price, its.spent
+        if spent is not None and its.hours:
+            wear = spent / its.hours
         parts = {
             "filament": sum(
                 used.grams
@@ -59,8 +82,8 @@ class Costs(CostProvider):
                 * (known.filament_price if used.price_per_kg is None else used.price_per_kg)
                 for used in work.filament
             ),
-            "electricity": hours * known.power / 1000 * known.electricity_price,
-            "machine": hours * known.machine_price,
+            "electricity": hours * power / 1000 * known.electricity_price,
+            "machine": hours * wear,
             "preparation": minutes / 60 * known.hourly_price,
         }
         basis = {
@@ -68,9 +91,12 @@ class Costs(CostProvider):
             "grams": round(grams, 2),
             # Several spools have one price together.
             "filament_price": round(parts["filament"] / grams * 1000, 2) if grams else 0,
-            "power": known.power,
+            "power": power,
             "electricity_price": known.electricity_price,
-            "machine_price": known.machine_price,
+            "machine_price": round(wear, 4),
+            # Only when the printer has its own.
+            "machine_cost": spent or 0,
+            "machine_hours": (its.hours or 0) if spent else 0,
             "minutes": minutes,
             "hourly_price": known.hourly_price,
             "margin": known.margin,

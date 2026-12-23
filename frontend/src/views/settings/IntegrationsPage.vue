@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { useAction } from '@/api/action';
 import { api, type Cost, type Integration, type RecentFile, unwrap } from '@/api/client';
 import HelpTip from '@/components/HelpTip.vue';
 import SettingFields from '@/components/SettingFields.vue';
+import SumBox from '@/components/SumBox.vue';
 import UiButton from '@/components/UiButton.vue';
 import UiDialog from '@/components/UiDialog.vue';
+import UiFieldGroups from '@/components/UiFieldGroups.vue';
 import UiForm from '@/components/UiForm.vue';
 import UiNotice from '@/components/UiNotice.vue';
 import UiSection from '@/components/UiSection.vue';
@@ -17,6 +19,7 @@ import UiSwitch from '@/components/UiSwitch.vue';
 import { useMeasures } from '@/i18n/format';
 import { saved, textOf, toSend, type Typed } from '@/settings';
 import { useSession } from '@/stores/session';
+import { useTrial } from '@/trial';
 
 /** What Slicebook can work with. Each integration brings its own texts and its own form. */
 const { t, locale } = useI18n();
@@ -99,36 +102,46 @@ function edit(one: Integration, start = false): void {
   values.value = saved(one.fields);
 }
 
-/** What the prices that are being typed make of a file: a margin means little without it. */
-const example = ref<RecentFile | null>();
-const PAUSE = 300;
-let typing = 0;
-/** The last question. The answer to another one comes too late to be shown. */
-let asked = 0;
-watch([edited, values], ([one], [before]) => {
-  clearTimeout(typing);
-  asked += 1;
-  if (one?.id !== before?.id) example.value = undefined;
-  if (one?.capabilities.includes('cost_provider')) typing = window.setTimeout(() => void work(one, asked), PAUSE);
+/** The first group is the long one, with two columns. */
+const groups = computed(() => {
+  const one = edited.value;
+  if (!one) return [];
+  const names = [...new Set(one.fields.map(({ group }) => group))];
+  return names.map((name, index) => ({
+    name: name ?? '',
+    title: name ? text(one, `group_${name}`) : undefined,
+    double: index === 0,
+    fields: one.fields.filter(({ group }) => group === name),
+  }));
 });
-onBeforeUnmount(() => clearTimeout(typing));
 
-async function work(one: Integration, question: number): Promise<void> {
-  let found: RecentFile | null | undefined;
-  try {
-    found = await unwrap(
-      api.POST('/api/v1/integrations/{integration}/example', {
-        params: { path: { integration: one.id } },
-        body: { settings: toSend(one.fields, values.value) },
-      }),
-    );
-  } catch {
-    // Not typed to the end yet: saving says what is wrong.
-  }
-  if (question === asked) example.value = found;
-}
-const measured = ({ basis }: Cost) =>
-  [basis.seconds && duration(basis.seconds), basis.grams && grams(basis.grams)].filter(Boolean).join(', ');
+/** What the prices that are being typed make of a file: a margin means little without it. */
+const { answer: example, ...trial } = useTrial<RecentFile | null>(async () => {
+  const one = edited.value;
+  if (!one) return null;
+  return unwrap(
+    api.POST('/api/v1/integrations/{integration}/example', {
+      params: { path: { integration: one.id } },
+      body: { settings: toSend(one.fields, values.value) },
+    }),
+  );
+});
+watch([edited, values], ([one], [before]) => {
+  trial.stop();
+  if (one?.id !== before?.id) example.value = undefined;
+  if (one?.capabilities.includes('cost_provider')) trial.start();
+});
+/** Its printer is named when it has a rate of its own: the usual one, typed here, changes nothing. */
+const measured = ({ basis, printer }: Cost) =>
+  [
+    basis.grams && grams(basis.grams),
+    basis.seconds && duration(basis.seconds),
+    printer && t('cost.rate_of', { printer }),
+  ].filter(Boolean).join(', ');
+const sums = ({ total, currency, sale }: Cost) => [
+  { name: t('cost.total'), amount: money(total, currency) },
+  ...(sale ? [{ name: t('cost.price'), amount: money(sale.price, currency) }] : []),
+];
 
 async function flip(one: Integration, on: boolean): Promise<void> {
   // Something has to be typed first.
@@ -220,28 +233,23 @@ const again = (one: Integration) =>
       :error="saving.error.value"
       @submit="save"
     >
-      <SettingFields
-        v-model="values"
-        :fields="edited.fields"
-        :texts="edited.texts"
-        :suggestions="edited.suggestions"
-        :busy="saving.busy.value"
-        @forget="forget(edited, $event)"
-      >
-        <div v-if="example?.cost" class="example">
-          <p class="summary">{{ t('integrations.example', { file: example.name, list: measured(example.cost) }) }}</p>
-          <dl>
-            <div>
-              <dt>{{ t('cost.total') }}</dt>
-              <dd>{{ money(example.cost.total, example.cost.currency) }}</dd>
-            </div>
-            <div v-if="example.cost.sale">
-              <dt>{{ t('cost.price') }}</dt>
-              <dd>{{ money(example.cost.sale.price, example.cost.currency) }}</dd>
-            </div>
-          </dl>
-        </div>
-      </SettingFields>
+      <UiFieldGroups :groups="groups">
+        <template v-for="(group, index) in groups" :key="group.name" #[group.name]>
+          <SettingFields
+            v-model="values"
+            :fields="group.fields"
+            :texts="edited.texts"
+            :suggestions="edited.suggestions"
+            :busy="saving.busy.value"
+            @forget="forget(edited, $event)"
+          />
+          <SumBox
+            v-if="example?.cost && index === groups.length - 1"
+            :about="t('integrations.example', { file: example.name, list: measured(example.cost) })"
+            :lines="sums(example.cost)"
+          />
+        </template>
+      </UiFieldGroups>
       <UiNotice v-if="tried && edited.state?.problem" kind="warning">
         {{ t('integrations.saved_but', { problem: t(`integrations.problem_${edited.state.problem}`) }) }}
       </UiNotice>
@@ -252,34 +260,5 @@ const again = (one: Integration) =>
 <style scoped>
 .summary {
   display: block;
-}
-
-.example,
-.example dl {
-  display: grid;
-  gap: var(--space-1);
-  margin: 0;
-}
-
-.example {
-  padding: var(--space-4);
-  border-radius: var(--radius-sm);
-  background: var(--surface-page);
-}
-
-.example .summary {
-  color: var(--text-muted);
-  font-size: var(--text-sm);
-}
-
-.example dl > div {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-4);
-}
-
-dd {
-  margin: 0;
-  font-weight: var(--weight-strong);
 }
 </style>

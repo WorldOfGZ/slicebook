@@ -9,9 +9,11 @@
   "filament_price_hint": "When the price of the spool is not known.",
   "group_costs": "Costs",
   "group_sale": "Sale",
-  "help": "Shown for sliced files, which say their time and their weight, and for the prints you write down. Everything is worked out here. What you leave at zero does not count.",
+  "help": "Shown for sliced files, which say their time and their weight, and for the prints you write down. Everything is worked out here. What you leave at zero does not count. A printer can have its own prices, in Settings > Printers.",
   "hourly_price": "An hour of your work",
   "hourly_price_hint": "For the preparation. Zero if you do not count it.",
+  "hours": "Hours you expect",
+  "hours_hint": "Before you replace it. Without them, its price does not count.",
   "machine_price": "Wear, for an hour",
   "machine_price_hint": "The price of the printer divided by the hours you expect from it: 300 / 3000 = 0.10.",
   "margin": "Margin, in % of the price",
@@ -21,7 +23,11 @@
   "power_hint": "Often 80 to 150 W for a printer with a heated plate.",
   "preparation": "Preparation, in minutes",
   "preparation_hint": "For each plate: start it, clean it, take the supports off.",
+  "price": "Purchase price",
+  "price_hint": "Left empty: the usual wear.",
   "summary": "What a print costs you, and what to sell it for",
   "tax": "Tax, in %",
-  "tax_hint": "Added to the price. Zero if you do not charge any."
+  "tax_hint": "Added to the price. Zero if you do not charge any.",
+  "upkeep": "Upkeep",
+  "upkeep_hint": "Nozzles, plates, belts, for its whole life."
 }

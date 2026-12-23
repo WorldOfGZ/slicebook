@@ -70,7 +70,7 @@ def overview(db: Session) -> list[Overview]:
 def features(db: Session) -> list[Capability]:
     """What the integrations that are switched on can do."""
     rows = _rows(db)
-    printers = db.scalar(select(Printer.id).limit(1))
+    printers = db.scalar(select(Printer.id).where(Printer.integration.is_not(None)).limit(1))
     return sorted(
         {
             capability

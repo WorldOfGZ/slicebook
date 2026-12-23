@@ -54,7 +54,7 @@ def _add(admin: Browser, fake: FakePrinter, **settings: str) -> dict[str, Any]:
 def _look(times: int = 1) -> None:
     with open_database() as db:
         for _ in range(times):
-            for printer in printers.configured(db):
+            for printer in printers.linked(db):
                 printers.look(db, printer)
 
 

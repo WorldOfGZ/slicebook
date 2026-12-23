@@ -161,6 +161,36 @@ def test_the_margin_leaves_the_cost() -> None:
     assert read()[0] == kept
 
 
+def test_printers_that_nothing_links_have_no_place_in_the_past() -> None:
+    """The others come back as they were, and lose the prices that nobody could read."""
+    _start_from("0016")
+    with get_engine().connect() as connection:
+        _fill(connection)
+    command.upgrade(alembic_config(), "0017")
+
+    def printers() -> list[tuple[Any, ...]]:
+        with get_engine().connect() as connection:
+            query = text("SELECT name, integration, slicer_name, costs FROM printers")
+            return [tuple(row) for row in connection.execute(query)]
+
+    assert printers() == [("text", "text", None, "{}")]
+    with get_engine().connect() as connection:
+        columns = [one["name"] for one in inspect(connection).get_columns("printers")]
+        copied = ", ".join(
+            {"id": "'other'", "name": "'Old one'", "integration": "NULL"}.get(one, one)
+            for one in columns
+        )
+        names = ", ".join(columns)
+        query = f"INSERT INTO printers ({names}) SELECT {copied} FROM printers"  # noqa: S608
+        connection.execute(text(query))
+        connection.commit()
+    assert len(printers()) == 2
+    command.downgrade(alembic_config(), "0016")
+    with get_engine().connect() as connection:
+        rows = connection.execute(text("SELECT name, integration FROM printers")).all()
+        assert [tuple(row) for row in rows] == [("text", "text")]
+
+
 def test_cad_files_that_are_there_are_read_again() -> None:
     """They were kept without a look, in capitals or not. The others stay as they are."""
     _start_from("0014")

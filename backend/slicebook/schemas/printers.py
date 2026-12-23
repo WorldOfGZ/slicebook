@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from slicebook.integrations.contract import PrinterActivity, Problem
 from slicebook.models import Result
 from slicebook.schemas.integrations import SettingField
-from slicebook.schemas.projects import ObjectPicture, Source
+from slicebook.schemas.projects import Cost, ObjectPicture, Source
 
 PrinterName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 
@@ -45,12 +45,30 @@ class PrinterKind(BaseModel):
     texts: dict[str, dict[str, str]] = Field(description="By language: name, summary, help...")
 
 
+class PrinterCosts(BaseModel):
+    """What a printer costs. Its texts are those of the integration for costs."""
+
+    fields: list[SettingField]
+    hour: Cost | None = Field(description="An hour of work: wear and electricity")
+    own: bool = Field(description="False while it costs what the settings of costs say")
+
+
+class NamedPrinter(BaseModel):
+    """A printer that sliced files are made for, and that was not described yet."""
+
+    name: str
+    files: int
+
+
 class PrinterSettings(BaseModel):
     """A printer, for those who set it up."""
 
     id: uuid.UUID
     name: str
-    kind: str
+    slicer_name: str | None = Field(description="How sliced files call it, if not by its name")
+    files: int = Field(description="How many sliced files are made for it")
+    costs: PrinterCosts | None = Field(description="Null while costs are switched off")
+    kind: str | None = Field(description="What reads it. Null when it is only there for its prices")
     fields: list[SettingField]
     looked: bool = Field(description="False until it was asked something")
     problem: Problem | None
@@ -61,6 +79,11 @@ class PrinterSetup(BaseModel):
 
     kinds: list[PrinterKind]
     printers: list[PrinterSettings]
+    named: list[NamedPrinter] = Field(
+        description="Those that sliced files are made for, besides. Empty while costs are off"
+    )
+    costs: PrinterCosts | None = Field(description="For one that is not described yet")
+    cost_texts: dict[str, dict[str, str]] = Field(description="By language: price, hours...")
 
 
 class PrinterUpdate(BaseModel):
@@ -72,12 +95,21 @@ class PrinterUpdate(BaseModel):
         max_length=50,
         description="What is absent stays. A secret stays too, unless the address changes",
     )
+    kind: str | None = Field(
+        default=None, description="What reads it. Absent: as before, or nothing for a new one"
+    )
+    slicer_name: Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)] | None = (
+        Field(default=None, description="Empty: the same as its name. Absent: it stays")
+    )
+    costs: dict[str, float | None] = Field(
+        default={}, max_length=50, description="What is absent stays. Null: as the others"
+    )
 
 
-class NewPrinter(PrinterUpdate):
-    """Add a printer."""
+class TriedPrices(BaseModel):
+    """The prices of a printer, to try without saving them."""
 
-    kind: str
+    costs: dict[str, float | None] = Field(max_length=50)
 
 
 class OfferedFilament(BaseModel):

@@ -35,9 +35,9 @@ Works out what a sliced file and a print cost you, and what to sell them for, on
 | Setting | What it is |
 | --- | --- |
 | **Kilogram of filament** | Your usual price. If a spool of Spoolman has a price, that one is used |
-| **Average power, in watts** and **Price of a kWh** | The electricity, for as long as the file says |
+| **Average power, in watts** and **Price of a kWh** | The electricity, for as long as the file says. [Each printer](#what-each-printer-costs) may have its own power |
 | **Preparation, in minutes** and **An hour of your work** | Your time, for each plate |
-| **Wear, for an hour** | The price of the printer divided by the hours that you expect from it |
+| **Wear, for an hour** | The price of a printer divided by the hours that you expect from it, for those that do not have [their own](#what-each-printer-costs) |
 | **Failed prints, in %** | What failed prints cost is shared among the others. At 10 %, nine prints pay for ten |
 | **Margin, in % of the price** | A part of the price, not of the cost: at 50 %, what costs 10 sells for 20 |
 | **Tax, in %** | Added to the price, margin included |
@@ -51,7 +51,7 @@ Costs are shown in the details of a sliced file, on the page of a project and on
 
 ## Printers
 
-Klipper printers have their own page, **Settings > Printers**, since you can have several.
+Printers have their own page, **Settings > Printers**, since you can have several. Those that run Klipper can be read.
 
 1. Choose **Add a printer**, and give the name that you want.
 2. In **Address**, give the one of the printer on your network with the port of Moonraker, for example
@@ -66,6 +66,25 @@ Klipper printers have their own page, **Settings > Printers**, since you can hav
 - Slicebook only reads. [Prints](printing.md#printers) says what it does with it.
 
 Slicebook installed away from home cannot reach a printer at home, unless a private network links them.
+
+### What each printer costs
+
+With Cost switched on, **Settings > Printers** says what an hour of each printer costs, wear and electricity. The printers
+that your sliced files name are there too, linked or not: **Set up** gives them their prices.
+
+![A printer and what it costs: its price, its upkeep, the hours expected from it, its power, and what an hour comes to](images/printer-costs.webp)
+
+| Field | What it is |
+| --- | --- |
+| **Purchase price** and **Upkeep** | What you spend on it for its whole life: the printer, then nozzles, plates, belts |
+| **Hours you expect** | How long it should last. The two sums are shared among these hours |
+| **Average power, in watts** | Its own, with the price of a kWh of the settings of Cost |
+| **In your files, it is called** | The name that the slicer gives it, when yours is not the same |
+
+- What you leave empty is as in the settings of Cost. Zero is a price: a printer that was given wears out for nothing.
+- A sliced file costs what the printer that it names does, and a print what the printer that you wrote down does.
+- For its prices, a printer needs no address: choose **Not linked**. Slicebook does not read it, and the home page does not
+  show it.
 
 ## When it does not work
 

@@ -101,6 +101,9 @@ Everything else is grey. The yellow is the application's own: it does not follow
 - Costs come first, the sale next to them, and below them on a phone. They are never added up in one list.
 - Without a margin nor a tax, there is no sale anywhere.
 - Lists only show the cost, with the word in front of it.
+- What a printer costs is with the printer, in the settings: a window for each one, what links it on one column and its prices
+  on two, with what an hour comes to while one types. Chosen by the maintainer in December 2026, among three.
+- A price that nobody typed is said to be the usual one, in the grey of a detail. One that was typed is written in full.
 
 ## Public page
 
@@ -145,7 +148,7 @@ Everything else is grey. The yellow is the application's own: it does not follow
 - The logs are for reading closely: one line under the other whatever the width, the time and how serious it is first, and
   the details in the letters of a machine. They are in English in every language, because they are made to be shown.
 - What leaves the application is seen first, whole, in the window that gives it.
-- Fields side by side share their lines: label, field and hint start at the same height in every column, however long
+- Fields side by side share their lines (`UiFieldGroups`): label, field and hint start at the same height in every column, however long
   a label or a hint is. Asked for by the maintainer in December 2026.
 - What costs and what sells are two groups, side by side when there is room, with an example that follows what is typed.
 - An integration that does not work says why on its line, and in its window, which stays open. It is never

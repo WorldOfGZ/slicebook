@@ -1,7 +1,7 @@
 import { DOMWrapper, flushPromises } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { Offer, Printer, PrinterSetup, Project } from '@/api/client';
+import type { Cost, Offer, Printer, PrinterSetup, Project } from '@/api/client';
 import { router } from '@/router';
 import { useSession } from '@/stores/session';
 import HomeView from '@/views/HomeView.vue';
@@ -161,19 +161,21 @@ describe('writing down what a printer proposes', () => {
 
 describe('the settings of printers', () => {
   const fields: PrinterSetup['kinds'][number]['fields'] = [
-    { name: 'address', kind: 'url', required: true, value: null, known: false, group: null, suggestion: null },
-    { name: 'key', kind: 'secret', required: false, value: null, known: false, group: null, suggestion: null },
+    { name: 'address', kind: 'url', required: true, value: null, known: false, group: null, suggestion: null, nullable: false },
+    { name: 'key', kind: 'secret', required: false, value: null, known: false, group: null, suggestion: null, nullable: false },
   ];
   const texts = { en: { name: 'Klipper', help: 'Only reads.', address: 'Address', address_hint: '', key: 'API key', key_hint: '' } };
   const kinds = [{ id: 'moonraker', fields, texts }];
-  const u1 = { id: 'u1', name: 'U1', kind: 'moonraker', fields, looked: true, problem: null };
+  const u1 = { id: 'u1', name: 'U1', slicer_name: null, files: 0, costs: null, kind: 'moonraker', fields, looked: true, problem: null };
+  /** While costs are off. */
+  const plain = { kinds, named: [], costs: null, cost_texts: {} };
 
   it('adds one, and keeps the window when it does not answer', async () => {
     let list: PrinterSetup['printers'] = [];
     const away = { ...u1, problem: 'not_ready' as const };
     const doing = (activity: string) => [{ id: 'u1', name: 'U1', activity, progress: null, left: null, job: null }];
     const requests = serve({
-      'GET /printers/setup': () => ({ kinds, printers: list }), 'GET /session': signedIn(),
+      'GET /printers/setup': () => ({ ...plain, printers: list }), 'GET /session': signedIn(),
       'GET /printers': () => doing(list[0]?.problem ? 'away' : 'idle'),
       'POST /printers': () => (list = [away])[0], 'PUT /printers/u1': () => (list = [u1])[0],
     });
@@ -187,7 +189,7 @@ describe('the settings of printers', () => {
     await field('Address').setValue('http://u1:7125');
     await submit();
     expect(requests.find(({ route }) => route === 'POST /printers')?.body).toEqual({
-      kind: 'moonraker', name: 'U1', settings: { address: 'http://u1:7125', key: '' },
+      kind: 'moonraker', name: 'U1', settings: { address: 'http://u1:7125', key: '' }, costs: {},
     });
     expect(dialog().text()).toContain('It is saved, but: It answers, but the printer is not ready.');
     await submit();
@@ -201,7 +203,7 @@ describe('the settings of printers', () => {
     if (!address || !key) throw new Error('unreachable');
     const known = { ...u1, fields: [address, { ...key, known: true }] };
     const requests = serve({
-      'GET /printers/setup': { kinds, printers: [known] }, 'GET /session': signedIn(),
+      'GET /printers/setup': { ...plain, printers: [known] }, 'GET /session': signedIn(),
       'GET /printers': [{ id: 'u1', name: 'U1', activity: 'printing', progress: 0.5, left: null, job: null }],
       'PUT /printers/u1': u1, 'DELETE /printers/u1': undefined,
     });
@@ -209,10 +211,133 @@ describe('the settings of printers', () => {
     expect(wrapper.text()).toContain('Printing now, at the top of the home page.');
     await click('Set up: U1');
     await click('Forget what is saved');
-    expect(requests.find(({ route }) => route === 'PUT /printers/u1')?.body).toEqual({ name: 'U1', settings: { key: '' } });
+    expect(requests.find(({ route }) => route === 'PUT /printers/u1')?.body).toEqual({ name: 'U1', settings: { key: '' }, costs: {} });
     await click('Set up: U1');
     await click('Forget this printer');
     expect(requests.some(({ route }) => route === 'DELETE /printers/u1')).toBe(true);
     expect(page.find('[role="dialog"]').exists()).toBe(false);
+  });
+
+  describe('with costs', () => {
+    const number = (name: string, value: number | null = null) =>
+      ({ name, kind: 'number', required: false, value, known: value !== null, group: null, suggestion: null, nullable: true }) as const;
+    const cost = (total: number, parts: Record<string, number>, basis: Record<string, number>): Cost =>
+      ({ total, currency: 'EUR', parts, basis, sale: null, printer: null });
+    const POWER = { power: 100, electricity_price: 0.25 };
+    const usual = cost(0.13, { machine: 0.1, electricity: 0.03 }, { machine_price: 0.1, ...POWER });
+    const own = cost(0.23, { machine: 0.2, electricity: 0.03 }, {
+      machine_price: 0.2, machine_cost: 1000, machine_hours: 5000, power: 120, electricity_price: 0.25,
+    });
+    const empty = { fields: ['price', 'upkeep', 'hours', 'power'].map((name) => number(name)), hour: usual, own: false };
+    const typed = {
+      fields: [number('price', 900), number('upkeep', 100), number('hours', 5000), number('power', 120)], hour: own, own: true,
+    };
+    const cost_texts = { en: {
+      price: 'Purchase price', price_hint: '', upkeep: 'Upkeep', upkeep_hint: '', hours: 'Expected hours', hours_hint: '',
+      power: 'Power', power_hint: '',
+    } };
+    const mini = { ...u1, id: 'm', name: 'Mini', slicer_name: 'Bambu Lab A1 mini', files: 6, costs: typed, kind: null, fields: [], looked: false };
+    const linked = { ...u1, files: 1, costs: empty };
+    const set = { kinds, printers: [linked, mini], named: [{ name: 'Ender-3 V3', files: 2 }], costs: empty, cost_texts };
+    const start = async (setup: unknown = set, routes = {}) => {
+      const requests = serve({
+        'GET /printers/setup': setup, 'GET /session': signedIn(), 'GET /printers': [], 'POST /printers/hour': own, ...routes,
+      });
+      const wrapper = await open(PrintersPage);
+      return { wrapper, bodies: (route: string) => requests.filter((one) => one.route === route).map(({ body }) => body) };
+    };
+    const lines = (wrapper: { findAll: (selector: string) => { text: () => string }[] }) =>
+      wrapper.findAll('li').map((one) => one.text().replace(/\s+/g, ' '));
+    const sums = () => dialog().get('.sums').text().replace(/\s+/g, ' ');
+    const choices = (label: string) => {
+      const found = dialog().findAll('label').find((one) => one.text() === label);
+      return found && dialog().get<HTMLSelectElement>(`#${found.attributes('for')}`);
+    };
+
+    it('lists the printers that files name, with the rate of each one', async () => {
+      const { wrapper } = await start();
+      const [first, second, third] = lines(wrapper);
+      expect(first).toMatch(/U1 ?Works ?Named by 1 file\. ?Usual rate, €0\.13 an hour/);
+      expect(second).toMatch(/Mini ?Not linked\. Named by 6 files\. ?€0\.23 an hour/);
+      expect(third).toMatch(/Ender-3 V3 ?Not linked\. Named by 2 files\. ?Usual rate, €0\.13 an hour/);
+      expect(wrapper.text()).toContain('Those that your files name are there too');
+    });
+
+    it('says nothing of a rate that is not set', async () => {
+      const free = { ...empty, hour: cost(0, {}, {}) };
+      const { wrapper } = await start({ ...set, printers: [{ ...mini, costs: { ...free, own: true } }], costs: free });
+      expect(lines(wrapper)[0]).toContain('€0.00 an hour');
+      expect(lines(wrapper)[1]).not.toContain('an hour');
+    });
+
+    it('gives prices to one that files name, without a link', async () => {
+      const { bodies } = await start(set, { 'POST /printers': { ...mini, id: 'e' } });
+      await click('Set up: Ender-3 V3');
+      expect(dialog().text()).toContain('Slicebook does not read it.');
+      expect(dialog().findAll('h3').map((one) => one.text())).toEqual(['Link', 'What it costs']);
+      expect(choices('Kind')?.element.value).toBe('');
+      expect(sums()).toMatch(/Usual rate, 100 W at €0\.25 a kWh ?Wear ?€0\.10 ?Electricity ?€0\.03 ?One hour ?€0\.13/);
+      // Its name in files stays, whatever people call it.
+      await field('Name').setValue('The old one');
+      await field('Purchase price').setValue('900');
+      await field('Upkeep').setValue('100');
+      await field('Expected hours').setValue('5000');
+      await vi.waitFor(() => expect(sums()).toMatch(/€1,000 over 5,000 h, 120 W at €0\.25 a kWh.*One hour ?€0\.23/));
+      // Once, after the last field. What is empty is not zero.
+      const costs = { price: 900, upkeep: 100, hours: 5000, power: null };
+      expect(bodies('POST /printers/hour')).toEqual([{ costs }]);
+      await submit();
+      expect(bodies('POST /printers')).toEqual([{ name: 'The old one', settings: {}, slicer_name: 'Ender-3 V3', costs }]);
+      expect(page.find('[role="dialog"]').exists()).toBe(false);
+    });
+
+    it('proposes the names that files give, and links one that was not', async () => {
+      const { bodies } = await start(set, { 'PUT /printers/m': { ...mini, kind: 'moonraker', fields, looked: true } });
+      await click('Set up: Mini');
+      const names = choices('In your files, it is called');
+      expect(names?.findAll('option').map((one) => one.text())).toEqual(['As above', 'Bambu Lab A1 mini', 'Ender-3 V3']);
+      expect(names?.element.value).toBe('Bambu Lab A1 mini');
+      await names?.setValue('');
+      await choices('Kind')?.setValue('moonraker');
+      expect(dialog().text()).toContain('Only reads.');
+      await field('Address').setValue('http://mini:7125');
+      await field('Power').setValue('0');
+      await submit();
+      expect(bodies('PUT /printers/m')).toEqual([{
+        name: 'Mini', kind: 'moonraker', settings: { address: 'http://mini:7125', key: '' }, slicer_name: '',
+        costs: { price: 900, upkeep: 100, hours: 5000, power: 0 },
+      }]);
+    });
+
+    it('asks the name in files only when there is one to choose, and the link only once', async () => {
+      await start({ ...set, named: [] });
+      await click('Set up: U1');
+      expect(choices('In your files, it is called')).toBeUndefined();
+      expect(choices('Kind')).toBeUndefined();
+      expect(field('Purchase price').element.value).toBe('');
+    });
+
+    it('tells who may have added it under another name', async () => {
+      const { wrapper } = await start({ ...set, printers: [{ ...linked, files: 0 }] });
+      await click('Set up: Ender-3 V3');
+      expect(dialog().text()).toContain('Did you already add it under another name?');
+      wrapper.unmount();
+      await start();
+      await click('Set up: Ender-3 V3');
+      expect(dialog().text()).not.toContain('Did you already add it under another name?');
+    });
+
+    it('says what is missing to count electricity, and hides a sum that nobody knows', async () => {
+      const answers: unknown[] = [cost(0.1, { machine: 0.1 }, { machine_price: 0.1, power: 80 }), null];
+      await start(set, { 'POST /printers/hour': () => answers.shift() });
+      await click('Add a printer');
+      // The usual thing to add is one to read.
+      expect(choices('Kind')?.element.value).toBe('moonraker');
+      await field('Power').setValue('80');
+      await vi.waitFor(() => expect(sums()).toContain('Electricity does not count yet'));
+      expect(sums()).toMatch(/^Usual wear ?Wear ?€0\.10 ?One hour ?€0\.10/);
+      await field('Power').setValue('81');
+      await vi.waitFor(() => expect(dialog().find('.sums').exists()).toBe(false));
+    });
   });
 });

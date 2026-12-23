@@ -53,6 +53,12 @@ const describedBy = computed(
   gap: var(--space-1);
 }
 
+/* Next to others, a field shares their lines (UiFieldGroups). */
+.field {
+  grid-row: var(--field-span, auto);
+  grid-template-rows: var(--field-lines, none);
+}
+
 .notes:empty {
   display: none;
 }
@@ -60,6 +66,7 @@ const describedBy = computed(
 .label {
   display: flex;
   align-items: center;
+  align-self: var(--field-label, auto);
   gap: var(--space-1);
   font-size: var(--text-sm);
   font-weight: var(--weight-strong);

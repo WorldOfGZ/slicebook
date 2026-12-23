@@ -29,7 +29,7 @@ from slicebook.schemas.projects import (
     VersionUpdate,
 )
 from slicebook.schemas.shapes import Drawing, Picture, Shape
-from slicebook.services import accounts, files, handovers, shares, spools, uploads
+from slicebook.services import accounts, costs, files, handovers, shares, uploads
 from slicebook.storage import names, pictures
 
 router = APIRouter(prefix="/projects/{project_id}", tags=["files"])
@@ -55,7 +55,7 @@ def describe_files(db: Db, found: Sequence[ProjectFile]) -> list[File]:
     senders = {version.created_by for file in found for version in file.versions}
     authors = accounts.names(db, senders)
     origins = files.locate(db, found)
-    estimate = spools.estimator(db)
+    estimate = costs.estimator(db)
     return [
         File(
             id=file.id,

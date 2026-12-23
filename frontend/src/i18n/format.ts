@@ -39,6 +39,10 @@ export function useMeasures() {
     /** The price of one unit: a kWh costs 0.1985. */
     rate: (value: number, currency: string) =>
       new Intl.NumberFormat(locale.value, { style: 'currency', currency, maximumFractionDigits: 4 }).format(value),
+    /** What something was bought for, without cents that nobody typed: "1000 €". */
+    price: (value: number, currency: string) =>
+      new Intl.NumberFormat(locale.value, { style: 'currency', currency, trailingZeroDisplay: 'stripIfInteger' }).format(value),
+    hours: (value: number) => t('units.h', { value: write(value, 0) }),
     /** From 0 to 100. */
     percent: (value: number) =>
       new Intl.NumberFormat(locale.value, { style: 'percent', maximumFractionDigits: 1 }).format(value / 100),

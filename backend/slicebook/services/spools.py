@@ -13,8 +13,8 @@ spool elsewhere. While another integration is switched on, it stays as it is.
 """
 
 import uuid
-from collections.abc import Callable, Sequence
-from dataclasses import asdict, dataclass
+from collections.abc import Sequence
+from dataclasses import dataclass
 from threading import Lock
 from typing import Any
 
@@ -23,17 +23,8 @@ from sqlalchemy.orm import Session
 
 from slicebook.core.errors import AppError, ErrorCode
 from slicebook.integrations import catalogue
-from slicebook.integrations.contract import (
-    Capability,
-    CostProvider,
-    FilamentSource,
-    IntegrationError,
-    Problem,
-    Spool,
-    Work,
-)
-from slicebook.integrations.contract import Used as Filament
-from slicebook.models import FileVersion, Print
+from slicebook.integrations.contract import FilamentSource, IntegrationError, Problem, Spool
+from slicebook.models import Print
 from slicebook.services import changes, integrations
 
 type Used = dict[str, Any]
@@ -132,76 +123,6 @@ def _describe(source: str, spool_id: str, spool: Spool | None) -> Used:
 def imported(about: dict[str, Any]) -> Used:
     """A spool that an export describes. It was counted already, where it was written."""
     return {**_describe("", "", None), **about, "counted": about["grams"]}
-
-
-def cost(db: Session, entry: Print) -> dict[str, Any] | None:
-    """What a print costs with the prices of today, kept with it: prices change, not the past."""
-    provider = integrations.switched_on(db, CostProvider)
-    if provider is None:
-        return entry.cost
-    filament = [
-        Filament(used["grams"], used["price_per_kg"]) for used in entry.spools if used["grams"]
-    ]
-    rest = (entry.grams or 0) - sum(one.grams for one in filament)
-    if rest > 0:
-        filament.append(Filament(rest))
-    try:
-        work = Work(entry.seconds, filament, printed=True)
-        found = integrations.ask(provider, lambda one: one.cost(work))
-    except IntegrationError:
-        return entry.cost
-    return asdict(found) if found else None
-
-
-type Estimate = Callable[[FileVersion], dict[str, Any] | None]
-
-
-def estimator(db: Session) -> Estimate:
-    """What a sliced file would cost to print, all its plates together."""
-    provider = integrations.switched_on(db, CostProvider)
-
-    def estimate(version: FileVersion) -> dict[str, Any] | None:
-        work = _work(version)
-        if provider is None or work is None:
-            return None
-        try:
-            found = integrations.ask(provider, lambda one: one.cost(work))
-        except IntegrationError:
-            return None
-        return asdict(found) if found else None
-
-    return estimate
-
-
-def trial(db: Session, name: str, values: dict[str, Any]) -> Estimate:
-    """The same, with settings that someone is typing."""
-    provider = integrations.tried(db, name, CostProvider, values)
-
-    def estimate(version: FileVersion) -> dict[str, Any] | None:
-        work = _work(version)
-        found = provider.cost(work) if work else None
-        return asdict(found) if found else None
-
-    return estimate
-
-
-def _work(version: FileVersion) -> Work | None:
-    """What a sliced file asks of the printer. None when it does not say it."""
-    plates = [
-        plate
-        for plate in (version.details or {}).get("plates", [])
-        if plate["seconds"] or plate["grams"]
-    ]
-    seconds = sum(plate["seconds"] or 0 for plate in plates)
-    grams = sum(plate["grams"] or 0 for plate in plates)
-    if not plates:
-        return None
-    return Work(seconds, [Filament(grams)] if grams else [], plates=len(plates))
-
-
-def costs_shown(db: Session) -> bool:
-    """Whether costs are shown. Those of prints are kept while the integration is off."""
-    return Capability.COST_PROVIDER in integrations.features(db)
 
 
 def _late(used: Used, source: str) -> bool:

@@ -146,6 +146,11 @@ or is only an estimate. Answer with a `Cost`: a total, its parts, the numbers th
 ([ADR 0025](../adr/0025-cost-and-sale.md)). The interface knows the names of the parts of
 [the one that comes with Slicebook](../../backend/slicebook/integrations/cost/integration.py), and shows others as they are.
 
+A printer may have its own prices ([ADR 0026](../adr/0026-prices-of-each-printer.md)). `printer_type` is a Pydantic model
+of what you want to know of each one, where every field is `float | None` with `None` by default: empty means as in your settings.
+Slicebook asks for it in **Settings > Printers**, with your texts, and gives it back in `Work.printer` when something was typed.
+Without `printer_type`, all printers cost the same.
+
 **Requests.** Only go out through `Outgoing`. It has limits of time and size, never follows a redirection, and turns
 failures into messages that people understand. It never logs an address.
 

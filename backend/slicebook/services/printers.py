@@ -30,7 +30,7 @@ from slicebook.integrations.contract import (
 )
 from slicebook.models import AuditAction, Offer, Printer, Project, Result, User
 from slicebook.models.base import utc_now
-from slicebook.services import audit, instance, integration_settings, recognition, rights
+from slicebook.services import audit, costs, instance, integration_settings, recognition, rights
 from slicebook.services.integration_settings import FormField, Values
 
 logger = get_logger(__name__)
@@ -85,27 +85,60 @@ def configured(db: Session) -> Sequence[Printer]:
     return db.scalars(select(Printer).order_by(Printer.name, Printer.id)).all()
 
 
+def linked(db: Session) -> list[Printer]:
+    """Those that can be read. The others are only there for their prices (docs/adr/0026)."""
+    return [printer for printer in configured(db) if printer.integration]
+
+
 def form(printer: Printer) -> list[FormField]:
-    """The settings of a printer."""
+    """What links a printer."""
+    if printer.integration is None:
+        return []
     return integration_settings.form(printer.integration, printer.settings)
 
 
-def add(db: Session, actor: User, kind: str, name: str, values: Values) -> Printer:
+@dataclass(frozen=True)
+class Described:
+    """What someone says of a printer. None: nothing, so it stays as it is."""
+
+    name: str
+    # What reads it, and how.
+    kind: str | None
+    settings: Values
+    # Empty: slicers call it by its name.
+    slicer_name: str | None
+    costs: Values
+
+
+def add(db: Session, actor: User, described: Described) -> Printer:
     """Add a printer. The jobs it did before are not looked at."""
-    if kind not in {manifest.id for manifest in kinds()}:
-        raise AppError(ErrorCode.NOT_FOUND, "Unknown kind of printer", 404)
-    settings = integration_settings.validated(kind, {}, values)
-    printer = Printer(name=name, integration=kind, settings=settings, created_by=actor.id)
+    printer = Printer(settings={}, costs={}, created_by=actor.id)
+    _describe(db, printer, described)
     db.add(printer)
     return _saved(db, actor, printer)
 
 
-def change(db: Session, actor: User, printer_id: uuid.UUID, name: str, values: Values) -> Printer:
+def change(db: Session, actor: User, printer_id: uuid.UUID, described: Described) -> Printer:
     """Change a printer."""
     printer = _find(db, printer_id)
-    printer.name = name
-    printer.settings = integration_settings.validated(printer.integration, printer.settings, values)
+    _describe(db, printer, described)
     return _saved(db, actor, printer)
+
+
+def _describe(db: Session, printer: Printer, described: Described) -> None:
+    kind = described.kind or printer.integration
+    if kind is None and described.settings:
+        raise AppError(ErrorCode.WRONG_SETTINGS, "Nothing reads this printer", 422)
+    if kind is not None:
+        if kind not in {manifest.id for manifest in kinds()}:
+            raise AppError(ErrorCode.NOT_FOUND, "Unknown kind of printer", 404)
+        old = printer.settings if kind == printer.integration else {}
+        printer.settings = integration_settings.validated(kind, old, described.settings)
+        printer.integration = kind
+    printer.name = described.name
+    if described.slicer_name is not None:
+        printer.slicer_name = described.slicer_name or None
+    printer.costs = costs.checked(db, printer.costs, described.costs)
 
 
 def remove(db: Session, actor: User, printer_id: uuid.UUID) -> None:
@@ -127,9 +160,10 @@ def _saved(db: Session, actor: User, printer: Printer) -> Printer:
     audit.record(db, AuditAction.INTEGRATION_CHANGED, actor, detail="printer: on")
     db.commit()
     _watched.pop(printer.id, None)
-    # At once, so that the form says whether it works.
-    look(db, printer)
-    wake()
+    if printer.integration:
+        # At once, so that the form says whether it works.
+        look(db, printer)
+        wake()
     return printer
 
 
@@ -175,6 +209,8 @@ def _failed(printer: Printer, problem: Problem) -> None:
 
 
 def _look(db: Session, printer: Printer) -> None:
+    if printer.integration is None:
+        return
     watched = _watched.get(printer.id)
     if watched is None or watched.settings != printer.settings:
         source = integration_settings.start(printer.integration, printer.settings)
@@ -320,7 +356,7 @@ class Watcher:
     def _round(self) -> float | None:
         """Look at the printers whose turn has come. Returns how long to wait."""
         with open_database() as db:
-            printers = configured(db)
+            printers = linked(db)
             for printer in printers:
                 if self._stopped or self._due.get(printer.id, utc_now()) > utc_now():
                     continue

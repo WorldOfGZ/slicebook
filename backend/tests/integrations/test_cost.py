@@ -4,7 +4,7 @@ import pytest
 from pydantic import ValidationError
 
 from slicebook.integrations.contract import Sale, Used, Work
-from slicebook.integrations.cost.integration import Costs, Settings
+from slicebook.integrations.cost.integration import Costs, PrinterPrices, Settings
 
 WORKSHOP = Settings(
     currency="chf",
@@ -50,6 +50,34 @@ def test_everything_adds_up() -> None:
         "margin": 40,
         "tax": 20,
     }
+
+
+def test_a_printer_may_have_its_own_prices() -> None:
+    """What was typed for it replaces the usual price, and nothing else moves."""
+
+    def hour(**prices: float) -> tuple[float, float, dict[str, float]]:
+        work = Work(36_000, [Used(100)], printed=True, printer=PrinterPrices.model_validate(prices))
+        cost = Costs(WORKSHOP).cost(work)
+        assert cost is not None
+        assert (cost.parts["filament"], cost.parts["preparation"]) == (2, 1)
+        own = {name: cost.basis.get(name, 0) for name in ("machine_cost", "machine_hours")}
+        return cost.parts.get("machine", 0), cost.parts.get("electricity", 0), own
+
+    usual = {"machine_cost": 0, "machine_hours": 0}
+    assert hour() == (1, 0.3, usual)
+    assert hour(price=900, upkeep=100, hours=5000, power=300) == (
+        2,
+        0.75,
+        {"machine_cost": 1000, "machine_hours": 5000},
+    )
+    # One of the two is enough. Both say nothing without the hours.
+    assert hour(price=900, hours=5000)[0] == 1.8
+    assert hour(upkeep=100, hours=5000)[0] == 0.2
+    assert hour(price=900, upkeep=100) == (1, 0.3, usual)
+    assert hour(price=900, hours=0) == (1, 0.3, usual)
+    assert hour(hours=5000) == (1, 0.3, usual)
+    # Zero was typed, and is a price: a printer that was given wears out for nothing.
+    assert hour(price=0, hours=5000, power=0) == (0, 0, usual)
 
 
 def test_the_sale_is_apart_from_the_cost() -> None:

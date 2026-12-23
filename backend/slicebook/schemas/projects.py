@@ -327,6 +327,9 @@ class Cost(BaseModel):
         description="The numbers it was worked out with, such as grams, filament_price or margin"
     )
     sale: Sale | None = Field(description="Null when neither a margin nor a tax is set")
+    printer: str | None = Field(
+        default=None, description="The printer whose own prices were used, if any"
+    )
 
 
 class NewPrint(BaseModel):

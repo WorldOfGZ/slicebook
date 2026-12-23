@@ -13,16 +13,21 @@ from slicebook.models.project import Result
 
 
 class Printer(Base):
-    """A printer that an integration can read. What it is doing is never kept."""
+    """A printer. What it is doing is never kept."""
 
     __tablename__ = "printers"
 
     name: Mapped[str] = mapped_column(String(100))
-    integration: Mapped[str] = mapped_column(String(40))
+    # The one that reads it. None for a printer that is only there for its prices.
+    integration: Mapped[str | None] = mapped_column(String(40), default=None)
     # Passwords are encrypted (core/crypto.py).
     settings: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     # The last job that was looked at, as the printer numbers them. The next ones are new.
     last_job: Mapped[str | None] = mapped_column(String(60), default=None)
+    # How slicers call it in their files, when it is not by its name.
+    slicer_name: Mapped[str | None] = mapped_column(String(100), default=None)
+    # Its own prices, as the integration for costs reads them (services/costs.py).
+    costs: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
 
 
 class Offer(Base):

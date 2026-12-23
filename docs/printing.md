@@ -53,5 +53,8 @@ a sliced file also says what to sell it for. **See the details** shows every amo
 
 ![The window of costs: filament, electricity, wear, preparation and failed prints, then the margin, the tax and the price](images/cost.webp)
 
+Each printer may have [its own prices](integrations.md#what-each-printer-costs). A cost that was made with them names the
+printer.
+
 A print keeps the cost of its day when prices change. It does not hold a share for failed prints: those that you wrote down
 already have their own cost.

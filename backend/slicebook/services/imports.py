@@ -200,6 +200,7 @@ class _Cost(_Known):
     parts: dict[_Name, _Amount] = {}
     basis: dict[_Name, _Amount] = {}
     sale: _Sale | None = None
+    printer: Annotated[str, StringConstraints(max_length=100)] | None = None
 
     @model_validator(mode="after")
     def _margin_apart(self) -> Self:

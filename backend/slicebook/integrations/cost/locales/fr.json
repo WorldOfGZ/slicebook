@@ -9,9 +9,11 @@
   "filament_price_hint": "Quand le prix de la bobine n'est pas connu.",
   "group_costs": "Coûts",
   "group_sale": "Vente",
-  "help": "Affiché pour les fichiers slicés, qui donnent leur temps et leur poids, et pour les impressions que vous notez. Tout est calculé ici. Ce que vous laissez à zéro ne compte pas.",
+  "help": "Affiché pour les fichiers slicés, qui donnent leur temps et leur poids, et pour les impressions que vous notez. Tout est calculé ici. Ce que vous laissez à zéro ne compte pas. Une imprimante peut avoir ses propres prix, dans Réglages > Imprimantes.",
   "hourly_price": "Une heure de votre temps",
   "hourly_price_hint": "Pour la préparation. Zéro si vous ne la comptez pas.",
+  "hours": "Heures espérées",
+  "hours_hint": "Avant de la remplacer. Sans elles, son prix ne compte pas.",
   "machine_price": "Usure, par heure",
   "machine_price_hint": "Le prix de l'imprimante divisé par les heures que vous en attendez : 300 / 3000 = 0,10.",
   "margin": "Marge, en % du prix",
@@ -21,7 +23,11 @@
   "power_hint": "Souvent 80 à 150 W pour une imprimante à plateau chauffant.",
   "preparation": "Préparation, en minutes",
   "preparation_hint": "Pour chaque plaque : la lancer, la nettoyer, retirer les supports.",
+  "price": "Prix d'achat",
+  "price_hint": "Laissé vide : l'usure habituelle.",
   "summary": "Ce que vous coûte une impression, et à combien la vendre",
   "tax": "TVA, en %",
-  "tax_hint": "Ajoutée au prix. Zéro si vous n'en facturez pas."
+  "tax_hint": "Ajoutée au prix. Zéro si vous n'en facturez pas.",
+  "upkeep": "Entretien",
+  "upkeep_hint": "Buses, plateaux, courroies, sur toute sa vie."
 }

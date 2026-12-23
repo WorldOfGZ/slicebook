@@ -4,10 +4,12 @@ import { ref } from 'vue';
 import HelpTip from '@/components/HelpTip.vue';
 import NewPasswordField from '@/components/NewPasswordField.vue';
 import ProjectPicture from '@/components/ProjectPicture.vue';
+import SumBox from '@/components/SumBox.vue';
 import UiButton from '@/components/UiButton.vue';
 import UiDialog from '@/components/UiDialog.vue';
 import UiEmpty from '@/components/UiEmpty.vue';
 import UiField from '@/components/UiField.vue';
+import UiFieldGroups from '@/components/UiFieldGroups.vue';
 import UiForm from '@/components/UiForm.vue';
 import UiMenu from '@/components/UiMenu.vue';
 import UiNotice from '@/components/UiNotice.vue';
@@ -38,6 +40,9 @@ const ROWS = [
   { id: '2', name: 'support-camera.step', detail: 'Version 1, 340 kB' },
 ];
 const LINK = 'https://slicebook.example/join#7Qm2vX9cR4tLw8Kp';
+
+const GROUPS = [{ name: 'link', title: 'Link' }, { name: 'costs', title: 'What it costs', double: true }];
+const SUMS = [{ name: 'Wear', amount: '0.20 EUR' }, { name: 'One hour', amount: '0.23 EUR' }];
 
 const name = ref('Support camera');
 const tags = ref(['camera']);
@@ -94,6 +99,21 @@ const dialog = ref(false);
         <UiSwitch v-model="journal" label="Keep a print journal" />
         <UiSwitch label="Not available" disabled />
       </div>
+    </section>
+
+    <section>
+      <h2>Fields in groups</h2>
+      <UiFieldGroups :groups="GROUPS">
+        <template #link>
+          <UiField v-model="name" label="Name" />
+          <UiSelect v-model="material" label="Kind" :options="MATERIALS" hint="It shares the lines of its neighbours." />
+        </template>
+        <template #costs>
+          <UiField label="Price" />
+          <UiField label="A label that needs more than one line where there is little room for it" hint="For its whole life." />
+          <SumBox about="1000 EUR over 5000 h" :lines="SUMS" total />
+        </template>
+      </UiFieldGroups>
     </section>
 
     <section>

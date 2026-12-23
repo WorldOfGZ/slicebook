@@ -6,22 +6,26 @@ from fastapi import APIRouter, status
 
 from slicebook.api.access import AdminDep, CallerDep, Db
 from slicebook.api.v1.files import describe_picture, picture_of
+from slicebook.core.errors import AppError, ErrorCode
 from slicebook.integrations import catalogue
 from slicebook.models import FileVersion, Printer, Project, Role, User
 from slicebook.schemas.integrations import SettingField
 from slicebook.schemas.printers import (
-    NewPrinter,
+    NamedPrinter,
     OfferedFilament,
     OfferView,
+    PrinterCosts,
     PrinterJob,
     PrinterKind,
     PrinterSettings,
     PrinterSetup,
     PrinterUpdate,
     PrinterView,
+    TriedPrices,
 )
-from slicebook.schemas.projects import ObjectPicture, Source
-from slicebook.services import integration_settings, printers, rights
+from slicebook.schemas.projects import Cost, ObjectPicture, Source
+from slicebook.services import costs, integration_settings, printers, rights
+from slicebook.services.integration_settings import Values
 from slicebook.services.recognition import Match
 
 router = APIRouter(tags=["printers"])
@@ -63,7 +67,7 @@ def list_printers(db: Db, caller: CallerDep) -> list[PrinterView]:
     if caller.user.role == Role.VIEWER:
         return []
     found = []
-    for printer in printers.configured(db):
+    for printer in printers.linked(db):
         live = printers.live(printer)
         state = live.state if live else None
         found.append(
@@ -79,11 +83,25 @@ def list_printers(db: Db, caller: CallerDep) -> list[PrinterView]:
     return found
 
 
-def _settings(printer: Printer) -> PrinterSettings:
+def _prices(asked: costs.Asked | None, values: Values) -> PrinterCosts | None:
+    if asked is None:
+        return None
+    known = asked.prices(values)
+    return PrinterCosts(
+        fields=[SettingField.model_validate(field) for field in known.fields],
+        hour=Cost.model_validate(known.hour) if known.hour else None,
+        own=known.own,
+    )
+
+
+def _settings(printer: Printer, asked: costs.Asked | None, files: int) -> PrinterSettings:
     live = printers.live(printer)
     return PrinterSettings(
         id=printer.id,
         name=printer.name,
+        slicer_name=printer.slicer_name,
+        files=files,
+        costs=_prices(asked, printer.costs),
         kind=printer.integration,
         fields=[SettingField.model_validate(field) for field in printers.form(printer)],
         looked=live is not None,
@@ -94,6 +112,8 @@ def _settings(printer: Printer) -> PrinterSettings:
 @router.get("/printers/setup", operation_id="getPrinterSetup")
 def get_printer_setup(db: Db, _caller: AdminDep) -> PrinterSetup:
     """The printers with their settings, and the kinds that can be added."""
+    asked = costs.asked(db)
+    named = costs.named(db)
     return PrinterSetup(
         kinds=[
             PrinterKind(
@@ -106,14 +126,52 @@ def get_printer_setup(db: Db, _caller: AdminDep) -> PrinterSetup:
             )
             for kind in printers.kinds()
         ],
-        printers=[_settings(printer) for printer in printers.configured(db)],
+        printers=[
+            _settings(printer, asked, _files(named, printer)) for printer in printers.configured(db)
+        ],
+        named=[NamedPrinter(name=name, files=files) for name, ours, files in named if ours is None]
+        if asked
+        else [],
+        costs=_prices(asked, {}),
+        cost_texts=asked.texts() if asked else {},
+    )
+
+
+def _files(named: list[tuple[str, Printer | None, int]], printer: Printer) -> int:
+    return sum(files for _name, ours, files in named if ours and ours.id == printer.id)
+
+
+def _saved(db: Db, printer: Printer) -> PrinterSettings:
+    return _settings(printer, costs.asked(db), _files(costs.named(db), printer))
+
+
+def _described(body: PrinterUpdate) -> printers.Described:
+    return printers.Described(
+        name=body.name,
+        kind=body.kind,
+        settings=body.settings,
+        slicer_name=body.slicer_name,
+        costs=dict(body.costs),
     )
 
 
 @router.post("/printers", operation_id="addPrinter", status_code=status.HTTP_201_CREATED)
-def add_printer(db: Db, caller: AdminDep, body: NewPrinter) -> PrinterSettings:
-    """Add a printer. One that does not answer is added all the same, with the reason."""
-    return _settings(printers.add(db, caller.user, body.kind, body.name, body.settings))
+def add_printer(db: Db, caller: AdminDep, body: PrinterUpdate) -> PrinterSettings:
+    """Add a printer. One that does not answer is added all the same, with the reason.
+
+    Without a kind, nothing reads it: it is only there for its prices.
+    """
+    return _saved(db, printers.add(db, caller.user, _described(body)))
+
+
+@router.post("/printers/hour", operation_id="tryPrinterCosts")
+def try_printer_costs(db: Db, _caller: AdminDep, body: TriedPrices) -> Cost | None:
+    """What an hour of a printer would cost with these prices. Nothing is saved."""
+    asked = costs.asked(db)
+    if asked is None:
+        raise AppError(ErrorCode.NOT_FOUND, "No integration knows what printers cost", 404)
+    hour = asked.prices(costs.checked(db, {}, dict(body.costs))).hour
+    return Cost.model_validate(hour) if hour else None
 
 
 @router.put("/printers/{printer_id}", operation_id="updatePrinter")
@@ -121,7 +179,7 @@ def update_printer(
     db: Db, caller: AdminDep, printer_id: uuid.UUID, body: PrinterUpdate
 ) -> PrinterSettings:
     """Change a printer."""
-    return _settings(printers.change(db, caller.user, printer_id, body.name, body.settings))
+    return _saved(db, printers.change(db, caller.user, printer_id, _described(body)))
 
 
 @router.delete("/printers/{printer_id}", operation_id="deletePrinter", status_code=_DONE)
