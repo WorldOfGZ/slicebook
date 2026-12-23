@@ -1566,8 +1566,8 @@ export interface paths {
          * List Printers
          * @description What the printers are doing, as they said it a moment ago.
          *
-         *     A job that comes from no project of the caller is not named. Accounts that only view see no
-         *     printer.
+         *     A job that comes from no project of the caller is not named, except to administrators when
+         *     nobody knows it. Accounts that only view see no printer.
          */
         get: operations["listPrinters"];
         put?: never;
@@ -1578,6 +1578,66 @@ export interface paths {
          *     Without a kind, nothing reads it: it is only there for its prices.
          */
         post: operations["addPrinter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/printers/{printer_id}/fits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Fitting Files
+         * @description What the name of a job that nobody recognises fits, in the projects of the caller.
+         */
+        get: operations["listFittingFiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/printers/{printer_id}/job": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Claim Printer Job
+         * @description Say where the job under way comes from. Nothing changes for the printer.
+         */
+        put: operations["claimPrinterJob"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/printer-jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Printer Jobs
+         * @description The last jobs of the printers that nobody wrote down, to fill in a print of a project.
+         */
+        get: operations["listPrinterJobs"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2200,7 +2260,7 @@ export interface components {
          * @description Every code the API can return.
          * @enum {string}
          */
-        ErrorCode: "already_set_up" | "changed_meanwhile" | "code_required" | "confirm_password" | "csrf_failed" | "disk_full" | "file_damaged" | "file_missing" | "forbidden" | "integration_failed" | "internal" | "invalid_request" | "journal_off" | "last_admin" | "last_owner" | "library_unavailable" | "link_unknown" | "method_not_allowed" | "name_taken" | "not_found" | "password_required" | "signed_out" | "too_large" | "too_many_attempts" | "unavailable" | "unknown_account" | "unreadable_photo" | "username_taken" | "wrong_code" | "wrong_content" | "wrong_credentials" | "wrong_extension" | "wrong_password" | "wrong_settings" | "wrong_setup_code";
+        ErrorCode: "already_set_up" | "changed_meanwhile" | "code_required" | "confirm_password" | "csrf_failed" | "disk_full" | "file_damaged" | "file_missing" | "forbidden" | "integration_failed" | "internal" | "invalid_request" | "job_gone" | "journal_off" | "last_admin" | "last_owner" | "library_unavailable" | "link_unknown" | "method_not_allowed" | "name_taken" | "not_found" | "password_required" | "signed_out" | "too_large" | "too_many_attempts" | "unavailable" | "unknown_account" | "unreadable_photo" | "username_taken" | "wrong_code" | "wrong_content" | "wrong_credentials" | "wrong_extension" | "wrong_password" | "wrong_settings" | "wrong_setup_code";
         /**
          * FieldError
          * @description One invalid field. The rejected value is never repeated back.
@@ -2317,6 +2377,20 @@ export interface components {
             /** Name */
             name?: string | null;
             role?: components["schemas"]["FileRole"] | null;
+        };
+        /**
+         * FittingFile
+         * @description A file whose name fits what a printer works on.
+         */
+        FittingFile: {
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            version: components["schemas"]["Source"];
+            /** Plate */
+            plate: number | null;
         };
         /** @description What small pictures show of a photo that they cut: from its top or its left (0) to its other end (100) */
         Framing: number;
@@ -2567,6 +2641,20 @@ export interface components {
             suggestions: {
                 [key: string]: components["schemas"]["Suggested"];
             };
+        };
+        /**
+         * JobClaim
+         * @description Where a job comes from, as someone says.
+         */
+        JobClaim: {
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            version: components["schemas"]["Source"];
+            /** Plate */
+            plate?: number | null;
         };
         /**
          * Join
@@ -3074,7 +3162,7 @@ export interface components {
             plate: number | null;
             /**
              * Sure
-             * @description The same content. Otherwise, only a name that fits
+             * @description The same content, or someone said so. Otherwise, only a name that fits
              */
             sure: boolean;
             /** Printer */
@@ -3333,7 +3421,7 @@ export interface components {
             plate: number | null;
             /**
              * Sure
-             * @description The same content. Otherwise, only a name that fits
+             * @description The same content, or someone said so. Otherwise, only a name that fits
              */
             sure: boolean;
             object: components["schemas"]["ObjectPicture"] | null;
@@ -3356,6 +3444,22 @@ export interface components {
                     [key: string]: string;
                 };
             };
+        };
+        /**
+         * PrinterMemory
+         * @description What the printers remember, read when it is asked. Slicebook keeps nothing of it.
+         */
+        PrinterMemory: {
+            /**
+             * Jobs
+             * @description The last ones first, without those that were written down
+             */
+            jobs: components["schemas"]["RememberedJob"][];
+            /**
+             * Away
+             * @description The printers that do not answer
+             */
+            away: string[];
         };
         /**
          * PrinterSettings
@@ -3482,8 +3586,18 @@ export interface components {
              * @description In seconds, as the slicer foresaw
              */
             left: number | null;
-            /** @description Null for anything else: its name is not given */
+            /** @description Null for what comes from no project of the caller */
             job: components["schemas"]["PrinterJob"] | null;
+            /**
+             * Unknown
+             * @description True when it fits no project, or several: someone may say which one
+             */
+            unknown: boolean;
+            /**
+             * File
+             * @description The name of a job that is unknown. Only for administrators, and never kept
+             */
+            file: string | null;
         };
         /**
          * Problem
@@ -3809,6 +3923,40 @@ export interface components {
              * @description What has to be done before updating
              */
             breaking: string[];
+        };
+        /**
+         * RememberedJob
+         * @description A job that a printer remembers, to fill in a print.
+         */
+        RememberedJob: {
+            /** Printer */
+            printer: string;
+            /**
+             * Printed At
+             * Format: date-time
+             */
+            printed_at: string;
+            result: components["schemas"]["Result"];
+            /** Seconds */
+            seconds: number | null;
+            /** Grams */
+            grams: number | null;
+            /** Filament */
+            filament: components["schemas"]["OfferedFilament"][];
+            /**
+             * File
+             * @description Only for administrators
+             */
+            file: string | null;
+            /** @description The one of this project that its name fits */
+            version: components["schemas"]["Source"] | null;
+            /** Plate */
+            plate: number | null;
+            /**
+             * Offer
+             * @description What was proposed of it, to answer with the print
+             */
+            offer: string | null;
         };
         /**
          * Restored
@@ -10091,6 +10239,182 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PrinterSettings"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listFittingFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                printer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FittingFile"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    claimPrinterJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                printer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobClaim"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listPrinterJobs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrinterMemory"];
                 };
             };
             /** @description Unauthorized */

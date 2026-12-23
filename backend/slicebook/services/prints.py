@@ -72,7 +72,7 @@ def add(  # noqa: PLR0913, PLR0917 - a print, and where it comes from
         entry.cost = costs.of_print(db, entry, _details(project, entry), shelf)
         project.prints.append(entry)
         if offer:
-            printers.accepted(db, project_id, offer)
+            printers.accepted(db, user, offer)
     return entry
 
 

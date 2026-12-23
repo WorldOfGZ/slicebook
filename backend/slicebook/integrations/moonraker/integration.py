@@ -140,11 +140,11 @@ class Moonraker(PrinterSource):
         ended = [job for job in self._history() if job.status != "in_progress"]
         return ended[0].job_id if ended else "0"
 
-    def finished(self, after: str) -> list[Finished]:
+    def finished(self, after: str | None = None) -> list[Finished]:
         """From the history that the printer keeps."""
         found = []
         for job in self._history():
-            if _number(job.job_id) <= _number(after):
+            if after is not None and _number(job.job_id) <= _number(after):
                 break
             if job.status != "in_progress" and job.end_time:
                 found.append(_describe(job))

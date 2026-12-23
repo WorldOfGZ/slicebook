@@ -281,8 +281,8 @@ class PrinterSource(Integration):
         """The last job that ended. Those before it are never looked at."""
 
     @abstractmethod
-    def finished(self, after: str) -> list[Finished]:
-        """The jobs that ended after this one, the oldest first."""
+    def finished(self, after: str | None = None) -> list[Finished]:
+        """The jobs that ended after this one, or all it remembers, the oldest first."""
 
     @abstractmethod
     def digest(self, job: Job) -> str:

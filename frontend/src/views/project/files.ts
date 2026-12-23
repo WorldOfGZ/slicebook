@@ -105,6 +105,17 @@ export function find(project: Project, fileId: string, number: number): Chosen |
   return file && version && { file, version };
 }
 
+/** Names a version in a list to choose from. */
+export const keyOf = ({ file, version }: Chosen) => `${file.id}/${version.number}`;
+
+/** Every version, to say which one was printed. Sliced files first: a printer receives them. */
+export function versionsOf(project: Project): Chosen[] {
+  const sliced = ({ file }: Chosen) => Number(file.role !== 'sliced');
+  return project.files
+    .flatMap((file) => file.versions.toReversed().map((version) => ({ file, version })))
+    .sort((a, b) => sliced(a) - sliced(b));
+}
+
 /** The files that another one can come from. */
 export const originsOf = (project: Project, file: ProjectFile) =>
   project.files.filter(({ id, role }) => id !== file.id && (file.role === 'sliced' ? role !== 'sliced' : role === 'source'));

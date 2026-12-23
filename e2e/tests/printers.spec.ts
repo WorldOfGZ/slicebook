@@ -1,5 +1,7 @@
 import { execFileSync } from 'node:child_process';
 
+import type { Locator, Page } from '@playwright/test';
+
 import { createProject, expect, OWNER_STATE, test } from './fixtures';
 
 test.use({ storageState: OWNER_STATE });
@@ -53,14 +55,28 @@ HTTPServer(("127.0.0.1", 7997), Handler).serve_forever()
 const make = (what: string) =>
   inContainer(['-i'], 'python', '-c', `import urllib.request; print(urllib.request.urlopen("http://127.0.0.1:7997/do/${what}").read().decode())`);
 
+/** Nothing comes out of the window, nor out of the page, whatever the screen. */
+async function fitsEverywhere(page: Page, dialog?: Locator): Promise<void> {
+  for (const width of [320, 390, 1024, 2560]) {
+    await page.setViewportSize({ width, height: 800 });
+    const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(extra, `${width} px`).toBe(0);
+    if (dialog) expect(await dialog.evaluate((one) => one.scrollWidth - one.clientWidth), `window at ${width} px`).toBe(0);
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+}
+
 // After all the others (playwright.config.ts): it adds something to the home page of everyone.
 test('a printer is followed from the server, and proposes to write its prints down', async ({ page, checkAccessibility }) => {
   // The server looks every 20 seconds at a printer that does nothing.
-  test.setTimeout(150_000);
+  test.setTimeout(240_000);
   inContainer(['-d'], 'python', '-c', PRINTER);
-  const name = `gear ${Date.now()}`;
+  const now = Date.now();
+  const name = `gear ${now}`;
+  const project = `Gearbox ${now}`;
 
-  await createProject(page, 'Gearbox');
+  await createProject(page, project);
+  const address = page.url();
   await page.getByRole('button', { name: 'Add files' }).first().click();
   const file = { name: `${name}.stl`, mimeType: 'model/stl', buffer: Buffer.from('solid a\nendsolid a\n') };
   await page.getByRole('dialog').getByLabel('Choose').first().setInputFiles(file);
@@ -80,32 +96,65 @@ test('a printer is followed from the server, and proposes to write its prints do
   await expect(page.getByText('At rest. The home page will say')).toBeVisible();
   await checkAccessibility();
 
-  // Something that is in no project is not named.
+  // Something that is in no project: administrators see its name, and anyone who writes may say
+  // where it comes from.
   make('start?file=a%20surprise_PLA_1h.gcode');
   await page.goto('/');
   await expect(page.getByText('U1 prints something else')).toBeVisible({ timeout: 40_000 });
-  await expect(page.locator('body')).not.toContainText('surprise');
+  await expect(page.getByText('a surprise_PLA_1h.gcode')).toBeVisible();
+  await fitsEverywhere(page);
+  await checkAccessibility();
+  await page.getByRole('button', { name: 'Choose its project: U1' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Project').selectOption(project);
+  await expect(dialog.getByLabel('File')).toContainText(`${name}.stl, v1`);
+  await fitsEverywhere(page, dialog);
+  await checkAccessibility();
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText(`U1 prints ${project}`)).toBeVisible();
+  await expect(page.getByText('surprise')).toHaveCount(0);
+
+  // It is proposed at the end. After a no, the printer still remembers it.
+  make('end');
+  const offers = page.getByRole('region', { name: 'To write down?' });
+  await expect(offers).toContainText(project, { timeout: 40_000 });
+  await offers.getByRole('button', { name: `Do not write down: ${project}` }).click();
+  await expect(offers).toBeHidden();
+  await page.goto(address);
+  await page.getByRole('button', { name: 'Write a print down' }).first().click();
+  await dialog.getByRole('button', { name: 'Fill in from the printer' }).click();
+  const last = dialog.getByRole('list', { name: 'Last prints of the printers' });
+  await expect(last).toContainText('a surprise_PLA_1h.gcode');
+  await fitsEverywhere(page, dialog);
+  await checkAccessibility();
+  await last.getByRole('button').click();
+  await expect(dialog.getByText('Filled in with the print of')).toBeVisible();
+  await expect(dialog.getByLabel('Hours')).toHaveValue('2');
+  await expect(dialog.getByLabel('Filament (g)')).toHaveValue('20');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('U1, 2 h 05 min, 20 g')).toBeVisible();
+  // It is written down: there is nothing left to take.
+  await page.getByRole('button', { name: 'Write a print down' }).first().click();
+  await dialog.getByRole('button', { name: 'Fill in from the printer' }).click();
+  await expect(dialog.getByText('No print to take')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await page.goto('/');
   make(`start?file=${encodeURIComponent(`${name}_PLA_2h.gcode`)}`);
-  await expect(page.getByText('U1 prints Gearbox')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(`U1 prints ${project}`)).toBeVisible({ timeout: 40_000 });
   await expect(page.getByText('25 %, 1 h 30 min left')).toBeVisible();
   await checkAccessibility();
 
   make('end');
-  const offers = page.getByRole('region', { name: 'To write down?' });
-  await expect(offers).toContainText('Gearbox', { timeout: 40_000 });
+  await expect(offers).toContainText(project, { timeout: 40_000 });
   await expect(page.getByText('U1 prints')).toBeHidden();
   await expect(page.getByText('U1 at rest')).toBeVisible();
   await checkAccessibility();
-  for (const width of [320, 390, 1024, 2560]) {
-    await page.setViewportSize({ width, height: 800 });
-    const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    expect(extra, `${width} px`).toBe(0);
-  }
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await offers.getByRole('button', { name: 'Write down: Gearbox', exact: true }).click();
-  await expect(page.getByRole('dialog')).toContainText('U1, 2 h 05 min, 20 g');
+  await fitsEverywhere(page);
+  await offers.getByRole('button', { name: `Write down: ${project}`, exact: true }).click();
+  await expect(dialog).toContainText('U1, 2 h 05 min, 20 g');
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('U1, 2 h 05 min, 20 g')).toBeVisible();
+  await expect(page.getByText('U1, 2 h 05 min, 20 g')).toHaveCount(2);
   // From the beginning to the end, the printer was only read.
   expect(JSON.parse(make('asked')).result).toEqual(['GET']);
 
@@ -182,12 +231,7 @@ test('a printer that only files name has its own prices', async ({ page, checkAc
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText('€0.20 an hour')).toBeVisible();
-  for (const width of [320, 390, 1024, 2560]) {
-    await page.setViewportSize({ width, height: 800 });
-    const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    expect(extra, `${width} px`).toBe(0);
-  }
-  await page.setViewportSize({ width: 1280, height: 800 });
+  await fitsEverywhere(page);
 
   // Ten hours of wear, and 50 g at the usual price.
   await page.goto(address);

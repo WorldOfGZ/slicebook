@@ -100,10 +100,16 @@ def in_a_browser(caller: CallerDep) -> Caller:
     return caller
 
 
+def runs_instance(caller: Caller) -> bool:
+    """Whether this is an administrator, and not one of their tokens that may do less."""
+    token = caller.token
+    allowed = token is None or (token.scope == Scope.ADMIN and token.project_id is None)
+    return caller.user.role == Role.ADMIN and allowed
+
+
 def an_admin(caller: CallerDep) -> Caller:
     """For the routes that run the instance."""
-    allowed = caller.token is None or caller.token.scope == Scope.ADMIN
-    if caller.user.role != Role.ADMIN or not allowed:
+    if not runs_instance(caller):
         raise AppError(ErrorCode.FORBIDDEN, "Administrators only", 403)
     return caller
 

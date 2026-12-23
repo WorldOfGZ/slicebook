@@ -8072,7 +8072,7 @@
           "printers"
         ],
         "summary": "List Printers",
-        "description": "What the printers are doing, as they said it a moment ago.\n\nA job that comes from no project of the caller is not named. Accounts that only view see no\nprinter.",
+        "description": "What the printers are doing, as they said it a moment ago.\n\nA job that comes from no project of the caller is not named, except to administrators when\nnobody knows it. Accounts that only view see no printer.",
         "operationId": "listPrinters",
         "responses": {
           "200": {
@@ -8206,6 +8206,259 @@
             "APIKeyCookie": []
           }
         ]
+      }
+    },
+    "/api/v1/printers/{printer_id}/fits": {
+      "get": {
+        "tags": [
+          "printers"
+        ],
+        "summary": "List Fitting Files",
+        "description": "What the name of a job that nobody recognises fits, in the projects of the caller.",
+        "operationId": "listFittingFiles",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "printer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Printer Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FittingFile"
+                  },
+                  "title": "Response Listfittingfiles"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/printers/{printer_id}/job": {
+      "put": {
+        "tags": [
+          "printers"
+        ],
+        "summary": "Claim Printer Job",
+        "description": "Say where the job under way comes from. Nothing changes for the printer.",
+        "operationId": "claimPrinterJob",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "printer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Printer Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobClaim"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/printer-jobs": {
+      "get": {
+        "tags": [
+          "printers"
+        ],
+        "summary": "List Printer Jobs",
+        "description": "The last jobs of the printers that nobody wrote down, to fill in a print of a project.",
+        "operationId": "listPrinterJobs",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrinterMemory"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/printers/setup": {
@@ -10258,6 +10511,7 @@
           "integration_failed",
           "internal",
           "invalid_request",
+          "job_gone",
           "journal_off",
           "last_admin",
           "last_owner",
@@ -10551,6 +10805,37 @@
         "type": "object",
         "title": "FileUpdate",
         "description": "Rename a file, or correct its role."
+      },
+      "FittingFile": {
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Project Id"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "plate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "project_id",
+          "version",
+          "plate"
+        ],
+        "title": "FittingFile",
+        "description": "A file whose name fits what a printer works on."
       },
       "Framing": {
         "type": "integer",
@@ -11052,6 +11337,37 @@
         ],
         "title": "IntegrationView",
         "description": "An integration, switched on or not."
+      },
+      "JobClaim": {
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Project Id"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "plate": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "project_id",
+          "version"
+        ],
+        "title": "JobClaim",
+        "description": "Where a job comes from, as someone says."
       },
       "Join": {
         "properties": {
@@ -12075,7 +12391,7 @@
           "sure": {
             "type": "boolean",
             "title": "Sure",
-            "description": "The same content. Otherwise, only a name that fits"
+            "description": "The same content, or someone said so. Otherwise, only a name that fits"
           },
           "printer": {
             "type": "string",
@@ -12716,7 +13032,7 @@
           "sure": {
             "type": "boolean",
             "title": "Sure",
-            "description": "The same content. Otherwise, only a name that fits"
+            "description": "The same content, or someone said so. Otherwise, only a name that fits"
           },
           "object": {
             "anyOf": [
@@ -12775,6 +13091,33 @@
         ],
         "title": "PrinterKind",
         "description": "A kind of printer that can be added."
+      },
+      "PrinterMemory": {
+        "properties": {
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/RememberedJob"
+            },
+            "type": "array",
+            "title": "Jobs",
+            "description": "The last ones first, without those that were written down"
+          },
+          "away": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Away",
+            "description": "The printers that do not answer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "jobs",
+          "away"
+        ],
+        "title": "PrinterMemory",
+        "description": "What the printers remember, read when it is asked. Slicebook keeps nothing of it."
       },
       "PrinterSettings": {
         "properties": {
@@ -13058,7 +13401,24 @@
                 "type": "null"
               }
             ],
-            "description": "Null for anything else: its name is not given"
+            "description": "Null for what comes from no project of the caller"
+          },
+          "unknown": {
+            "type": "boolean",
+            "title": "Unknown",
+            "description": "True when it fits no project, or several: someone may say which one"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File",
+            "description": "The name of a job that is unknown. Only for administrators, and never kept"
           }
         },
         "type": "object",
@@ -13068,7 +13428,9 @@
           "activity",
           "progress",
           "left",
-          "job"
+          "job",
+          "unknown",
+          "file"
         ],
         "title": "PrinterView",
         "description": "What a printer is doing. Never kept."
@@ -13849,6 +14211,113 @@
         ],
         "title": "ReleaseView",
         "description": "What a version changed. Each entry is a line of Markdown, in English."
+      },
+      "RememberedJob": {
+        "properties": {
+          "printer": {
+            "type": "string",
+            "title": "Printer"
+          },
+          "printed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Printed At"
+          },
+          "result": {
+            "$ref": "#/components/schemas/Result"
+          },
+          "seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds"
+          },
+          "grams": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grams"
+          },
+          "filament": {
+            "items": {
+              "$ref": "#/components/schemas/OfferedFilament"
+            },
+            "type": "array",
+            "title": "Filament"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File",
+            "description": "Only for administrators"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Source"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The one of this project that its name fits"
+          },
+          "plate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate"
+          },
+          "offer": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offer",
+            "description": "What was proposed of it, to answer with the print"
+          }
+        },
+        "type": "object",
+        "required": [
+          "printer",
+          "printed_at",
+          "result",
+          "seconds",
+          "grams",
+          "filament",
+          "file",
+          "version",
+          "plate",
+          "offer"
+        ],
+        "title": "RememberedJob",
+        "description": "A job that a printer remembers, to fill in a print."
       },
       "Restored": {
         "properties": {

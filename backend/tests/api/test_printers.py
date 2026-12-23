@@ -63,6 +63,16 @@ def _end(fake: FakePrinter, status: str = "completed", **more: float) -> None:
     _look()
 
 
+def _dump() -> str:
+    """Everything that the database holds."""
+    with open_database() as db:
+        return "\n".join(db.connection().connection.driver_connection.iterdump())  # type: ignore[union-attr]
+
+
+def _live(browser: Browser) -> dict[str, Any]:
+    return browser.send("GET", "/printers").json()[0]
+
+
 def _offers(browser: Browser) -> list[dict[str, Any]]:
     return browser.send("GET", "/offers").json()
 
@@ -133,20 +143,24 @@ def test_a_file_of_slicebook_is_recognised(admin: Browser, u1: FakePrinter) -> N
     assert (_offers(admin), len(reload(admin, project)["prints"])) == ([], 1)
 
 
-def test_another_job_leaves_no_trace(admin: Browser, u1: FakePrinter) -> None:
+def test_another_job_leaves_no_trace(
+    admin: Browser, invite: Callable[..., Browser], u1: FakePrinter
+) -> None:
     """Neither in what people see, nor in the database."""
     new_project(admin, "Desk lamp")
     _add(admin, u1)
     u1.start("gift for my sister_PLA_1h.gcode")
     _look()
-    answer = admin.send("GET", "/printers")
-    assert (answer.json()[0]["activity"], answer.json()[0]["job"]) == ("printing", None)
+    # An administrator sees its name, for as long as it prints. Nobody else does.
+    job = _live(admin)
+    assert (job["activity"], job["job"], job["unknown"]) == ("printing", None, True)
+    assert job["file"] == "gift for my sister_PLA_1h.gcode"
+    answer = invite("bob").send("GET", "/printers")
+    assert (answer.json()[0]["unknown"], answer.json()[0]["file"]) == (True, None)
     assert "gift" not in answer.text
     _end(u1)
     assert _offers(admin) == []
-    with open_database() as db:
-        dump = "\n".join(db.connection().connection.driver_connection.iterdump())  # type: ignore[union-attr]
-    assert "gift" not in dump
+    assert "gift" not in _dump()
 
 
 def test_a_name_tells_the_plate(admin: Browser, u1: FakePrinter) -> None:
@@ -243,6 +257,8 @@ def test_people_only_see_their_projects(
     _look()
     answer = invite("bob").send("GET", "/printers")
     assert (answer.json()[0]["activity"], answer.json()[0]["job"]) == ("printing", None)
+    # It is known, so there is nothing to choose: the project of someone else keeps its print.
+    assert (answer.json()[0]["unknown"], answer.json()[0]["file"]) == (False, None)
     assert "Surprise" not in answer.text
     assert invite("eve", role="viewer").send("GET", "/printers").json() == []
 
@@ -338,3 +354,247 @@ def test_digests_are_only_read_when_a_size_fits(admin: Browser, u1: FakePrinter)
     _look()
     assert len([path for _method, path in u1.asked if "/gcodes/" in path]) == 1
     assert admin.send("GET", "/printers").json()[0]["job"] is None
+
+
+def _claim(
+    browser: Browser, project: dict[str, Any], file: dict[str, Any], **more: object
+) -> tuple[int, str]:
+    """Say that the job under way comes from a file. Returns the status, and the code if refused."""
+    printer = _live(browser)["id"]
+    body = {
+        "project_id": project["id"],
+        "version": {"file_id": file["id"], "number": 1},
+        **more,
+    }
+    answer = browser.send("PUT", f"/printers/{printer}/job", body)
+    return answer.status_code, "" if answer.status_code == 204 else answer.json()["code"]
+
+
+def test_a_file_that_is_added_while_it_prints_is_recognised(
+    admin: Browser, u1: FakePrinter
+) -> None:
+    """A moment later, and without reading the file of the printer again and again."""
+    project = new_project(admin, "Mug")
+    # The same size as the job, and something else: only the content can tell.
+    add_version(admin, project, "other.gcode", b"G29\nG1 X1\n")
+    _add(admin, u1)
+    u1.start("red mug_PLA_3h1m.gcode", b"G28\nG1 X1\n")
+    _look(13)
+    assert _live(admin)["job"] is None
+    assert len([path for _method, path in u1.asked if "/gcodes/" in path]) == 1
+    add_version(admin, project, "red mug.stl")
+    _look(6)
+    job = _live(admin)
+    assert (job["job"]["project"], job["job"]["file_name"]) == ("Mug", "red mug.stl")
+    assert (job["unknown"], job["file"]) == (False, None)
+
+
+def test_the_very_file_wins_over_a_name(admin: Browser, u1: FakePrinter) -> None:
+    """A sliced file and the object that it was made from have the same name."""
+    project = new_project(admin, "Mug")
+    content = b"G28\nG1 X1\n"
+    add_version(admin, project, "red mug_PLA_3h1m.gcode", content)
+    add_version(admin, project, "red mug.stl")
+    _add(admin, u1)
+    # Sliced again since: as long, and not the same.
+    u1.start("red mug_PLA_3h1m.gcode", content[::-1])
+    _look()
+    job = _live(admin)["job"]
+    assert (job["file_name"], job["sure"]) == ("red mug_PLA_3h1m.gcode", False)
+
+
+def test_someone_says_where_a_job_comes_from(admin: Browser, u1: FakePrinter) -> None:
+    """When two projects fit. It holds until this job ends, also after a restart."""
+    one, two = new_project(admin, "One"), new_project(admin, "Two")
+    add_version(admin, one, "red mug.stl")
+    file = add_version(admin, two, "red mug.stl", CUBE + b"two").json()
+    printer = _add(admin, u1)
+    assert admin.send("GET", f"/printers/{printer['id']}/fits").json() == []
+    u1.start("red mug_PLA_3h1m.gcode")
+    _look()
+    assert _live(admin)["unknown"]
+    fits = admin.send("GET", f"/printers/{printer['id']}/fits").json()
+    assert {fit["project_id"] for fit in fits} == {one["id"], two["id"]}
+    assert _claim(admin, two, file, plate=2) == (204, "")
+    job = _live(admin)
+    assert (job["job"]["project"], job["job"]["plate"], job["job"]["sure"]) == ("Two", 2, True)
+    assert (job["unknown"], job["file"]) == (False, None)
+    # Nothing is left to choose.
+    assert admin.send("GET", f"/printers/{printer['id']}/fits").json() == []
+    assert _claim(admin, one, reload(admin, one)["files"][0]) == (409, "job_gone")
+    printers._watched.clear()
+    _look()
+    assert _live(admin)["job"]["project"] == "Two"
+    # The name of the job is not kept, only the choice.
+    assert "3h1m" not in _dump()
+    _end(u1)
+    (offer,) = _offers(admin)
+    assert (offer["project"], offer["plate"], offer["sure"]) == ("Two", 2, True)
+    # The next one is another story, even with the same name.
+    u1.start("red mug_PLA_3h1m.gcode")
+    _look()
+    assert _live(admin)["unknown"]
+    _end(u1)
+    assert len(_offers(admin)) == 1
+
+
+def test_only_in_a_project_that_one_may_change(
+    admin: Browser, invite: Callable[..., Browser], u1: FakePrinter
+) -> None:
+    """The others are not even named."""
+    lamp, secret = new_project(admin, "Lamp"), new_project(admin, "Secret")
+    shade = add_version(admin, lamp, "red mug.stl").json()
+    hidden = add_version(admin, secret, "red mug.stl", CUBE + b"2").json()
+    printer = _add(admin, u1)
+    u1.start("red mug_PLA_3h1m.gcode")
+    _look()
+    bob, path = invite("bob"), f"/printers/{printer['id']}/fits"
+    assert bob.send("GET", path).json() == []
+    member = {"username": "bob", "role": "viewer"}
+    admin.send("PUT", f"/projects/{lamp['id']}/members", member)
+    assert bob.send("GET", path).json() == []
+    assert _claim(bob, lamp, shade) == (404, "not_found")
+    admin.send("PUT", f"/projects/{lamp['id']}/members", {**member, "role": "editor"})
+    assert [fit["project_id"] for fit in bob.send("GET", path).json()] == [lamp["id"]]
+    assert _claim(bob, secret, hidden) == (404, "not_found")
+    # A file of another project, a version that does not exist, a printer neither.
+    assert _claim(bob, lamp, hidden) == (404, "not_found")
+    wrong = {"file_id": shade["id"], "number": 9}
+    assert _claim(bob, lamp, shade, version=wrong) == (404, "not_found")
+    assert bob.send("GET", f"/printers/{lamp['id']}/fits").status_code == 404
+    assert _claim(bob, lamp, shade) == (204, "")
+    assert _live(bob)["job"]["project"] == "Lamp"
+
+
+def test_a_choice_that_comes_too_late(admin: Browser, u1: FakePrinter) -> None:
+    """The job ended a second ago: the next one is not taken for it."""
+    project = new_project(admin, "Lamp")
+    file = add_version(admin, project, "shade.stl").json()
+    _add(admin, u1)
+    assert _claim(admin, project, file) == (409, "job_gone")
+    u1.start("something_PLA_1h.gcode")
+    _look()
+    u1.end(at=time.time())
+    assert _claim(admin, project, file) == (409, "job_gone")
+    u1.start("another_PLA_1h.gcode")
+    _look()
+    assert _live(admin)["unknown"]
+    _end(u1)
+    assert _offers(admin) == []
+
+
+def test_a_choice_that_nothing_holds_any_more(admin: Browser, u1: FakePrinter) -> None:
+    """The version is deleted, the printer forgets the job, or it is not the same printer."""
+    project = new_project(admin, "Lamp")
+    file = add_version(admin, project, "shade.stl").json()
+    printer = _add(admin, u1)
+    u1.start("something_PLA_1h.gcode")
+    _look()
+    assert _claim(admin, project, file) == (204, "")
+    # Its history was cleared, and it works on something else.
+    u1.jobs.clear()
+    u1.start("another_PLA_1h.gcode")
+    _look()
+    assert _live(admin)["unknown"]
+    assert _claim(admin, project, file) == (204, "")
+    body = {"name": "U1", "settings": {"address": u1.address, "key": SECRET}}
+    admin.send("PUT", f"/printers/{printer['id']}", body)
+    assert _live(admin)["unknown"]
+    assert _claim(admin, project, file) == (204, "")
+    admin.send("DELETE", f"/projects/{project['id']}/files/{file['id']}")
+    assert _live(admin)["job"]["object"] is None
+    _end(u1)
+    assert _offers(admin) == []
+
+
+def _memory(browser: Browser, project: dict[str, Any]) -> dict[str, Any]:
+    answer = browser.send("GET", f"/projects/{project['id']}/printer-jobs")
+    assert answer.status_code == 200, answer.text
+    return answer.json()
+
+
+def test_a_print_is_filled_in_from_the_printer(admin: Browser, u1: FakePrinter) -> None:
+    """Whatever Slicebook knew of it, and without keeping what it reads."""
+    project = new_project(admin, "Lamp")
+    file = add_version(admin, project, "shade.stl").json()
+    # Before the printer was even added.
+    u1.start("folder/gift for my sister_PLA_1h.gcode")
+    u1.end("cancelled", used=200, at=time.time() - 40 * 86400)
+    _add(admin, u1)
+    u1.start("shade_PLA_1h.gcode")
+    _end(u1)
+    u1.start("now_PLA_1h.gcode")
+    _look()
+    (shade, gift), away = _memory(admin, project)["jobs"], _memory(admin, project)["away"]
+    assert away == []
+    assert (gift["file"], gift["result"], gift["grams"]) == (
+        "gift for my sister_PLA_1h.gcode",
+        "failed",
+        3,
+    )
+    assert (gift["version"], gift["offer"]) == (None, None)
+    assert (shade["printer"], shade["seconds"], shade["result"]) == ("U1", 1234, "success")
+    assert shade["version"] == {"file_id": file["id"], "number": 1}
+    assert shade["filament"][1] == {"material": "PETG", "color": "#f0b010", "grams": 5}
+    (offer,) = _offers(admin)
+    assert shade["offer"] == offer["id"]
+    assert "gift" not in _dump()
+    # The field of the date has no seconds. What is written down is not proposed again.
+    body = {
+        "result": "success",
+        "printer": "U1",
+        "printed_at": f"{shade['printed_at'][:16]}:00Z",
+        "offer": shade["offer"],
+    }
+    # In another project: the printer, or Slicebook, was wrong.
+    other = new_project(admin, "Vase")
+    assert admin.send("POST", f"/projects/{other['id']}/prints", body).status_code == 201
+    assert _offers(admin) == []
+    assert [job["file"] for job in _memory(admin, project)["jobs"]] == [gift["file"]]
+
+
+def test_who_may_read_what_a_printer_remembers(
+    admin: Browser,
+    invite: Callable[..., Browser],
+    browser: Callable[..., Browser],
+    u1: FakePrinter,
+) -> None:
+    """Those who may write in the project. Names are for administrators, and not for a token."""
+    project = new_project(admin, "Lamp")
+    path = f"/projects/{project['id']}/printer-jobs"
+    _add(admin, u1)
+    u1.start("gift for my sister_PLA_1h.gcode")
+    _end(u1)
+    bob = invite("bob")
+    assert bob.send("GET", path).status_code == 404
+    member = {"username": "bob", "role": "viewer"}
+    admin.send("PUT", f"/projects/{project['id']}/members", member)
+    assert bob.send("GET", path).status_code == 403
+    admin.send("PUT", f"/projects/{project['id']}/members", {**member, "role": "editor"})
+    (job,) = _memory(bob, project)["jobs"]
+    assert (job["file"], job["seconds"], job["grams"]) == (None, 1234, 15)
+    created = admin.send("POST", "/me/tokens", {"name": "script"}).json()
+    script = browser(headers={"Authorization": f"Bearer {created['secret']}"})
+    assert _memory(script, project)["jobs"][0]["file"] is None
+    settings = admin.send("GET", "/settings").json()["settings"]
+    admin.send("PUT", "/settings", {**settings, "print_journal": False})
+    assert admin.send("GET", path).json()["code"] == "journal_off"
+
+
+def test_a_printer_that_does_not_answer_is_named(admin: Browser, u1: FakePrinter) -> None:
+    """The others are still read, and nobody waits for one that is known to be off."""
+    project = new_project(admin, "Lamp")
+    _add(admin, u1)
+    u1.start("shade_PLA_1h.gcode")
+    _end(u1)
+    with fake_printer() as off:
+        body = {"kind": "moonraker", "name": "Off", "settings": {"address": off.address}}
+        admin.send("POST", "/printers", body)
+        # Known to be there: asked, and it does not answer.
+        off.mood = 503
+        asked = len(off.asked)
+        found = _memory(admin, project)
+        assert (len(found["jobs"]), found["away"], len(off.asked)) == (1, ["Off"], asked + 1)
+        _look()
+        asked = len(off.asked)
+        assert (_memory(admin, project)["away"], len(off.asked)) == (["Off"], asked)

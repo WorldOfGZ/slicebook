@@ -10,6 +10,8 @@ defineProps<{
   hint?: string;
   icon?: IconName;
   bare?: boolean;
+  /** The first option, without a value, is no answer. */
+  required?: boolean;
 }>();
 const value = defineModel<T>({ required: true });
 const id = useId();
@@ -23,7 +25,7 @@ const id = useId();
       <slot name="help" />
     </div>
     <!-- The browser's own list: the best control on a phone, and accessible as is. -->
-    <select :id="id" v-model="value" :aria-describedby="hint && `${id}-hint`">
+    <select :id="id" v-model="value" :required="required" :aria-describedby="hint && `${id}-hint`">
       <option v-for="option in options" :key="option.value" :value="option.value">
         {{ option.label }}
       </option>

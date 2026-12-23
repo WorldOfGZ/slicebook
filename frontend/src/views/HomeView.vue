@@ -71,6 +71,10 @@ async function look(): Promise<void> {
   }
 }
 const forget = (offer: Offer) => (offers.value = offers.value.filter((one) => one !== offer));
+/** Where someone may say that a print comes from. */
+const writable = computed(
+  () => (canWrite.value && projects.value?.filter(({ role, files }) => role !== 'viewer' && files > 0)) || [],
+);
 let pace = 0;
 if (session.features.includes('printer_source') && canCreate.value) {
   void look();
@@ -105,7 +109,7 @@ const addressOf = ({ project_id, file_id }: RecentFile) => ({
   <UpdateQuestion v-if="projects && session.version && !session.version.asked" />
   <EmptyLibrary v-if="projects?.length === 0" @create="creating = true" />
 
-  <PrinterStrip v-if="printers.length" :printers="printers" />
+  <PrinterStrip v-if="printers.length" :printers="printers" :projects="writable" @claimed="look" />
   <OfferList v-if="offers.length" :offers="offers" class="offers" @declined="forget" />
 
   <div v-if="projects?.length" class="columns">

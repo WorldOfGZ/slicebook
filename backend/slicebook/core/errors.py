@@ -23,6 +23,7 @@ class ErrorCode(StrEnum):
     INTEGRATION_FAILED = "integration_failed"
     INTERNAL = "internal"
     INVALID_REQUEST = "invalid_request"
+    JOB_GONE = "job_gone"
     JOURNAL_OFF = "journal_off"
     LAST_ADMIN = "last_admin"
     LAST_OWNER = "last_owner"

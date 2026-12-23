@@ -24,6 +24,8 @@ class Printer(Base):
     settings: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     # The last job that was looked at, as the printer numbers them. The next ones are new.
     last_job: Mapped[str | None] = mapped_column(String(60), default=None)
+    # The version, and its plate, that someone said the job under way comes from (docs/adr/0029).
+    claimed: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True), default=None)
     # How slicers call it in their files, when it is not by its name.
     slicer_name: Mapped[str | None] = mapped_column(String(100), default=None)
     # Its own prices, as the integration for costs reads them (services/costs.py).
@@ -41,7 +43,7 @@ class Offer(Base):
     file_name: Mapped[str] = mapped_column(String(120))
     number: Mapped[int]
     plate: Mapped[int | None] = mapped_column(default=None)
-    # The same content, or only a name that fits.
+    # The same content, or someone said so. Otherwise, only a name that fits.
     sure: Mapped[bool]
     printer: Mapped[str] = mapped_column(String(100))
     printed_at: Mapped[datetime] = mapped_column(UtcDateTime)

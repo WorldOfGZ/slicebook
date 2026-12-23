@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vu
 import { useI18n } from 'vue-i18n';
 
 import { useAction } from '@/api/action';
-import { api, type Offer, type Print, PRINT_CAUSES, PRINT_RESULTS, type Project, type Spool, unwrap } from '@/api/client';
+import { api, type Offer, type Print, PRINT_CAUSES, PRINT_RESULTS, type Project, type RememberedJob, type Spool, unwrap } from '@/api/client';
 import { patiently, sendFile } from '@/api/upload';
 import UiButton from '@/components/UiButton.vue';
 import UiDialog from '@/components/UiDialog.vue';
@@ -20,7 +20,8 @@ import { useSession } from '@/stores/session';
 
 import { announced, blank, obvious, type Row, total, written } from './filament';
 import FilamentRows from './FilamentRows.vue';
-import { type Chosen, find } from './files';
+import { type Chosen, find, keyOf, versionsOf } from './files';
+import PrinterJobs from './PrinterJobs.vue';
 
 /** Writes a print down, next to the printer: a result, a photo, and the rest is already filled in. */
 const props = defineProps<{
@@ -58,15 +59,7 @@ const causes = computed(() => [
   ...PRINT_CAUSES.map((value) => ({ value, label: t(`prints.cause_${value}`) })),
 ]);
 
-/** Sliced files first: they are what a printer receives. */
-const versions = computed(() => {
-  const all = props.project.files.flatMap((file) =>
-    [...file.versions].reverse().map((version) => ({ file, version })),
-  );
-  const sliced = (one: Chosen) => Number(one.file.role !== 'sliced');
-  return all.sort((a, b) => sliced(a) - sliced(b));
-});
-const keyOf = ({ file, version }: Chosen) => `${file.id}/${version.number}`;
+const versions = computed(() => versionsOf(props.project));
 const files = computed(() => [
   { value: '', label: gone.value ?? t('prints.no_file') },
   ...versions.value.map((one) => ({
@@ -121,7 +114,7 @@ function setTime(seconds?: number | null): void {
 }
 
 /** What really happened, in place of what the file announced. */
-function follow(offer: Offer): void {
+function follow(offer: Offer | RememberedJob): void {
   result.value = offer.result;
   when.value = local(new Date(offer.printed_at));
   printer.value = offer.printer;
@@ -130,6 +123,16 @@ function follow(offer: Offer): void {
   if (offer.filament.length) {
     rows.value = guess(offer.filament.map((one) => ({ ...one, grams: String(one.grams), spool: '' })));
   }
+}
+
+/** What someone found in the memory of a printer. Its name may say which file it was. */
+const taken = ref<RememberedJob>();
+function take(job: RememberedJob): void {
+  if (job.version) choose(`${job.version.file_id}/${job.version.number}`);
+  // Nothing of another one that was chosen before stays.
+  else if (taken.value) foresee();
+  taken.value = job;
+  follow(job);
 }
 
 /** The date of a field of the browser is written in local time. */
@@ -183,7 +186,7 @@ watch(
   (now) => {
     if (!now) return;
     const { print, chosen } = props;
-    error.value = saved = undefined;
+    error.value = saved = taken.value = undefined;
     drop();
     result.value = print?.result ?? 'success';
     cause.value = print?.cause ?? '';
@@ -254,7 +257,7 @@ async function save(): Promise<void> {
     seconds: seconds.value || null,
     grams: total(rows.value) + imported.value || null,
     // Away, or switched off: what was written of the spools stays.
-    offer: props.offer?.id,
+    offer: props.offer?.id ?? taken.value?.offer ?? undefined,
     spools: withSpools.value && !spoolsAway.value ? chosenSpools() : undefined,
   };
   progress.value = 0;
@@ -308,6 +311,7 @@ async function save(): Promise<void> {
           :aria-label="t('prints.photo')"
           @change="pick"
         />
+        <PrinterJobs v-if="!print && !offer && session.features.includes('printer_source')" :project="project" @take="take" />
       </div>
       <UiTextArea v-model="notes" :label="t('prints.notes')" maxlength="5000" />
 
