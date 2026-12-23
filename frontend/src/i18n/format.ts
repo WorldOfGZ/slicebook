@@ -44,6 +44,8 @@ export function useMeasures() {
     /** What something was bought for, without cents that nobody typed: "1000 €". */
     price: (value: number, currency: string) =>
       new Intl.NumberFormat(locale.value, { style: 'currency', currency, trailingZeroDisplay: 'stripIfInteger' }).format(value),
+    /** "12 min and 0.9 g" */
+    together: (values: string[]) => new Intl.ListFormat(locale.value, { type: 'conjunction' }).format(values),
     hours: (value: number) => t('units.h', { value: write(value, 0) }),
     /** From 0 to 100. */
     percent: (value: number) =>

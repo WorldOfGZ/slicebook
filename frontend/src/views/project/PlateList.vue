@@ -1,16 +1,25 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
 
-import type { Plate } from '@/api/client';
+import type { Plate, Print } from '@/api/client';
 import ProjectPicture from '@/components/ProjectPicture.vue';
-import { useMeasures } from '@/i18n/format';
+import UiStatus from '@/components/UiStatus.vue';
+import { useDates, useMeasures } from '@/i18n/format';
 
-import { type Chosen, pictureOf } from './files';
+import { type Chosen, pictureOf, plateOf } from './files';
 
 /** The plates of a file: what each one takes, in time and in filament. */
-const props = defineProps<{ projectId: string; chosen: Chosen; plates: Plate[]; current?: number }>();
+const props = defineProps<{
+  projectId: string;
+  chosen: Chosen;
+  plates: Plate[];
+  /** Those of the version, the last one first. */
+  prints: Print[];
+  current?: number;
+}>();
 const emit = defineEmits<{ select: [plate: number] }>();
 const { t } = useI18n();
+const { day } = useDates();
 const { duration, grams } = useMeasures();
 
 /** A plate can hold a hundred objects: name the first ones. */
@@ -27,6 +36,9 @@ function describe({ seconds, grams: weight, filaments, objects }: Plate): string
 }
 const nameOf = ({ number, name }: Plate) =>
   name ? t('files.plate_named', { number, name }) : t('files.plate', { number });
+/** The last time it came out well: what is left to print has nothing. */
+const printed = (plate: Plate) =>
+  props.prints.find((print) => print.result === 'success' && plateOf(props.plates, print) === plate)?.printed_at;
 const drawn = (plate: Plate) =>
   plate.picture ? pictureOf(props.chosen, plate.number) : undefined;
 </script>
@@ -43,6 +55,7 @@ const drawn = (plate: Plate) =>
         <span class="text">
           <strong>{{ nameOf(plate) }}</strong>
           <span class="muted">{{ describe(plate) }}</span>
+          <UiStatus v-if="printed(plate)" kind="success">{{ t('files.plate_printed', { date: day(printed(plate) ?? '') }) }}</UiStatus>
           <span v-if="plate.filaments.some(({ color }) => color)" class="colors" aria-hidden="true">
             <span
               v-for="(filament, index) in plate.filaments"

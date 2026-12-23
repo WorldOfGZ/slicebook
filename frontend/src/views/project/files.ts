@@ -1,4 +1,4 @@
-import type { ObjectPicture, Plate, Project, ProjectFile, Version } from '@/api/client';
+import type { ObjectPicture, Plate, Print, Project, ProjectFile, Version } from '@/api/client';
 import type { FilePhoto } from '@/components/ProjectPicture.vue';
 import { formatOf } from '@/three/read';
 import type { Source } from '@/three/worker';
@@ -87,6 +87,16 @@ export function totals(version: Version): { seconds: number; grams: number } {
   const plates = version.details?.plates ?? [];
   return { seconds: total(plates, 'seconds'), grams: total(plates, 'grams') };
 }
+
+/** The prints of a version, the last one first. */
+export const printsOf = (project: Project, { file, version }: Chosen): Print[] =>
+  project.prints
+    .filter(({ version: of }) => of?.file_id === file.id && of.number === version.number)
+    .toReversed();
+
+/** The plate that a print is about. Among several, only when the print names it. */
+export const plateOf = (plates: Plate[], print: Print): Plate | undefined =>
+  plates.length > 1 ? plates.find(({ number }) => number === print.plate) : plates[0];
 
 /** A version of the project, to follow what a plate was made from. */
 export function find(project: Project, fileId: string, number: number): Chosen | undefined {

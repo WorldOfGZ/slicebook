@@ -57,6 +57,13 @@ test('a print is written down from the home page in seconds, with a photo', asyn
 
   // A mistake is one click away: the question comes over the window, which keeps what was typed.
   await page.getByRole('link', { name: title }).click();
+  // The file says that it was printed, and leads to the line of the journal.
+  await expect(page.getByRole('strong').filter({ hasText: '2 h 36 min, 41 g' })).toBeVisible();
+  await expect(page.getByText(/^Printed on /)).toBeVisible();
+  await checkAccessibility();
+  await page.getByRole('button', { name: 'See the print' }).click();
+  await expect(page.locator('[id^="print-"]')).toBeFocused();
+  await expect(page.locator('[id^="print-"]')).toBeInViewport();
   await page.getByRole('button', { name: `Change: ${name}, v1` }).click();
   const change = page.getByRole('dialog', { name: 'Change the print' });
   await change.getByLabel('Remarks').fill('Too cold.');

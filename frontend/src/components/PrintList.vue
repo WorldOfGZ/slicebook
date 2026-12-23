@@ -5,9 +5,9 @@ import { useI18n } from 'vue-i18n';
 import type { Print, PrintInProject } from '@/api/client';
 import { useDates, useMeasures } from '@/i18n/format';
 
+import PrintResult from './PrintResult.vue';
 import UiButton from './UiButton.vue';
 import UiRows from './UiRows.vue';
-import UiStatus from './UiStatus.vue';
 
 /** Prints that were written down. With their project when they come from several. */
 const props = defineProps<{
@@ -21,7 +21,6 @@ const { t } = useI18n();
 const { day } = useDates();
 const { duration, grams, money } = useMeasures();
 
-const KINDS = { success: 'success', partial: 'warning', failed: 'danger' } as const;
 const rows = computed(() => props.prints.map((one) => ({ ...one, id: one.print.id })));
 
 const fileOf = ({ file_name: name, number }: Print) =>
@@ -42,8 +41,9 @@ const title = (print: Print) => fileOf(print) || t(`prints.${print.result}`);
 <template>
   <UiRows :rows="rows" :empty="empty">
     <template #default="{ row: { print, project, project_id } }">
-      <span class="head">
-        <UiStatus :kind="KINDS[print.result]">{{ t(`prints.${print.result}`) }}</UiStatus>
+      <!-- What leads to a print from elsewhere on the page lands here. -->
+      <span :id="`print-${print.id}`" class="head" tabindex="-1">
+        <PrintResult :result="print.result" />
         <span class="muted">{{ day(print.printed_at) }}</span>
       </span>
       <RouterLink v-if="project" :to="`/projects/${project_id}`">{{ project }}</RouterLink>

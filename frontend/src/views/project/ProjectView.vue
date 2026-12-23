@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
 import { useAction } from '@/api/action';
-import { api, connection as server, type Offer, type Photo, type Project, type ProjectFile, unwrap } from '@/api/client';
+import { api, connection as server, type Offer, type Photo, type Print, type Project, type ProjectFile, unwrap } from '@/api/client';
 import { connection } from '@/browser';
 import type { Difference, Shown } from '@/components/ObjectViewer.vue';
 import DropZone from '@/components/DropZone.vue';
@@ -115,6 +115,13 @@ function look(next: ProjectFile): void {
   select(next);
   const { top = 0, bottom = 0 } = object.value?.getBoundingClientRect() ?? {};
   if (bottom < (bottom - top) / 2) object.value?.scrollIntoView({ block: 'center' });
+}
+
+/** From the file to its line in the journal, further down. */
+function see({ id }: Print): void {
+  const line = document.getElementById(`print-${id}`);
+  line?.focus({ preventScroll: true });
+  line?.scrollIntoView({ block: 'center' });
 }
 
 /** What the list asks for a file, done where the file is shown: one sees what one deletes. */
@@ -489,6 +496,7 @@ function drop(files: File[]): void {
         @replaced="replace"
         @select="select"
         @plate="plate = $event"
+        @print="see"
       />
 
       <FileList

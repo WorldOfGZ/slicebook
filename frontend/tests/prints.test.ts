@@ -207,6 +207,73 @@ describe('prints of a project', () => {
   });
 });
 
+describe('what came of a file', () => {
+  const GOOD: Print = { ...PRINT, id: 'pr2', result: 'success', cause: null, printed_at: '2026-12-23T12:00:00Z', photos: [] };
+  const withPlates = (plates: ReturnType<typeof plate>[]): Project => {
+    const project = structuredClone(PROJECT);
+    const details = project.files[0]?.versions[0]?.details;
+    if (details) details.plates = plates;
+    return project;
+  };
+  const show = async (project: Project, prints: Print[]) => {
+    const { wrapper } = await openProject({ 'GET /projects/p1': { ...project, prints } });
+    const card = wrapper.find('.printed');
+    return { wrapper, card, lines: card.exists() ? card.findAll('.head > *, .printed > :not(.head)').map((one) => one.text()) : [] };
+  };
+  const marks = (wrapper: { findAll: typeof page.findAll }) => wrapper.findAll('.plates li').map((one) => one.find('.status').exists());
+
+  it('stands next to what the slicer expected, and leads to the journal', async () => {
+    const { wrapper, card, lines } = await show(withPlates([plate(1, 1352, 4.89)]), [{ ...GOOD, seconds: 2077, grams: 5.83 }]);
+    expect(lines).toEqual(['Good', 'Dec 23, 2026', '35 min, 5.8 g', '12 min and 0.9 g more than expected', 'See the print']);
+    const names = wrapper.findAll('dt').map((one) => one.text());
+    expect(names).toEqual(expect.arrayContaining(['Expected time', 'Expected filament']));
+    expect(wrapper.get('.plates li').text()).toContain('Printed on Dec 23, 2026');
+
+    const look = vi.fn();
+    Element.prototype.scrollIntoView = look;
+    await card.get('button').trigger('click');
+    expect(document.activeElement?.id).toBe('print-pr2');
+    expect(look).toHaveBeenCalledOnce();
+  });
+
+  it('is told plate by plate, from the last print that went well', async () => {
+    const { wrapper, lines } = await show(PROJECT, [
+      PRINT,
+      { ...GOOD, id: 'pr3', plate: 2, seconds: 1200, grams: 4 },
+      { ...GOOD, plate: 2, seconds: 1500, grams: 6 },
+      { ...PRINT, id: 'pr4', plate: 1, printed_at: '2026-12-24T12:00:00Z' },
+    ]);
+    expect(lines).toEqual([
+      'Good', 'Dec 23, 2026', 'Plate 2, 25 min, 6 g', '1 g more than expected, 5 min less than expected',
+      '4 prints, 2 failed', 'See the prints',
+    ]);
+    expect(marks(wrapper)).toEqual([false, true]);
+  });
+
+  it('claims nothing when the numbers are those of the file', async () => {
+    // Written down by hand, to the minute.
+    const byHand = await show(withPlates([plate(1, 1352, 41.2)]), [{ ...GOOD, seconds: 1380, grams: 41 }]);
+    expect(byHand.lines).toEqual(['Good', 'Dec 23, 2026', '23 min, 41 g', 'See the print']);
+  });
+
+  it('does not compare a print that does not say its plate', async () => {
+    const { wrapper, lines } = await show(PROJECT, [{ ...GOOD, seconds: 60, grams: null }]);
+    expect(lines).toEqual(['Good', 'Dec 23, 2026', '1 min', 'See the print']);
+    expect(marks(wrapper)).toEqual([false, false]);
+  });
+
+  it('gives no number of a print that failed', async () => {
+    const { wrapper, lines } = await show(PROJECT, [{ ...PRINT, plate: 1 }]);
+    expect(lines).toEqual(['Failed', 'Dec 20, 2026', 'Plate 1', 'See the print']);
+    expect(marks(wrapper)).toEqual([false, false]);
+  });
+
+  it('is nowhere for another version, or without a print', async () => {
+    expect((await show(PROJECT, [{ ...GOOD, version: { file_id: 'plate', number: 2 } }])).card.exists()).toBe(false);
+    expect((await show(PROJECT, [])).card.exists()).toBe(false);
+  });
+});
+
 it('the journal lists every project, page by page', async () => {
   const many = Array.from({ length: 50 }, (_, i) => ({
     project_id: 'p1', project: 'Lamp', print: { ...PRINT, id: `pr${i}` },

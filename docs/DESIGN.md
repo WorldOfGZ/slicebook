@@ -100,6 +100,11 @@ Everything else is grey. The yellow is the application's own: it does not follow
   December 2026.
 - Projects in progress first, then the last files. Prints come last, and only for those who write
   them down: nothing in the interface mentions them otherwise, except one button next to an object.
+- A file that was printed says it in a card above its details: how it went, what was measured, how far that is from what the
+  slicer expected, and the way to the journal. The card only exists for those files. Chosen by the maintainer in December
+  2026, among three.
+- What a slicer announces is always called expected. A difference that the numbers on screen do not show is not told, and a
+  print that failed gives no number.
 - Writing a print down starts with the result. Everything the file already says is folded, with a
   summary in sight.
 

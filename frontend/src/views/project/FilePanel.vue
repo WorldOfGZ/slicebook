@@ -3,7 +3,7 @@ import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { useAction } from '@/api/action';
-import { api, FILE_ROLES, type FileRole, type Project, type ProjectFile, unwrap, type Version } from '@/api/client';
+import { api, FILE_ROLES, type FileRole, type Print, type Project, type ProjectFile, unwrap, type Version } from '@/api/client';
 import type { Difference, Shown } from '@/components/ObjectViewer.vue';
 import FileName from '@/components/FileName.vue';
 import HelpTip from '@/components/HelpTip.vue';
@@ -21,8 +21,9 @@ import { formatOf } from '@/three/read';
 import { nextSide } from '@/three/turn';
 
 import ColorDialog from './ColorDialog.vue';
-import { before, find, originsOf, pictureOf } from './files';
+import { before, find, originsOf, pictureOf, printsOf } from './files';
 import PlateList from './PlateList.vue';
+import PrintedCard from './PrintedCard.vue';
 import SourcesDialog from './SourcesDialog.vue';
 import VersionDetails from './VersionDetails.vue';
 
@@ -43,6 +44,7 @@ const emit = defineEmits<{
   replaced: [file: ProjectFile];
   select: [file?: ProjectFile, number?: number];
   plate: [number: number];
+  print: [print: Print];
 }>();
 const { t } = useI18n();
 const { busy, error, run } = useAction();
@@ -66,6 +68,7 @@ const told = computed(() => {
   return recolored ? 'colors_too' : undefined;
 });
 const plates = computed(() => props.version.details?.plates ?? []);
+const prints = computed(() => printsOf(props.project, chosen.value));
 /** A CAD program also puts a picture in its files. It is not a plate: nothing is known about it. */
 const preview = computed(() => {
   const [only, ...others] = plates.value;
@@ -181,6 +184,7 @@ const remove = () =>
       <p v-if="comparing && told" role="status">{{ t(`compare.${told}`) }}</p>
     </section>
 
+    <PrintedCard v-if="prints.length && !comparing" class="known" :prints="prints" :plates="plates" @see="emit('print', $event)" />
     <VersionDetails
       class="known"
       :class="{ comparing }"
@@ -235,6 +239,7 @@ const remove = () =>
         :project-id="project.id"
         :chosen="chosen"
         :plates="plates"
+        :prints="prints"
         :current="plate"
         @select="emit('plate', $event)"
       />

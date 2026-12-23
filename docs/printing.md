@@ -11,8 +11,14 @@ On the page of a project, choose **Write a print down**. Only the result is aske
 
 ![The window that writes a print down: the result, a photo, remarks, and the spool with its weight already filled in](images/print.webp)
 
-Prints appear on the page of their project. Once there is one, **Prints** in the menu lists all of yours, and the
-home page shows the last ones.
+Prints appear on the page of their project. A file that was printed says so next to its details: how it went, the time and
+the filament that it really took, and how far that is from what the slicer expected. With several prints, the numbers are
+those of the last good one. Each plate that came out well has its date, which shows what is left to print.
+
+Time and filament in the details of a file are always what the slicer expected. When you write a print down yourself, correct
+them in **Details** if you want the difference: a [printer](#printers) that is linked does it for you.
+
+Once there is a print, **Prints** in the menu lists all of yours, and the home page shows the last ones.
 
 An administrator can switch the **Print journal** off in **Settings > Server**. What was written is then hidden, and
 not deleted.

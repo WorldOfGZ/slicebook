@@ -24,6 +24,9 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
   and the one you choose joins the photos of the project. 3MF files that are there already are read again after the update.
 - A photo that stands upright, or a very wide one, no longer has to be cut in its middle: open it, and slide the frame over what
   small pictures should show. Lists, the search and public links follow.
+- A file that was printed says so: how it went, the time and filament that it really took, and how far that is from what the
+  slicer expected. Each plate that came out well has its date. The details of a file now say **Expected time** and
+  **Expected filament**.
 - The picture of a plate fills its place: the empty room that slicers leave around objects is cut. Files that are there already
   are read again after the update.
 
