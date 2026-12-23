@@ -239,8 +239,8 @@ def test_an_old_file_that_is_imported_is_not_the_last_one(admin: Browser) -> Non
     assert [one["name"] for one in recent] == ["new.stl", "old.stl", "older.stl"]
 
 
-def test_imported_prints_take_nothing_from_the_spools(admin: Browser) -> None:
-    """They were counted where they were written."""
+def test_imported_prints_keep_their_spools(admin: Browser) -> None:
+    """Without their number, which may be another spool here."""
     with fake_spoolman() as spoolman:
         for name, settings in (("spoolman", {"address": spoolman.address}), ("cost", {})):
             admin.send("PUT", f"/integrations/{name}", {"enabled": True, "settings": settings})
@@ -260,7 +260,6 @@ def test_imported_prints_take_nothing_from_the_spools(admin: Browser) -> None:
                 "material": "PETG",
                 "color": "#f0b010",
                 "grams": 12,
-                "told": "yes",
             }
         ]
         assert entry["cost"]["total"] == 0.36
@@ -271,7 +270,7 @@ def test_imported_prints_take_nothing_from_the_spools(admin: Browser) -> None:
         body = {"result": "partial", "spools": [{"id": "2", "grams": 3}]}
         changed = admin.send("PUT", path, body).json()
         assert [spool["name"] for spool in changed["spools"]] == ["Prusament Orange", "Galaxy"]
-        assert spoolman.used == [("1", 12), ("2", 3)]
+        assert spoolman.written == []
 
 
 def test_the_margin_of_an_old_export_is_not_a_cost(admin: Browser) -> None:

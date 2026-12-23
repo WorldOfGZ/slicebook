@@ -107,11 +107,11 @@ describe('writing a print down', () => {
     const spool = { id: '1', source: 'Spoolman', name: 'Prusament Orange', material: 'PETG', color: '#f0b010', grams: 41.2 };
     const print: Print = {
       ...PRINT, cost: { total: 1.3, currency: 'EUR', parts: { filament: 1.3 }, basis: {}, sale: null, filaments: [] },
-      spools: [{ ...spool, told: 'yes' }, { ...spool, id: '2', name: 'Galaxy', told: 'unsure' }],
+      spools: [spool, { ...spool, id: '2', name: 'Galaxy' }],
     };
     const { wrapper } = await openProject({ 'GET /projects/p1': { ...PROJECT, prints: [print] } });
     expect(wrapper.text()).toContain('41 g, cost \u20ac1.30');
-    expect(wrapper.text()).toContain('Galaxy, 41 g, to check in Spoolman');
+    expect(wrapper.text()).toContain('Galaxy, 41 g');
   });
 
   it('takes another plate, a cause and a photo', async () => {

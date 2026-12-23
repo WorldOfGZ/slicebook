@@ -1,7 +1,8 @@
 """What the application expects from an integration, and gives to it.
 
-An integration knows nothing of the database nor of the accounts: it answers questions. A new kind
-of question is a new class here, and a new word in ``Capability``.
+An integration knows nothing of the database nor of the accounts: it answers questions, and none of
+them changes anything elsewhere (docs/adr/0028). A new kind of question is a new class here, and a
+new word in ``Capability``.
 """
 
 from abc import ABC, abstractmethod
@@ -43,13 +44,11 @@ class Problem(StrEnum):
 
 
 class IntegrationError(Exception):
-    """The other side did not do what was asked."""
+    """The other side did not answer what was asked."""
 
-    def __init__(self, problem: Problem, *, done: bool | None = False) -> None:
+    def __init__(self, problem: Problem) -> None:
         super().__init__(problem.value)
         self.problem = problem
-        # Whether a change was made all the same. None when nobody can tell.
-        self.done = done
 
 
 class Manifest(BaseModel):
@@ -116,15 +115,11 @@ class Spool:
 
 
 class FilamentSource(Integration):
-    """Knows the spools."""
+    """Knows the spools. Only read: what a print used says too little of what is left on one."""
 
     @abstractmethod
     def spools(self) -> list[Spool]:
         """Those that can be used."""
-
-    @abstractmethod
-    def use(self, spool_id: str, grams: float) -> None:
-        """Take filament from a spool, or give it back when negative."""
 
 
 def material_name(text: str) -> str:

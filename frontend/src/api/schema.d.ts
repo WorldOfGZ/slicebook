@@ -1464,7 +1464,7 @@ export interface paths {
         put?: never;
         /**
          * Check Integration
-         * @description Try an integration again, and finish what was waiting for it.
+         * @description Try an integration again.
          */
         post: operations["checkIntegration"];
         delete?: never;
@@ -4415,12 +4415,6 @@ export interface components {
             color: string | null;
             /** Grams */
             grams: number;
-            /**
-             * Told
-             * @description Whether the integration that knows the spool was told. Unsure: check there
-             * @enum {string}
-             */
-            told: "yes" | "later" | "unsure";
         };
         /** ValidationError */
         ValidationError: {

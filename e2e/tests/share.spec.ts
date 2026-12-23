@@ -113,6 +113,9 @@ test('a visitor sees a project when a proxy only opens /s/', async ({ browser, p
     const row = owner.getByRole('listitem').filter({ hasText: title });
     await expect(row).toContainText('1 download');
     await row.getByRole('button', { name: /^Withdraw/ }).click();
+    await owner.getByRole('dialog').getByRole('button', { name: 'Withdraw' }).click();
+    // The list is out of reach while a window is open, and would look empty too early.
+    await expect(owner.getByRole('dialog')).toHaveCount(0);
     await expect(row).toBeHidden();
   });
   await sameAsUnknown(page, link);

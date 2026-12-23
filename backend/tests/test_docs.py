@@ -11,7 +11,6 @@ import time
 from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any
 
 import check_docs
 import pytest
@@ -163,15 +162,13 @@ def shelf(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 
 
 @pytest.fixture
-def server() -> Iterator[tuple[str, list[tuple[str, Any, str | None]]]]:
+def server() -> Iterator[tuple[str, list[tuple[str, str | None]]]]:
     """A pretend Shelf, and what it was asked."""
-    asked: list[tuple[str, Any, str | None]] = []
+    asked: list[tuple[str, str | None]] = []
 
     class Handler(BaseHTTPRequestHandler):
         def _answer(self) -> None:
-            size = int(self.headers.get("content-length", 0))
-            body = json.loads(self.rfile.read(size)) if size else None
-            asked.append((f"{self.command} {self.path}", body, self.headers["authorization"]))
+            asked.append((f"{self.command} {self.path}", self.headers["authorization"]))
             spools = [{"id": 3, "name": "Blue", "material": "PLA", "grams_left": 410}]
             content = json.dumps(spools if self.path == "/spools" else {}).encode()
             self.send_response(200)
@@ -179,7 +176,7 @@ def server() -> Iterator[tuple[str, list[tuple[str, Any, str | None]]]]:
             self.end_headers()
             self.wfile.write(content)
 
-        do_GET = do_PUT = _answer
+        do_GET = _answer
 
         def log_message(self, format: str, *args: object) -> None:
             """Say nothing."""
@@ -194,9 +191,9 @@ def server() -> Iterator[tuple[str, list[tuple[str, Any, str | None]]]]:
 
 @pytest.mark.usefixtures("shelf")
 def test_the_example_of_an_integration_works(
-    admin: Browser, server: tuple[str, list[tuple[str, Any, str | None]]]
+    admin: Browser, server: tuple[str, list[tuple[str, str | None]]]
 ) -> None:
-    """Its form, its spools, and a print that takes filament from one of them."""
+    """Its form, its spools, and a print that used one of them."""
     address, asked = server
     (found,) = admin.send("GET", "/integrations").json()
     assert (found["id"], found["outgoing"]) == ("shelf", True)
@@ -212,5 +209,6 @@ def test_the_example_of_an_integration_works(
     project = new_project(admin)
     written = {"result": "success", "spools": [{"id": "3", "grams": 12.5}]}
     admin.send("POST", f"/projects/{project['id']}/prints", written)
-    assert reload(admin, project)["prints"][0]["spools"][0]["told"] == "yes"
-    assert asked[-1] == ("PUT /spools/3/used", {"grams": 12.5}, "Bearer s3cret")
+    (used,) = reload(admin, project)["prints"][0]["spools"]
+    assert (used["name"], used["grams"]) == ("Blue", 12.5)
+    assert set(asked) == {("GET /spools", "Bearer s3cret")}

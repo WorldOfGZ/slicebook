@@ -37,14 +37,14 @@ Without an answer, the offer goes away after 7 days.
 
 ## Filament
 
-With [Spoolman](integrations.md#spoolman), you choose the spools when you write a print down, and Spoolman learns how
-much was used. The **Filament** page shows your spools on their shelves: their colour, what is left, what runs out and
-whether another one waits.
+With [Spoolman](integrations.md#spoolman), you choose the spools when you write a print down. The **Filament** page shows
+your spools on their shelves: their colour, what is left, what runs out and whether another one waits. It also says which
+prints each one was used for.
 
 ![The Filament page: spools on their shelves, with their colour and what is left](images/filament.webp)
 
-If Spoolman does not answer, the print is written down all the same, and Spoolman is told later. A spool is never
-counted twice.
+What is left comes from Spoolman, and Slicebook never changes it. If Spoolman does not answer, the print is written down
+without its spools.
 
 ## Costs
 

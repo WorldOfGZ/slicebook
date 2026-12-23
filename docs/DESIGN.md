@@ -60,6 +60,11 @@ Everything else is grey. The yellow is the application's own: it does not follow
   maintainer in December 2026.
 - What is not done often is behind three dots, next to what it is about. Deleting asks, and says
   that the trash keeps it.
+- What is erased for good, or takes an access away, asks too, and says what goes and who can bring it back. The question
+  names the thing, comes over the window it was asked from, and that window keeps what was typed. Its red button repeats the
+  action, never "Yes" or "OK".
+- What the same person can put back in one gesture does not ask: a question for everything is read by nobody. A choice that
+  will erase something later says so next to it, before it is saved.
 
 ## Navigation
 

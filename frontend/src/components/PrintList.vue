@@ -52,7 +52,7 @@ const title = (print: Print) => fileOf(print) || t(`prints.${print.result}`);
       <span v-if="describe(print)" class="muted">{{ describe(print) }}</span>
       <span v-for="spool in print.spools" :key="spool.id + spool.name" class="muted spool">
         <span class="swatch" :style="{ background: spool.color ?? 'none' }" />
-        {{ [spool.name, grams(spool.grams), spool.told !== 'yes' && t(`spools.told_${spool.told}`, { name: spool.source })].filter(Boolean).join(', ') }}
+        {{ `${spool.name}, ${grams(spool.grams)}` }}
       </span>
       <span v-if="print.notes" class="notes">{{ print.notes }}</span>
       <span v-if="print.photos.length" class="photos">

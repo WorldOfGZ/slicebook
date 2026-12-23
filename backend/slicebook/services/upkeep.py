@@ -13,7 +13,6 @@ from slicebook.services import (
     printers,
     sessions,
     shares,
-    spools,
     trash,
     uploads,
 )
@@ -33,5 +32,4 @@ def run(db: Session) -> None:
     backups.purge(get_settings().backups_dir)
     if file := log_file():
         file.purge()
-    spools.settle(db)
     changes.catch_up(db)

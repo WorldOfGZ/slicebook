@@ -8,7 +8,7 @@ import { announced, blank, obvious, total, written } from '@/views/project/filam
 import PrintDialog from '@/views/project/PrintDialog.vue';
 import IntegrationsPage from '@/views/settings/IntegrationsPage.vue';
 
-import { fail, open, serve, signedIn } from './server';
+import { agree, fail, open, serve, signedIn } from './server';
 
 const page = new DOMWrapper(document.body);
 const dialog = () => page.get('[role="dialog"]');
@@ -60,7 +60,7 @@ describe('integrations', () => {
     const session = { ...signedIn(), journal: 'unused' };
     const requests = serve({ 'GET /integrations': list, 'GET /session': session, ...routes });
     await open(IntegrationsPage, {}, 'unused');
-    return { sent: (route: string) => requests.filter((one) => one.route === route).map(({ body }) => body) };
+    return { requests, sent: (route: string) => requests.filter((one) => one.route === route).map(({ body }) => body) };
   };
   const flip = async (index = 0) => {
     await page.findAll('[role="switch"]')[index]?.trigger('click');
@@ -263,10 +263,10 @@ describe('integrations', () => {
       ...SPOOLMAN, enabled: true, state: { problem: null, at },
       fields: [{ ...address, value: 'http://nas', known: true }, { ...password, known: true }],
     };
-    const { sent } = await start({ 'PUT /integrations/spoolman': known }, known);
+    const { requests, sent } = await start({ 'PUT /integrations/spoolman': known }, known);
     await click('Set up: Spoolman');
     expect(field('Password').attributes('placeholder')).toBe('Saved');
-    await click('Forget what is saved');
+    await agree(requests, () => click('Forget what is saved'), 'It is erased at once.', 'Forget what is saved');
     await submit();
     expect(sent('PUT /integrations/spoolman')).toEqual([
       { enabled: true, settings: { password: '' } },
@@ -301,7 +301,7 @@ describe('filament', () => {
   });
 
   it('is read again from a print, with what no spool gave', () => {
-    const used = { id: '1', source: 'Spoolman', name: 'Orange', material: 'PETG', color: '#f0b010', grams: 30, told: 'yes' as const };
+    const used = { id: '1', source: 'Spoolman', name: 'Orange', material: 'PETG', color: '#f0b010', grams: 30 };
     const print = { grams: 40.5, spools: [used, { ...used, id: '', grams: 4 }] } as Print;
     expect(written(print).map(({ spool: id, grams }) => [id, grams])).toEqual([['1', '30'], ['', '6.5']]);
     expect(written({ grams: null, spools: [] } as unknown as Print)).toEqual([blank()]);
@@ -352,7 +352,7 @@ describe('a print and its spools', () => {
   });
 
   it('keeps a spool that is not at hand any more', async () => {
-    const used = { id: '9', source: 'Spoolman', name: 'Gone', material: 'PLA', color: null, grams: 12, told: 'yes' as const };
+    const used = { id: '9', source: 'Spoolman', name: 'Gone', material: 'PLA', color: null, grams: 12 };
     const old = { id: 'old', printed_at: at, result: 'success', cause: null, notes: '', printer: '', plate: null, seconds: null, grams: 12, spools: [used], version: null, file_name: null, number: null } as unknown as Print;
     const sent = await write({ 'GET /spools': [] }, old);
     expect(dialog().text()).toContain('Spool no. 9');

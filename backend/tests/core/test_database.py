@@ -214,6 +214,36 @@ def test_files_are_read_again_for_the_pictures_of_their_plates() -> None:
     assert versions() == [("none", "{}")]
 
 
+def test_prints_no_longer_say_what_was_told_of_their_spools() -> None:
+    """What was only waiting to be given back goes, in the trash too."""
+    _start_from("0018")
+    orange = {"id": "1", "source": "spoolman", "name": "Orange", "grams": 12.5}
+    told = {**orange, "counted": 12.5, "unsure": False}
+    late, gone = {**told, "counted": 0, "unsure": True}, {**told, "grams": 0}
+    trash = {"files": [], "prints": [{"id": "a", "spools": [late]}, {"id": "b", "spools": []}]}
+    with get_engine().connect() as connection:
+        _fill(connection)
+        for query, value in (
+            ("UPDATE prints SET spools = :value", [told, gone]),
+            ("UPDATE trash SET content = :value", trash),
+        ):
+            connection.execute(text(query), {"value": json.dumps(value)})
+        connection.commit()
+
+    def read() -> list[Any]:
+        with get_engine().connect() as connection:
+            answers = ("SELECT spools FROM prints", "SELECT content FROM trash")
+            return [json.loads(connection.scalar(text(query)) or "") for query in answers]
+
+    def trashed(used: object) -> object:
+        return {"files": [], "prints": [{"id": "a", "spools": [used]}, {"id": "b", "spools": []}]}
+
+    command.upgrade(alembic_config(), "0019")
+    assert read() == [[orange], trashed(orange)]
+    command.downgrade(alembic_config(), "0018")
+    assert read() == [[told], trashed(told)]
+
+
 def test_cad_files_that_are_there_are_read_again() -> None:
     """They were kept without a look, in capitals or not. The others stay as they are."""
     _start_from("0014")

@@ -13,7 +13,7 @@ decides anything ([ADR 0020](../adr/0020-integration-contract.md)). What it can 
 
 | Class | Questions |
 | --- | --- |
-| `FilamentSource` | Which spools are there? Take this many grams from this one |
+| `FilamentSource` | Which spools are there? |
 | `CostProvider` | What does this print cost, and what would it sell for? |
 | `PrinterSource` | What are you doing? What ended since? What does this file hold? |
 
@@ -22,7 +22,7 @@ printers like any others.
 
 ## An example
 
-A manager of spools called Shelf, whose API gives `GET /spools` and takes `PUT /spools/3/used`.
+A manager of spools called Shelf, whose API gives `GET /spools`.
 
 ```
 backend/slicebook/integrations/shelf/
@@ -45,7 +45,7 @@ outgoing = true
 `integration.py`:
 
 ```python
-"""Reads the spools of a Shelf server, and tells it what was used."""
+"""Reads the spools of a Shelf server."""
 
 from pydantic import BaseModel, SecretStr, ValidationError
 
@@ -105,12 +105,6 @@ class Shelf(FilamentSource):
             for one in found
         ]
 
-    def use(self, spool_id: str, grams: float) -> None:
-        """Take filament from a spool, or give it back when negative."""
-        if not spool_id.isdigit():
-            raise IntegrationError(Problem.UNEXPECTED)
-        self._server.put(f"/spools/{spool_id}/used", {"grams": round(grams, 2)})
-
 
 INTEGRATION = Shelf
 ```
@@ -121,7 +115,7 @@ INTEGRATION = Shelf
 {
   "address": "Address",
   "address_hint": "For example http://192.168.1.10:9000.",
-  "help": "Choose a spool when you write a print down: Slicebook tells Shelf how much was used.",
+  "help": "Choose a spool when you write a print down. Slicebook only reads Shelf.",
   "name": "Shelf",
   "summary": "Your spools, and what is left of them",
   "token": "Token",
@@ -162,11 +156,11 @@ Without `printer_type`, all printers cost the same.
 **Requests.** Only go out through `Outgoing`. It has limits of time and size, never follows a redirection, and turns
 failures into messages that people understand. It never logs an address.
 
+**Only read.** `Outgoing` has no way to change something elsewhere, and it stays that way
+([ADR 0028](../adr/0028-spools-are-read.md)). What people manage in another application is changed there.
+
 **Failures.** Raise `IntegrationError` with a `Problem`. The settings show it, and the rest of Slicebook goes on. Any
 other exception is caught too, and shown as a mistake of the integration.
-
-**Never twice.** When a change may have been made or not, `done=None` says that nobody can tell. Slicebook then asks
-people to look rather than counting again. `Outgoing` does it for you.
 
 **What you do not know.** Give `None`. The interface leaves it out, and does not guess.
 

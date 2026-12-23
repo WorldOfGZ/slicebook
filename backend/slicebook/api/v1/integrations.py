@@ -73,9 +73,8 @@ def update_integration(
 
 @router.post("/integrations/{integration}/check", operation_id="checkIntegration")
 def check_integration(db: Db, caller: AdminDep, integration: str) -> IntegrationView:
-    """Try an integration again, and finish what was waiting for it."""
+    """Try an integration again."""
     integrations.check(db, integration)
-    spools.settle(db)
     return _one(db, caller.user, integration)
 
 

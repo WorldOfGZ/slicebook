@@ -111,7 +111,18 @@ test('a printer is followed from the server, and proposes to write its prints do
 
   await page.goto('/settings/printers');
   await page.getByRole('button', { name: 'Set up: U1' }).click();
+  await page.getByLabel('Name', { exact: true }).fill('Workshop');
   await page.getByRole('button', { name: 'Forget this printer' }).click();
+  // The question comes over the window, which keeps what was typed after a no.
+  const question = page.getByRole('dialog', { name: 'Forget U1?' });
+  await expect(question).toContainText('erased for good');
+  await checkAccessibility();
+  await question.getByRole('button', { name: 'Cancel' }).click();
+  await expect(question).toBeHidden();
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Workshop');
+  await page.getByRole('button', { name: 'Forget this printer' }).click();
+  await question.getByRole('button', { name: 'Forget this printer' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByText('Nothing changes without them')).toBeVisible();
 });
 
@@ -189,6 +200,9 @@ test('a printer that only files name has its own prices', async ({ page, checkAc
   await page.goto('/settings/printers');
   await page.getByRole('button', { name: 'Set up: Old Faithful' }).click();
   await page.getByRole('button', { name: 'Forget this printer' }).click();
+  const question = page.getByRole('dialog', { name: 'Forget Old Faithful?' });
+  await expect(question).toContainText('it stays in the list, at the usual prices');
+  await question.getByRole('button', { name: 'Forget this printer' }).click();
   // Its files still name it.
   await expect(page.getByRole('button', { name: 'Set up: Old Faithful' })).toBeVisible();
   await expect(page.getByText('€0.20 an hour')).toBeHidden();

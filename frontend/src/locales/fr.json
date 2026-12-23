@@ -925,8 +925,6 @@
     "short": "Il ne reste que {weight} sur cette bobine.",
     "spool": "Bobine {number}",
     "title": "Filament",
-    "told_later": "à décompter dès que {name} répondra",
-    "told_unsure": "à vérifier dans {name}",
     "wanted": "Le fichier demande du {material}."
   },
   "status": {

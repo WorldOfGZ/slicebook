@@ -301,21 +301,27 @@ def test_the_application_looks_by_itself(
     admin: Browser, u1: FakePrinter, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """From the start, and as soon as a printer is added."""
+    _add(admin, u1)
+    # Adding it looked at once, and that is forgotten: only the thread can look from here.
+    printers._watched.clear()
     monkeypatch.undo()
+
+    def seen(count: int) -> bool:
+        for _ in range(200):
+            found = [one["activity"] for one in admin.send("GET", "/printers").json()]
+            if found == ["idle"] * count:
+                return True
+            time.sleep(0.02)
+        return False
+
     with TestClient(create_app()):
-        _add(admin, u1)
-        printers._watched.clear()
+        assert seen(1)
         with open_database() as db:
-            address = {"address": u1.address}
-            db.execute(update(Printer).values(settings=address))
+            settings = {"address": u1.address}
+            db.add(Printer(name="Another", integration="moonraker", settings=settings))
             db.commit()
         printers.wake()
-        for _ in range(200):
-            if admin.send("GET", "/printers").json()[0]["activity"] == "idle":
-                break
-            time.sleep(0.02)
-        else:
-            raise AssertionError("never looked")
+        assert seen(2)
 
 
 def test_digests_are_only_read_when_a_size_fits(admin: Browser, u1: FakePrinter) -> None:

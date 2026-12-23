@@ -25,6 +25,11 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 
 ### Fixes
 
+- Everything that is erased for good, or takes an access away, now asks first and says what goes: a printer and its prices, a
+  public link, an API token, an invitation, a saved password, a member of a project, an account that is disabled, the
+  two-step sign-in of someone. Prints, photos and links of a project ask too, and say that the trash keeps them.
+- A shorter life for the trash or for the activity log warns that what is older will be erased.
+- The role of a member that the server refuses to change no longer looks changed.
 - The price of a filament in Spoolman was divided by the weight of the spool, even when that was not the same. Each price now goes
   with its own weight.
 - **Your hourly rate**, in the settings of Cost, replaces **An hour of your work**, which did not say what to type.
@@ -47,6 +52,9 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - The margin is now a part of the selling price: at 50 %, what costs 10 sells for 20, and no longer for 15. **Yours is
   converted by the update, so your prices stay the same**: 50 % becomes 33.3 %.
 - In the API and in exports, `cost.total` no longer holds the margin. The selling price is in `cost.sale`.
+- Slicebook no longer tells Spoolman what a print used: it only reads it. The weight of a file knows nothing of a purge by hand,
+  nor of a filament that was cut, so what was left on a spool became wrong. What was sent before the update stays in
+  Spoolman, and is corrected there. In the API, the spools of a print have no `told` any more.
 
 ## 0.2.0 (2026-12-23)
 

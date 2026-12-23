@@ -6,7 +6,7 @@ import type { ErrorCode } from '@/api/client';
 import UiButton from './UiButton.vue';
 import UiDialog from './UiDialog.vue';
 
-/** Asks before something that cannot be undone. The text says what is lost. */
+/** Asks before something that takes away. The text says what is lost, or that the trash keeps it. */
 defineProps<{
   title: string;
   text: string;
@@ -22,7 +22,8 @@ const { t } = useI18n();
 </script>
 
 <template>
-  <UiDialog v-model:open="open" :title="title" :text="text">
+  <!-- It joins the page as it opens, so it is above the window that asks. -->
+  <UiDialog v-if="open" v-model:open="open" :title="title" :text="text">
     <p v-if="error" class="error" role="alert">{{ t(`errors.${error}`) }}</p>
     <template #actions>
       <UiButton @click="open = false">{{ stay ?? t('common.cancel') }}</UiButton>

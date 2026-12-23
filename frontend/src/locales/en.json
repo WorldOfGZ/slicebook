@@ -925,8 +925,6 @@
     "short": "Only {weight} is left on this spool.",
     "spool": "Spool {number}",
     "title": "Filament",
-    "told_later": "to be counted when {name} answers",
-    "told_unsure": "to check in {name}",
     "wanted": "The file wants {material}."
   },
   "status": {

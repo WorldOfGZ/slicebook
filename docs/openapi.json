@@ -7636,7 +7636,7 @@
           "integrations"
         ],
         "summary": "Check Integration",
-        "description": "Try an integration again, and finish what was waiting for it.",
+        "description": "Try an integration again.",
         "operationId": "checkIntegration",
         "security": [
           {
@@ -15015,16 +15015,6 @@
           "grams": {
             "type": "number",
             "title": "Grams"
-          },
-          "told": {
-            "type": "string",
-            "enum": [
-              "yes",
-              "later",
-              "unsure"
-            ],
-            "title": "Told",
-            "description": "Whether the integration that knows the spool was told. Unsure: check there"
           }
         },
         "type": "object",
@@ -15034,8 +15024,7 @@
           "name",
           "material",
           "color",
-          "grams",
-          "told"
+          "grams"
         ],
         "title": "UsedSpool",
         "description": "A spool that a print used, with what was known of it."

@@ -54,6 +54,23 @@ test('a print is written down from the home page in seconds, with a photo', asyn
   await page.getByRole('link', { name: 'Prints' }).click();
   await expect(page.getByRole('link', { name: title })).toBeVisible();
   await checkAccessibility();
+
+  // A mistake is one click away: the question comes over the window, which keeps what was typed.
+  await page.getByRole('link', { name: title }).click();
+  await page.getByRole('button', { name: `Change: ${name}, v1` }).click();
+  const change = page.getByRole('dialog', { name: 'Change the print' });
+  await change.getByLabel('Remarks').fill('Too cold.');
+  await change.getByRole('button', { name: 'Delete' }).click();
+  const question = page.getByRole('dialog', { name: /^Delete the print of/ });
+  await expect(question).toContainText('It goes to the trash with its photos.');
+  await checkAccessibility();
+  await question.getByRole('button', { name: 'Cancel' }).click();
+  await expect(question).toBeHidden();
+  await expect(change.getByLabel('Remarks')).toHaveValue('Too cold.');
+  await change.getByRole('button', { name: 'Delete' }).click();
+  await question.getByRole('button', { name: 'Delete' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByText('Snapmaker U1, 2 h 36 min, 41 g')).toBeHidden();
 });
 
 test('a print has the day of whoever looks at it, in the trash too', async ({ browser, baseURL }) => {

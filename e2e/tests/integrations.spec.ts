@@ -10,22 +10,17 @@ test.use({ storageState: OWNER_STATE });
 const SPOOLMAN = `
 import json
 from http.server import BaseHTTPRequestHandler, HTTPServer
-left = {"1": 120.0}
 class Handler(BaseHTTPRequestHandler):
     def answer(self):
-        size = int(self.headers.get("content-length", 0))
-        body = json.loads(self.rfile.read(size)) if size else {}
-        if self.command == "PUT":
-            left["1"] -= body["use_weight"]
         filament = {"name": "Orange", "material": "PETG", "price": 30, "weight": 1000, "color_hex": "F0B010"}
-        spool = {"id": 1, "filament": filament, "remaining_weight": left["1"]}
+        spool = {"id": 1, "filament": filament, "remaining_weight": 80}
         found = {"version": "0.27", "db_type": "sqlite"} if self.path.endswith("/info") else [spool]
         content = json.dumps(found).encode()
         self.send_response(200)
         self.send_header("content-length", str(len(content)))
         self.end_headers()
         self.wfile.write(content)
-    do_GET = do_PUT = answer
+    do_GET = answer
     def log_message(self, *args): pass
 HTTPServer(("127.0.0.1", 7999), Handler).serve_forever()
 `;
@@ -112,6 +107,7 @@ test('Spoolman and costs are switched on without a restart', async ({ page, chec
   // The price of that spool, now.
   await expect(page.getByText('Snapmaker U1, 2 h 00 min, 40 g, cost €1.20')).toBeVisible();
   await page.getByRole('button', { name: 'Write a print down' }).first().click();
+  // What is left is for Spoolman to say: a print takes nothing there.
   await expect(page.getByLabel('Spool 1')).toContainText('Orange, PETG, 80 g left');
   await page.keyboard.press('Escape');
   for (const width of [320, 390, 1024, 2560]) {

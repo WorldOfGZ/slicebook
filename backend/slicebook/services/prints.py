@@ -73,8 +73,6 @@ def add(  # noqa: PLR0913, PLR0917 - a print, and where it comes from
         project.prints.append(entry)
         if offer:
             printers.accepted(db, project_id, offer)
-    if entry.spools:
-        spools.settle(db)
     return entry
 
 
@@ -91,8 +89,6 @@ def change(
         if printed is not None or _exists(project, entry.version_id):
             _tie(entry, project, printed)
         entry.cost = costs.of_print(db, entry, _details(project, entry), shelf)
-    if entry.spools:
-        spools.settle(db)
     return entry
 
 
@@ -184,10 +180,7 @@ def recent(  # noqa: PLR0913 - the filters of a list
     found = (
         (entry, project)
         for entry, project in db.execute(query)
-        if any(
-            used["id"] == spool and used["source"] == source and used["grams"]
-            for used in entry.spools
-        )
+        if any(used["id"] == spool and used["source"] == source for used in entry.spools)
     )
     return list(islice(found, limit))
 

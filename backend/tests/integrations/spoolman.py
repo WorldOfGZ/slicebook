@@ -14,7 +14,7 @@ class FakeSpoolman:
     def __init__(self) -> None:
         self.asked: list[tuple[str, str, Any]] = []
         self.logins: list[str | None] = []
-        # None: answer. A number: this status. "cut": do it, then hang up. "html": another server.
+        # None: answer. A number: this status. "cut": hang up. "html": another server.
         self.mood: int | str | None = None
         self.page = "<html>Hello</html>"
         orange = {
@@ -53,13 +53,9 @@ class FakeSpoolman:
         self.address = ""
 
     @property
-    def used(self) -> list[tuple[str, float]]:
-        """What was taken from each spool."""
-        return [
-            (path.split("/")[-2], body["use_weight"])
-            for method, path, body in self.asked
-            if method == "PUT"
-        ]
+    def written(self) -> list[tuple[str, str, Any]]:
+        """What someone tried to change. Nothing should ever be there."""
+        return [one for one in self.asked if one[0] != "GET"]
 
 
 @contextmanager
@@ -87,7 +83,7 @@ def fake_spoolman() -> Iterator[FakeSpoolman]:
             elif path == "/api/v1/spool":
                 self._send(200, list(fake.spools.values()))
             else:
-                self._send(200, fake.spools[int(path.split("/")[-2])])
+                self._send(404, {"message": "Not Found"})
 
         def _send(self, status: int, body: object) -> None:
             content = (body if isinstance(body, str) else json.dumps(body)).encode()
@@ -96,7 +92,7 @@ def fake_spoolman() -> Iterator[FakeSpoolman]:
             self.end_headers()
             self.wfile.write(content)
 
-        do_GET = do_PUT = _answer
+        do_GET = do_PUT = do_POST = do_PATCH = do_DELETE = _answer
 
         def log_message(self, format: str, *args: object) -> None:
             """Say nothing."""

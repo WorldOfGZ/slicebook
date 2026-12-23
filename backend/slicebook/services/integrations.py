@@ -208,7 +208,7 @@ def _asked[R](name: str, question: Callable[[], R]) -> R:
         logger.error(
             "an integration failed", integration=name, error=type(exc).__name__, exc_info=exc
         )
-        raise IntegrationError(Problem.INTERNAL, done=None) from exc
+        raise IntegrationError(Problem.INTERNAL) from exc
     _states[name] = State(None, utc_now())
     seconds = round(time.monotonic() - started, 2)
     logger.debug("an integration answered", integration=name, seconds=seconds)

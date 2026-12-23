@@ -886,7 +886,7 @@ describe('people', () => {
     const list = dialog().findAll<HTMLSelectElement>('li select')[0];
     await list?.setValue('viewer');
     await flushPromises();
-    expect(dialog().text()).toContain('A project keeps at least one owner.');
+    expect(dialog().text()).toContain('This is the only owner of the project.');
     expect(list?.element.value).toBe('owner');
   });
 

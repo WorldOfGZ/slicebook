@@ -166,16 +166,15 @@ def of_print(
     provider = integrations.switched_on(db, CostProvider)
     if provider is None:
         return entry.cost
-    chosen = [used for used in entry.spools if used["grams"]]
-    filaments = [_chosen(spools, used) for used in chosen]
-    rest = round((entry.grams or 0) - sum(used["grams"] for used in chosen), 2)
+    filaments = [_chosen(spools, used) for used in entry.spools]
+    rest = round((entry.grams or 0) - sum(used["grams"] for used in entry.spools), 2)
     if rest > 0:
         plates = [
             plate
             for plate in materials.sliced(details)
             if entry.plate in {None, plate.get("number")}
         ]
-        taken = [Filament(used["grams"], used["material"], used["color"]) for used in chosen]
+        taken = [Filament(used["grams"], used["material"], used["color"]) for used in entry.spools]
         others = materials.left(rest, materials.of_plates(plates), taken)
         filaments += [_look(spools, one) for one in others]
     work = Work(entry.seconds, [], printed=True)

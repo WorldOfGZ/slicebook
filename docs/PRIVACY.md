@@ -142,7 +142,7 @@ Settings > Integrations:
 
 | Integration | What it sends | When |
 | --- | --- | --- |
-| Spoolman | The number of a spool and a weight in grams | When a print that used this spool is written down or corrected, and once a day for what it could not be told. Reading the spools sends nothing |
+| Spoolman | Questions about its spools, with nothing of yours in them. It is never changed | When spools or their prices are shown, and when a print is written down |
 | Cost | Nothing: it is worked out by the server | |
 | Printers (Moonraker) | Questions about what the printer is doing, its last jobs and, when one has the size of a known file, its content. Never a command | Every 5 seconds to every minute |
 

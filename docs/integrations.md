@@ -21,7 +21,8 @@ down, and the **Filament** page shows them all.
   container if both are in the same Docker network, such as `http://spoolman:8000`.
 - **Username** and **Password** are for a proxy that would guard it. Spoolman itself has no accounts.
 - **Address for the browser** is only needed if your browser finds Spoolman elsewhere than the server does.
-- Slicebook sends the number of a spool and a weight, and nothing else. Spools are added and corrected in Spoolman.
+- **Slicebook only reads Spoolman, and never changes anything there.** A print says which spools it used, but not what is left
+  on them: a file knows nothing of a purge by hand, nor of a filament that was cut. Spools are added and corrected in Spoolman.
 
 Another manager of spools? If it has an API, it can be [added](dev/integrations.md).
 

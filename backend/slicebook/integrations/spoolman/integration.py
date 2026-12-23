@@ -1,4 +1,4 @@
-"""Reads the spools of a Spoolman server, and tells it what was used.
+"""Reads the spools of a Spoolman server. It never writes there (docs/adr/0028).
 
 Checked against the REST API of Spoolman 0.27.
 """
@@ -90,12 +90,6 @@ class Spoolman(FilamentSource):
             raise IntegrationError(Problem.UNEXPECTED)
         found = [self._read(_Spool, one) for one in answer]
         return [_describe(one, self._pages) for one in found if not one.archived]
-
-    def use(self, spool_id: str, grams: float) -> None:
-        """Spoolman stops at zero by itself."""
-        if not spool_id.isdigit():
-            raise IntegrationError(Problem.UNEXPECTED)
-        self._server.put(f"/spool/{spool_id}/use", {"use_weight": round(grams, 2)})
 
     @staticmethod
     def _read[T: BaseModel](kind: type[T], data: Any) -> T:

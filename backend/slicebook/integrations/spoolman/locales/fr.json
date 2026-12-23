@@ -1,7 +1,7 @@
 {
   "address": "Adresse",
   "address_hint": "Celle que vous ouvrez dans votre navigateur, par exemple http://192.168.1.10:7912.",
-  "help": "Choisissez une bobine quand vous notez une impression : Slicebook dit à Spoolman combien a été consommé. Il envoie le numéro de la bobine et le poids, rien d'autre. C'est le serveur qui lui parle, pas votre navigateur : il n'a pas à être accessible depuis Internet.",
+  "help": "Choisissez une bobine quand vous notez une impression : Slicebook sait alors avec quoi elle a été faite, et ce qu'elle a coûté. Il ne fait que lire Spoolman, et n'y change jamais rien : le poids restant d'une bobine se corrige dans Spoolman. C'est le serveur qui lui parle, pas votre navigateur : il n'a pas à être accessible depuis Internet.",
   "name": "Spoolman",
   "page_address": "Adresse pour le navigateur",
   "page_address_hint": "Seulement si votre navigateur ne trouve pas Spoolman à la première adresse. Sert au bouton « Ouvrir dans Spoolman » des bobines.",

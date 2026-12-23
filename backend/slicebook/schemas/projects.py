@@ -301,9 +301,6 @@ class UsedSpool(BaseModel):
     material: str | None
     color: str | None
     grams: float
-    told: Literal["yes", "later", "unsure"] = Field(
-        description="Whether the integration that knows the spool was told. Unsure: check there"
-    )
 
 
 class Sale(BaseModel):
