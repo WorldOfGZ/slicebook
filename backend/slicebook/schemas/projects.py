@@ -415,6 +415,7 @@ class PrintInProject(BaseModel):
 
     project_id: uuid.UUID
     project: str
+    editable: bool = Field(description="Whether the caller may correct it")
     print: Print
 
 

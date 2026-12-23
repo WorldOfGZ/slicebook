@@ -1055,7 +1055,7 @@
     "from_color": "D'après la couleur du fichier.",
     "from_printer": "D'après l'imprimante.",
     "from_use": "D'après sa dernière utilisation.",
-    "gone": "Bobine n° {id}",
+    "gone": "{name}, plus dans {source}",
     "grams": "Grammes",
     "left": "reste {weight}",
     "likely": "Les plus probables",

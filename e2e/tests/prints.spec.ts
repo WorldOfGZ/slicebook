@@ -54,6 +54,14 @@ test('a print is written down from the home page in seconds, with a photo', asyn
   await page.getByRole('link', { name: 'Prints' }).click();
   await expect(page.getByRole('link', { name: title })).toBeVisible();
   await checkAccessibility();
+  // It is corrected there too, without a detour by its project.
+  const line = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: title }) });
+  await line.getByRole('button', { name: `Change: ${name}, v1` }).click();
+  const here = page.getByRole('dialog', { name: 'Change the print' });
+  await here.getByLabel('Remarks').fill('Too fast.');
+  await here.getByRole('button', { name: 'Save' }).click();
+  await expect(here).toBeHidden();
+  await expect(line.getByText('Too fast.')).toBeVisible();
 
   // A mistake is one click away: the question comes over the window, which keeps what was typed.
   await page.getByRole('link', { name: title }).click();

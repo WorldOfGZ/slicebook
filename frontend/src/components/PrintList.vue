@@ -11,9 +11,9 @@ import UiRows from './UiRows.vue';
 
 /** Prints that were written down. With their project when they come from several. */
 const props = defineProps<{
-  prints: { project_id: string; project?: PrintInProject['project']; print: Print }[];
+  prints: { project_id: string; project?: PrintInProject['project']; editable?: boolean; print: Print }[];
   empty: string;
-  /** Each one can be corrected here. */
+  /** They can be corrected here, except those that say otherwise. */
   editable?: boolean;
 }>();
 const emit = defineEmits<{ edit: [print: Print] }>();
@@ -70,8 +70,9 @@ const title = (print: Print) => fileOf(print) || t(`prints.${print.result}`);
         </a>
       </span>
     </template>
-    <template v-if="editable" #actions="{ row: { print } }">
+    <template v-if="editable" #actions="{ row: { print, editable: allowed } }">
       <UiButton
+        v-if="allowed ?? true"
         :aria-label="t('common.action_on', { action: t('common.change'), subject: `${title(print)}, ${day(print.printed_at)}` })"
         @click="emit('edit', print)"
       >

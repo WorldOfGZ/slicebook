@@ -288,6 +288,54 @@ it('the journal lists every project, page by page', async () => {
   expect(fetch).toHaveBeenCalledTimes(3);
 });
 
+describe('a print of the journal', () => {
+  const own = { ...PRINT, spools: [], photos: [] };
+  const line = (id: string, more = {}) => ({ project_id: 'p1', project: 'Lamp', editable: true, print: { ...own, id }, ...more });
+  const start = async (routes = {}) => {
+    const requests = serve({
+      'GET /prints': [line('pr1'), line('pr2', { editable: false })], 'GET /projects/p1': { ...PROJECT, prints: [own] },
+      'PUT /projects/p1/prints/pr1': own, 'DELETE /projects/p1/prints/pr1': undefined, ...routes,
+    });
+    const wrapper = await open(PrintsView, {}, 'used');
+    const asked = (route: string) => requests.filter((one) => one.route === route);
+    return { wrapper, asked };
+  };
+  const CHANGE = 'Change: plate.gcode.3mf, v1, Dec 20, 2026';
+
+  it('is corrected there, by those who may', async () => {
+    const { wrapper, asked } = await start();
+    expect(wrapper.findAll('li').map((one) => one.findAll('button').length)).toEqual([1, 0]);
+    expect(asked('GET /projects/p1')).toHaveLength(0);
+    await click(CHANGE);
+    const before = asked('GET /prints').length;
+    expect(dialog().text()).toContain('Change the print');
+    await field('Remarks').setValue('Glue helps.');
+    await submit();
+    expect(asked('PUT /projects/p1/prints/pr1')[0]?.body).toMatchObject({ notes: 'Glue helps.', result: 'failed' });
+    expect(page.find('[role="dialog"]').exists()).toBe(false);
+    expect(asked('GET /prints')).toHaveLength(before + 1);
+  });
+
+  it('is deleted there, after a question', async () => {
+    const { asked } = await start();
+    await click(CHANGE);
+    const before = asked('GET /prints').length;
+    await click('Delete');
+    const question = page.findAll('[role="dialog"], [role="alertdialog"]').at(-1);
+    await question?.findAll('button').find((one) => one.text() === 'Delete')?.trigger('click');
+    await flushPromises();
+    expect(asked('DELETE /projects/p1/prints/pr1')).toHaveLength(1);
+    expect(asked('GET /prints')).toHaveLength(before + 1);
+    expect(page.find('[role="dialog"]').exists()).toBe(false);
+  });
+
+  it('opens nothing when it is gone meanwhile', async () => {
+    await start({ 'GET /projects/p1': { ...PROJECT, prints: [] } });
+    await click(CHANGE);
+    expect(page.find('[role="dialog"]').exists()).toBe(false);
+  });
+});
+
 describe('home', () => {
   const summary = (title: string, status: string) => ({
     id: title, title, status, role: 'owner', updated_at: '2026-12-21T18:00:00Z', files: 1,

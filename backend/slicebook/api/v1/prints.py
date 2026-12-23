@@ -22,7 +22,7 @@ from slicebook.schemas.projects import (
     Source,
     UsedSpool,
 )
-from slicebook.services import accounts, costs, prints, spools
+from slicebook.services import accounts, costs, prints, rights, spools
 
 in_project = APIRouter(prefix="/projects/{project_id}/prints", tags=["prints"])
 router = APIRouter(tags=["prints"])
@@ -158,7 +158,12 @@ def list_prints(  # noqa: PLR0913, PLR0917 - the filters of a list
     found = prints.recent(db, caller.user, before=before, result=result, spool=spool, limit=limit)
     described = describe_prints(db, [entry for entry, _project in found])
     return [
-        PrintInProject(project_id=project.id, project=project.title, print=one)
+        PrintInProject(
+            project_id=project.id,
+            project=project.title,
+            editable=rights.can_edit(project, caller.user),
+            print=one,
+        )
         for one, (_entry, project) in zip(described, found, strict=True)
     ]
 

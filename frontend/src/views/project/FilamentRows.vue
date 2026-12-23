@@ -29,10 +29,12 @@ const options = computed(() =>
   })),
 );
 const found = (id: string) => props.spools.find((one) => one.id === id);
-function optionsOf({ spool, likely = [] }: Row) {
+function optionsOf({ spool, kept, likely = [] }: Row) {
   const none = { value: '', label: t('spools.none') };
-  // One that is not at hand any more: a print keeps it.
-  const gone = spool && !found(spool) ? [{ value: spool, label: t('spools.gone', { id: spool }) }] : [];
+  // One that its manager does not have any more: a print keeps it.
+  const gone = kept && !found(kept.id)
+    ? [{ value: kept.id, label: t('spools.gone', { name: kept.name, source: kept.source ?? t('filament.manager') }) }]
+    : [];
   // With a single one, chosen already, there is nothing to look for.
   if (!likely.some((id) => id !== spool)) return [none, ...options.value, ...gone];
   const first = likely.flatMap((id) => options.value.filter(({ value }) => value === id));

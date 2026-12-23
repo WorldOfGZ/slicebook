@@ -1055,7 +1055,7 @@
     "from_color": "From the colour in the file.",
     "from_printer": "From what was in the printer.",
     "from_use": "From when it was last used.",
-    "gone": "Spool no. {id}",
+    "gone": "{name}, no longer in {source}",
     "grams": "Grams",
     "left": "{weight} left",
     "likely": "Most likely",

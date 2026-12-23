@@ -13197,6 +13197,11 @@
             "type": "string",
             "title": "Project"
           },
+          "editable": {
+            "type": "boolean",
+            "title": "Editable",
+            "description": "Whether the caller may correct it"
+          },
           "print": {
             "$ref": "#/components/schemas/Print"
           }
@@ -13205,6 +13210,7 @@
         "required": [
           "project_id",
           "project",
+          "editable",
           "print"
         ],
         "title": "PrintInProject",

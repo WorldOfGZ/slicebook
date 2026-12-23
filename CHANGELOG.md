@@ -32,6 +32,7 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - When a print is written down, its spools are found much more often: from what was in the heads of a Snapmaker U1, then from the
   spool that Spoolman saw used around that print, and from the colour of the file last. The window says which, and when there is
   a doubt the likeliest spools come first in the list.
+- **Prints** corrects or deletes a print, without a detour by its project.
 - When a printer works on something that Slicebook does not recognise, **Choose its project** says where it comes from. The print
   is then followed, and proposed at the end. Only administrators see the name of its file.
 - A sliced file shows how it was sliced: layer, walls, infill and supports at a glance, and **See all the settings** for the
@@ -59,6 +60,8 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - When a file was made from another one with a long name, the button that changes it was out of sight.
 - An open list no longer has the colour of the field that it covers.
 - Colours are compared as the eye sees them: a brown is no longer taken for a burgundy, and the red of a slicer finds a red spool.
+- A print whose spool was deleted or archived in Spoolman shows the name of that spool when you change it, and no longer
+  its number.
 - A spool whose weight already counts the print is no longer said to be too light for it.
 - A file added to a project while it prints is now recognised on the home page, without waiting for the end.
 - When a print is written down with a spool, its colour, its name and its weight are on one line, whatever is said under them.

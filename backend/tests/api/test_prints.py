@@ -152,8 +152,11 @@ def test_the_journal_shows_the_projects_one_can_see(
     assert _write(bob, lamp).status_code == 404
     member = {"username": "bob", "role": "viewer"}
     alice.send("PUT", f"/projects/{lamp['id']}/members", member)
-    assert len(_journal(bob)) == 3
+    assert [entry["editable"] for entry in _journal(bob)] == [False] * 3
     assert _write(bob, lamp).status_code == 403
+    alice.send("PUT", f"/projects/{lamp['id']}/members", {**member, "role": "editor"})
+    assert [entry["editable"] for entry in _journal(bob)] == [True] * 3
+    assert all(entry["editable"] for entry in _journal(alice) + _journal(admin))
 
 
 def test_the_journal_can_be_switched_off(admin: Browser) -> None:

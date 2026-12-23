@@ -24,6 +24,8 @@ them in **Details** if you want the difference: a [printer](#printers) that is l
 
 Once there is a print, **Prints** in the menu lists all of yours, and the home page shows the last ones.
 
+A mistake, such as the wrong spool? **Change** corrects a print or deletes it, on the page of its project or in **Prints**.
+
 An administrator can switch the **Print journal** off in **Settings > Server**. What was written is then hidden, and
 not deleted.
 
@@ -70,6 +72,9 @@ It also says which prints each one was used for.
 
 What is left comes from Spoolman, and Slicebook never changes it. If Spoolman does not answer, the print is written down
 without its spools.
+
+A spool that you archive or delete in Spoolman leaves the **Filament** page and the lists. The prints that used it do not
+change: each one keeps the name, the colour, the weight and the price that it was written down with.
 
 ## Costs
 

@@ -3469,6 +3469,11 @@ export interface components {
             project_id: string;
             /** Project */
             project: string;
+            /**
+             * Editable
+             * @description Whether the caller may correct it
+             */
+            editable: boolean;
             print: components["schemas"]["Print"];
         };
         /**

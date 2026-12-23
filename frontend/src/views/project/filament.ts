@@ -17,6 +17,8 @@ export interface Row {
   loaded?: boolean;
   /** Until someone chooses. */
   clue?: Clue | undefined;
+  /** The spool that a print was written down with. Its manager may not have it any more. */
+  kept?: { id: string; name: string; source: string | null };
   /** The spools that it may come from, the likeliest first. */
   likely?: string[];
 }
@@ -52,7 +54,9 @@ export function announced(plates: readonly Plate[]): Row[] {
 export function written({ spools, grams }: Print): Row[] {
   const rows = spools
     .filter(({ id }) => id)
-    .map((one) => ({ material: one.material, color: one.color, grams: String(one.grams), spool: one.id }));
+    .map(({ id, name, source, material, color, grams: weight }): Row => ({
+      material, color, grams: String(weight), spool: id, kept: { id, name, source },
+    }));
   const rest = Math.round(((grams ?? 0) - spools.reduce((sum, one) => sum + one.grams, 0)) * 100) / 100;
   return rest > 0 || !rows.length ? [...rows, blank(rest > 0 ? String(rest) : '')] : rows;
 }

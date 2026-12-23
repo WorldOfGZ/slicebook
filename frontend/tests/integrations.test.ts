@@ -449,8 +449,12 @@ describe('a print and its spools', () => {
   it('keeps a spool that is not at hand any more', async () => {
     const used = { id: '9', source: 'Spoolman', name: 'Gone', material: 'PLA', color: null, grams: 12 };
     const old = { id: 'old', printed_at: at, result: 'success', cause: null, notes: '', printer: '', plate: null, seconds: null, grams: 12, spools: [used], version: null, file_name: null, number: null } as unknown as Print;
-    const sent = await write({ 'GET /spools': [] }, old);
-    expect(dialog().text()).toContain('Spool no. 9');
+    const sent = await write({ 'GET /spools': [spool('1', 'PLA', '#111111')] }, old);
+    const list = dialog().get<HTMLSelectElement>('fieldset .row select');
+    expect(list.element.selectedOptions[0]?.text).toBe('Gone, no longer in Spoolman');
+    // After another choice, it can still be taken back.
+    await list.setValue('1');
+    await list.setValue('9');
     await submit();
     expect(sent()).toMatchObject({ spools: [{ id: '9', grams: 12 }] });
   });
