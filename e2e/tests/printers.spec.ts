@@ -76,12 +76,12 @@ test('a printer is followed from the server, and proposes to write its prints do
   const project = `Gearbox ${now}`;
 
   await createProject(page, project);
-  const address = page.url();
   await page.getByRole('button', { name: 'Add files' }).first().click();
   const file = { name: `${name}.stl`, mimeType: 'model/stl', buffer: Buffer.from('solid a\nendsolid a\n') };
   await page.getByRole('dialog').getByLabel('Choose').first().setInputFiles(file);
   await page.getByRole('button', { name: 'Send' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
+  const address = page.url();
 
   // The browser of this test does not run in the container: it could not reach this address. The
   // server does, which is what makes a printer at home work behind a public address. That no page
