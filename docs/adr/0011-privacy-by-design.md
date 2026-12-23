@@ -6,7 +6,7 @@ Accepted, 2026-12-21
 
 Files, photos and printers say a lot about the people who use them: where they live, when they
 are home, which accounts they have. A photo taken with a phone carries its position. Bambu Studio
-writes the account identifier (`DesignerUserId`) and the dates in every 3MF it saves; OrcaSlicer
+writes the account identifier (`DesignerUserId`) and the dates in every 3MF it saves. OrcaSlicer
 deliberately leaves them empty.
 
 ## Decision

@@ -13,7 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 REFERENCE = "en"
-# One folder per interface; integrations bring their own (docs/adr/0005).
+# One folder per interface. Integrations bring their own (docs/adr/0005).
 FOLDERS = [
     ROOT / "frontend" / "src" / "locales",
     ROOT / "frontend" / "share" / "locales",

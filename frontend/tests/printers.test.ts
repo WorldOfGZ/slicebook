@@ -8,7 +8,7 @@ import HomeView from '@/views/HomeView.vue';
 import ProjectView from '@/views/project/ProjectView.vue';
 import PrintersPage from '@/views/settings/PrintersPage.vue';
 
-import { fail, open, serve, signedIn } from './server';
+import { agree, fail, open, serve, signedIn } from './server';
 
 vi.mock('@/three/read', () => ({ formatOf: () => undefined }));
 
@@ -210,10 +210,11 @@ describe('the settings of printers', () => {
     const wrapper = await open(PrintersPage);
     expect(wrapper.text()).toContain('Printing now, at the top of the home page.');
     await click('Set up: U1');
-    await click('Forget what is saved');
+    await agree(requests, () => click('Forget what is saved'), 'It is erased at once.', 'Forget what is saved');
     expect(requests.find(({ route }) => route === 'PUT /printers/u1')?.body).toEqual({ name: 'U1', settings: { key: '' }, costs: {} });
     await click('Set up: U1');
-    await click('Forget this printer');
+    await field('Name').setValue('Workshop');
+    await agree(requests, () => click('Forget this printer'), 'Forget U1?', 'Forget this printer');
     expect(requests.some(({ route }) => route === 'DELETE /printers/u1')).toBe(true);
     expect(page.find('[role="dialog"]').exists()).toBe(false);
   });

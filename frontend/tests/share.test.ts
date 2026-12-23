@@ -16,7 +16,7 @@ import SearchView from '@/views/SearchView.vue';
 import ImportPage from '@/views/settings/ImportPage.vue';
 import SharesPage from '@/views/settings/SharesPage.vue';
 
-import { fail, open, serve } from './server';
+import { agree, fail, open, serve } from './server';
 
 // Drawing needs a graphics card: tests/objects.test.ts and the end-to-end tests cover it.
 vi.mock('@/components/ObjectViewer.vue', async () => {
@@ -268,7 +268,7 @@ describe('sharing', () => {
     const wrapper = await open(SharesPage);
     expect(wrapper.text()).toMatch(/For Bob.*with a password, 2 of 5 downloads/);
     expect(wrapper.text()).toMatch(/arm\.stl, v2.*does not work any more/);
-    await click('Withdraw the link: For Bob');
+    await agree(requests, () => click('Withdraw the link: For Bob'), 'Withdraw the link For Bob?', 'Withdraw');
     expect(requests.map(({ route }) => route)).toContain('DELETE /projects/p1/shares/s1');
     expect(wrapper.text()).not.toContain('For Bob');
   });

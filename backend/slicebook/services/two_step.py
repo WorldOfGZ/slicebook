@@ -14,7 +14,7 @@ from slicebook.core.errors import AppError, ErrorCode
 from slicebook.models import AuditAction, User
 from slicebook.services import audit, passwords
 
-# What authenticator applications expect; most ignore any other value.
+# What authenticator applications expect. Most ignore any other value.
 _PERIOD = 30
 _DIGITS = 6
 _RECOVERY_CODES = 10

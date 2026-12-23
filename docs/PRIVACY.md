@@ -1,7 +1,7 @@
 # Privacy
 
 This page is for people who run Slicebook. It lists the personal data the application handles, why,
-where, and for how long. Whoever runs an instance is responsible for its data; the project never
+where, and for how long. Whoever runs an instance is responsible for its data. The project never
 receives any.
 
 The principles are in [ADR 0011](adr/0011-privacy-by-design.md). This list describes **what exists
@@ -26,7 +26,7 @@ All of it is in `/data`, in the database unless stated otherwise. Files, notes a
 | Logs: what was asked of the server and how it went, errors of the server and of the pages, in `/data/logs`. **No address, no username, no file name**, see [below](#logs) | Understand a problem, and show it to someone who helps. Only administrators read them. | 14 days at most, and the last 2 MB. Emptied at any time in Settings > Logs |
 | People of a project, and their role | Decide who sees it. Its people and the administrators read these names. | Until they are taken out, or the account is deleted |
 | The name a file had when it was sent as a version of another one | Find it again under the name it has on a computer. Not shown on public pages. | Until the version is deleted |
-| Who sent a version | Tell a team who to ask. Shown with the username of the moment; an identifier without a name is left when the account is deleted. | Until the version is deleted |
+| Who sent a version | Tell a team who to ask. Shown with the username of the moment. An identifier without a name is left when the account is deleted. | Until the version is deleted |
 | Files, notes, links | What Slicebook is for. Kept as they were sent: a 3MF may name its author. | Until they are deleted, then in the trash |
 | What a sliced file says: time, filament, printer, and **which kinds of personal data it holds** (account, author, dates, folders). The data itself is not copied. | Show it, and warn before sharing | Until the version is deleted |
 | Pictures, sizes and light copies of objects, in `/data/pictures`. A light copy holds a shape and colours, nothing else. | Show the library, and large objects on small devices | Until the version is erased |

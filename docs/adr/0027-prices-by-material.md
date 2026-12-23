@@ -10,11 +10,11 @@ as a kilogram of PLA. The prices that people keep in their manager of spools onl
 ## Decision
 
 - **Each filament of a file is priced by itself**, with the first of these that is known:
-  1. the spool of the same material whose colour is the nearest, with the tolerance that already proposes a spool for a
-     print. Between two that are as near, the last used one;
-  2. the middle price of the spools of that material: a colour that is not at hand is bought at about that price;
-  3. the price typed for that material in the settings of costs;
-  4. the usual price.
+  1. The spool of the same material whose colour is the nearest, with the tolerance that already proposes a spool for a
+     print. Between two that are as near, the last used one.
+  2. The middle price of the spools of that material: a colour that is not at hand is bought at about that price.
+  3. The price typed for that material in the settings of costs.
+  4. The usual price.
 - **A spool always comes before a price that was typed.** So the settings only ask for the materials that no spool prices, and
   say what the spools give for the others. They list the materials of the sliced files: nobody has a list to write.
 - **The cost says where each price comes from** (`Cost.filaments`), since four rules that cannot be seen would look like

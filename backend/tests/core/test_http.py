@@ -67,7 +67,7 @@ def test_the_request_log_holds_no_personal_data(web_client: TestClient) -> None:
         ("203.0.113.7", "1.2.3.4", "203.0.113.7"),
         ("172.18.0.1", "203.0.113.7", "203.0.113.7"),
         ("::ffff:172.18.0.1", "203.0.113.7", "203.0.113.7"),
-        # The client made the first one up; the nearest proxy added the last one.
+        # The client made the first one up. The nearest proxy added the last one.
         ("172.18.0.1", "1.2.3.4, 203.0.113.7", "203.0.113.7"),
         ("172.18.0.1", "203.0.113.7, 172.18.0.9", "203.0.113.7"),
         ("172.18.0.1", "2001:db8::1", "2001:db8::1"),

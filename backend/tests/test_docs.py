@@ -38,6 +38,26 @@ def test_links_and_names_are_right(capsys: pytest.CaptureFixture[str]) -> None:
     assert check_docs.main() == 0, capsys.readouterr().out
 
 
+def test_long_dashes_are_found_in_comments(tmp_path: Path) -> None:
+    """In any language and in the changelog, but not in what is installed or built."""
+    for name in (*check_docs.WRITTEN_AT_THE_ROOT, "backend/right.py", "frontend/node_modules/a.js"):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text("# A plain comment - with a hyphen\n", encoding="utf-8")
+    assert list(check_docs.fancy_lines(tmp_path)) == []
+    wrong = {
+        "CHANGELOG.md": "- New \u2014 and shiny\n",
+        "backend/wrong.py": "size = 1\n# From 1 \u2013 2\n",
+        "frontend/src/Wrong.vue": "<!-- Wait\u2026 -->\n",
+        "frontend/node_modules/a.js": "// Not ours \u2014 at all\n",
+        "backend/.cache/README.md": "Not ours \u2014 either\n",
+    }
+    for name, text in wrong.items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    found = [line.partition(": ")[0] for line in check_docs.fancy_lines(tmp_path)]
+    assert found == ["CHANGELOG.md:1", "backend/wrong.py:2", "frontend/src/Wrong.vue:1"]
+
+
 # The script of docs/api.md
 
 

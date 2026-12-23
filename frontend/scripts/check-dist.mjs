@@ -1,6 +1,6 @@
 // Check the two production builds, after `npm run build`:
 //  - nothing is loaded from another site, and no page contains an inline script or style, which
-//    the content security policy would block;
+//    the content security policy would block,
 //  - the public share page only refers to addresses under /s/ (docs/adr/0008).
 
 import { readdirSync, readFileSync } from 'node:fs';

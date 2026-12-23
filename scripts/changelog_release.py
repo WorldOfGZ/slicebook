@@ -4,7 +4,7 @@
 Used by the release workflow (.github/workflows/release.yml), not by the tests. The
 changelog has a fixed format: ``## [Unreleased]`` holds
 ``### Features`` / ``### Fixes`` / ``### Breaking changes``, each ``- None.``
-until an entry replaces the placeholder; released sections are
+until an entry replaces the placeholder. Released sections are
 ``## X.Y.Z (YYYY-MM-DD)``.
 
 Two modes:

@@ -26,7 +26,7 @@ you need to print them again months later.
 - **Connect**, if you want to, Klipper printers and Spoolman. Bambu Lab comes next.
 
 It works on a phone, a tablet and a computer, in English and French. Compare the versions of an object on
-[slicebook.eu](https://slicebook.eu); [the documentation](docs/README.md) shows the rest.
+[slicebook.eu](https://slicebook.eu). [The documentation](docs/README.md) shows the rest.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/comparison-dark.webp">

@@ -74,7 +74,7 @@ function onToggle(): void {
   cursor: pointer;
 }
 
-/* The icon stays small; the area that reacts to a finger does not. */
+/* The icon stays small, the area that reacts to a finger does not. */
 .trigger::after {
   position: absolute;
   inset: 50% auto auto 50%;

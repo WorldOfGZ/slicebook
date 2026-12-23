@@ -39,7 +39,7 @@ in French. It is not versioned: never add it to git, never quote it in the repos
 | `docker/` | Entry point and image checks. |
 | `docs/` | For users, then `dev/` and `adr/`. Bold is for texts of the interface, copied as they are. |
 
-Routes import services; services never import routes.
+Routes import services, never the other way round.
 
 ## Commands
 

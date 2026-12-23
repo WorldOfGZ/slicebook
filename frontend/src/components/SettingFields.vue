@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import type { Integration, SettingField } from '@/api/client';
@@ -6,6 +7,7 @@ import { useMeasures } from '@/i18n/format';
 import { type Texts, textOf, type Typed } from '@/settings';
 
 import UiButton from './UiButton.vue';
+import UiConfirm from './UiConfirm.vue';
 import UiField from './UiField.vue';
 
 /**
@@ -27,6 +29,13 @@ type Kind = SettingField['kind'];
 /** The prices of materials have their own fields (MaterialPrices). */
 const TYPES: Partial<Record<Kind, string>> = { secret: 'password', url: 'url' };
 const KEYBOARDS: Partial<Record<Kind, 'url' | 'decimal'>> = { url: 'url', number: 'decimal' };
+
+/** The password that is about to be erased. */
+const condemned = ref<string>();
+function forget(): void {
+  if (condemned.value) emit('forget', condemned.value);
+  condemned.value = undefined;
+}
 
 const type = (name: string, value: string) => (values.value = { ...values.value, [name]: value });
 
@@ -64,10 +73,18 @@ function proposed({ name, suggestion }: SettingField) {
         </p>
       </template>
     </UiField>
-    <UiButton v-if="field.kind === 'secret' && field.known" class="forget" :busy="busy" @click="emit('forget', field.name)">
+    <UiButton v-if="field.kind === 'secret' && field.known" class="forget" :busy="busy" @click="condemned = field.name">
       {{ t('integrations.forget') }}
     </UiButton>
   </template>
+  <UiConfirm
+    :open="!!condemned"
+    :title="t('integrations.forget_title')"
+    :text="t('integrations.forget_text')"
+    :action="t('integrations.forget')"
+    @update:open="condemned = undefined"
+    @confirm="forget"
+  />
 </template>
 
 <style scoped>

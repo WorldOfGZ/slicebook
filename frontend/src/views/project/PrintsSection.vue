@@ -6,8 +6,9 @@ import { useAction } from '@/api/action';
 import { api, type Offer, type Print, type Project, unwrap } from '@/api/client';
 import PrintList from '@/components/PrintList.vue';
 import UiButton from '@/components/UiButton.vue';
-import UiNotice from '@/components/UiNotice.vue';
+import UiConfirm from '@/components/UiConfirm.vue';
 import UiSection from '@/components/UiSection.vue';
+import { useDates } from '@/i18n/format';
 
 import type { Chosen } from './files';
 import PrintDialog from './PrintDialog.vue';
@@ -24,6 +25,7 @@ const props = defineProps<{
 const adding = defineModel<boolean>('adding', { required: true });
 const emit = defineEmits<{ changed: [] }>();
 const { t } = useI18n();
+const { day } = useDates();
 const { busy, error, run } = useAction();
 
 const edited = ref<Print>();
@@ -31,6 +33,11 @@ const prints = computed(() =>
   [...props.project.prints].reverse().map((print) => ({ project_id: props.project.id, print })),
 );
 
+const removing = ref(false);
+function askToRemove(): void {
+  error.value = undefined;
+  removing.value = true;
+}
 async function remove(): Promise<void> {
   const print = edited.value;
   if (!print) return;
@@ -39,6 +46,7 @@ async function remove(): Promise<void> {
     unwrap(api.DELETE('/api/v1/projects/{project_id}/prints/{print_id}', { params: { path } })),
   );
   if (!done) return;
+  removing.value = false;
   edited.value = undefined;
   emit('changed');
 }
@@ -49,7 +57,6 @@ async function remove(): Promise<void> {
     <template v-if="editable" #action>
       <UiButton @click="adding = true">{{ t('prints.add') }}</UiButton>
     </template>
-    <UiNotice v-if="error" kind="danger">{{ t(`errors.${error}`) }}</UiNotice>
     <PrintList :prints="prints" empty="" :editable="editable" @edit="edited = $event" />
   </UiSection>
 
@@ -64,7 +71,16 @@ async function remove(): Promise<void> {
       @update:open="edited = undefined"
       @saved="emit('changed')"
     >
-      <UiButton variant="danger-quiet" :busy="busy" @click="remove">{{ t('common.delete') }}</UiButton>
+      <UiButton variant="danger-quiet" :busy="busy" @click="askToRemove">{{ t('common.delete') }}</UiButton>
     </PrintDialog>
+    <UiConfirm
+      v-model:open="removing"
+      :title="t('prints.delete_title', { date: edited && day(edited.printed_at) })"
+      :text="t('prints.delete_text')"
+      :action="t('common.delete')"
+      :busy="busy"
+      :error="error"
+      @confirm="remove"
+    />
   </template>
 </template>

@@ -62,7 +62,7 @@ export const FILE_ROLES: FileRole[] = ['source', 'mesh', 'sliced', 'other'];
  */
 export type ErrorCode = Schemas['ErrorCode'] | 'network' | 'front_sign_in';
 
-/** A failed request. Show `errors.<code>` to the user; the message is for developers. */
+/** A failed request. Show `errors.<code>` to the user. The message is for developers. */
 export class ApiFailure extends Error {
   constructor(
     readonly code: ErrorCode,

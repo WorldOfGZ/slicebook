@@ -1,7 +1,7 @@
 """Application errors and their codes.
 
 The API answers with a stable code and an English message. The interface translates the code
-through the ``errors.<code>`` key of its language files; scripts/validate_i18n.py checks that
+through the ``errors.<code>`` key of its language files, and scripts/validate_i18n.py checks that
 every code below has one.
 """
 

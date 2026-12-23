@@ -1,6 +1,6 @@
-import { flushPromises, mount } from '@vue/test-utils';
+import { DOMWrapper, flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 import type { Component } from 'vue';
 
 import type { Account, SessionState } from '@/api/client';
@@ -15,7 +15,7 @@ export function fail(status: number, code: string): Response {
 }
 
 /**
- * A pretend server. Routes are written "GET /users"; a function receives the body of the request.
+ * A pretend server. Routes are written "GET /users". A function receives the body of the request.
  * Returns the requests it got, so that a test can check what was sent.
  */
 export function serve(routes: Record<string, Answer>) {
@@ -69,4 +69,29 @@ export async function open(
   const wrapper = mount(page, { global: { plugins: [pinia, router] }, attachTo: document.body });
   await flushPromises();
   return wrapper;
+}
+
+/**
+ * Something that takes away asks first. Checks that nothing left before the answer, that "Cancel"
+ * sends nothing either, then says yes.
+ */
+export async function agree(
+  requests: { route: string }[],
+  ask: () => Promise<unknown>,
+  says: string,
+  button: string,
+): Promise<void> {
+  const windows = () => new DOMWrapper(document.body).findAll('[role="dialog"]');
+  const press = async (name: string) => {
+    await windows().at(-1)?.findAll('button').find((one) => one.text() === name)?.trigger('click');
+    await flushPromises();
+  };
+  const sent = requests.length;
+  for (const answer of ['Cancel', button]) {
+    await ask();
+    expect(windows().at(-1)?.text()).toContain(says);
+    expect(requests).toHaveLength(sent);
+    await press(answer);
+  }
+  expect(requests.length).toBeGreaterThan(sent);
 }

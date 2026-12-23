@@ -5,7 +5,7 @@ withDefaults(defineProps<{ kind?: 'neutral' | 'success' | 'warning' | 'danger' }
 </script>
 
 <template>
-  <!-- The text carries the meaning; the colour only repeats it. -->
+  <!-- The text carries the meaning, the colour only repeats it. -->
   <span class="status" :class="kind"><slot /></span>
 </template>
 

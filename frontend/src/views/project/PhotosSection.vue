@@ -7,6 +7,7 @@ import { api, type Photo, type Project, unwrap } from '@/api/client';
 import { patiently, sendFile } from '@/api/upload';
 import HelpTip from '@/components/HelpTip.vue';
 import UiButton from '@/components/UiButton.vue';
+import UiConfirm from '@/components/UiConfirm.vue';
 import UiDialog from '@/components/UiDialog.vue';
 import UiField from '@/components/UiField.vue';
 import UiForm from '@/components/UiForm.vue';
@@ -55,6 +56,7 @@ async function send(event: Event): Promise<void> {
 }
 
 const shown = ref<Photo>();
+const removing = ref(false);
 const caption = ref('');
 
 function show(photo?: Photo): void {
@@ -65,11 +67,17 @@ function show(photo?: Photo): void {
 
 type Path = { project_id: string; photo_id: string };
 
+function askToRemove(): void {
+  change.error.value = undefined;
+  removing.value = true;
+}
+
 async function act(work: (path: Path) => Promise<unknown>): Promise<void> {
   const photo = shown.value;
   if (!photo) return;
   const path = { project_id: props.project.id, photo_id: photo.id };
   if (!(await change.run(() => work(path)))) return;
+  removing.value = false;
   show();
   emit('changed');
 }
@@ -127,12 +135,21 @@ const remove = () => act((path) => unwrap(api.DELETE(PHOTO, { params: { path } }
     >
       <UiField v-model="caption" :label="t('photos.caption')" maxlength="200" autocomplete="off" />
       <template #actions>
-        <UiButton variant="danger-quiet" :busy="change.busy.value" @click="remove">
+        <UiButton variant="danger-quiet" :busy="change.busy.value" @click="askToRemove">
           {{ t('photos.delete') }}
         </UiButton>
       </template>
     </UiForm>
   </UiDialog>
+  <UiConfirm
+    v-model:open="removing"
+    :title="t('photos.delete_title')"
+    :text="t('photos.delete_text')"
+    :action="t('photos.delete')"
+    :busy="change.busy.value"
+    :error="change.error.value"
+    @confirm="remove"
+  />
 </template>
 
 <style scoped>

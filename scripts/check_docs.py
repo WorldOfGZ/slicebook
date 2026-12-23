@@ -4,6 +4,7 @@
 - In the pages for users, what is in bold is a text of the interface, written the same way. A bold
   sentence, with its full stop, is only an emphasis.
 - Every page is in docs/README.md, and every picture in a page.
+- Pages, code and comments have no curly quote, long dash nor ellipsis: people type none of them.
 
 The examples of code are run by backend/tests/test_docs.py.
 
@@ -29,6 +30,36 @@ LINK = re.compile(r"\]\(([^)\s]+)\)|(?:src|srcset)=\"([^\"\s]+)\"")
 TITLE = re.compile(r"^#+ (.+)$", re.MULTILINE)
 BOLD = re.compile(r"\*\*(.+?)\*\*", re.DOTALL)
 PLACEHOLDER = re.compile(r"\\\{.+?\\\}")
+TOO_FANCY = "a curly quote, a long dash or an ellipsis"
+# Where people write, besides the pages. The language files have validate_i18n.py.
+WRITTEN_IN = (".github", "backend", "docker", "e2e", "frontend", "scripts")
+WRITTEN_AT_THE_ROOT = ("CHANGELOG.md", "Dockerfile", "compose.dev.yaml", "compose.yaml")
+WRITTEN = {
+    ".css",
+    ".html",
+    ".js",
+    ".md",
+    ".mjs",
+    ".py",
+    ".sh",
+    ".svg",
+    ".toml",
+    ".ts",
+    ".vue",
+    ".yaml",
+    ".yml",
+}
+# Installed, built, or made by other programs.
+NOT_OURS = {
+    "coverage",
+    "dist",
+    "fixtures",
+    "htmlcov",
+    "licenses",
+    "node_modules",
+    "playwright-report",
+    "test-results",
+}
 
 
 def anchors(path: Path) -> set[str]:
@@ -73,6 +104,25 @@ def unknown_labels(text: str, known: list[re.Pattern[str]]) -> Iterator[str]:
                 yield f'the interface has no "{label}"'
 
 
+def written(root: Path) -> Iterator[Path]:
+    """The code, and what is written next to it."""
+    yield from (root / name for name in WRITTEN_AT_THE_ROOT)
+    for start in WRITTEN_IN:
+        for place, folders, names in (root / start).walk():
+            folders[:] = sorted(
+                name for name in folders if name not in NOT_OURS and not name.startswith(".")
+            )
+            yield from (place / name for name in sorted(names) if Path(name).suffix in WRITTEN)
+
+
+def fancy_lines(root: Path) -> Iterator[str]:
+    """Lines of code or comment with a sign that people do not type."""
+    for path in written(root):
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if FANCY.search(line):
+                yield f"{path.relative_to(root).as_posix()}:{number}: {TOO_FANCY}"
+
+
 def main() -> int:
     """Print the problems."""
     known = labels()
@@ -84,7 +134,7 @@ def main() -> int:
         text = FENCE.sub("", path.read_text(encoding="utf-8"))
         problems += [f"{name}: {problem}" for problem in broken_links(path, text)]
         if FANCY.search(text):
-            problems.append(f"{name}: a curly quote, a long dash or an ellipsis")
+            problems.append(f"{name}: {TOO_FANCY}")
         # The pages for users have a name in small letters, right in the folder.
         if path.parent == DOCS and path.name.islower():
             problems += [f"{name}: {problem}" for problem in unknown_labels(text, known)]
@@ -104,6 +154,7 @@ def main() -> int:
         for picture in sorted((DOCS / "images").iterdir())
         if f"images/{picture.name}" not in shown
     ]
+    problems += fancy_lines(ROOT)
     print("\n".join(problems) or "the documentation holds together")
     return 1 if problems else 0
 

@@ -1,7 +1,7 @@
 # Architecture decisions
 
 One file per decision: the context, the choice, what follows from it, and what was set aside. A
-decision that changes gets a new file that replaces the old one; the old one stays, marked
+decision that changes gets a new file that replaces the old one, which stays, marked
 *Superseded*.
 
 | ADR | Decision |

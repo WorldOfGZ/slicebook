@@ -17,7 +17,7 @@ import TrashView from '@/views/TrashView.vue';
 import FileList from '@/views/project/FileList.vue';
 import ProjectView from '@/views/project/ProjectView.vue';
 
-import { fail, open, serve, signedIn } from './server';
+import { agree, fail, open, serve, signedIn } from './server';
 
 const Blob = SendableBlob as typeof globalThis.Blob;
 const file = (name: string) => Object.assign(new Blob(['solid']), { name }) as File;
@@ -770,7 +770,7 @@ describe('photos', () => {
     await submit('Back');
     expect(requests.at(-2)?.body).toEqual({ caption: 'Back' });
     await photo();
-    await click('Delete the photo', dialog());
+    await agree(requests, () => click('Delete the photo', dialog()), 'It goes to the trash.', 'Delete the photo');
     expect(requests.at(-2)?.route).toBe('DELETE /projects/p1/photos/ph1');
   });
 });
@@ -855,7 +855,7 @@ describe('links', () => {
     await submit('https://example.com/screw', 'Long screw');
     expect(requests.at(-2)?.route).toBe('PUT /projects/p1/links/l1');
     await click('Change: Screw');
-    await click('Delete', dialog());
+    await agree(requests, () => click('Delete', dialog()), 'Delete the link Screw?', 'Delete');
     expect(requests.at(-2)?.route).toBe('DELETE /projects/p1/links/l1');
   });
 });
@@ -876,19 +876,52 @@ describe('people', () => {
     await dialog().findAll('li select')[1]?.setValue('editor');
     await flushPromises();
     expect(requests.at(-1)?.body).toEqual({ username: 'bob', role: 'editor' });
-    await click('Remove bob', dialog());
+    await agree(requests, () => click('Remove bob', dialog()), 'Remove bob from the project?', 'Remove');
     expect(requests.at(-2)?.route).toBe('DELETE /projects/p1/members/bob-id');
   });
 
+  it('keep a role that the server refuses to change', async () => {
+    await openProject({ 'PUT /projects/p1/members': fail(409, 'last_owner') });
+    await choose('Project actions', 'People');
+    const list = dialog().findAll<HTMLSelectElement>('li select')[0];
+    await list?.setValue('viewer');
+    await flushPromises();
+    expect(dialog().text()).toContain('A project keeps at least one owner.');
+    expect(list?.element.value).toBe('owner');
+  });
+
+  it('are asked before they give up a role that they could not take back', async () => {
+    const { requests } = await openProject(
+      { 'PUT /projects/p1/members': PROJECT },
+      {},
+      { id: 'owner-id', username: 'owner', role: 'member' },
+    );
+    await choose('Project actions', 'People');
+    const list = dialog().findAll<HTMLSelectElement>('li select')[0];
+    const step = async () => {
+      expect(list?.element.value).toBe('owner');
+      await list?.setValue('viewer');
+    };
+    await agree(requests, step, 'Only another owner can give you this role back.', 'Give up this role');
+    expect(requests.at(-1)?.body).toEqual({ username: 'owner', role: 'viewer' });
+  });
+
+  it('are told what an administrator keeps by leaving', async () => {
+    const { requests } = await openProject({ 'DELETE /projects/p1/members/owner-id': undefined });
+    await choose('Project actions', 'People');
+    await agree(requests, () => click('Remove owner', dialog()), 'you will still see it', 'Leave');
+    expect(requests.at(-2)?.route).toBe('DELETE /projects/p1/members/owner-id');
+  });
+
   it('can leave by themselves', async () => {
-    await openProject(
+    const { requests } = await openProject(
       { 'DELETE /projects/p1/members/bob-id': undefined, 'GET /projects': [] },
       { role: 'viewer' },
       { id: 'bob-id', username: 'bob', role: 'member' },
     );
     const replace = vi.spyOn(router, 'replace');
     await choose('Project actions', 'People');
-    await click('Remove bob', dialog());
+    await agree(requests, () => click('Remove bob', dialog()), 'Leave the project?', 'Leave');
     expect(replace).toHaveBeenCalledWith('/projects');
   });
 });

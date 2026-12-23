@@ -7,6 +7,7 @@ import { api, type Cost, type Printer, type PrinterSettings, type PrinterSetup, 
 import SettingFields from '@/components/SettingFields.vue';
 import SumBox from '@/components/SumBox.vue';
 import UiButton from '@/components/UiButton.vue';
+import UiConfirm from '@/components/UiConfirm.vue';
 import UiDialog from '@/components/UiDialog.vue';
 import UiField from '@/components/UiField.vue';
 import UiFieldGroups from '@/components/UiFieldGroups.vue';
@@ -184,14 +185,21 @@ const save = () =>
     priced.value ? { slicer_name: inFiles.value, costs: numbers(priceFields.value, prices.value) } : {},
   );
 
+/** Nothing brings its prices back: the trash is for projects. */
+const removing = ref(false);
+const removal = useAction();
+function askToRemove(): void {
+  removal.error.value = undefined;
+  removing.value = true;
+}
 async function remove(): Promise<void> {
   const printer = edited.value;
   if (!printer) return;
-  const done = await run(() =>
+  const done = await removal.run(() =>
     unwrap(api.DELETE('/api/v1/printers/{printer_id}', { params: { path: { printer_id: printer.id } } })),
   );
   if (!done) return;
-  open.value = false;
+  removing.value = open.value = false;
   await Promise.all([load(), session.load()]);
 }
 </script>
@@ -270,8 +278,17 @@ async function remove(): Promise<void> {
         {{ t('integrations.saved_but', { problem: t(`integrations.problem_${edited.problem}`) }) }}
       </UiNotice>
       <template v-if="edited" #actions>
-        <UiButton variant="danger-quiet" :busy="busy" @click="remove">{{ t('printers.remove') }}</UiButton>
+        <UiButton variant="danger-quiet" :busy="busy" @click="askToRemove">{{ t('printers.remove') }}</UiButton>
       </template>
     </UiForm>
   </UiDialog>
+  <UiConfirm
+    v-model:open="removing"
+    :title="t('printers.remove_title', { name: edited?.name })"
+    :text="[t('printers.remove_text'), priced && edited?.files && t('printers.remove_named')].filter(Boolean).join(' ')"
+    :action="t('printers.remove')"
+    :busy="removal.busy.value"
+    :error="removal.error.value"
+    @confirm="remove"
+  />
 </template>

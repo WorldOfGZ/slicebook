@@ -11,7 +11,7 @@ import PrintsView from '@/views/PrintsView.vue';
 import ProjectView from '@/views/project/ProjectView.vue';
 import ServerPage from '@/views/settings/ServerPage.vue';
 
-import { fail, open, serve, signedIn } from './server';
+import { agree, fail, open, serve, signedIn } from './server';
 
 vi.mock('@/three/read', () => ({ formatOf: () => undefined }));
 vi.mock('@/photo', () => ({ redraw: vi.fn() }));
@@ -183,7 +183,7 @@ describe('prints of a project', () => {
     await submit();
     expect(requests.find(({ route }) => route.startsWith('PUT'))?.body).toMatchObject({ notes: 'Too cold.' });
     await click(change);
-    await click('Delete');
+    await agree(requests, () => click('Delete'), 'Delete the print of Dec 20, 2026?', 'Delete');
     expect(requests.map(({ route }) => route)).toContain('DELETE /projects/p1/prints/pr1');
   });
 

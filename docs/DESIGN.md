@@ -174,7 +174,7 @@ Everything else is grey. The yellow is the application's own: it does not follow
 ## Type and shape
 
 - One family, Archivo, served by the application (licence in `/licenses/archivo.txt`). Titles of
-  screens are wide and tight; the rest is plain.
+  screens are wide and tight. The rest is plain.
 - Buttons are pills without outline. Fields keep an outline, which shows where to write.
 - The scroll bar of a window has no track and stops before the round corners. It never cuts them.
 - Surfaces differ by their grey. No shadow except under an object, no gradient, no glass effect.
