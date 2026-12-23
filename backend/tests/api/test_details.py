@@ -31,7 +31,9 @@ from slicebook.metadata.details import Details
 from slicebook.models import Analysis, FileVersion
 from slicebook.services import analysis
 
-FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "snapmaker-orca-2.4.3.gcode"
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
+FIXTURE = FIXTURES / "snapmaker-orca-2.4.3.gcode"
+BROKEN = archive(**{"Metadata/project_settings.config": b"{"})
 SHAPE = {"x": 72, "y": 44, "z": 64, "volume": 39900}
 
 
@@ -424,6 +426,66 @@ def test_a_plate_says_which_versions_it_comes_from(admin: Browser) -> None:
 def _origins(browser: Browser, project: dict[str, Any]) -> list[dict[str, Any]]:
     files = reload(browser, project)["files"]
     return next(file for file in files if file["name"] == "plate.gcode")["versions"][0]["sources"]
+
+
+def _two_plates(
+    browser: Browser, now: bytes, before: bytes, name: str
+) -> tuple[dict[str, Any], str]:
+    """A project with two versions of a file, and where to ask what changed."""
+    project = new_project(browser)
+    for content in (before, now):
+        file = add_version(browser, project, name, content).json()
+    return project, f"/projects/{project['id']}/files/{file['id']}/versions/2/settings"
+
+
+def test_what_changes_between_two_versions_is_read_when_asked(
+    admin: Browser, invite: Callable[..., Browser]
+) -> None:
+    """All the settings, for whoever sees the project, and for nobody else."""
+    before, now = (
+        (FIXTURES / f"bambu-studio-2.9.2{end}.gcode.3mf").read_bytes() for end in ("", "-changed")
+    )
+    project, path = _two_plates(admin, now, before, "plate.gcode.3mf")
+    viewer, stranger = invite("viewer", "viewer"), invite("stranger")
+    member = {"username": "viewer", "role": "viewer"}
+    assert admin.send("PUT", f"/projects/{project['id']}/members", member).status_code == 200
+    answer = viewer.send("GET", f"{path}?since=1")
+    assert answer.status_code == 200, answer.text
+    found = answer.json()
+    assert (found["comparable"], found["more"]) == (True, 0)
+    assert [(one["subject"], one["before"], one["after"]) for one in found["changes"]] == [
+        ("supports", "0", "1"),
+        ("nozzle", "220", "213"),
+        ("infill", "15%", "37%"),
+        ("walls", "2", "4"),
+    ]
+    assert "Jane" not in answer.text
+    assert stranger.send("GET", f"{path}?since=1").status_code == 404
+    assert admin.send("GET", f"{path}?since=3").status_code == 404
+    assert admin.send("GET", f"{path}?since=0").status_code == 422
+    version = _read(admin, project)
+    assert version["details"]["slicing"]["changed"] == ["infill", "nozzle", "supports", "walls"]
+    # The library is written just after the database.
+    kept: dict[str, Any] | None = None
+    for _ in range(100):
+        if kept := manifest(project)["files"][0]["versions"][1]["details"]:
+            break
+        time.sleep(0.05)
+    assert kept
+    assert kept["slicing"] == version["details"]["slicing"]
+
+
+@pytest.mark.parametrize(
+    ("name", "content"),
+    [("arm.stl", CUBE), ("plate.gcode.3mf", BROKEN), ("cura.gcode", b";Layer height: 0.1\n")],
+)
+def test_files_without_known_settings_are_not_compared(
+    admin: Browser, name: str, content: bytes
+) -> None:
+    """Nothing is said to be the same when nobody could look."""
+    _, path = _two_plates(admin, content, content + b"\n", name)
+    answer = admin.send("GET", f"{path}?since=1")
+    assert answer.json() == {"comparable": False, "changes": [], "more": 0}
 
 
 @pytest.mark.parametrize("content", [b"", b"not a picture", picture((1700, 10), "PNG")])

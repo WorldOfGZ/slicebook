@@ -9,6 +9,8 @@ import { useDates, useMeasures, useSizes } from '@/i18n/format';
 
 import CostDialog from './CostDialog.vue';
 import { before, type Chosen, madeFrom, totals } from './files';
+import SlicingCard from './SlicingCard.vue';
+import SlicingChanges from './SlicingChanges.vue';
 
 /** What is known about a version, or what changed since the one before. */
 const props = defineProps<{
@@ -60,8 +62,10 @@ const priced = computed<Row[]>(() => {
   const explained = Object.keys(cost.parts).length > 0;
   return rows.map((one, at) => ({ ...one, explained: explained && at === rows.length - 1 }));
 });
-const known = computed<Row[]>(() => {
-  const { details, author, size: bytes, created_at, sent_as } = version.value;
+const title = computed(() => t('files.name_version', { name: props.chosen.file.name, number: version.value.number }));
+/** What matters of the print, then the rest. */
+const print = computed<Row[]>(() => {
+  const { details } = version.value;
   const { seconds, grams: weight } = totals(version.value);
   const shape = props.shape ?? version.value.shape;
   return [
@@ -71,7 +75,12 @@ const known = computed<Row[]>(() => {
     ...row('weight', !!weight && grams(weight)),
     ...priced.value,
     ...row('printer', details?.printer),
-    ...row('layer_height', !!details?.layer_height && millimetres(details.layer_height)),
+  ];
+});
+const rest = computed<Row[]>(() => {
+  const { details, author, size: bytes, created_at, sent_as } = version.value;
+  return [
+    ...row('layer_height', !details?.slicing && !!details?.layer_height && millimetres(details.layer_height)),
     ...row('slicer', details?.slicer),
     ...row('program', details?.program),
     ...row('variant', details?.variant),
@@ -85,6 +94,13 @@ const known = computed<Row[]>(() => {
     ...row('sender', props.project.members.length > 1 && author),
     ...row('content', !!twin.value && t('files.same_as', { number: twin.value.number })),
   ];
+});
+
+/** Both versions, when their settings can be compared. */
+const settings = computed(() => {
+  const old = before(props.chosen);
+  const [details, previous] = [version.value.details, old?.details];
+  return old && details?.slicing && previous?.slicing && { since: old.number, details, previous };
 });
 
 /** Two values, or a single "unchanged". */
@@ -114,9 +130,15 @@ const changed = computed<Row[]>(() => {
     ...change('weight', weight(now), weight(then)),
     ...change('cost', costing(version.value), costing(old)),
     ...change('printer', details?.printer ?? false, previous?.printer ?? false),
-    ...change('layer_height', layer(details), layer(previous)),
+    ...(settings.value ? [] : change('layer_height', layer(details), layer(previous))),
     ...change('size', size(version.value.size), size(old.size)),
   ];
+});
+
+/** In two lists when the settings of the print stand between them. */
+const lists = computed<Row[][]>(() => {
+  if (props.comparing) return [changed.value];
+  return version.value.details?.slicing ? [print.value, rest.value] : [[...print.value, ...rest.value]];
 });
 
 const variants = computed(() => version.value.details?.variants ?? []);
@@ -127,32 +149,42 @@ const personal = computed(() =>
 
 <template>
   <div class="details">
-    <dl>
-      <template v-if="comparing && difference">
-        <div>
-          <dt><span class="mark added" />{{ t('files.added') }}</dt>
-          <dd>{{ volume(difference.added) }}</dd>
+    <template v-for="(rows, at) in lists" :key="at">
+      <SlicingCard v-if="at && version.details" :details="version.details" :file="title" />
+      <dl v-if="rows.length || at === lists.length - 1">
+        <template v-if="comparing && difference">
+          <div>
+            <dt><span class="mark added" />{{ t('files.added') }}</dt>
+            <dd>{{ volume(difference.added) }}</dd>
+          </div>
+          <div>
+            <dt><span class="mark removed" />{{ t('files.removed') }}</dt>
+            <dd>{{ volume(difference.removed) }}</dd>
+          </div>
+        </template>
+        <div v-for="{ name, value, old, explained } in rows" :key="name">
+          <dt>{{ name }}</dt>
+          <dd>
+            <template v-if="old"><span class="old">{{ old }}</span>{{ ' ' }}<span aria-hidden="true">{{ t('files.arrow') }}</span>{{ ' ' }}</template>{{ value }}
+            <button v-if="explained" type="button" @click="pricing = true">{{ t('cost.see') }}</button>
+          </dd>
         </div>
-        <div>
-          <dt><span class="mark removed" />{{ t('files.removed') }}</dt>
-          <dd>{{ volume(difference.removed) }}</dd>
-        </div>
-      </template>
-      <div v-for="{ name, value, old, explained } in comparing ? changed : known" :key="name">
-        <dt>{{ name }}</dt>
-        <dd>
-          <template v-if="old"><span class="old">{{ old }}</span>{{ ' ' }}<span aria-hidden="true">{{ t('files.arrow') }}</span>{{ ' ' }}</template>{{ value }}
-          <button v-if="explained" type="button" @click="pricing = true">{{ t('cost.see') }}</button>
-        </dd>
-      </div>
-      <template v-if="!comparing">
-        <slot />
-        <div>
-          <dt>{{ t('files.hash') }}</dt>
-          <dd><code>{{ version.sha256 }}</code></dd>
-        </div>
-      </template>
-    </dl>
+        <template v-if="!comparing && at === lists.length - 1">
+          <slot />
+          <div>
+            <dt>{{ t('files.hash') }}</dt>
+            <dd><code>{{ version.sha256 }}</code></dd>
+          </div>
+        </template>
+      </dl>
+    </template>
+    <SlicingChanges
+      v-if="comparing && settings"
+      v-bind="settings"
+      :project-id="project.id"
+      :file-id="chosen.file.id"
+      :number="version.number"
+    />
     <details v-if="variants.length && !comparing">
       <summary>{{ t('files.variants', { n: variants.length }) }}</summary>
       <ul><li v-for="name in variants" :key="name">{{ name }}</li></ul>
@@ -167,7 +199,7 @@ const personal = computed(() =>
       v-if="version.cost"
       v-model:open="pricing"
       :cost="version.cost"
-      :file="t('files.name_version', { name: chosen.file.name, number: version.number })"
+      :file="title"
     />
   </div>
 </template>
@@ -250,6 +282,7 @@ dd > button {
 .old {
   color: var(--text-muted);
   font-weight: normal;
+  text-decoration: line-through;
 }
 
 code {

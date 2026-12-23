@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 
 import type { Page } from '@playwright/test';
 
@@ -176,6 +177,44 @@ test('an object is shown, kept as a picture, and compared', async ({ page, check
   await page.getByRole('link', { name: 'Projects' }).first().click();
   await expect(page.locator('li img').first()).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Same scale' })).toBeChecked();
+});
+
+/** Real files of Bambu Studio: the same two boxes, with a few settings changed in the second one. */
+const real = (name: string) => readFileSync(new URL(`../../backend/tests/fixtures/${name}`, import.meta.url));
+
+test('the settings of a print are read, and compared with the version before', async ({ page, checkAccessibility }) => {
+  await send(page, 'Add files', 'boxes.gcode.3mf', real('bambu-studio-2.9.2.gcode.3mf'));
+  const settings = page.getByRole('region', { name: 'Print settings' });
+  await expect(settings).toContainText('15% grid');
+  await send(page, 'Add a version', 'boxes.gcode.3mf', real('bambu-studio-2.9.2-changed.gcode.3mf'));
+  await expect(settings).toContainText('37% grid');
+  await expect(settings).toContainText('Yes tree');
+  await expect(page.getByText('the names of your profiles')).toBeVisible();
+
+  await settings.getByRole('button', { name: 'See all the settings' }).click();
+  const all = page.getByRole('dialog', { name: 'Print settings' });
+  await expect(all).toContainText('Jane Doe fast');
+  await expect(all).toContainText('From 0.20mm Standard @BBL A1M');
+  await expect(all.getByRole('region', { name: 'Strength' })).toContainText('changed 4');
+  const before = page.viewportSize();
+  for (const [width, height] of [[320, 640], [390, 844], [844, 390], [1280, 800]] as const) {
+    await page.setViewportSize({ width, height });
+    expect(await all.evaluate(({ scrollWidth, clientWidth }) => scrollWidth - clientWidth), `${width}`).toBe(0);
+  }
+  if (before) await page.setViewportSize(before);
+  for (const colorScheme of ['dark', 'light'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await checkAccessibility();
+  }
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('radio', { name: 'Compared with v1' }).check();
+  const changes = page.getByRole('region', { name: 'Settings that change' });
+  await expect(changes).toContainText('All the others are the same.');
+  await expect(changes.getByRole('term')).toHaveText(['Profile', 'Walls', 'Infill', 'Supports', 'Nozzle', 'Filament']);
+  await expect(changes).toContainText('15% → 37%');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await checkAccessibility();
 });
 
 test('sliced files say their time and their weight', async ({ page, checkAccessibility }) => {

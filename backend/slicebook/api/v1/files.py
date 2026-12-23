@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse
 
 from slicebook.api.access import Db, EditorDep, ViewerDep
 from slicebook.core.http import MAX_PIECE
-from slicebook.metadata.details import Details
+from slicebook.metadata.details import Comparison, Details
 from slicebook.models import FileVersion, ProjectFile, Upload
 from slicebook.schemas.projects import (
     Cost,
@@ -30,7 +30,7 @@ from slicebook.schemas.projects import (
     VersionUpdate,
 )
 from slicebook.schemas.shapes import Drawing, Picture, Shape
-from slicebook.services import accounts, costs, files, handovers, shares, uploads
+from slicebook.services import accounts, comparison, costs, files, handovers, shares, uploads
 from slicebook.storage import names, pictures
 
 router = APIRouter(prefix="/projects/{project_id}", tags=["files"])
@@ -180,6 +180,14 @@ def download_version(access: ViewerDep, file_id: uuid.UUID, number: int) -> File
     path, name = files.content(access.project, file_id, number)
     # Always a download: a file from someone else is never opened as a page of this site.
     return FileResponse(path, filename=name, media_type=_BYTES)
+
+
+@router.get(f"{_VERSION}/settings", operation_id="compareSettings")
+def compare_settings(
+    access: ViewerDep, file_id: uuid.UUID, number: int, since: Annotated[int, Query(ge=1)]
+) -> Comparison:
+    """What changes in all the settings of a sliced file, since another version of it."""
+    return comparison.settings(access.project, file_id, number, since)
 
 
 @router.post(f"{_VERSION}/handover", operation_id="handOver", status_code=_CREATED)

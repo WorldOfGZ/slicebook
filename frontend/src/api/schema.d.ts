@@ -734,6 +734,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/files/{file_id}/versions/{number}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare Settings
+         * @description What changes in all the settings of a sliced file, since another version of it.
+         */
+        get: operations["compareSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/files/{file_id}/versions/{number}/handover": {
         parameters: {
             query?: never;
@@ -2155,6 +2175,28 @@ export interface components {
             grams: number;
         };
         /**
+         * Comparison
+         * @description What changes between the settings of two files.
+         */
+        Comparison: {
+            /**
+             * Comparable
+             * @description False when two slicers have their own words
+             */
+            comparable: boolean;
+            /**
+             * Changes
+             * @default []
+             */
+            changes: components["schemas"]["SettingChange"][];
+            /**
+             * More
+             * @description How many changes are left out of the list
+             * @default 0
+             */
+            more: number;
+        };
+        /**
          * Cost
          * @description What a print costs, and why.
          */
@@ -2254,6 +2296,8 @@ export interface components {
              * @default []
              */
             variants: string[];
+            /** @description Missing when the slicer is not known, or says too little */
+            slicing?: components["schemas"]["Slicing"] | null;
         };
         /**
          * ErrorCode
@@ -2745,6 +2789,26 @@ export interface components {
             secret: string;
         };
         /**
+         * Loaded
+         * @description A filament, as its profile prints it. Those that have the same settings are one.
+         */
+        Loaded: {
+            /** Type */
+            type?: string | null;
+            /** Profile */
+            profile?: string | null;
+            /**
+             * Nozzle
+             * @description In degrees Celsius
+             */
+            nozzle?: number | null;
+            /**
+             * Bed
+             * @description In degrees Celsius
+             */
+            bed?: number | null;
+        };
+        /**
          * LogEntry
          * @description A line. In English, like the logs of the container: it is made to be shown to others.
          */
@@ -3136,6 +3200,21 @@ export interface components {
             picture: components["schemas"]["Picture"] | null;
         };
         /**
+         * ObjectSettings
+         * @description What some objects of a project have for themselves, whatever the settings of the others.
+         */
+        ObjectSettings: {
+            /** Names */
+            names: string[];
+            /**
+             * Settings
+             * @description As the slicer writes them. Without a value, it is too long to be read
+             */
+            settings: {
+                [key: string]: string | null;
+            };
+        };
+        /**
          * OfferView
          * @description A print that ended, and that someone may want to write down.
          */
@@ -3226,7 +3305,7 @@ export interface components {
          * @description Something about a person that a program wrote in a file.
          * @enum {string}
          */
-        Personal: "account" | "author" | "dates" | "paths";
+        Personal: "account" | "author" | "dates" | "paths" | "profiles";
         /**
          * Photo
          * @description A photo, without its metadata.
@@ -4057,6 +4136,34 @@ export interface components {
             version?: components["schemas"]["VersionState"] | null;
         };
         /**
+         * SettingChange
+         * @description A setting that is not the same in two files.
+         */
+        SettingChange: {
+            /**
+             * Name
+             * @description As the slicer writes it
+             */
+            name: string;
+            /**
+             * Subject
+             * @description What it is about, in the words of Slicing.changed
+             */
+            subject?: string | null;
+            /**
+             * Object
+             * @description The only object that it applies to
+             */
+            object?: string | null;
+            /**
+             * Before
+             * @description Missing when it is too long to be read
+             */
+            before?: string | null;
+            /** After */
+            after?: string | null;
+        };
+        /**
          * SettingField
          * @description A setting to type. Its texts are ``<name>`` and ``<name>_hint`` in the integration's.
          */
@@ -4259,6 +4366,116 @@ export interface components {
             kept: boolean;
         };
         /**
+         * Slicing
+         * @description How a file is sliced, in the same words whichever slicer wrote it.
+         */
+        Slicing: {
+            /** Profile */
+            profile?: string | null;
+            /**
+             * Based On
+             * @description The official profile that a personal one comes from
+             */
+            based_on?: string | null;
+            /**
+             * First Layer
+             * @description In mm
+             */
+            first_layer?: number | null;
+            /** Seam */
+            seam?: string | null;
+            /** Walls */
+            walls?: number | null;
+            /** Top Layers */
+            top_layers?: number | null;
+            /** Bottom Layers */
+            bottom_layers?: number | null;
+            /**
+             * Infill
+             * @description From 0 to 100
+             */
+            infill?: number | null;
+            /**
+             * Pattern
+             * @description As the slicer writes it
+             */
+            pattern?: string | null;
+            supports?: components["schemas"]["Supports"] | null;
+            /**
+             * Supports Manual
+             * @description Only where someone asked for them in the slicer
+             * @default false
+             */
+            supports_manual: boolean;
+            /**
+             * Supports Angle
+             * @description In degrees
+             */
+            supports_angle?: number | null;
+            /**
+             * Supports On Plate
+             * @default false
+             */
+            supports_on_plate: boolean;
+            /** Brim */
+            brim?: string | null;
+            /**
+             * Brim Width
+             * @description In mm
+             */
+            brim_width?: number | null;
+            /**
+             * Raft
+             * @description In layers
+             */
+            raft?: number | null;
+            /**
+             * Extras
+             * @description ironing, fuzzy_skin or spiral, when they are on
+             * @default []
+             */
+            extras: string[];
+            /**
+             * Bed
+             * @description The surface of the build plate
+             */
+            bed?: string | null;
+            /**
+             * Outer Wall Speed
+             * @description In mm/s
+             */
+            outer_wall_speed?: number | null;
+            /**
+             * Infill Speed
+             * @description In mm/s
+             */
+            infill_speed?: number | null;
+            /**
+             * Filaments
+             * @default []
+             */
+            filaments: components["schemas"]["Loaded"][];
+            /**
+             * Changed
+             * @description What departs from the official profile, among the above and layer_height. Not every slicer says it
+             * @default []
+             */
+            changed: string[];
+            /**
+             * Others
+             * @description The same for the settings that are not above, as the slicer writes them
+             * @default {}
+             */
+            others: {
+                [key: string]: string | null;
+            };
+            /**
+             * Objects
+             * @default []
+             */
+            objects: components["schemas"]["ObjectSettings"][];
+        };
+        /**
          * Source
          * @description A version that another one was made from.
          */
@@ -4357,6 +4574,12 @@ export interface components {
          * @enum {string}
          */
         Suggestion: "failed_prints";
+        /**
+         * Supports
+         * @description What holds up what hangs in the air.
+         * @enum {string}
+         */
+        Supports: "none" | "normal" | "tree";
         /**
          * Token
          * @description A personal token, without its secret.
@@ -7254,6 +7477,68 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    compareSettings: {
+        parameters: {
+            query: {
+                since: number;
+            };
+            header?: never;
+            path: {
+                file_id: string;
+                number: number;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Comparison"];
+                };
             };
             /** @description Unauthorized */
             401: {

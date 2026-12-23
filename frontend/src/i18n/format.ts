@@ -47,6 +47,10 @@ export function useMeasures() {
     /** "12 min and 0.9 g" */
     together: (values: string[]) => new Intl.ListFormat(locale.value, { type: 'conjunction' }).format(values),
     hours: (value: number) => t('units.h', { value: write(value, 0) }),
+    celsius: (value: number) => t('units.celsius', { value: write(value, 0) }),
+    /** Of an angle. */
+    degrees: (value: number) => t('units.degrees', { value: write(value, 0) }),
+    speed: (value: number) => t('units.mm_s', { value: write(value) }),
     /** From 0 to 100. */
     percent: (value: number) =>
       new Intl.NumberFormat(locale.value, { style: 'percent', maximumFractionDigits: 1 }).format(value / 100),

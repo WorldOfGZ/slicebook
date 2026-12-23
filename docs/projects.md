@@ -30,7 +30,7 @@ must be there, in any order, with or without accents: `lamp arm` finds the arm o
 | Kind | Formats | What Slicebook does with them |
 | --- | --- | --- |
 | Mesh | STL, OBJ, 3MF | Shows them in three dimensions, measures them, compares their versions, finds the photos in a 3MF |
-| Sliced file | G-code, binary G-code, sliced 3MF | Reads the time, the weight, the filaments and the plates |
+| Sliced file | G-code, binary G-code, sliced 3MF | Reads the time, the weight, the filaments, the plates and the [settings](#print-settings) |
 | Source | SolidWorks, FreeCAD | Shows the preview they hold, and what they say: program, material, mass, variants |
 | | STEP, Fusion, Blender... | Keeps them |
 | Other | Anything else | Keeps them |
@@ -40,7 +40,7 @@ Closing the window while files are on their way stops them, after a question. Th
 A file is refused when its content does not match its extension: it is often one that was cut short. The largest
 size accepted, 500 MB, can be changed in **Settings > Server**.
 
-![A G-code: the print that came of it, its time, its weight, its cost, its plate, and the version that it was made from](images/sliced-file.webp)
+![A G-code: the print that came of it, its time, its weight, its cost, its settings, and the version that it was made from](images/sliced-file.webp)
 
 An object stands on its side? Some CAD programs, such as SolidWorks, have another idea of what is up. **Lay it down** turns
 it by a quarter, and **Another side** tries the others, for everyone who looks at this version. **As in the file** comes
@@ -56,6 +56,22 @@ there as soon as a project has two roles.
 The three dots next to a file rename it, correct its role, or delete it. **Colour** is the one of the filament that
 the object is meant for.
 
+### Print settings
+
+A sliced file, or the project of a slicer, shows the height of its layers, its walls, its infill and its supports. **See all the
+settings** opens the others: the profile, the seam, the brim, the temperatures, the speeds and the filaments.
+
+![The settings of a print: its profile, and what was changed in it](images/print-settings.webp)
+
+- **changed** marks what departs from the official profile. This is what to set again in the slicer. PrusaSlicer does not say
+  it, so nothing is marked in its files.
+- A changed setting that Slicebook has no word for is listed under **Other settings that were changed**, with the name that the
+  slicer gives it.
+- When some objects have settings of their own, the page says how many, and the window which ones.
+
+They are read in the files of OrcaSlicer, Bambu Studio, Snapmaker Orca, PrusaSlicer and the slicers made from them. A G-code of
+Cura only gives the height of its layers. A 3MF that you save in PrusaSlicer has them too, before it is sliced.
+
 ## Versions
 
 **Add a version** never replaces anything. Each one has its number, its date and its comment, and all of them stay
@@ -67,6 +83,11 @@ name it was sent with.
   the size, the time and the weight are compared next to it. When only the colours changed, it says so and shows them.
 
   ![A comparison: what was added is red, what was removed is a red ghost](images/comparison.webp)
+
+  For a sliced file, **Settings that change** only lists what is not the same: change the infill, and you only see the infill. All
+  the settings of both files are compared, hundreds of them, before it says that **All the others are the same.** Those that
+  Slicebook has no word for are folded, with the name that the slicer gives them. Files of two different slicers have different
+  words: only the main settings are compared then.
 
 - A sliced file can say which versions are on its plates: **Say which**, on the line **Made from**. You then know what
   a G-code holds, long after.

@@ -12,6 +12,7 @@ class Personal(StrEnum):
     AUTHOR = "author"
     DATES = "dates"
     PATHS = "paths"
+    PROFILES = "profiles"
 
 
 class Filament(BaseModel):
@@ -34,6 +35,94 @@ class Plate(BaseModel):
     filaments: list[Filament] = []
     objects: list[str] = Field(default=[], description="Names given by the slicer")
     picture: bool = False
+
+
+class Supports(StrEnum):
+    """What holds up what hangs in the air."""
+
+    NONE = "none"
+    NORMAL = "normal"
+    TREE = "tree"
+
+
+class Loaded(BaseModel):
+    """A filament, as its profile prints it. Those that have the same settings are one."""
+
+    type: str | None = None
+    profile: str | None = None
+    nozzle: int | None = Field(default=None, description="In degrees Celsius")
+    bed: int | None = Field(default=None, description="In degrees Celsius")
+
+
+class ObjectSettings(BaseModel):
+    """What some objects of a project have for themselves, whatever the settings of the others."""
+
+    names: list[str]
+    settings: dict[str, str | None] = Field(
+        description="As the slicer writes them. Without a value, it is too long to be read"
+    )
+
+
+class Slicing(BaseModel):
+    """How a file is sliced, in the same words whichever slicer wrote it."""
+
+    profile: str | None = None
+    based_on: str | None = Field(
+        default=None, description="The official profile that a personal one comes from"
+    )
+    first_layer: float | None = Field(default=None, description="In mm")
+    seam: str | None = None
+    walls: int | None = None
+    top_layers: int | None = None
+    bottom_layers: int | None = None
+    infill: float | None = Field(default=None, description="From 0 to 100")
+    pattern: str | None = Field(default=None, description="As the slicer writes it")
+    supports: Supports | None = None
+    supports_manual: bool = Field(
+        default=False, description="Only where someone asked for them in the slicer"
+    )
+    supports_angle: int | None = Field(default=None, description="In degrees")
+    supports_on_plate: bool = False
+    brim: str | None = None
+    brim_width: float | None = Field(default=None, description="In mm")
+    raft: int | None = Field(default=None, description="In layers")
+    extras: list[str] = Field(
+        default=[], description="ironing, fuzzy_skin or spiral, when they are on"
+    )
+    bed: str | None = Field(default=None, description="The surface of the build plate")
+    outer_wall_speed: float | None = Field(default=None, description="In mm/s")
+    infill_speed: float | None = Field(default=None, description="In mm/s")
+    filaments: list[Loaded] = []
+    changed: list[str] = Field(
+        default=[],
+        description="What departs from the official profile, among the above and layer_height. "
+        "Not every slicer says it",
+    )
+    others: dict[str, str | None] = Field(
+        default={},
+        description="The same for the settings that are not above, as the slicer writes them",
+    )
+    objects: list[ObjectSettings] = []
+
+
+class SettingChange(BaseModel):
+    """A setting that is not the same in two files."""
+
+    name: str = Field(description="As the slicer writes it")
+    subject: str | None = Field(
+        default=None, description="What it is about, in the words of Slicing.changed"
+    )
+    object: str | None = Field(default=None, description="The only object that it applies to")
+    before: str | None = Field(default=None, description="Missing when it is too long to be read")
+    after: str | None = None
+
+
+class Comparison(BaseModel):
+    """What changes between the settings of two files."""
+
+    comparable: bool = Field(description="False when two slicers have their own words")
+    changes: list[SettingChange] = []
+    more: int = Field(default=0, description="How many changes are left out of the list")
 
 
 # A file could bring hundreds of them.
@@ -66,3 +155,6 @@ class Details(BaseModel):
         description="Photos of the object that a 3MF brings along, its cover first",
     )
     variants: list[str] = Field(default=[], description="When the file holds several of an object")
+    slicing: Slicing | None = Field(
+        default=None, description="Missing when the slicer is not known, or says too little"
+    )

@@ -15,6 +15,7 @@ from conftest import PASSWORD, Browser
 from fastapi.testclient import TestClient
 from library import CUBE, TALLER, add_version, light, new_project, picture, reload, upload
 from metadata.test_clean import personal_project
+from metadata.test_readers import FIXTURES
 
 from slicebook.core.config import get_settings
 from slicebook.core.database import open_database
@@ -110,6 +111,23 @@ def test_files_are_given_without_what_they_say_about_people(
     with zipfile.ZipFile(io.BytesIO(visitor.get(f"{path}/all").content)) as whole:
         assert whole.namelist() == ["bracket.stl", "plate.gcode.3mf"]
         assert whole.testzip() is None
+
+
+def test_the_name_of_a_profile_stays_at_home(admin: Browser, visitor: TestClient) -> None:
+    """It often holds a first name. The page does not show it, and the file no longer says it."""
+    project = new_project(admin)
+    content = (FIXTURES / "orcaslicer-2.5.4-changed.gcode.3mf").read_bytes()
+    add_version(admin, project, "plate.gcode.3mf", content)
+    path = _share(admin, project)
+    page = _data(visitor, path)
+    assert "Jane" not in page.text
+    assert "slicing" not in page.text
+    file = page.json()["files"][0]
+    answer = visitor.get(f"{path}/files/{file['id']}")
+    with zipfile.ZipFile(io.BytesIO(answer.content)) as cleaned:
+        everything = b"".join(cleaned.read(name) for name in cleaned.namelist())
+    assert b"Jane" not in everything
+    assert b"0.20mm Standard @BBL A1M" in everything
 
 
 def test_every_link_that_does_not_work_gives_the_same_answer(

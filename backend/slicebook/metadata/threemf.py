@@ -1,6 +1,7 @@
 """3MF of Bambu Studio, OrcaSlicer and their relatives, and what others share with them.
 
-The names come from src/libslic3r/Format/bbs_3mf.cpp, in both slicers.
+The names come from src/libslic3r/Format/bbs_3mf.cpp, in both slicers, and from 3mf.cpp in
+PrusaSlicer.
 """
 
 import json
@@ -9,17 +10,19 @@ import zlib
 from collections.abc import Iterator
 from contextlib import suppress
 from pathlib import Path
-from typing import Any
 from zipfile import BadZipFile, ZipFile
 
-from slicebook.metadata import values
+from slicebook.metadata import profiles, slicing, values
 from slicebook.metadata.details import Details, Filament, Personal, Plate
 from slicebook.metadata.gcode import Pictures
+from slicebook.metadata.settings import LONGEST_NAME, Settings, lines
 from slicebook.metadata.xml import Attributes, Broken, Enough, parse
 
 _MODEL = "3D/3dmodel.model"
 _PROJECT = "Metadata/project_settings.config"
 _PARTS = "Metadata/model_settings.config"
+_PRUSA_PROJECT = "Metadata/Slic3r_PE.config"
+_PRUSA_PARTS = "Metadata/Slic3r_PE_model.config"
 _SLICED = "Metadata/slice_info.config"
 _PICTURE = re.compile(r"Metadata/plate_(\d+)\.png")
 _OTHER_PICTURES = ("Metadata/thumbnail.png", "Thumbnails/thumbnail.png")
@@ -47,12 +50,18 @@ def read(path: Path) -> tuple[Details, Pictures]:
     """Read the plates, sliced or not."""
     with ZipFile(path) as archive:
         names = set(archive.namelist())
-        details = _project(json.loads(take(archive, _PROJECT))) if _PROJECT in names else Details()
-        personal = _read_model(archive, details) if _MODEL in names else set()
+        settings = _settings(archive, names)
+        details = _project(settings)
+        personal = _read_model(archive, details) if _MODEL in names else set[Personal]()
         if _PARTS in names:
             personal |= _read_parts(archive, details)
-        if _SLICED in names:
-            _read_slices(archive, details)
+        used = _read_slices(archive, details) if _SLICED in names else set[int]()
+        details.slicing = slicing.describe(settings, used)
+        if details.slicing:
+            own = _of_objects(archive, names)
+            details.slicing.objects = slicing.objects(settings, own)
+        if profiles.personal(settings):
+            personal.add(Personal.PROFILES)
         pictures = _pictures(archive, names)
     if pictures and not details.plates:
         details.plates = [Plate(number=number) for number in sorted(pictures)]
@@ -61,6 +70,13 @@ def read(path: Path) -> tuple[Details, Pictures]:
     details.plates.sort(key=lambda plate: plate.number)
     details.personal = sorted(personal)
     return details, pictures
+
+
+def options(path: Path) -> tuple[Settings, list[tuple[str, dict[str, str]]]]:
+    """Every setting of a project, then those that some of its objects have for themselves."""
+    with ZipFile(path) as archive:
+        names = set(archive.namelist())
+        return _settings(archive, names), _of_objects(archive, names)
 
 
 def photos(path: Path) -> Iterator[bytes]:
@@ -95,7 +111,48 @@ def take(archive: ZipFile, name: str) -> bytes:
     return content
 
 
-def _project(settings: dict[str, Any]) -> Details:
+def _settings(archive: ZipFile, names: set[str]) -> Settings:
+    if _PROJECT in names:
+        return written(take(archive, _PROJECT))
+    if _PRUSA_PROJECT in names:
+        return lines(take(archive, _PRUSA_PROJECT).decode(errors="replace").replace("\r\n", "\n"))
+    return {}
+
+
+def written(content: bytes) -> Settings:
+    """The settings of a project, with nothing but texts and lists of texts."""
+    found = json.loads(content)
+    return {
+        name: [str(one) for one in value] if isinstance(value, list) else str(value)
+        for name, value in found.items()
+        if len(name) <= LONGEST_NAME
+    }
+
+
+def _of_objects(archive: ZipFile, names: set[str]) -> list[tuple[str, dict[str, str]]]:
+    """What is written about each object, and about each part that has a name of its own."""
+    source = next((name for name in (_PARTS, _PRUSA_PARTS) if name in names), None)
+    if source is None:
+        return []
+    found: list[tuple[str, dict[str, str]]] = []
+
+    def start(tag: str, attributes: Attributes) -> None:
+        if tag in {"object", "part", "volume"}:
+            found.append(("", {}))
+        elif tag in {"plate", "assemble"}:
+            raise Enough
+        elif tag == "metadata" and found:
+            key, value = attributes.get("key", ""), attributes.get("value", "")
+            if key == "name":
+                found[-1] = (values.words(value) or "", found[-1][1])
+            else:
+                found[-1][1][key] = value
+
+    parse(take(archive, source), start)
+    return found
+
+
+def _project(settings: Settings) -> Details:
     return Details(
         printer=values.words(settings.get("printer_model", "")),
         nozzle=values.number(settings.get("nozzle_diameter", "")),
@@ -168,9 +225,10 @@ def _describe_plate(plate: Plate, key: str, value: str, objects: dict[str, str])
         plate.objects.append(values.words(objects[value]) or "")
 
 
-def _read_slices(archive: ZipFile, details: Details) -> None:
-    """Times and weights, once sliced."""
+def _read_slices(archive: ZipFile, details: Details) -> set[int]:
+    """Times and weights, once sliced. Returns the filaments that are used, from 0."""
     known = {plate.number: plate for plate in details.plates}
+    used: set[int] = set()
     plate = Plate(number=0)
 
     def start(tag: str, attributes: Attributes) -> None:
@@ -189,6 +247,8 @@ def _read_slices(archive: ZipFile, details: Details) -> None:
         elif tag == "object" and attributes.get("skipped") != "true":
             plate.objects.append(values.words(attributes.get("name", "")) or "")
         elif tag == "filament":
+            if (number := attributes.get("id", "")).isdecimal():
+                used.add(int(number) - 1)
             plate.filaments.append(
                 Filament(
                     type=values.words(attributes.get("type", "")),
@@ -200,6 +260,7 @@ def _read_slices(archive: ZipFile, details: Details) -> None:
 
     parse(take(archive, _SLICED), start)
     details.plates = list(known.values())
+    return used
 
 
 def _pictures(archive: ZipFile, names: set[str]) -> Pictures:

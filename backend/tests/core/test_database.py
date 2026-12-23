@@ -280,6 +280,31 @@ def test_3mf_that_are_there_are_read_again_for_their_photos() -> None:
     assert state("plate.gcode", "done") == "done"
 
 
+def test_sliced_files_that_are_there_are_read_again_for_their_settings() -> None:
+    """Those that were read, whatever the case of their name. What they said stays until then."""
+    _start_from("0022")
+    with get_engine().connect() as connection:
+        _fill(connection)
+        connection.commit()
+
+    def state(name: str, analysis: str) -> str:
+        with get_engine().connect() as connection:
+            connection.execute(text("UPDATE files SET name = :name"), {"name": name})
+            values = {"analysis": analysis}
+            connection.execute(text("UPDATE file_versions SET analysis = :analysis"), values)
+            connection.commit()
+        command.upgrade(alembic_config(), "0023")
+        with get_engine().connect() as connection:
+            found = connection.scalar(text("SELECT analysis FROM file_versions"))
+        command.downgrade(alembic_config(), "0022")
+        return found or ""
+
+    for name in ("TAPIS.3MF", "plate.gcode", "PLATE.GCO", "plate.bgcode", "plate.gcode.3mf"):
+        assert state(name, "done") == "pending", name
+    assert state("broken.gcode", "failed") == "failed"
+    assert state("arm.sldprt", "done") == "done"
+
+
 def test_cad_files_that_are_there_are_read_again() -> None:
     """They were kept without a look, in capitals or not. The others stay as they are."""
     _start_from("0014")

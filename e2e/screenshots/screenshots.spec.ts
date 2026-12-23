@@ -169,6 +169,9 @@ test('the pictures of the documentation', async ({ browser }) => {
   await button(page, 'See the details').click();
   await album.take(page, 'cost', await around(dialog(page)));
   await page.keyboard.press('Escape');
+  await button(page, 'See all the settings').click();
+  await album.take(page, 'print-settings', await around(dialog(page)));
+  await page.keyboard.press('Escape');
 
   // Windows.
   await page.goto(`${mount}?file=${arm?.id}`);

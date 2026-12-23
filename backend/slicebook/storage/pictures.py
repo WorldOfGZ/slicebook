@@ -8,7 +8,7 @@ from slicebook.core.config import get_settings
 from slicebook.storage import disk
 
 # The number changes when metadata/clean.py removes more: a copy made before is not given any more.
-_PUBLIC = "public-3"
+_PUBLIC = "public-4"
 
 
 def folder(version_id: uuid.UUID) -> Path:

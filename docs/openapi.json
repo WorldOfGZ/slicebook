@@ -3600,6 +3600,117 @@
         }
       }
     },
+    "/api/v1/projects/{project_id}/files/{file_id}/versions/{number}/settings": {
+      "get": {
+        "tags": [
+          "files"
+        ],
+        "summary": "Compare Settings",
+        "description": "What changes in all the settings of a sliced file, since another version of it.",
+        "operationId": "compareSettings",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "File Id"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Number"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "Since"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Comparison"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/projects/{project_id}/files/{file_id}/versions/{number}/handover": {
       "post": {
         "tags": [
@@ -10290,6 +10401,35 @@
         "title": "ChosenSpool",
         "description": "A spool that a print used."
       },
+      "Comparison": {
+        "properties": {
+          "comparable": {
+            "type": "boolean",
+            "title": "Comparable",
+            "description": "False when two slicers have their own words"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/SettingChange"
+            },
+            "type": "array",
+            "title": "Changes",
+            "default": []
+          },
+          "more": {
+            "type": "integer",
+            "title": "More",
+            "description": "How many changes are left out of the list",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "comparable"
+        ],
+        "title": "Comparison",
+        "description": "What changes between the settings of two files."
+      },
       "Cost": {
         "properties": {
           "total": {
@@ -10490,6 +10630,17 @@
             "title": "Variants",
             "description": "When the file holds several of an object",
             "default": []
+          },
+          "slicing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Slicing"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Missing when the slicer is not known, or says too little"
           }
         },
         "type": "object",
@@ -11566,6 +11717,59 @@
         "title": "LinkSecret",
         "description": "The part of a link that comes after the #."
       },
+      "Loaded": {
+        "properties": {
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile"
+          },
+          "nozzle": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nozzle",
+            "description": "In degrees Celsius"
+          },
+          "bed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bed",
+            "description": "In degrees Celsius"
+          }
+        },
+        "type": "object",
+        "title": "Loaded",
+        "description": "A filament, as its profile prints it. Those that have the same settings are one."
+      },
       "LogEntry": {
         "properties": {
           "id": {
@@ -12342,6 +12546,39 @@
         "title": "ObjectPicture",
         "description": "Where the picture of an object is. A plate has no known scale."
       },
+      "ObjectSettings": {
+        "properties": {
+          "names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Names"
+          },
+          "settings": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Settings",
+            "description": "As the slicer writes them. Without a value, it is too long to be read"
+          }
+        },
+        "type": "object",
+        "required": [
+          "names",
+          "settings"
+        ],
+        "title": "ObjectSettings",
+        "description": "What some objects of a project have for themselves, whatever the settings of the others."
+      },
       "OfferView": {
         "properties": {
           "id": {
@@ -12572,7 +12809,8 @@
           "account",
           "author",
           "dates",
-          "paths"
+          "paths",
+          "profiles"
         ],
         "title": "Personal",
         "description": "Something about a person that a program wrote in a file."
@@ -14491,6 +14729,68 @@
         "title": "SessionState",
         "description": "What the interface needs to know when it opens."
       },
+      "SettingChange": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "As the slicer writes it"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject",
+            "description": "What it is about, in the words of Slicing.changed"
+          },
+          "object": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Object",
+            "description": "The only object that it applies to"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before",
+            "description": "Missing when it is too long to be read"
+          },
+          "after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "SettingChange",
+        "description": "A setting that is not the same in two files."
+      },
       "SettingField": {
         "properties": {
           "name": {
@@ -14925,6 +15225,270 @@
         "title": "SignedInBrowser",
         "description": "A browser where someone is signed in. Only dates are known about it."
       },
+      "Slicing": {
+        "properties": {
+          "profile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile"
+          },
+          "based_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Based On",
+            "description": "The official profile that a personal one comes from"
+          },
+          "first_layer": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Layer",
+            "description": "In mm"
+          },
+          "seam": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seam"
+          },
+          "walls": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Walls"
+          },
+          "top_layers": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Top Layers"
+          },
+          "bottom_layers": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bottom Layers"
+          },
+          "infill": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Infill",
+            "description": "From 0 to 100"
+          },
+          "pattern": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pattern",
+            "description": "As the slicer writes it"
+          },
+          "supports": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Supports"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "supports_manual": {
+            "type": "boolean",
+            "title": "Supports Manual",
+            "description": "Only where someone asked for them in the slicer",
+            "default": false
+          },
+          "supports_angle": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supports Angle",
+            "description": "In degrees"
+          },
+          "supports_on_plate": {
+            "type": "boolean",
+            "title": "Supports On Plate",
+            "default": false
+          },
+          "brim": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brim"
+          },
+          "brim_width": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brim Width",
+            "description": "In mm"
+          },
+          "raft": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raft",
+            "description": "In layers"
+          },
+          "extras": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Extras",
+            "description": "ironing, fuzzy_skin or spiral, when they are on",
+            "default": []
+          },
+          "bed": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bed",
+            "description": "The surface of the build plate"
+          },
+          "outer_wall_speed": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outer Wall Speed",
+            "description": "In mm/s"
+          },
+          "infill_speed": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Infill Speed",
+            "description": "In mm/s"
+          },
+          "filaments": {
+            "items": {
+              "$ref": "#/components/schemas/Loaded"
+            },
+            "type": "array",
+            "title": "Filaments",
+            "default": []
+          },
+          "changed": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Changed",
+            "description": "What departs from the official profile, among the above and layer_height. Not every slicer says it",
+            "default": []
+          },
+          "others": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Others",
+            "description": "The same for the settings that are not above, as the slicer writes them",
+            "default": {}
+          },
+          "objects": {
+            "items": {
+              "$ref": "#/components/schemas/ObjectSettings"
+            },
+            "type": "array",
+            "title": "Objects",
+            "default": []
+          }
+        },
+        "type": "object",
+        "title": "Slicing",
+        "description": "How a file is sliced, in the same words whichever slicer wrote it."
+      },
       "Source": {
         "properties": {
           "file_id": {
@@ -15153,6 +15717,16 @@
         ],
         "title": "Suggestion",
         "description": "What the application knows that can help to choose a setting. Shown, never typed alone."
+      },
+      "Supports": {
+        "type": "string",
+        "enum": [
+          "none",
+          "normal",
+          "tree"
+        ],
+        "title": "Supports",
+        "description": "What holds up what hangs in the air."
       },
       "Token": {
         "properties": {
