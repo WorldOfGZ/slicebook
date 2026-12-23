@@ -7,6 +7,20 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 
 ### Features
 
+- None.
+
+### Fixes
+
+- None.
+
+### Breaking changes
+
+- None.
+
+## 0.2.0 (2026-12-23)
+
+### Features
+
 - Choose what stands for a project in lists and in the search: one of its objects, plates or photos, from the menu of
   the project. An object that is chosen also opens first, there and on public links.
 - **Lay it down**, for objects that stand on their side because their CAD program, such as SolidWorks, has another idea of
