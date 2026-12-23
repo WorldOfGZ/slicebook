@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from slicebook.core.http import trust_proxies
+from slicebook.core.logging import Level, set_level
 from slicebook.models import AuditAction, Setting, User
 from slicebook.services import audit
 
@@ -34,6 +35,7 @@ class InstanceSettings(BaseModel):
         default=None,
         description="Whether GitHub is asked once a day for a new version. Null until someone says",
     )
+    log_level: Level = Field(default=Level.INFO, description="How much the logs say")
 
 
 def _rows(db: Session) -> Sequence[Setting]:
@@ -64,3 +66,4 @@ def write(db: Session, actor: User, settings: InstanceSettings) -> None:
 def apply(settings: InstanceSettings) -> None:
     """Hand the settings to the parts of the application that keep them in memory."""
     trust_proxies(settings.trusted_proxies)
+    set_level(settings.log_level)

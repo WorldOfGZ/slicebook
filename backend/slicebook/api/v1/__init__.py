@@ -10,6 +10,7 @@ from slicebook.api.v1 import (
     files,
     health,
     integrations,
+    logs,
     me,
     photos,
     printers,
@@ -50,6 +51,7 @@ for part in (
     integrations.router,
     printers.router,
     activity.router,
+    logs.router,
 ):
     _private.include_router(part)
 

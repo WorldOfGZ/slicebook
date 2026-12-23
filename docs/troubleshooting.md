@@ -1,12 +1,24 @@
 # Troubleshooting
 
-Start with the logs. They hold no address, no username and no file name, so that you can show them to someone:
+Start with the logs, in **Settings > Logs**. They say what went wrong, on the server and in the pages of your browser,
+and hold no address, no username and no file name, so that you can show them to someone.
+
+1. Choose **Detailed** under **Level of detail**, then do again what does not work. **Normal** only has what was changed,
+   what was refused and what failed.
+2. Come back, and **Refresh**. **Warnings and errors** leaves out the rest.
+3. **Export** shows the text to give to someone who helps, with the versions in use. Copy it, or download it.
+
+Lines delete themselves after 14 days, and sooner when there are many: the last 2 MB are kept. **Empty the logs**, in the
+menu next to the title, does it at once.
+
+When Slicebook does not start, or nobody can get in, the container has the same lines:
 
 ```bash
 docker logs --tail 50 slicebook
 ```
 
-Their times are in UTC, like everything that the server keeps. The interface shows dates in the time zone of your browser.
+There and in what you export, times are in UTC, like everything that the server keeps. The interface shows them in the
+time zone of your browser.
 
 ## It does not start
 
@@ -16,6 +28,7 @@ Their times are in UTC, like everything that the server keeps. The interface sho
 | `/data is not writable` | The same, with `data` |
 | `Bind mount failed`, `does not exist` | The folders must exist first, on a Synology above all: `mkdir -p data library` next to `compose.yaml` |
 | `PUID=0 would run the application as root, which is refused` | Give the number of an ordinary user |
+| `SQLITE_CANTOPEN`, `SQLITE_READONLY`, `SQLITE_IOERR` | `data` must be on a disk of the server itself, writable and not full. A network share does not suit a database |
 | `Can't locate revision` | The database was changed by a newer version than this one: [Go back](update.md#go-back) |
 | `port is already allocated` | Something else uses 8020: [choose another port](install.md#another-port) |
 
@@ -73,6 +86,6 @@ docker inspect --format '{{json .State.Health}}' slicebook
 
 A question? [Ask it in the discussions](https://github.com/WorldOfGZ/slicebook/discussions/new?category=q-a).
 
-Something that does not work? [Tell us](https://github.com/WorldOfGZ/slicebook/issues/new/choose), with the version (**Settings > Server**) and the
-logs. Leave out public links, tokens and personal files. A security problem goes through a
+Something that does not work? In **Settings > Logs**, **Export** has a button that opens the
+[form on GitHub](https://github.com/WorldOfGZ/slicebook/issues/new/choose) with your version: paste the text there. Leave out public links, tokens and personal files. A security problem goes through a
 [private report](../SECURITY.md) instead.

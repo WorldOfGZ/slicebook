@@ -38,7 +38,9 @@ def announce(db: Session) -> None:
     The only secret that is ever logged: it is worth nothing once the first account exists.
     """
     if not accounts.any_account(db):
-        logger.warning("no account yet, open Slicebook and enter this code", code=setup_code())
+        logger.warning(
+            "no account yet, open Slicebook and enter this code", setup_code=setup_code()
+        )
     elif not get_settings().key_path.exists():
         logger.error(
             "secret.key is missing from the data folder: restore it from a backup, or everyone "

@@ -15,12 +15,15 @@ from sqlalchemy.orm import Session
 
 from slicebook import __version__
 from slicebook.core.config import get_settings
+from slicebook.core.logging import get_logger
 from slicebook.integrations.contract import IntegrationError, Problem
 from slicebook.integrations.outgoing import Outgoing
 from slicebook.models import User
 from slicebook.models.base import utc_now
 from slicebook.services import instance, releases
 from slicebook.services.releases import Release
+
+logger = get_logger(__name__)
 
 SITE = "https://github.com/WorldOfGZ/slicebook"
 # An instance that is far behind still gets an answer of a reasonable size.
@@ -110,6 +113,7 @@ def look(db: Session) -> None:
         except IntegrationError as exc:
             # What was known is still true.
             _memory.state = replace(_memory.state, at=utc_now(), problem=exc.problem)
+            logger.warning("no answer about new versions", problem=exc.problem.value)
 
 
 def _newer(version: str) -> bool:

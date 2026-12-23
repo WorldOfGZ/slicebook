@@ -23,6 +23,7 @@ All of it is in `/data`, in the database unless stated otherwise. Files, notes a
 | Public links: a fingerprint, the project, a name chosen by their owner, the dates of creation and end, the password as a hash, the number of downloads, and who created them | Share a project, and show what is open. **Nothing is kept about visitors.** | Until withdrawn, or the account of their creator or the project is deleted. An expired link stays in the list until then |
 | Cleaned copies of shared files, in `/data/pictures` | Give them without personal data | 7 days, then made again if they are asked for |
 | Activity log: action, account, date, **address of the client**, titles of deleted projects and files | Notice an intrusion or a mistake. Only administrators see it. | 90 days, adjustable in Settings > Server |
+| Logs: what was asked of the server and how it went, errors of the server and of the pages, in `/data/logs`. **No address, no username, no file name**, see [below](#logs) | Understand a problem, and show it to someone who helps. Only administrators read them. | 14 days at most, and the last 2 MB. Emptied at any time in Settings > Logs |
 | People of a project, and their role | Decide who sees it. Its people and the administrators read these names. | Until they are taken out, or the account is deleted |
 | The name a file had when it was sent as a version of another one | Find it again under the name it has on a computer. Not shown on public pages. | Until the version is deleted |
 | Who sent a version | Tell a team who to ask. Shown with the username of the moment; an identifier without a name is left when the account is deleted. | Until the version is deleted |
@@ -108,13 +109,24 @@ The cookie is only set by signing in. The public pages under `/s/` store nothing
 
 ## Logs
 
-Each request is logged to the container output: method, path, status, duration. Client addresses,
-query strings, usernames, file names and browser names are not. A share link appears as `/s/[token]`, and so does the address given to a slicer. The secret
-of a one-time link comes after a `#`, which browsers never send: it appears in no log, not even
-those of a proxy. How long logs are kept depends on your container runtime.
+The same lines go to the output of the container and to `/data/logs`, which administrators read in Settings > Logs.
+How long the container keeps its own depends on your container runtime.
 
-The setup code is the only secret ever written there. It is worth nothing once the first account
-exists.
+- **Requests**: method, path, status, duration, and why one was refused. Those that only read something are left
+  out, unless an administrator chooses **Detailed**. Client addresses, query strings, usernames, file names and browser
+  names are never there. A share link appears as `/s/[token]`, and so does the address given to a slicer. The secret of a
+  one-time link comes after a `#`, which browsers never send: it appears in no log, not even those of a proxy.
+- **Errors**: their kind, their code, and the places of the program that they went through. Their message is left
+  out, because it often holds the name of a file.
+- **Errors of the pages**, which the browser of someone who is signed in sends to its own server and to nobody else:
+  the same, and the kind of page, such as `/projects/:id`. What a message quotes and addresses are taken out. Public
+  pages send nothing.
+
+Nothing is sent to anyone: **Export** shows the text, and you decide what to do with it. It starts with the versions of
+Slicebook and of the system, the user it runs as, the free room and the names of the integrations that are switched on.
+
+The setup code is the only secret ever written in the output of the container, and it is not in Settings > Logs. It is worth
+nothing once the first account exists.
 
 A proxy in front of Slicebook has its own logs, which usually do contain addresses and full share
 links.

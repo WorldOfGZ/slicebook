@@ -68,5 +68,7 @@ body:
     id: logs
     attributes:
       label: Useful lines of the logs
-      description: From `docker logs --tail 50 slicebook`. They hold no address, no username and no file name.
+      description: |
+        In Settings > Logs, Export, then paste the text here. If Slicebook does not start: `docker logs --tail 50 slicebook`.
+        Both hold no address, no username and no file name.
       render: text

@@ -90,4 +90,5 @@ earlier state, from a backup for example, does the same.
 [Privacy](PRIVACY.md) lists what is stored, why, and for how long.
 
 Administrators have an activity log in **Settings > Activity**: sign-ins, and changes to accounts and settings. It
-deletes itself after 90 days, or the time that you choose.
+deletes itself after 90 days, or the time that you choose. What the application itself does is elsewhere, in
+[the logs](troubleshooting.md), which name nobody.

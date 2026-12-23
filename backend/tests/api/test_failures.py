@@ -165,11 +165,15 @@ def test_a_mistake_about_a_printer_stays_inside(
         broken.setattr(Moonraker, "state", lambda _self: 1 / 0)
         with structlog.testing.capture_logs() as logs:
             _look()
-    assert ("printer", "ZeroDivisionError") in _events(logs)
+    assert ("looking at a printer failed", "ZeroDivisionError") in _events(logs)
     assert _activity(admin) == "away"
     setup_view = admin.send("GET", "/printers/setup").json()
     assert setup_view["printers"][0]["problem"] == "internal"
-    _look()
+    with structlog.testing.capture_logs() as logs:
+        _look()
+        _look()
+    # Said once, like the failure.
+    assert [log["event"] for log in logs].count("a printer answers again") == 1
     assert _activity(admin) == "idle"
     assert printer.asked
 

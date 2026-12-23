@@ -1624,6 +1624,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Logs
+         * @description The lines, most recent first. They are kept for 14 days at most.
+         */
+        get: operations["listLogs"];
+        put?: never;
+        /**
+         * Report Problem
+         * @description Write a problem of the interface in the logs. The interface does it by itself.
+         */
+        post: operations["reportProblem"];
+        /**
+         * Clear Logs
+         * @description Forget every line. Those of the container stay.
+         */
+        delete: operations["clearLogs"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/logs/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Report Logs
+         * @description The versions in use, then the last lines, as a text to give to someone who helps.
+         */
+        get: operations["reportLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/s/open/{secret}/{name}": {
         parameters: {
             query?: never;
@@ -1906,7 +1954,40 @@ export interface components {
          * @description Every recorded action. The interface translates it: ``activity.actions.<action>``.
          * @enum {string}
          */
-        AuditAction: "access_given" | "access_removed" | "account_created" | "account_deleted" | "account_disabled" | "account_enabled" | "instance_set_up" | "integration_changed" | "item_deleted" | "item_erased" | "item_restored" | "link_created" | "link_revoked" | "password_changed" | "password_reset" | "project_deleted" | "recovery_code_used" | "role_changed" | "session_copied" | "settings_changed" | "share_created" | "share_revoked" | "signed_in" | "sign_in_failed" | "token_created" | "token_revoked" | "two_step_off" | "two_step_on";
+        AuditAction: "access_given" | "access_removed" | "account_created" | "account_deleted" | "account_disabled" | "account_enabled" | "instance_set_up" | "integration_changed" | "item_deleted" | "item_erased" | "item_restored" | "link_created" | "link_revoked" | "logs_cleared" | "password_changed" | "password_reset" | "project_deleted" | "recovery_code_used" | "role_changed" | "session_copied" | "settings_changed" | "share_created" | "share_revoked" | "signed_in" | "sign_in_failed" | "token_created" | "token_revoked" | "two_step_off" | "two_step_on";
+        /**
+         * BrowserProblem
+         * @description What went wrong in the interface. What a message quotes is not kept, nor any address.
+         */
+        BrowserProblem: {
+            /**
+             * Level
+             * @default error
+             * @enum {string}
+             */
+            level: "error" | "warning";
+            /**
+             * Name
+             * @description The kind of error, for example TypeError
+             */
+            name: string;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            /**
+             * Stack
+             * @default
+             */
+            stack: string;
+            /**
+             * Page
+             * @description The kind of page, for example /projects/:id
+             * @default
+             */
+            page: string;
+        };
         /**
          * Capability
          * @description What an integration can do.
@@ -2253,6 +2334,11 @@ export interface components {
              * @description Whether GitHub is asked once a day for a new version. Null until someone says
              */
             check_updates?: boolean | null;
+            /**
+             * @description How much the logs say
+             * @default info
+             */
+            log_level: components["schemas"]["Level"];
         };
         /**
          * IntegrationState
@@ -2340,6 +2426,12 @@ export interface components {
          */
         Kind: "text" | "url" | "secret" | "number";
         /**
+         * Level
+         * @description How much is written: what a level says, and what the ones before it say.
+         * @enum {string}
+         */
+        Level: "error" | "warning" | "info" | "debug";
+        /**
          * Link
          * @description A one-time link that was not used yet.
          */
@@ -2394,6 +2486,36 @@ export interface components {
         LinkSecret: {
             /** Secret */
             secret: string;
+        };
+        /**
+         * LogEntry
+         * @description A line. In English, like the logs of the container: it is made to be shown to others.
+         */
+        LogEntry: {
+            /** Id */
+            id: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            level: components["schemas"]["Level"];
+            /**
+             * Source
+             * @description The part of the application that wrote it
+             */
+            source: string;
+            /** Event */
+            event: string;
+            /** Details */
+            details: {
+                [key: string]: string;
+            };
+            /**
+             * Trace
+             * @description Where an error went through the program
+             */
+            trace: string | null;
         };
         /**
          * Member
@@ -9820,6 +9942,230 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listLogs: {
+        parameters: {
+            query?: {
+                /** @description Leave out the lines that are less serious */
+                level?: components["schemas"]["Level"];
+                /** @description Last line already read */
+                before?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogEntry"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    reportProblem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrowserProblem"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    clearLogs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    reportLogs: {
+        parameters: {
+            query?: {
+                /** @description Leave out the lines that are less serious */
+                level?: components["schemas"]["Level"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["ApiError"];
                 };
             };
         };

@@ -5,7 +5,7 @@
     "show": "Show"
   },
   "errors": {
-    "internal": "Something went wrong on the server. Try again, then check the container logs.",
+    "internal": "Something went wrong on the server. Try again later, or tell the person who gave you this link.",
     "invalid_request": "Some information is missing or not valid.",
     "network": "The server does not answer. Check that the container is running.",
     "not_found": "This item does not exist or has been deleted.",

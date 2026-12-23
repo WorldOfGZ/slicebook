@@ -70,9 +70,11 @@ requests = Limiter(1200, 60)
 anonymous = Limiter(20, 60)
 # Passwords and two-step codes, per account, whether the account exists or not.
 accounts = Limiter(5, 15 * 60)
+# What the interface reports by itself, per account: a page that fails in a loop is one problem.
+browsers = Limiter(30, 60)
 
 
 def reset_all() -> None:
     """Forget every counter."""
-    for limiter in (requests, anonymous, accounts):
+    for limiter in (requests, anonymous, accounts, browsers):
         limiter.reset()

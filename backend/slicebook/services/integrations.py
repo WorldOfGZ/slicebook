@@ -4,6 +4,7 @@ One that fails never takes the rest with it: its state is kept, and shown in the
 is kept in memory but that state, so a change applies at once, without a restart.
 """
 
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
@@ -130,18 +131,23 @@ def ask[T: Integration, R](found: tuple[str, T], question: Callable[[T], R]) -> 
 
 
 def _asked[R](name: str, question: Callable[[], R]) -> R:
+    started = time.monotonic()
     try:
         answer = question()
     except IntegrationError as exc:
         _states[name] = State(exc.problem, utc_now())
-        logger.warning("integration", integration=name, problem=exc.problem.value)
+        logger.warning("an integration failed", integration=name, problem=exc.problem.value)
         raise
     except Exception as exc:
         # A mistake of ours stays inside too.
         _states[name] = State(Problem.INTERNAL, utc_now())
-        logger.error("integration", integration=name, error=type(exc).__name__)
+        logger.error(
+            "an integration failed", integration=name, error=type(exc).__name__, exc_info=exc
+        )
         raise IntegrationError(Problem.INTERNAL, done=None) from exc
     _states[name] = State(None, utc_now())
+    seconds = round(time.monotonic() - started, 2)
+    logger.debug("an integration answered", integration=name, seconds=seconds)
     return answer
 
 

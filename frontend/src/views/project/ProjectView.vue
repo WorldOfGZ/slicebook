@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
 import { useAction } from '@/api/action';
-import { api, type Offer, type Project, type ProjectFile, unwrap } from '@/api/client';
+import { api, connection as server, type Offer, type Project, type ProjectFile, unwrap } from '@/api/client';
 import { connection } from '@/browser';
 import type { Difference, Shown } from '@/components/ObjectViewer.vue';
 import DropZone from '@/components/DropZone.vue';
@@ -281,8 +281,9 @@ async function onLoaded(object: Shown): Promise<void> {
 }
 
 /** The file may be out of reach because a sign-in has ended, which only the server can tell. */
-function onFailed(): void {
+function onFailed(problem: unknown): void {
   failed.value = true;
+  server.onProblem?.(problem);
   void session.load();
 }
 
@@ -434,6 +435,7 @@ function drop(files: File[]): void {
           @loaded="onLoaded"
           @compared="difference = $event"
           @failed="onFailed"
+          @uncompared="server.onProblem?.($event, 'warning')"
         >
           <template #waiting>
             <ProjectPicture :project-id="project.id" :object="chosen && pictureOf(chosen, plate)" :photo-id="null" full />

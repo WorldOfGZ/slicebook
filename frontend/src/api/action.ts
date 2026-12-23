@@ -22,6 +22,8 @@ export function useAction() {
       return true;
     } catch (failure) {
       error.value = failure instanceof ApiFailure ? failure.code : 'internal';
+      // A mistake of ours: the screen only says that something went wrong.
+      if (error.value === 'internal') connection.onProblem?.(failure);
       return false;
     } finally {
       busy.value = false;

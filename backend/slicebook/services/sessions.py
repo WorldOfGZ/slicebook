@@ -9,9 +9,12 @@ from sqlalchemy.orm import Session
 
 from slicebook.core import crypto, limits
 from slicebook.core.errors import AppError, ErrorCode
+from slicebook.core.logging import get_logger
 from slicebook.models import AuditAction, User, WebSession
 from slicebook.models.base import utc_now
 from slicebook.services import audit, passwords, two_step
+
+logger = get_logger(__name__)
 
 # A browser that stays signed in: how long without a visit, and how long in all.
 KEPT = (timedelta(days=30), timedelta(days=90))
@@ -86,6 +89,7 @@ def find(db: Session, secret: str) -> WebSession | None:
         db.commit()
     elif given == found.old_fingerprint and (found.replaced_at or now) < now - _GRACE:
         # Two browsers share this session: one of them has a copy, and nothing says which one.
+        logger.warning("a session was closed: a key that was replaced was used again")
         audit.record(db, AuditAction.SESSION_COPIED, found.user)
         close(db, found)
         return None

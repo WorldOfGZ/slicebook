@@ -12,6 +12,7 @@ const PAGES = [
   ['/settings/integrations', 'Integrations'],
   ['/settings/server', 'Server'],
   ['/settings/activity', 'Activity'],
+  ['/settings/logs', 'Logs'],
 ] as const;
 
 test.describe('signed in', () => {
@@ -53,9 +54,35 @@ test.describe('signed in', () => {
 
   test('the activity log tells what happened', async ({ page }) => {
     await page.goto('/settings/activity');
-    // On a phone the menu scrolls sideways, and this is its last entry.
-    await expect(page.getByRole('link', { name: 'Activity' })).toBeInViewport({ ratio: 1 });
     await expect(page.getByText('Signed in').first()).toBeVisible();
+  });
+
+  test('the logs say what went wrong, here and on the server, and are ready to be shared', async ({ page }) => {
+    await page.goto('/settings/logs');
+    // On a phone the menu scrolls sideways, and this is its last entry.
+    await expect(page.getByRole('link', { name: 'Logs' })).toBeInViewport({ ratio: 1 });
+    // A script that fails, and an address that does not exist.
+    const written = page.waitForResponse((answer) => answer.url().endsWith('/api/v1/logs') && answer.request().method() === 'POST');
+    await page.evaluate(() => {
+      const error = new RangeError('made on purpose, about "a gift for someone"');
+      window.dispatchEvent(new ErrorEvent('error', { error }));
+    });
+    expect((await written).status()).toBe(204);
+    await page.request.get('/api/v1/projects/0193e7a4-0000-7000-8000-000000000000');
+    await page.getByRole('button', { name: 'Refresh' }).click();
+    const lines = page.getByRole('listitem');
+    await expect(lines.filter({ hasText: 'error=RangeError' }).first()).toContainText('about [text]');
+    await expect(lines.filter({ hasText: 'code=not_found' }).first()).toBeVisible();
+
+    await page.getByRole('button', { name: 'Export', exact: true }).click();
+    const content = page.getByRole('dialog').getByLabel('Content');
+    await expect(content).toHaveValue(/^Slicebook [\s\S]*Free: [\s\S]*error=RangeError[\s\S]*page=\/settings\/logs/);
+    await expect(content).not.toHaveValue(/gift/);
+    const [file] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Download' }).click(),
+    ]);
+    expect(file.suggestedFilename()).toMatch(/^slicebook-logs-[\d-]+\.txt$/);
   });
 });
 

@@ -54,5 +54,7 @@ export function useDates() {
     /** A day without an hour is the same day everywhere. */
     day: (value: string) => format(value, { dateStyle: 'medium', ...(value.length === 10 && { timeZone: 'UTC' }) }),
     moment: (value: string) => format(value, { dateStyle: 'medium', timeStyle: 'short' }),
+    /** To the second, for what follows closely. */
+    instant: (value: string) => format(value, { dateStyle: 'short', timeStyle: 'medium' }),
   };
 }

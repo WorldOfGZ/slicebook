@@ -9,7 +9,8 @@ in French. It is not versioned: never add it to git, never quote it in the repos
 ## Rules
 
 - **Privacy by Design** ([ADR 0011](docs/adr/0011-privacy-by-design.md)) comes before convenience.
-  No telemetry, no third-party asset or call. Never log an address, a token or a file name.
+  No telemetry, no third-party asset or call. Never log an address, a token or a file name,
+  nor the message of an exception, which often holds one: pass `exc_info` ([ADR 0024](docs/adr/0024-logs-to-show.md)).
   Update `docs/PRIVACY.md` whenever personal data is added or moved.
 - **The maintainer is pseudonymous.** Their real name appears nowhere: code, docs, commits.
 - **Commit, push or open a pull request only when asked**, on a `<type>/<short-name>` branch,

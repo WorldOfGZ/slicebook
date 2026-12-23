@@ -34,7 +34,13 @@ const props = defineProps<{
 }>();
 /** The whole screen for the object. */
 const large = defineModel<boolean>('large', { default: false });
-const emit = defineEmits<{ loaded: [object: Shown]; compared: [difference: Difference]; failed: [] }>();
+const emit = defineEmits<{
+  loaded: [object: Shown];
+  compared: [difference: Difference];
+  failed: [problem: unknown];
+  /** The object is there, and the difference is not. */
+  uncompared: [problem: unknown];
+}>();
 
 /** White filament, the most common one. */
 const USUAL = '#e8e6e0';
@@ -111,12 +117,14 @@ async function show(same = false): Promise<void> {
       // The same shape keeps its colours: they are all there is to see.
       if (!numbers.same) stage.set(current, { marks, gone, keepView: true });
       emit('compared', numbers);
-    } catch {
+    } catch (problem) {
+      if (turn !== asked) return;
       // The object itself is still worth seeing.
-      if (turn === asked) gaveUp.value = true;
+      gaveUp.value = true;
+      emit('uncompared', problem);
     }
-  } catch {
-    if (turn === asked) emit('failed');
+  } catch (problem) {
+    if (turn === asked) emit('failed', problem);
   } finally {
     if (turn === asked) busy.value = false;
   }
@@ -131,9 +139,9 @@ onMounted(() => {
   if (!canvas.value) return;
   try {
     stage = new Stage(canvas.value, look());
-  } catch {
+  } catch (problem) {
     // This browser has no WebGL, or not any more.
-    emit('failed');
+    emit('failed', problem);
     return;
   }
   resizing.observe(canvas.value);

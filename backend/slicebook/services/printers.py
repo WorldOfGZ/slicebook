@@ -151,7 +151,12 @@ def look(db: Session, printer: Printer) -> None:
             _failed(printer, exc.problem)
         except Exception as exc:
             db.rollback()
-            logger.error("printer", integration=printer.integration, error=type(exc).__name__)
+            logger.error(
+                "looking at a printer failed",
+                integration=printer.integration,
+                error=type(exc).__name__,
+                exc_info=exc,
+            )
             _failed(printer, Problem.INTERNAL)
 
 
@@ -161,7 +166,9 @@ def _failed(printer: Printer, problem: Problem) -> None:
         return
     if watched.live.problem != problem:
         # Once: a printer that is switched off for the night is no news.
-        logger.info("printer", integration=printer.integration, problem=problem.value)
+        logger.info(
+            "a printer does not answer", integration=printer.integration, problem=problem.value
+        )
     watched.live = Live(problem=problem)
     # Something may have ended in the meantime.
     watched.look_back = _LOOKS_BACK
@@ -176,6 +183,8 @@ def _look(db: Session, printer: Printer) -> None:
         watched = _watched[printer.id] = _Watched(dict(printer.settings), source)
     state = watched.source.state()
     before = watched.live
+    if before.problem:
+        logger.info("a printer answers again", integration=printer.integration)
     match = before.match
     if state.job != watched.job or before.state is None:
         job = state.job
@@ -305,7 +314,7 @@ class Watcher:
             try:
                 pause = self._round()
             except Exception as exc:
-                logger.error("printers failed", error=type(exc).__name__)
+                logger.error("looking at printers failed", error=type(exc).__name__, exc_info=exc)
                 pause = _AWAY
 
     def _round(self) -> float | None:

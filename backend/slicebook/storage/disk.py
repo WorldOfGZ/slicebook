@@ -8,6 +8,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import BinaryIO
 
+from slicebook.core import traces
 from slicebook.core.errors import AppError, ErrorCode
 from slicebook.core.logging import get_logger
 
@@ -25,7 +26,11 @@ def reported() -> Iterator[None]:
         yield
     except OSError as exc:
         # Without the path, which holds the name of a file.
-        logger.error("disk", error=errno.errorcode.get(exc.errno or 0, type(exc).__name__))
+        logger.error(
+            "the disk failed",
+            error=errno.errorcode.get(exc.errno or 0, type(exc).__name__),
+            where=traces.origin(exc),
+        )
         if exc.errno in _FULL:
             raise _full() from exc
         raise AppError(

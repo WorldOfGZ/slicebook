@@ -391,10 +391,12 @@ def _run(job: Job, user_id: uuid.UUID, folder: Path, title: str, remove: bool) -
         try:
             _import(db, job, db.get_one(User, user_id), folder, title, remove=remove)
             job.state = State.DONE
+            logger.info("import done", files=job.total, left=len(job.left))
         except AppError as exc:
+            logger.warning("import failed", code=exc.code.value)
             job.state, job.error = State.FAILED, exc.code
         except Exception as exc:
-            logger.error("import failed", error=type(exc).__name__)
+            logger.error("import failed", error=type(exc).__name__, exc_info=exc)
             job.state, job.error = State.FAILED, ErrorCode.INTERNAL
 
 

@@ -84,7 +84,9 @@ def _again(kind: str, source: Path) -> tuple[bytes, tuple[int, int]]:
     with locks.held(_ONE_BY_ONE), tempfile.TemporaryDirectory() as folder:
         copy = Path(folder) / "copy"
         try:
-            printed = isolated.run(".pixels", kind, str(source), str(copy), seconds=_SECONDS)
+            printed = isolated.run(
+                ".pixels", kind, str(source), str(copy), seconds=_SECONDS, kind=kind
+            )
         except isolated.Failed as exc:
             raise AppError(
                 ErrorCode.UNREADABLE_PHOTO, "Not a JPEG, PNG or WebP photo", 422

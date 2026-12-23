@@ -10,6 +10,8 @@ export type ImportFolder = Schemas['ImportFolder'];
 export type InstanceSettings = Schemas['InstanceSettings'];
 export type Integration = Schemas['IntegrationView'];
 export type Link = Schemas['Link'];
+export type LogEntry = Schemas['LogEntry'];
+export type LogLevel = Schemas['Level'];
 export type Member = Schemas['Member'];
 export type Note = Schemas['Note'];
 export type ObjectPicture = Schemas['ObjectPicture'];
@@ -82,6 +84,8 @@ export const connection: {
   csrfToken?: string;
   onSignedOut?: () => void;
   onFrontSignIn?: () => void;
+  /** Something that nobody expected, for the logs of the server (problems.ts). */
+  onProblem?: (problem: unknown, level?: 'error' | 'warning') => void;
   /** Asks for the password again, and tells whether it was given. */
   onConfirm?: () => Promise<boolean>;
 } = {};
@@ -112,6 +116,8 @@ export async function unwrap<T>(request: Promise<Reply<T>>): Promise<T> {
   const { status, type } = reply.response;
   const front = type === 'opaqueredirect' || (status === 401 && !code);
   if (front) connection.onFrontSignIn?.();
+  // Only a problem with what is in front of the server gives an answer that is not ours.
+  else if (!code) connection.onProblem?.(new Error(`answer ${status} that is not from Slicebook`), 'warning');
   const unexplained = front ? 'front_sign_in' : status === 413 ? 'too_large' : 'network';
   throw new ApiFailure(code ?? unexplained, message ?? 'Unexpected answer');
 }

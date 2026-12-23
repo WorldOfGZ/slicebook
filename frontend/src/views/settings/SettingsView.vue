@@ -20,6 +20,7 @@ const pages = computed(() => [
         { to: '/settings/import', name: 'import' },
         { to: '/settings/server', name: 'server' },
         { to: '/settings/activity', name: 'activity' },
+        { to: '/settings/logs', name: 'logs' },
       ]
     : []),
 ]);

@@ -1,5 +1,6 @@
 """Turn every failure into the same error body."""
 
+import re
 from collections.abc import Mapping
 
 from fastapi import FastAPI, Request
@@ -28,8 +29,18 @@ def _response(
     )
 
 
-async def _app_error(_request: Request, exc: Exception) -> JSONResponse:
+# The name of a field, or its place in a list. A sender may invent others.
+_PART = re.compile(r"^\w{1,40}$", re.ASCII)
+
+
+def _tell_the_log(request: Request, **why: str) -> None:
+    """Say why a request was refused, on the line that is written about it (core/http.py)."""
+    request.state.why = why
+
+
+async def _app_error(request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, AppError)  # noqa: S101 - registered for this type only
+    _tell_the_log(request, code=exc.code.value)
     return _response(exc.status_code, ApiError(code=exc.code, message=exc.message), exc.headers)
 
 
@@ -39,19 +50,24 @@ async def _http_error(_request: Request, exc: Exception) -> JSONResponse:
     return _response(exc.status_code, ApiError(code=code, message=str(exc.detail)))
 
 
-async def _validation_error(_request: Request, exc: Exception) -> JSONResponse:
+async def _validation_error(request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, RequestValidationError)  # noqa: S101 - registered for this type only
     # FastAPI's default body repeats the rejected input, passwords included.
     fields = [
         FieldError(field=".".join(str(part) for part in error["loc"]), reason=error["type"])
         for error in exc.errors()
     ]
+    told = [
+        f"{one.field if all(map(_PART.match, one.field.split('.'))) else '?'}: {one.reason}"
+        for one in fields[:5]
+    ]
+    _tell_the_log(request, code=ErrorCode.INVALID_REQUEST.value, fields=", ".join(told))
     error = ApiError(code=ErrorCode.INVALID_REQUEST, message="Invalid request", fields=fields)
     return _response(422, error)
 
 
 async def _unexpected_error(_request: Request, exc: Exception) -> JSONResponse:
-    logger.error("unhandled error", exc_info=exc)
+    logger.error("unhandled error", error=type(exc).__name__, exc_info=exc)
     return _response(500, ApiError(code=ErrorCode.INTERNAL, message="Internal error"))
 
 

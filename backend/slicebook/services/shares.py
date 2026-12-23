@@ -260,7 +260,14 @@ def _clean(version: FileVersion, original: Path, extension: str, copy: Path) -> 
         if not copy.is_file():
             draft = pictures.prepare(version.id) / "public.part"
             try:
-                isolated.run(".clean", str(original), extension, str(draft), seconds=_CLEANING)
+                isolated.run(
+                    ".clean",
+                    str(original),
+                    extension,
+                    str(draft),
+                    seconds=_CLEANING,
+                    kind=extension,
+                )
             except isolated.Failed as exc:
                 draft.unlink(missing_ok=True)
                 # Never the original instead: it may say who made it.

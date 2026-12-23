@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from slicebook.core import backups
 from slicebook.core.config import get_settings
+from slicebook.core.logging import log_file
 from slicebook.services import (
     audit,
     changes,
@@ -30,5 +31,7 @@ def run(db: Session) -> None:
     db.commit()
     shares.purge()
     backups.purge(get_settings().backups_dir)
+    if file := log_file():
+        file.purge()
     spools.settle(db)
     changes.catch_up(db)

@@ -129,6 +129,9 @@ Everything else is grey. The yellow is the application's own: it does not follow
 - A note gets the wide window: its text and what it becomes are side by side from 64rem, one or the other below.
   Its buttons are above the text, in its frame. They only write Markdown: nothing is hidden from those who know it.
 - What needs an explanation gets a help button, not a paragraph.
+- The logs are for reading closely: one line under the other whatever the width, the time and how serious it is first, and
+  the details in the letters of a machine. They are in English in every language, because they are made to be shown.
+- What leaves the application is seen first, whole, in the window that gives it.
 - An integration that does not work says why on its line, and in its window, which stays open. It is never
   switched off by itself.
 

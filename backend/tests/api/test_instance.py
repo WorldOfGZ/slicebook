@@ -24,6 +24,7 @@ def _settings(**changes: object) -> dict[str, object]:
         "public_address": None,
         "max_upload_mb": 500,
         "check_updates": None,
+        "log_level": "info",
         **changes,
     }
 
@@ -52,6 +53,7 @@ def test_settings_have_defaults_and_apply_at_once(
         {"public_address": "prints.example.com"},
         {"public_address": "https://example.com/slicebook"},
         {"public_address": "javascript:alert(1)//x"},
+        {"log_level": "everything"},
     ],
 )
 def test_wrong_settings_are_refused(admin: Browser, wrong: dict[str, object]) -> None:
@@ -109,10 +111,8 @@ def test_what_is_out_of_date_goes_away(admin: Browser, browser: Callable[..., Br
     assert admin.send("GET", "/me").status_code == 200
 
 
-def test_no_secret_reaches_the_container_logs(
-    admin: Browser, caplog: pytest.LogCaptureFixture
-) -> None:
-    """The setup code is the only exception, and it is already useless."""
+def test_no_secret_reaches_the_logs(admin: Browser, caplog: pytest.LogCaptureFixture) -> None:
+    """The setup code is the only exception, for the container alone, and it is already useless."""
     path = admin.send("POST", "/links", {"role": "member"}).json()["path"]
     admin.sign_in("owner", "wrong password")
     assert "/api/v1/session" in caplog.text

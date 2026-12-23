@@ -16,6 +16,9 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
   their variants. Those that are there already are read too. An export can be tied to the one that it comes from.
 - Notes are written in a large window, with buttons for bold, italic, headings, lists, quotes and links, and what they
   become next to the text. Enter goes on with a list, and Ctrl+B, Ctrl+I and Ctrl+K do what they usually do.
+- **Settings > Logs**: what the application did and what went wrong, on the server and in the pages, with four levels of
+  detail. Lines are filtered, emptied, and exported as a text that is seen before it is shared, ready for a report on
+  GitHub. They hold no address, no username and no file name, and delete themselves after 14 days.
 - **Stay signed in**, a choice when signing in: 30 days after the last visit, 90 at most. Without it, closing Slicebook
   signs out, for a computer that others use. Browsers that are signed in already stay so.
 - The key of a browser that stays signed in changes every day. A copy that is used later closes the session, and the
@@ -42,6 +45,9 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - Long file names go to the next line after a sign, and no longer in a word, on public pages too.
 - When the sign-in in front of Slicebook has ended, such as Cloudflare Access or Authelia, the page says so and offers to
   sign in again, without losing what was being typed. It said that the server did not answer.
+
+- Errors in the logs of the container no longer hold the message of the error, which could name a file, and are written
+  once instead of twice. Requests that are refused say why, and those that only read are left out unless you want them.
 
 ### Breaking changes
 

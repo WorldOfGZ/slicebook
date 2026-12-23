@@ -78,6 +78,11 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/settings/ActivityPage.vue'),
         meta: { access: 'admin' },
       },
+      {
+        path: 'logs',
+        component: () => import('@/views/settings/LogsPage.vue'),
+        meta: { access: 'admin' },
+      },
     ],
   },
   {

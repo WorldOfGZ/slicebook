@@ -38,8 +38,11 @@ export async function copyField(field: HTMLInputElement | HTMLTextAreaElement): 
 }
 
 /** Save data as a file, without a trip through the server. */
-export function saveJson(name: string, data: unknown): void {
-  const file = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+export const saveJson = (name: string, data: unknown) =>
+  saveText(name, JSON.stringify(data, null, 2), 'application/json');
+
+export function saveText(name: string, text: string, type = 'text/plain'): void {
+  const file = new Blob([text], { type });
   const link = document.createElement('a');
   link.href = URL.createObjectURL(file);
   link.download = name;

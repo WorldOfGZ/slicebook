@@ -8388,6 +8388,329 @@
         }
       }
     },
+    "/api/v1/logs": {
+      "get": {
+        "tags": [
+          "instance"
+        ],
+        "summary": "List Logs",
+        "description": "The lines, most recent first. They are kept for 14 days at most.",
+        "operationId": "listLogs",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Level",
+              "description": "Leave out the lines that are less serious",
+              "default": "debug"
+            },
+            "description": "Leave out the lines that are less serious"
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^\\d{1,20}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last line already read",
+              "title": "Before"
+            },
+            "description": "Last line already read"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LogEntry"
+                  },
+                  "title": "Response Listlogs"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "instance"
+        ],
+        "summary": "Report Problem",
+        "description": "Write a problem of the interface in the logs. The interface does it by itself.",
+        "operationId": "reportProblem",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BrowserProblem"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "instance"
+        ],
+        "summary": "Clear Logs",
+        "description": "Forget every line. Those of the container stay.",
+        "operationId": "clearLogs",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        }
+      }
+    },
+    "/api/v1/logs/report": {
+      "get": {
+        "tags": [
+          "instance"
+        ],
+        "summary": "Report Logs",
+        "description": "The versions in use, then the last lines, as a text to give to someone who helps.",
+        "operationId": "reportLogs",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Level",
+              "description": "Leave out the lines that are less serious",
+              "default": "debug"
+            },
+            "description": "Leave out the lines that are less serious"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/s/open/{secret}/{name}": {
       "get": {
         "tags": [
@@ -9223,6 +9546,7 @@
           "item_restored",
           "link_created",
           "link_revoked",
+          "logs_cleared",
           "password_changed",
           "password_reset",
           "project_deleted",
@@ -9241,6 +9565,50 @@
         ],
         "title": "AuditAction",
         "description": "Every recorded action. The interface translates it: ``activity.actions.<action>``."
+      },
+      "BrowserProblem": {
+        "properties": {
+          "level": {
+            "type": "string",
+            "enum": [
+              "error",
+              "warning"
+            ],
+            "title": "Level",
+            "default": "error"
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^\\w{1,60}$",
+            "title": "Name",
+            "description": "The kind of error, for example TypeError"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Reason",
+            "default": ""
+          },
+          "stack": {
+            "type": "string",
+            "maxLength": 20000,
+            "title": "Stack",
+            "default": ""
+          },
+          "page": {
+            "type": "string",
+            "pattern": "^[\\w/:.()*-]{0,100}$",
+            "title": "Page",
+            "description": "The kind of page, for example /projects/:id",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "BrowserProblem",
+        "description": "What went wrong in the interface. What a message quotes is not kept, nor any address."
       },
       "Capability": {
         "type": "string",
@@ -10007,6 +10375,11 @@
             ],
             "title": "Check Updates",
             "description": "Whether GitHub is asked once a day for a new version. Null until someone says"
+          },
+          "log_level": {
+            "$ref": "#/components/schemas/Level",
+            "description": "How much the logs say",
+            "default": "info"
           }
         },
         "type": "object",
@@ -10195,6 +10568,17 @@
         "title": "Kind",
         "description": "What to type in a field."
       },
+      "Level": {
+        "type": "string",
+        "enum": [
+          "error",
+          "warning",
+          "info",
+          "debug"
+        ],
+        "title": "Level",
+        "description": "How much is written: what a level says, and what the ones before it say."
+      },
       "Link": {
         "properties": {
           "id": {
@@ -10323,6 +10707,62 @@
         ],
         "title": "LinkSecret",
         "description": "The part of a link that comes after the #."
+      },
+      "LogEntry": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "level": {
+            "$ref": "#/components/schemas/Level"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "description": "The part of the application that wrote it"
+          },
+          "event": {
+            "type": "string",
+            "title": "Event"
+          },
+          "details": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Details"
+          },
+          "trace": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trace",
+            "description": "Where an error went through the program"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "at",
+          "level",
+          "source",
+          "event",
+          "details",
+          "trace"
+        ],
+        "title": "LogEntry",
+        "description": "A line. In English, like the logs of the container: it is made to be shown to others."
       },
       "Member": {
         "properties": {

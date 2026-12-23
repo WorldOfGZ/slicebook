@@ -1,8 +1,9 @@
 """Application factory."""
 
 import asyncio
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager, suppress
+import time
+from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager, contextmanager, suppress
 
 from fastapi import FastAPI
 
@@ -31,8 +32,10 @@ _DAY = 24 * _HOUR
 
 
 def _clean_up() -> None:
+    started = time.monotonic()
     with open_database() as db:
         upkeep.run(db)
+    logger.debug("clean-up done", seconds=round(time.monotonic() - started, 1))
 
 
 async def _clean_up_daily() -> None:
@@ -41,7 +44,7 @@ async def _clean_up_daily() -> None:
         try:
             await asyncio.to_thread(_clean_up)
         except Exception as exc:
-            logger.error("daily clean-up failed", error=type(exc).__name__)
+            logger.error("daily clean-up failed", error=type(exc).__name__, exc_info=exc)
 
 
 def _look_for_updates() -> None:
@@ -55,20 +58,31 @@ async def _look_for_updates_daily() -> None:
         try:
             await asyncio.to_thread(_look_for_updates)
         except Exception as exc:
-            logger.error("looking for updates failed", error=type(exc).__name__)
+            logger.error("looking for updates failed", error=type(exc).__name__, exc_info=exc)
         # Once a day, and every hour while there is no answer.
         await asyncio.sleep(_HOUR)
+
+
+@contextmanager
+def _said_if_it_fails() -> Iterator[None]:
+    """The log then holds the reason, which people read after the next start."""
+    try:
+        yield
+    except Exception as exc:
+        logger.error("cannot start", error=type(exc).__name__, exc_info=exc)
+        raise
 
 
 @asynccontextmanager
 async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
     configure_logging()
-    upgrade_database()
-    library.forget_parcels()
-    with open_database() as db:
-        instance.apply(instance.read(db))
-        upkeep.run(db)
-        setup.announce(db)
+    with _said_if_it_fails():
+        upgrade_database()
+        library.forget_parcels()
+        with open_database() as db:
+            instance.apply(instance.read(db))
+            upkeep.run(db)
+            setup.announce(db)
     daily = [
         asyncio.create_task(_clean_up_daily()),
         asyncio.create_task(_look_for_updates_daily()),

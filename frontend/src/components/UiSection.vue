@@ -14,7 +14,11 @@ const id = useId();
 <template>
   <section :aria-labelledby="id">
     <header>
-      <h2 :id="id">{{ title }}</h2>
+      <div class="title">
+        <h2 :id="id">{{ title }}</h2>
+        <!-- What is not done often -->
+        <slot name="menu" />
+      </div>
       <!-- The main action of the section -->
       <slot name="action" />
     </header>
@@ -37,6 +41,12 @@ header {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2) var(--space-4);
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
 }
 
 section > p {

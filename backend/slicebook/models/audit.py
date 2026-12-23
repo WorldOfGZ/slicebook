@@ -26,6 +26,7 @@ class AuditAction(StrEnum):
     ITEM_RESTORED = "item_restored"
     LINK_CREATED = "link_created"
     LINK_REVOKED = "link_revoked"
+    LOGS_CLEARED = "logs_cleared"
     PASSWORD_CHANGED = "password_changed"  # noqa: S105 - the name of an action
     PASSWORD_RESET = "password_reset"  # noqa: S105
     PROJECT_DELETED = "project_deleted"

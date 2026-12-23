@@ -3,6 +3,7 @@
 The application may sit behind any proxy, or none: nothing here relies on one.
 """
 
+import re
 import time
 from collections.abc import Iterable
 from contextvars import ContextVar
@@ -13,7 +14,8 @@ from starlette.datastructures import Headers, MutableHeaders
 from starlette.responses import PlainTextResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from slicebook.core.logging import get_logger
+from slicebook.core.logging import Level, get_logger
+from slicebook.core.traces import plain
 
 logger = get_logger(__name__)
 
@@ -63,11 +65,28 @@ MAX_BODY = 2 * 1024 * 1024
 MAX_PIECE = 16 * 1024 * 1024
 
 
+# Not worth a line each: the pieces of a file, what browsers report, and the logs once cleared.
+_MANY = re.compile(r"^/api/v1/(logs$|projects/[^/]+/uploads/)")
+_READS = {"GET", "HEAD", "OPTIONS"}
+
+
 def loggable_path(path: str) -> str:
     """Return ``path`` with any share token removed."""
     if path.startswith(SHARE_PREFIX) and not path.startswith(SHARE_ASSETS_PREFIX):
         return f"{SHARE_PREFIX}[token]"
-    return path
+    return plain(path)
+
+
+def _level(method: str, path: str, status: int) -> Level:
+    """What was changed or refused is worth a line. The rest would bury it."""
+    if status >= HTTPStatus.INTERNAL_SERVER_ERROR:
+        return Level.ERROR
+    if status == HTTPStatus.NOT_FOUND and not path.startswith(("/api/", SHARE_PREFIX)):
+        # Robots try every address that they know.
+        return Level.DEBUG
+    if status < HTTPStatus.BAD_REQUEST and (method in _READS or _MANY.match(path)):
+        return Level.DEBUG
+    return Level.INFO
 
 
 # Address of the client of the current request, for the limits and the audit log. Never log it.
@@ -157,7 +176,10 @@ class SecurityHeadersMiddleware:
 
 
 class RequestLogMiddleware:
-    """Log method, path, status and duration: no address, no query string, no share token."""
+    """Log method, path, status and duration: no address, no query string, no share token.
+
+    When a request was refused, api/errors.py leaves the reason in its state.
+    """
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
@@ -168,6 +190,8 @@ class RequestLogMiddleware:
             return
         started = time.perf_counter()
         status = 500
+        # Here first, so that every part of the application gets the same one.
+        state = scope.setdefault("state", {})
 
         async def capture_status(message: Message) -> None:
             nonlocal status
@@ -180,10 +204,12 @@ class RequestLogMiddleware:
         finally:
             # The container checks itself twice a minute, which would bury everything else.
             if scope["path"] != HEALTH_PATH or status != HTTPStatus.OK:
-                logger.info(
+                logger.log(
+                    _level(scope["method"], scope["path"], status).number,
                     "request",
                     method=scope["method"],
                     path=loggable_path(scope["path"]),
                     status=status,
+                    **state.get("why", {}),
                     duration_ms=round((time.perf_counter() - started) * 1000, 1),
                 )

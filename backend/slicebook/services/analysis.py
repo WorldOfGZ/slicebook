@@ -75,7 +75,7 @@ class Reader:
                     while not self._stopped and read_next(db):
                         pass
             except Exception as exc:
-                logger.error("analysis failed", error=type(exc).__name__)
+                logger.error("analysis failed", error=type(exc).__name__, exc_info=exc)
             if self._stopped:
                 return
 
@@ -113,12 +113,16 @@ def read_next(db: Session) -> bool:
 def _read(path: Path, extension: str, version_id: uuid.UUID) -> dict[str, Any] | None:
     with tempfile.TemporaryDirectory() as folder:
         try:
-            printed = isolated.run("", str(path), extension, folder, seconds=_SECONDS)
+            printed = isolated.run(
+                "", str(path), extension, folder, seconds=_SECONDS, kind=extension
+            )
             if len(printed) > _LONGEST:
                 raise ValueError("too much to say")
             details = Details.model_validate_json(printed)
-        except isolated.Failed, ValueError:
-            logger.warning("a file could not be read")
+        except isolated.Failed:
+            return None
+        except ValueError:
+            logger.warning("the details of a file make no sense", kind=extension)
             return None
         pictures.prepare(version_id)
         # By their names, and not whatever is in the folder: the file may have taken the process.
