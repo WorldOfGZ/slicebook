@@ -17,6 +17,13 @@ services:
       PGID: 1000
     # The image checks its own health: no `healthcheck` to add here, and it holds no curl.
     restart: unless-stopped
+    # Docker keeps the logs of a container without any limit unless told otherwise: 10 MB at most here.
+    # A Synology NAS has a system of its own for logs: remove these lines if you would rather use it.
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
     # Hardening: nothing writable outside the volumes, no privilege kept after startup.
     read_only: true
     tmpfs:

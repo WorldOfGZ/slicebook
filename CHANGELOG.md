@@ -46,6 +46,8 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - When the sign-in in front of Slicebook has ended, such as Cloudflare Access or Authelia, the page says so and offers to
   sign in again, without losing what was being typed. It said that the server did not answer.
 
+- The logs of the container stop at 10 MB. Docker has no limit by default: add the `logging` lines of the new
+  `compose.yaml` to yours.
 - Errors in the logs of the container no longer hold the message of the error, which could name a file, and are written
   once instead of twice. Requests that are refused say why, and those that only read are left out unless you want them.
 

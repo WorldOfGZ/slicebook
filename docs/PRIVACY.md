@@ -110,7 +110,7 @@ The cookie is only set by signing in. The public pages under `/s/` store nothing
 ## Logs
 
 The same lines go to the output of the container and to `/data/logs`, which administrators read in Settings > Logs.
-How long the container keeps its own depends on your container runtime.
+The container keeps its own up to 10 MB with the `compose.yaml` of Slicebook, and until it is replaced by an update.
 
 - **Requests**: method, path, status, duration, and why one was refused. Those that only read something are left
   out, unless an administrator chooses **Detailed**. Client addresses, query strings, usernames, file names and browser

@@ -17,6 +17,9 @@ When Slicebook does not start, or nobody can get in, the container has the same 
 docker logs --tail 50 slicebook
 ```
 
+Docker has no limit of its own for them: the `logging` lines of `compose.yaml` keep 10 MB at most. If your file is from
+version 0.1.0, add them, then `docker compose up -d`.
+
 There and in what you export, times are in UTC, like everything that the server keeps. The interface shows them in the
 time zone of your browser.
 
