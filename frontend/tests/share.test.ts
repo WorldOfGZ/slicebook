@@ -65,7 +65,7 @@ const VIEW: PublicView = {
     }),
   ],
   notes: [{ title: 'Assembly', content: 'Glue it' }],
-  photos: [{ id: 'ph1', caption: 'Front', width: 800, height: 600 }],
+  photos: [{ id: 'ph1', caption: 'Front', width: 600, height: 800, framing: 20 }],
   links: [{ title: 'Screw', url: 'https://example.com/screw' }],
 };
 
@@ -101,6 +101,8 @@ describe('public page', () => {
     for (const text of ['Print it flat', 'Glue it', 'Front', '2 h 36 min, 41 g, PETG, 1.2 MB']) {
       expect(wrapper.text()).toContain(text);
     }
+    // The same part of a photo as in the project.
+    expect(wrapper.get('img[alt="Front"]').attributes('style')).toContain('object-position: 20% 20%');
     // The first file that can be drawn, not the first file.
     expect(wrapper.get('.viewer').attributes('data-url')).toBe('/s/s3cret/files/f2?view=1');
     await wrapper.findAll('.files button')[2]?.trigger('click');
@@ -283,7 +285,7 @@ describe('sharing', () => {
 
 describe('search', () => {
   const hit = (more: Partial<SearchHit>): SearchHit => ({
-    kind: 'project', project_id: 'p1', project: 'Camera mount', title: 'Camera mount', excerpt: '', file_id: null, object: null, cover: null, ...more,
+    kind: 'project', project_id: 'p1', project: 'Camera mount', title: 'Camera mount', excerpt: '', file_id: null, object: null, cover: null, cover_framing: 50, ...more,
   });
 
   const FOUND = [hit({}), hit({ kind: 'file', title: 'arm.stl', excerpt: 'Stronger', file_id: 'arm', object: { file_id: 'arm', number: 2, plate: null, picture: { width: 8, height: 6, scale: 1, color: '#e8e6e0', side: 0, tag: 't2' } } })];

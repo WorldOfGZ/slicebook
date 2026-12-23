@@ -51,7 +51,7 @@ class Hit:
     file_id: uuid.UUID | None = None
     # What stands for the file, or for the project of the rest.
     object: tuple[FileVersion, int | None] | None = None
-    cover: uuid.UUID | None = None
+    cover: projects.Cover | None = None
 
 
 @dataclass

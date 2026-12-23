@@ -23,6 +23,7 @@ function describe({ files, version, status }: ProjectSummary): string {
           :project-id="project.id"
           :object="project.object"
           :photo-id="project.cover"
+          :framing="project.cover_framing"
           :share="shareOf?.(project)"
         />
         <strong>{{ project.title }}</strong>

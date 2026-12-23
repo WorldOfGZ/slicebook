@@ -615,10 +615,13 @@
   "photos": {
     "add": "Add photos",
     "caption": "Caption",
+    "centre": "Centre",
     "delete": "Delete the photo",
     "delete_text": "It goes to the trash. You can bring it back until the trash empties itself.",
     "delete_title": "Delete this photo?",
     "empty": "No photo. The first one stands for the project when it has no object to show.",
+    "framing": "What small pictures show",
+    "framing_text": "Slide the frame: small pictures show what is inside.",
     "title": "Photos",
     "untitled": "Photo"
   },
@@ -722,6 +725,9 @@
     "back": "Back to projects",
     "cover": "Choose its picture",
     "cover_automatic": "Automatic",
+    "cover_brought": "Photos in {name}",
+    "cover_joins": "The one you choose joins the photos of the project.",
+    "cover_photo": "Photo {number}",
     "cover_text": "It stands for the project in lists and in the search. An object that is chosen also opens first.",
     "cover_title": "Picture of the project",
     "create": "Create the project",

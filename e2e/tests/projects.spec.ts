@@ -219,6 +219,56 @@ test('a new version may come with another name', async ({ page, checkAccessibili
   await expect(page.getByText('hook_v2.stl')).toBeVisible();
 });
 
+test('a photo that stands upright shows the part that was chosen', async ({ page, checkAccessibility }) => {
+  await newProject(page, `Statue ${Date.now()}`);
+  // Red at the top, blue under it.
+  const drawn = await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 300, height: 400 });
+    const context = canvas.getContext('2d');
+    for (const [colour, from] of [['#cc0000', 0], ['#0000cc', 150]] as const) {
+      if (context) context.fillStyle = colour;
+      context?.fillRect(0, from, 300, 400);
+    }
+    return canvas.toDataURL('image/png').split(',')[1] ?? '';
+  });
+  const input = page.locator('input[type="file"][accept="image/*"]');
+  await input.setInputFiles({ name: 'statue.png', mimeType: 'image/png', buffer: Buffer.from(drawn, 'base64') });
+  const small = page.getByRole('button', { name: 'Photo', exact: true }).locator('img');
+  await expect(small).toHaveCSS('object-position', '50% 50%');
+
+  await small.click();
+  const dialog = page.getByRole('dialog', { name: 'Photo' });
+  const frame = dialog.getByRole('slider', { name: 'What small pictures show' });
+  await expect(frame).toHaveAttribute('aria-valuenow', '50');
+  await checkAccessibility();
+  await dialog.locator('img').evaluate((image: HTMLImageElement) => image.decode());
+  await frame.scrollIntoViewIfNeeded();
+  const place = async () => (await frame.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
+  const before = await place();
+  expect(before.width / before.height).toBeCloseTo(4 / 3, 1);
+  // The words come under the photo, however long the window is.
+  const photo = await dialog.locator('img').boundingBox();
+  const words = await dialog.getByText('Slide the frame').boundingBox();
+  expect((photo?.y ?? 0) + (photo?.height ?? 0)).toBeLessThanOrEqual(words?.y ?? 0);
+  // Up to the top of the photo, and further: it stops there.
+  await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(before.x + before.width / 2, before.y - before.height, { steps: 5 });
+  await page.mouse.up();
+  await expect(frame).toHaveAttribute('aria-valuenow', '0');
+  const after = await place();
+  expect(after.y).toBeLessThan(before.y - 10);
+  await frame.press('ArrowDown');
+  await expect(frame).toHaveAttribute('aria-valuenow', '2');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(small).toHaveCSS('object-position', '2% 2%');
+
+  const path = new URL(page.url()).pathname;
+  await page.goto('/projects');
+  await expect(page.locator(`li:has(a[href="${path}"]) img`).first()).toHaveCSS('object-position', '2% 2%');
+});
+
 test('a photo does not say where it was taken', async ({ page }) => {
   const path = await newProject(page, `Shelf ${Date.now()}`);
   const drawn = await page.evaluate(() => {

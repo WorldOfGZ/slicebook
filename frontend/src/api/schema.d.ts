@@ -869,7 +869,7 @@ export interface paths {
         };
         /**
          * Get Version Picture
-         * @description The picture of an object, or of a plate.
+         * @description The picture of an object or of a plate, or a photo that came with it.
          */
         get: operations["getVersionPicture"];
         /**
@@ -880,6 +880,26 @@ export interface paths {
          */
         put: operations["drawVersion"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/files/{file_id}/versions/{number}/photos/{photo}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take Photo
+         * @description Add a photo that came with a 3MF to those of the project. It is never there twice.
+         */
+        post: operations["takePhoto"];
         delete?: never;
         options?: never;
         head?: never;
@@ -994,7 +1014,7 @@ export interface paths {
         head?: never;
         /**
          * Update Photo
-         * @description Change the caption of a photo.
+         * @description Change the caption of a photo, or what small pictures show of it.
          */
         patch: operations["updatePhoto"];
         trace?: never;
@@ -2163,6 +2183,12 @@ export interface components {
              */
             variant?: string | null;
             /**
+             * Photos
+             * @description Photos of the object that a 3MF brings along, its cover first
+             * @default 0
+             */
+            photos: number;
+            /**
              * Variants
              * @description When the file holds several of an object
              * @default []
@@ -2292,6 +2318,8 @@ export interface components {
             name?: string | null;
             role?: components["schemas"]["FileRole"] | null;
         };
+        /** @description What small pictures show of a photo that they cut: from its top or its left (0) to its other end (100) */
+        Framing: number;
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -2351,6 +2379,8 @@ export interface components {
              * @description First photo of the project
              */
             cover: string | null;
+            /** @description The framing of that photo */
+            cover_framing: components["schemas"]["Framing"];
         };
         /**
          * HitKind
@@ -3125,6 +3155,7 @@ export interface components {
             width: number;
             /** Height */
             height: number;
+            framing: components["schemas"]["Framing"];
             /**
              * Print Id
              * @description The print it shows
@@ -3133,11 +3164,12 @@ export interface components {
         };
         /**
          * PhotoUpdate
-         * @description Change the caption of a photo.
+         * @description Change the caption of a photo, or its framing. What is left out stays as it is.
          */
         PhotoUpdate: {
             /** Caption */
-            caption: string;
+            caption?: string | null;
+            framing?: components["schemas"]["Framing"] | null;
         };
         /**
          * Picture
@@ -3531,6 +3563,8 @@ export interface components {
              * @description A photo that stands for it, without an object
              */
             cover: string | null;
+            /** @description The framing of that photo */
+            cover_framing: components["schemas"]["Framing"];
             /** @description The object that stands for it */
             object: components["schemas"]["ObjectPicture"] | null;
         };
@@ -3669,6 +3703,11 @@ export interface components {
             width: number;
             /** Height */
             height: number;
+            /**
+             * Framing
+             * @description What a small picture shows of it, from 0 to 100
+             */
+            framing: number;
         };
         /**
          * PublicPlate
@@ -7544,6 +7583,8 @@ export interface operations {
             query?: {
                 /** @description A plate of a sliced file */
                 plate?: number | null;
+                /** @description A photo that came with a 3MF */
+                photo?: number | null;
             };
             header?: never;
             path: {
@@ -7635,6 +7676,67 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["File"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    takePhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+                number: number;
+                photo: number;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Photo"];
                 };
             };
             /** @description Unauthorized */

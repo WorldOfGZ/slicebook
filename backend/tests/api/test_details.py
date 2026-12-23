@@ -23,10 +23,11 @@ from library import (
     upload,
 )
 from metadata.test_cad import part
-from metadata.test_readers import _bambu
+from metadata.test_readers import MODEL_PHOTO, _bambu
 
 from slicebook.core.config import get_settings
 from slicebook.core.database import open_database
+from slicebook.metadata.details import Details
 from slicebook.models import Analysis, FileVersion
 from slicebook.services import analysis
 
@@ -87,6 +88,62 @@ def test_the_plates_of_a_project_have_a_picture(admin: Browser) -> None:
     assert admin.send("GET", path).status_code == 404
     shown = admin.send("GET", "/projects").json()[0]["object"]
     assert shown == {"file_id": file["id"], "number": 1, "plate": 1, "picture": None}
+
+
+def test_a_photo_that_came_with_a_model_joins_those_of_the_project(admin: Browser) -> None:
+    """Once, however many times it is chosen. It can then stand for the project."""
+    project = new_project(admin)
+    photos = {f"{MODEL_PHOTO}.webp": picture((60, 80), "WEBP"), f"{MODEL_PHOTO}.jpg": picture()}
+    file = add_version(admin, project, "Gingerbread man.3mf", _bambu(**photos)).json()
+    assert _read(admin, project)["details"]["photos"] == 2
+    version = f"/projects/{project['id']}/files/{file['id']}/versions/1"
+    shown = admin.send_raw(f"{version}/picture?photo=1")
+    assert (shown.headers["Content-Type"], shown.content[:2]) == ("image/jpeg", b"\xff\xd8")
+    assert admin.send("GET", f"{version}/picture?photo=3").status_code == 404
+    assert admin.send("POST", f"{version}/photos/3").status_code == 404
+    assert reload(admin, project)["photos"] == []
+
+    answer = admin.send("POST", f"{version}/photos/1")
+    assert answer.status_code == 201, answer.text
+    photo = answer.json()
+    assert (photo["caption"], photo["width"], photo["height"]) == ("Gingerbread man", 60, 80)
+    assert admin.send("POST", f"{version}/photos/1").json()["id"] == photo["id"]
+    other = admin.send("POST", f"{version}/photos/2").json()
+    kept = [one["id"] for one in reload(admin, project)["photos"]]
+    assert sorted(kept) == sorted([photo["id"], other["id"]])
+
+    admin.send("PUT", f"/projects/{project['id']}/cover", {"item_id": photo["id"]})
+    assert admin.send("GET", "/projects").json()[0]["cover"] == photo["id"]
+    # A photo like the others: it stays when its file goes, and the library has it.
+    admin.send("DELETE", f"/projects/{project['id']}/files/{file['id']}")
+    assert (folder(project) / "_attachments" / "photo.jpg").is_file()
+    assert manifest(project)["cover"] == {"photo": "photo.jpg"}
+
+
+def test_someone_who_only_looks_takes_no_photo(
+    admin: Browser, invite: Callable[..., Browser]
+) -> None:
+    """They see those of the file."""
+    project = new_project(admin)
+    content = _bambu(**{f"{MODEL_PHOTO}.jpg": picture()})
+    file = add_version(admin, project, "man.3mf", content).json()
+    _read(admin, project)
+    guest, seen = invite("guest"), {"username": "guest", "role": "viewer"}
+    admin.send("PUT", f"/projects/{project['id']}/members", seen)
+    version = f"/projects/{project['id']}/files/{file['id']}/versions/1"
+    assert guest.send_raw(f"{version}/picture?photo=1").status_code == 200
+    assert guest.send("POST", f"{version}/photos/1").status_code == 403
+
+
+def test_photos_that_the_reader_did_not_leave_are_not_announced(
+    admin: Browser, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The file may have taken the process that reads it."""
+    lie = Details(photos=2).model_dump_json()
+    monkeypatch.setattr("slicebook.services.isolated.run", lambda *_all, **_named: lie)
+    project = new_project(admin)
+    add_version(admin, project, "man.3mf", _bambu())
+    assert _read(admin, project)["details"]["photos"] == 0
 
 
 def test_a_file_that_cannot_be_read_is_still_kept(admin: Browser) -> None:

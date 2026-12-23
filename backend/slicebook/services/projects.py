@@ -3,6 +3,7 @@
 import uuid
 from collections.abc import Iterable
 from dataclasses import dataclass
+from typing import NamedTuple
 
 from sqlalchemy import ColumnElement, func, null, select, true, union_all
 from sqlalchemy.orm import InstrumentedAttribute, Session, load_only
@@ -26,6 +27,13 @@ from slicebook.storage import library, locks
 type Drawn = tuple[FileVersion, int | None]
 
 
+class Cover(NamedTuple):
+    """A photo that stands for a project, and what small pictures show of it."""
+
+    id: uuid.UUID
+    framing: int
+
+
 @dataclass(frozen=True)
 class Overview:
     """What a list of projects shows."""
@@ -36,7 +44,7 @@ class Overview:
     # Only when there is a single file: the version of several files has no meaning.
     version: int | None
     # A photo, when no object stands for it.
-    cover: uuid.UUID | None
+    cover: Cover | None
     # The last version with a picture, with the plate if it is sliced.
     object: Drawn | None
 
@@ -93,7 +101,7 @@ def list_visible(db: Session, user: User) -> list[Overview]:
 
 def pictures(
     db: Session, *among: ColumnElement[bool]
-) -> tuple[dict[uuid.UUID, Drawn], dict[uuid.UUID, uuid.UUID]]:
+) -> tuple[dict[uuid.UUID, Drawn], dict[uuid.UUID, Cover]]:
     """What stands for each project: an object, or a photo for those that are not in the first.
 
     It is what someone chose, or its first object, or its first photo. A file that was chosen
@@ -101,13 +109,15 @@ def pictures(
     """
     of, chosen = ProjectFile.project_id, select(Project.cover).where(Project.cover.is_not(None))
     objects = drawn(db, of, *among) | drawn(db, of, ProjectFile.id.in_(chosen), *among)
-    first = select(Photo.project_id, func.min(Photo.id)).group_by(Photo.project_id)
-    photos = {project_id: photo_id for project_id, photo_id in db.execute(first)}
-    for project_id, photo_id in db.execute(
-        select(Photo.project_id, Photo.id).where(Photo.id.in_(chosen))
-    ):
-        photos[project_id] = photo_id
-        objects.pop(project_id, None)
+    about = select(Photo.project_id, Photo.id, Photo.framing)
+    first = select(func.min(Photo.id)).group_by(Photo.project_id)
+    photos = {
+        owner: Cover(photo_id, framing)
+        for owner, photo_id, framing in db.execute(about.where(Photo.id.in_(first)))
+    }
+    for owner, photo_id, framing in db.execute(about.where(Photo.id.in_(chosen))):
+        photos[owner] = Cover(photo_id, framing)
+        objects.pop(owner, None)
     return objects, photos
 
 

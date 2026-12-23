@@ -36,6 +36,10 @@ class Plate(BaseModel):
     picture: bool = False
 
 
+# A file could bring hundreds of them.
+MOST_PHOTOS = 24
+
+
 class Details(BaseModel):
     """Everything that was read from a file."""
 
@@ -55,4 +59,10 @@ class Details(BaseModel):
     material: str | None = None
     mass: float | None = Field(default=None, description="Worked out by a CAD program, in grams")
     variant: str | None = Field(default=None, description="The one that was saved last")
+    photos: int = Field(
+        default=0,
+        ge=0,
+        le=MOST_PHOTOS,
+        description="Photos of the object that a 3MF brings along, its cover first",
+    )
     variants: list[str] = Field(default=[], description="When the file holds several of an object")

@@ -58,11 +58,16 @@ Everything else is grey. The yellow is the application's own: it does not follow
 - In the library, an object comes before a photo, and a photo before the picture of a plate.
 - A project without a picture shows the empty plate its object will stand on. Chosen by the
   maintainer in December 2026.
+- Small photos are all cut to the same shape, 4:3. In its window, a photo that loses something shows whole, with a white
+  frame over what is kept and a veil over the rest: the frame slides, along the only side that is cut. Neither zoom nor
+  bands. Chosen by the maintainer in December 2026, among three.
 - What is not done often is behind three dots, next to what it is about. Deleting asks, and says
   that the trash keeps it.
 - What is erased for good, or takes an access away, asks too, and says what goes and who can bring it back. The question
   names the thing, comes over the window it was asked from, and that window keeps what was typed. Its red button repeats the
   action, never "Yes" or "OK".
+- For half a second, a window that opens ignores what is under the finger: the second tap of a double one neither answers a
+  question nor closes it.
 - What the same person can put back in one gesture does not ask: a question for everything is read by nobody. A choice that
   will erase something later says so next to it, before it is saved.
 

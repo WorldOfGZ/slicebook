@@ -10,7 +10,7 @@ from slicebook.api.access import CallerDep, Db, EditorDep, OwnerDep, ViewerDep
 from slicebook.api.v1.files import describe_files, describe_picture, disposition
 from slicebook.api.v1.prints import describe_prints
 from slicebook.core.errors import AppError, ErrorCode
-from slicebook.models import Project, ProjectRole, ProjectStatus, User
+from slicebook.models import CENTRED, Project, ProjectRole, ProjectStatus, User
 from slicebook.schemas.projects import (
     Member,
     NewMember,
@@ -82,7 +82,8 @@ def list_projects(
             updated_at=found.project.updated_at,
             files=found.files,
             version=found.version,
-            cover=found.cover,
+            cover=found.cover.id if found.cover else None,
+            cover_framing=found.cover.framing if found.cover else CENTRED,
             object=describe_picture(*found.object) if found.object else None,
         )
         for found in projects.list_visible(db, caller.user)

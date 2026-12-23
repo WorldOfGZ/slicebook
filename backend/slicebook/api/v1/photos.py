@@ -61,8 +61,11 @@ def _picture(path: Path, photo_id: uuid.UUID, known: str | None) -> Response:
 
 @router.patch("/{photo_id}", operation_id="updatePhoto")
 def update_photo(db: Db, access: EditorDep, photo_id: uuid.UUID, body: PhotoUpdate) -> Photo:
-    """Change the caption of a photo."""
-    return Photo.model_validate(photos.change(db, access.project.id, photo_id, body.caption))
+    """Change the caption of a photo, or what small pictures show of it."""
+    changed = photos.change(
+        db, access.project.id, photo_id, caption=body.caption, framing=body.framing
+    )
+    return Photo.model_validate(changed)
 
 
 @router.delete("/{photo_id}", operation_id="deletePhoto", status_code=status.HTTP_204_NO_CONTENT)

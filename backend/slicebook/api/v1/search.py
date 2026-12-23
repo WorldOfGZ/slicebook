@@ -9,7 +9,8 @@ from pydantic import BaseModel, Field, StringConstraints
 from slicebook.api.access import AdminDep, CallerDep, Db
 from slicebook.api.v1.files import describe_picture
 from slicebook.core.errors import ErrorCode
-from slicebook.schemas.projects import ObjectPicture, Title
+from slicebook.models import CENTRED
+from slicebook.schemas.projects import Framing, ObjectPicture, Title
 from slicebook.services import imports, search
 from slicebook.services.imports import State
 from slicebook.services.search import HitKind
@@ -28,6 +29,7 @@ class Hit(BaseModel):
     file_id: uuid.UUID | None
     object: ObjectPicture | None = Field(description="Of the file, or else of the project")
     cover: uuid.UUID | None = Field(description="First photo of the project")
+    cover_framing: Framing = Field(description="The framing of that photo")
 
 
 @router.get("/search", operation_id="search", tags=["search"])
@@ -47,7 +49,8 @@ def find(
             excerpt=hit.excerpt,
             file_id=hit.file_id,
             object=describe_picture(*hit.object) if hit.object else None,
-            cover=hit.cover,
+            cover=hit.cover.id if hit.cover else None,
+            cover_framing=hit.cover.framing if hit.cover else CENTRED,
         )
         for hit in search.find(db, caller.user, q, limit)
     ]

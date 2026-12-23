@@ -131,6 +131,12 @@ def _read(path: Path, extension: str, version_id: uuid.UUID) -> dict[str, Any] |
             plate.picture = plate.picture and drawn.is_file() and not drawn.is_symlink()
             if plate.picture:
                 pictures.plate(version_id, plate.number).write_bytes(drawn.read_bytes())
+        for number in range(1, details.photos + 1):
+            photo = Path(folder) / f"photo_{number}.jpg"
+            if not photo.is_file() or photo.is_symlink():
+                details.photos = number - 1
+                break
+            pictures.photo(version_id, number).write_bytes(photo.read_bytes())
     return details.model_dump(mode="json")
 
 

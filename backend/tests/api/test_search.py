@@ -142,7 +142,8 @@ def _rich(admin: Browser) -> dict[str, Any]:
     body = {"result": "partial", "cause": "clog", "version": printed, "seconds": 60, "notes": "Hm"}
     written = admin.send("POST", f"{path}/prints", body).json()
     photo = {"upload_id": upload(admin, project, picture()), "print_id": written["id"]}
-    admin.send("POST", f"{path}/photos", photo)
+    sent = admin.send("POST", f"{path}/photos", photo).json()
+    admin.send("PATCH", f"{path}/photos/{sent['id']}", {"framing": 12})
     return reload(admin, project)
 
 
@@ -181,6 +182,7 @@ def test_an_export_comes_back_whole(admin: Browser) -> None:
     assert (entry["result"], entry["cause"], entry["notes"]) == ("partial", "clog", "Hm")
     assert entry["version"] == {"file_id": copied["plate.gcode"], "number": 1}
     assert entry["photos"] == [after["photos"][0]["id"]]
+    assert after["photos"][0]["framing"] == 12
     assert [note["title"] for note in after["notes"]] == ["Assembly"]
 
 

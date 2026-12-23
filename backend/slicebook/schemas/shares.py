@@ -81,6 +81,7 @@ class PublicPhoto(BaseModel):
     caption: str
     width: int
     height: int
+    framing: int = Field(description="What a small picture shows of it, from 0 to 100")
 
 
 class PublicNote(BaseModel):

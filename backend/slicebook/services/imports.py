@@ -32,6 +32,7 @@ from slicebook.core.database import open_database
 from slicebook.core.errors import AppError, ErrorCode
 from slicebook.core.logging import get_logger
 from slicebook.models import (
+    CENTRED,
     Cause,
     FileRole,
     FileVersion,
@@ -96,7 +97,7 @@ class _Copy:
 class _Plan:
     files: dict[str, list[_Copy]] = field(default_factory=dict)
     notes: list[tuple[str, Path]] = field(default_factory=list)
-    photos: list[tuple[str, Path]] = field(default_factory=list)
+    photos: list[tuple[str, Path, int]] = field(default_factory=list)
     # What an export names, and that is not in the folder.
     missing: list[str] = field(default_factory=list)
     manifest: _Manifest | None = None
@@ -107,7 +108,7 @@ class _Plan:
         for copies in self.files.values():
             yield from (copy.path for copy in copies)
         yield from (path for _title, path in self.notes)
-        yield from (path for _caption, path in self.photos)
+        yield from (path for _caption, path, _framing in self.photos)
 
 
 @dataclass(frozen=True)
@@ -169,6 +170,7 @@ class _File(_Known):
 class _Document(_Known):
     title: Annotated[str, StringConstraints(max_length=120)] = ""
     caption: Annotated[str, StringConstraints(max_length=200)] = ""
+    framing: Annotated[int, Field(ge=0, le=100)] = CENTRED
     file: _Name
 
 
@@ -361,7 +363,7 @@ def _exported(folder: Path, manifest: _Manifest) -> _Plan:
             plan.notes.append((note.title or path.stem, path))
     for photo in manifest.photos:
         if path := inside(library.PHOTOS, photo.file):
-            plan.photos.append((photo.caption, path))
+            plan.photos.append((photo.caption, path, photo.framing))
     return plan
 
 
@@ -389,7 +391,7 @@ def _guessed(folder: Path) -> _Plan:
         if kind in _NOTES and path.stat().st_size <= _LONGEST_NOTE:
             plan.notes.append((stem[:120], path))
         elif kind in _PHOTOS:
-            plan.photos.append(("", path))
+            plan.photos.append(("", path, CENTRED))
         else:
             number, base = 0, stem
             if ours := _OURS.match(path.name):
@@ -517,10 +519,10 @@ def _import(  # noqa: PLR0913 - what was asked
             lambda t=note_title, x=text: notes.add(db, project.id, user, t.strip() or "Note", x),
         )
     kept: dict[str, uuid.UUID] = {}
-    for caption, path in plan.photos:
+    for caption, path, framing in plan.photos:
 
-        def keep(at: Path = path, words: str = caption) -> None:
-            kept[at.name] = photos.adopt(db, project.id, user, at, words).id
+        def keep(at: Path = path, words: str = caption, part: int = framing) -> None:
+            kept[at.name] = photos.adopt(db, project.id, user, at, words, framing=part).id
 
         attempt(path, keep)
     if about:

@@ -23,16 +23,19 @@ G1 X1
 ; CONFIG_BLOCK_END
 `;
 
-/** The 3MF that the tests of the server use, written as Bambu Studio does. */
+/** The 3MF that the tests of the server use, written as Bambu Studio does, with a photo of the model. */
 function bambu(): Buffer {
   const slices = `<config><plate><metadata key="index" value="1"/><metadata key="prediction" value="9360"/>
     <metadata key="weight" value="41.20"/><object identify_id="93" name="arm.stl" skipped="false" />
     <filament id="1" type="PETG" color="#F0B010" used_m="13.80" used_g="41.20" /></plate></config>`;
   const script = `
 import base64, io, sys, zipfile
-content = io.BytesIO()
+from PIL import Image
+content, photo = io.BytesIO(), io.BytesIO()
+Image.new("RGB", (60, 80), "orange").save(photo, "WEBP")
 with zipfile.ZipFile(content, "w") as archive:
     archive.writestr("Metadata/slice_info.config", sys.stdin.read())
+    archive.writestr("Auxiliaries/Model Pictures/1.webp", photo.getvalue())
 print(base64.b64encode(content.getvalue()).decode())`;
   const container = process.env.CONTAINER ?? 'slicebook-e2e';
   const command = ['exec', '-i', container, 'python', '-c', script];
@@ -187,4 +190,26 @@ test('sliced files say their time and their weight', async ({ page, checkAccessi
   await expect(page.getByText('41 g').first()).toBeVisible();
   await expect(page.getByRole('button', { name: /Plate 1.*PETG/ })).toBeVisible();
   await checkAccessibility();
+
+  // Its author put a photo in it, which can stand for the project.
+  await page.getByRole('button', { name: 'Project actions' }).click();
+  await page.getByRole('menuitem', { name: 'Choose its picture' }).click();
+  const covers = page.getByRole('dialog', { name: 'Picture of the project' });
+  const brought = covers.getByRole('group', { name: 'Photos in arms.gcode.3mf' });
+  await brought.locator('label').click();
+  await expect(brought.getByRole('radio', { name: 'Photo 1' })).toBeChecked();
+  const photo = brought.locator('img');
+  expect(await photo.evaluate((image: HTMLImageElement) => image.decode().then(() => image.naturalHeight))).toBe(80);
+  await checkAccessibility();
+  await covers.getByRole('button', { name: 'Save' }).click();
+  await expect(covers).toBeHidden();
+  // It stands upright: which part of it lists show is asked at once.
+  const chosen = page.getByRole('dialog', { name: 'arms' });
+  await expect(chosen.getByRole('slider', { name: 'What small pictures show' })).toBeVisible();
+  await chosen.getByRole('button', { name: 'Save' }).click();
+  await expect(chosen).toBeHidden();
+  await expect(page.getByRole('button', { name: 'arms', exact: true }).locator('img')).toBeVisible();
+  const path = new URL(page.url()).pathname;
+  await page.goto('/projects');
+  await expect(page.locator(`li:has(a[href="${path}"]) img`).first()).toHaveAttribute('src', /photos\/[^/]+\/preview/);
 });

@@ -20,6 +20,10 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - Each filament of a file has its own price. With Spoolman, it is the one of the spool of the same material and colour. Without
   it, the settings of Cost have a price for each material that your files use. **See the details** has a line for each filament.
 - A spool at zero in Spoolman is no longer free: the price of its filament counts, with a warning.
+- A 3MF from a site of models often holds its cover and photos of the finished object. **Choose its picture** now proposes them,
+  and the one you choose joins the photos of the project. 3MF files that are there already are read again after the update.
+- A photo that stands upright, or a very wide one, no longer has to be cut in its middle: open it, and slide the frame over what
+  small pictures should show. Lists, the search and public links follow.
 - The picture of a plate fills its place: the empty room that slicers leave around objects is cut. Files that are there already
   are read again after the update.
 
@@ -28,6 +32,7 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - Everything that is erased for good, or takes an access away, now asks first and says what goes: a printer and its prices, a
   public link, an API token, an invitation, a saved password, a member of a project, an account that is disabled, the
   two-step sign-in of someone. Prints, photos and links of a project ask too, and say that the trash keeps them.
+- On a phone, a double tap on a button that deletes also answered the question that opened under the finger.
 - A shorter life for the trash or for the activity log warns that what is older will be erased.
 - The role of a member that the server refuses to change no longer looks changed.
 - The price of a filament in Spoolman was divided by the weight of the spool, even when that was not the same. Each price now goes

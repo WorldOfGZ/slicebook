@@ -181,6 +181,10 @@ class Note(Base):
     revision: Mapped[int] = mapped_column(default=1)
 
 
+# The middle of a photo.
+CENTRED = 50
+
+
 class Photo(Base):
     """A photo, without anything the camera wrote about itself or its position."""
 
@@ -191,6 +195,8 @@ class Photo(Base):
     filename: Mapped[str] = mapped_column(String(140))
     width: Mapped[int]
     height: Mapped[int]
+    # What small pictures show of it when they cut it: from 0, its top or its left, to 100.
+    framing: Mapped[int] = mapped_column(default=CENTRED)
     # The print it shows. Not a foreign key: one can be in the trash without the other.
     print_id: Mapped[uuid.UUID | None] = mapped_column(default=None)
 

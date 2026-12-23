@@ -15,6 +15,7 @@ from slicebook.metadata import light
 from slicebook.models import (
     FileRole,
     FileVersion,
+    Photo,
     Project,
     ProjectFile,
     TrashKind,
@@ -311,13 +312,33 @@ def draw(  # noqa: PLR0913, PLR0917 - one object, and what the browser says of i
     return file
 
 
-def picture(project: Project, file_id: uuid.UUID, number: int, plate: int | None) -> Path:
-    """Where the picture of a version is, or the one of a plate."""
+def picture(
+    project: Project,
+    file_id: uuid.UUID,
+    number: int,
+    plate: int | None = None,
+    photo: int | None = None,
+) -> Path:
+    """Where the picture of a version is, the one of a plate, or a photo that came with it."""
     _file, version = _version(project, file_id, number)
-    path = pictures.drawn(version.id) if plate is None else pictures.plate(version.id, plate)
+    if photo is not None:
+        path = pictures.photo(version.id, photo)
+    elif plate is not None:
+        path = pictures.plate(version.id, plate)
+    else:
+        path = pictures.drawn(version.id)
     if not path.is_file():
         raise AppError(ErrorCode.NOT_FOUND, "No picture", 404)
     return path
+
+
+def take_photo(  # noqa: PLR0913, PLR0917 - a photo, and where it is
+    db: Session, project: Project, user: User, file_id: uuid.UUID, number: int, photo: int
+) -> Photo:
+    """Make a photo of the project from one that came with a version."""
+    path = picture(project, file_id, number, photo=photo)
+    title = names.split(changes.child(project.files, file_id).name)[0]
+    return photos.adopt(db, project.id, user, path, title, once=True)
 
 
 def lighten(

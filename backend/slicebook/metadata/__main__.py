@@ -8,17 +8,23 @@ and nothing else.
 
 import io
 import sys
+import time
+from contextlib import suppress
 from pathlib import Path
 
 from PIL import Image
 
-from slicebook.metadata import bgcode, freecad, gcode, limit, solidworks, threemf
+from slicebook.metadata import bgcode, freecad, gcode, limit, pixels, solidworks, threemf
+from slicebook.metadata.details import MOST_PHOTOS
 
 # In pixels, for the longest side.
 _LARGEST = 800
 # A slicer leaves a small picture in a G-code. Further than that, it would only be blurred.
 _ENLARGED = 3
 _MAX_PIXELS = 16_000_000
+_LARGEST_PHOTO = (1600, 1600)
+# In seconds. What the file says of the print matters more than its last photos.
+_PATIENCE = 20
 _READERS = {
     ".3mf": threemf.read,
     ".gcode.3mf": threemf.read,
@@ -54,14 +60,28 @@ def _save(content: bytes, path: Path) -> bool:
     return True
 
 
+def _keep_photos(source: Path, folder: Path) -> int:
+    """The photos that come with a model, from their pixels alone. Returns how many there are."""
+    kept, started = 0, time.monotonic()
+    for content in threemf.photos(source):
+        if kept == MOST_PHOTOS or time.monotonic() - started > _PATIENCE:
+            break
+        with suppress(MemoryError, OSError, SyntaxError, ValueError):
+            pixels.photo(io.BytesIO(content), folder / f"photo_{kept + 1}.jpg", _LARGEST_PHOTO)
+            kept += 1
+    return kept
+
+
 def main(source: Path, extension: str, folder: Path) -> str:
-    """Return the details as JSON, and leave the pictures of the plates in ``folder``."""
+    """Return the details as JSON, and leave the pictures in ``folder``."""
     details, pictures = _READERS[extension](source)
     for plate in details.plates:
         content = pictures.get(plate.number)
         plate.picture = content is not None and _save(
             content, folder / f"plate_{plate.number}.webp"
         )
+    if _READERS[extension] is threemf.read:
+        details.photos = _keep_photos(source, folder)
     return details.model_dump_json()
 
 

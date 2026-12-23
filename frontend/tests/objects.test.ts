@@ -48,7 +48,7 @@ const sliced = (number: number, more: Partial<Version> = {}) =>
     shape: null, picture: null, analysis: 'done',
     details: {
       slicer: 'OrcaSlicer 2.5', printer: 'Snapmaker U1', nozzle: 0.4, layer_height: 0.2,
-      plates: [plate(1)], personal: ['account', 'paths'], variants: [],
+      plates: [plate(1)], personal: ['account', 'paths'], variants: [], photos: 0,
     },
     ...more,
   });
@@ -325,7 +325,7 @@ describe('an object', () => {
   it('says when its file lost its colours, whose preview still shows them', async () => {
     // As a CAD program writes it: a picture, and nothing about plates nor filaments.
     const bare = plate(1, { seconds: null, grams: null, layers: null, objects: [], filaments: [] });
-    const details = { slicer: null, printer: null, nozzle: null, layer_height: null, plates: [bare], personal: [], variants: [] };
+    const details = { slicer: null, printer: null, nozzle: null, layer_height: null, plates: [bare], personal: [], variants: [], photos: 0 };
     const cad = { ...ARM, name: 'rug.3MF', versions: [version(1, { details })] };
     const { wrapper } = await show([cad]);
     await vi.waitFor(() => expect(wrapper.text()).toContain('does not hold the colours of its object'), PATIENCE);
@@ -345,7 +345,7 @@ describe('an object', () => {
     const naked = version(1, { picture: null, shape: null });
     const lid = { ...ARM, id: 'lid', name: 'lid.stl', versions: [naked] };
     const readme = { ...ARM, id: 'readme', name: 'readme.txt', role: 'other' as const, versions: [naked] };
-    const photo = { id: 'front', caption: '', width: 4, height: 3, print_id: null };
+    const photo = { id: 'front', caption: '', width: 4, height: 3, framing: 50, print_id: null };
     const whole = { ...project(readme, PLATE, lid, ARM), photos: [photo] };
     const sent: unknown[] = [];
     const { wrapper } = await show([ARM], {
@@ -381,6 +381,68 @@ describe('an object', () => {
     expect(checked()).toBe('lid');
     await click('Automatic');
     expect(sent).toEqual(['lid', null]);
+  });
+
+  it('offers a choice as soon as a 3MF brings one photo', async () => {
+    const offered = async (photos: number) => {
+      const bare = sliced(1, { details: { plates: [], personal: [], variants: [], photos } });
+      const { wrapper } = await show([{ ...PLATE, name: 'man.gcode', versions: [bare] }]);
+      await wrapper.get('[aria-label="Project actions"]').trigger('click');
+      await vi.waitFor(() => expect(page.find('[role="menuitem"]').exists()).toBe(true), PATIENCE);
+      const items = page.findAll('[role="menuitem"]').map((one) => one.text());
+      wrapper.unmount();
+      return items.includes('Choose its picture');
+    };
+    expect(await offered(0)).toBe(false);
+    expect(await offered(1)).toBe(true);
+  });
+
+  it('gives its photos to the project that wants one', async () => {
+    const details = PLATE.versions[0]?.details;
+    if (!details) throw new Error('unreachable');
+    const man = {
+      ...PLATE, id: 'man', name: 'man.3mf',
+      // The last version that has some. Nothing says that a newer one is without them on purpose.
+      versions: [sliced(1, { details: { ...details, photos: 9 } }), sliced(2, { details: { ...details, photos: 2 } }), sliced(3)],
+    };
+    const taken = { id: 'taken', caption: 'man', width: 3, height: 4, framing: 50, print_id: null };
+    // Alone in its project: there is a choice all the same.
+    const { requests } = await show([man], {
+      'POST /projects/p1/files/man/versions/2/photos/2': taken,
+      'PUT /projects/p1/cover': { ...project(man), cover: 'taken', photos: [taken] },
+      'PATCH /projects/p1/photos/taken': taken,
+    });
+    const open = async () => {
+      await page.get('[aria-label="Project actions"]').trigger('click');
+      await vi.waitFor(() => expect(page.find('[role="menuitem"]').exists()).toBe(true), PATIENCE);
+      await page.findAll('[role="menuitem"]').find((one) => one.text() === 'Choose its picture')?.trigger('click');
+      await vi.waitFor(() => expect(page.find('[role="dialog"]').exists()).toBe(true), PATIENCE);
+      return page.get('[role="dialog"]');
+    };
+    const dialog = await open();
+    // Only the file that brings some has a part of its own.
+    expect(dialog.findAll('legend').map((one) => one.text())).toEqual(['Picture of the project', 'Photos in man.3mf']);
+    const [, brought] = dialog.findAll('fieldset');
+    if (!brought) throw new Error('unreachable');
+    expect(brought.findAll('label').map((one) => one.text())).toEqual(['Photo 1', 'Photo 2']);
+    expect(brought.findAll('img').map((one) => one.attributes('src'))).toEqual(
+      [1, 2].map((photo) => `/api/v1/projects/p1/files/man/versions/2/picture?photo=${photo}`),
+    );
+    await brought.findAll('input')[1]?.setValue();
+    await dialog.get('form').trigger('submit');
+    await vi.waitFor(() => expect(page.find('[role="slider"]').exists()).toBe(true), PATIENCE);
+    // It joins the photos of the project first, and stands for it as one of them.
+    expect(requests.slice(-2).map(({ route, body }) => [route, body])).toEqual([
+      ['POST /projects/p1/files/man/versions/2/photos/2', undefined],
+      ['PUT /projects/p1/cover', { item_id: 'taken' }],
+    ]);
+    // Lists cut a photo that stands upright: which part they show is asked at once.
+    const photo = page.get('[role="dialog"]');
+    expect(photo.get('h2').text()).toBe('man');
+    await photo.get('[role="slider"]').trigger('keydown', { key: 'Home' });
+    await photo.get('form').trigger('submit');
+    await vi.waitFor(() => expect(page.find('[role="dialog"]').exists()).toBe(false), PATIENCE);
+    expect(requests.at(-2)?.body).toEqual({ caption: 'man', framing: 0 });
   });
 
   it('shows its picture and how far it is while it loads', async () => {
@@ -466,7 +528,7 @@ describe('a sliced file', () => {
     const bare = plate(1, { seconds: null, grams: null, layers: null, objects: [], filaments: [] });
     const details = {
       slicer: null, printer: null, nozzle: null, layer_height: null, plates: [bare], personal: ['author' as const],
-      program: 'SolidWorks 2023', material: 'POLYURETHANE', mass: 498.74, variant: 'Runway 09', variants: ['Runway 05', 'Runway 09'],
+      program: 'SolidWorks 2023', material: 'POLYURETHANE', mass: 498.74, variant: 'Runway 09', variants: ['Runway 05', 'Runway 09'], photos: 0,
     };
     const source: ProjectFile = {
       id: 'cad', name: 'arm.SLDPRT', role: 'source', color: null, cleaned: false,

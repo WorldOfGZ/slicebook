@@ -21,6 +21,7 @@ from slicebook.schemas.projects import (
     NewUpload,
     NewVersion,
     ObjectPicture,
+    Photo,
     Source,
     Sources,
     UploadState,
@@ -260,10 +261,19 @@ def get_version_picture(
     file_id: uuid.UUID,
     number: int,
     plate: Annotated[int | None, Query(description="A plate of a sliced file")] = None,
+    photo: Annotated[int | None, Query(description="A photo that came with a 3MF")] = None,
 ) -> FileResponse:
-    """The picture of an object, or of a plate."""
-    path = files.picture(access.project, file_id, number, plate)
-    return FileResponse(path, media_type="image/webp", headers=PICTURE_HEADERS)
+    """The picture of an object or of a plate, or a photo that came with it."""
+    path = files.picture(access.project, file_id, number, plate, photo)
+    kind = "image/webp" if photo is None else "image/jpeg"
+    return FileResponse(path, media_type=kind, headers=PICTURE_HEADERS)
+
+
+@router.post(f"{_VERSION}/photos/{{photo}}", operation_id="takePhoto", status_code=_CREATED)
+def take_photo(db: Db, access: EditorDep, file_id: uuid.UUID, number: int, photo: int) -> Photo:
+    """Add a photo that came with a 3MF to those of the project. It is never there twice."""
+    taken = files.take_photo(db, access.project, access.user, file_id, number, photo)
+    return Photo.model_validate(taken)
 
 
 @router.put(f"{_VERSION}/light", operation_id="lightenVersion", max_body_size=MAX_PIECE)

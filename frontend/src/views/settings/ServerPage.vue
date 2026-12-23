@@ -13,6 +13,7 @@ import UiNotice from '@/components/UiNotice.vue';
 import UiSection from '@/components/UiSection.vue';
 import UiSelect from '@/components/UiSelect.vue';
 import UiSetting from '@/components/UiSetting.vue';
+import UiStatus from '@/components/UiStatus.vue';
 import UiSwitch from '@/components/UiSwitch.vue';
 import { connection } from '@/browser';
 import { useDates } from '@/i18n/format';
@@ -232,9 +233,9 @@ async function save(): Promise<void> {
         :options="trashLives"
       />
       <UiSelect v-else v-model="auditDays" :label="t('server.lifetime')" :options="lifetimes" />
-      <UiNotice v-if="sooner" kind="warning">
+      <UiStatus v-if="sooner" kind="warning" role="status">
         {{ t(`server.${sooner.what}_sooner`, { days: t('server.days', { count: sooner.count }) }) }}
-      </UiNotice>
+      </UiStatus>
     </UiForm>
   </UiDialog>
   <ReleasesDialog v-if="reading" v-model:open="reading" />

@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
 import { useAction } from '@/api/action';
-import { api, connection as server, type Offer, type Project, type ProjectFile, unwrap } from '@/api/client';
+import { api, connection as server, type Offer, type Photo, type Project, type ProjectFile, unwrap } from '@/api/client';
 import { connection } from '@/browser';
 import type { Difference, Shown } from '@/components/ObjectViewer.vue';
 import DropZone from '@/components/DropZone.vue';
@@ -16,6 +16,7 @@ import UiEmpty from '@/components/UiEmpty.vue';
 import UiIcon from '@/components/UiIcon.vue';
 import UiMenu from '@/components/UiMenu.vue';
 import UiSegments from '@/components/UiSegments.vue';
+import { isCut } from '@/framing';
 import { useSizes } from '@/i18n/format';
 import { canOpen, hasSlicers } from '@/slicers';
 import { useSession } from '@/stores/session';
@@ -24,10 +25,11 @@ import { prepare } from '@/three/reader';
 import CoverDialog from './CoverDialog.vue';
 import FileList from './FileList.vue';
 import FilePanel from './FilePanel.vue';
-import { before, type Chosen, contentOf, pictureOf, sourceOf, standIns } from './files';
+import { before, type Chosen, contentOf, photosIn, pictureOf, sourceOf, standIns } from './files';
 import LinksSection from './LinksSection.vue';
 import MembersDialog from './MembersDialog.vue';
 import NotesSection from './NotesSection.vue';
+import PhotoDialog from './PhotoDialog.vue';
 import PhotosSection from './PhotosSection.vue';
 import PrintsSection from './PrintsSection.vue';
 import ProjectDialog from './ProjectDialog.vue';
@@ -344,9 +346,13 @@ const editing = ref(false);
 const sharing = ref(false);
 const deleting = ref(false);
 const covering = ref(false);
+/** The only object of a project stands for it by itself. A photo inside a 3MF never does. */
+const hasChoice = computed(
+  () => !!project.value && (standIns(project.value).length > 1 || project.value.files.some((file) => photosIn(file).length)),
+);
 const menu = computed(() => [
   ...(canEdit.value ? [{ label: t('project.edit'), act: () => (editing.value = true) }] : []),
-  ...(canEdit.value && project.value && standIns(project.value).length > 1
+  ...(canEdit.value && hasChoice.value
     ? [{ label: t('project.cover'), act: () => (covering.value = true) }]
     : []),
   // Nobody to give access to, on most instances.
@@ -358,9 +364,16 @@ const menu = computed(() => [
     : []),
 ]);
 
-/** An object that nobody looked at has no picture: it is opened, which makes one. */
+/** The photo that has just been chosen to stand for the project. */
+const framing = ref<Photo>();
+
+/**
+ * An object that nobody looked at has no picture: it is opened, which makes one. A photo that lists
+ * cut is opened too, to say which part they show.
+ */
 function covered(now: Project): void {
   project.value = now;
+  framing.value = now.photos.find((photo) => photo.id === now.cover && isCut(photo));
   const chosen = standIns(now).find(({ id }) => id === now.cover);
   if (chosen && !chosen.object && !chosen.photoId) select(now.files.find(({ id }) => id === now.cover));
 }
@@ -549,6 +562,7 @@ function drop(files: File[]): void {
     <ShareDialog v-if="isOwner" v-model:open="shareVisible" :project="project" :chosen="chosen" />
     <MembersDialog v-model:open="sharing" :project="project" @changed="project = $event" />
     <CoverDialog v-model:open="covering" :project="project" @chosen="covered" />
+    <PhotoDialog v-model="framing" :project-id="project.id" editable @changed="load" />
     <UploadDialog
       v-model:open="uploading"
       :project="project"

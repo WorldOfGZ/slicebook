@@ -64,6 +64,17 @@ class ProjectCover(BaseModel):
     )
 
 
+type Framing = Annotated[
+    int,
+    Field(
+        ge=0,
+        le=100,
+        description="What small pictures show of a photo that they cut: from its top or its left "
+        "(0) to its other end (100)",
+    ),
+]
+
+
 class ProjectSummary(BaseModel):
     """A project in a list."""
 
@@ -76,6 +87,7 @@ class ProjectSummary(BaseModel):
     files: int
     version: int | None = Field(description="Current version, when the project has a single file")
     cover: uuid.UUID | None = Field(description="A photo that stands for it, without an object")
+    cover_framing: Framing = Field(description="The framing of that photo")
     object: ObjectPicture | None = Field(description="The object that stands for it")
 
 
@@ -229,13 +241,15 @@ class Photo(BaseModel):
     caption: str
     width: int
     height: int
+    framing: Framing
     print_id: uuid.UUID | None = Field(description="The print it shows")
 
 
 class PhotoUpdate(BaseModel):
-    """Change the caption of a photo."""
+    """Change the caption of a photo, or its framing. What is left out stays as it is."""
 
-    caption: Caption
+    caption: Caption | None = None
+    framing: Framing | None = None
 
 
 class NewNote(BaseModel):

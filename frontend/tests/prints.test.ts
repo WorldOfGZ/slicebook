@@ -33,7 +33,7 @@ const PROJECT: Project = {
   id: 'p1', title: 'Camera mount', description: '', status: 'active', role: 'owner', tags: [],
   cover: null, folder: 'camera-mount', created_at: '2026-12-21T18:00:00Z', updated_at: '2026-12-21T18:00:00Z',
   notes: [], links: [], prints: [PRINT],
-  photos: [{ id: 'ph1', caption: '', width: 8, height: 6, print_id: 'pr1' }],
+  photos: [{ id: 'ph1', caption: '', width: 8, height: 6, framing: 50, print_id: 'pr1' }],
   members: [{ user_id: 'owner-id', username: 'owner', role: 'owner' }],
   files: [
     {
@@ -44,7 +44,7 @@ const PROJECT: Project = {
           author: 'owner', analysis: 'done', shape: null, picture: null, light: [], cost: null, side: 0, sources: [],
           details: {
             slicer: 'OrcaSlicer', printer: 'Bambu Lab A1 mini', nozzle: 0.4, layer_height: 0.2,
-            plates: [plate(1, 9360, 41.2), plate(2, 1800, 5)], personal: [], variants: [],
+            plates: [plate(1, 9360, 41.2), plate(2, 1800, 5)], personal: [], variants: [], photos: 0,
           },
         },
       ],

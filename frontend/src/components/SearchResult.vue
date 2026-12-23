@@ -12,7 +12,7 @@ const describe = useDescription();
 
 <template>
   <span class="result">
-    <ProjectPicture :project-id="hit.project_id" :object="hit.object" :photo-id="hit.cover" />
+    <ProjectPicture :project-id="hit.project_id" :object="hit.object" :photo-id="hit.cover" :framing="hit.cover_framing" />
     <span class="text">
       <strong><FileName :name="hit.title" /></strong>
       <span class="muted">{{ describe(hit) }}</span>

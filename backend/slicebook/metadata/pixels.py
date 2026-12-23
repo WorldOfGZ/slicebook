@@ -30,15 +30,17 @@ class Refused(ValueError):
     """Not a picture, or too large."""
 
 
-def photo(source: Path, copy: Path) -> tuple[int, int]:
+def photo(
+    source: Path | io.BytesIO, copy: Path, largest: tuple[int, int] = _LARGEST
+) -> tuple[int, int]:
     """The picture alone, upright, at a reasonable size, in the usual colours."""
     with Image.open(source, formats=("JPEG", "PNG", "WEBP")) as sent:
         shrinks = sent.format == "JPEG" and not sent.info.get("progressive")
         if sent.width * sent.height > (_MOST_JPEG if shrinks else _MOST):
             raise Refused
-        sent.draft("RGB", _LARGEST)
+        sent.draft("RGB", largest)
         upright = ImageOps.exif_transpose(sent)
-        upright.thumbnail(_LARGEST)
+        upright.thumbnail(largest)
         flat = _flatten(upright)
     flat.save(copy, "JPEG", quality=QUALITY, optimize=True, progressive=True)
     return flat.size

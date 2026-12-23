@@ -4529,7 +4529,7 @@
           "files"
         ],
         "summary": "Get Version Picture",
-        "description": "The picture of an object, or of a plate.",
+        "description": "The picture of an object or of a plate, or a photo that came with it.",
         "operationId": "getVersionPicture",
         "security": [
           {
@@ -4586,11 +4586,139 @@
               "title": "Plate"
             },
             "description": "A plate of a sliced file"
+          },
+          {
+            "name": "photo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A photo that came with a 3MF",
+              "title": "Photo"
+            },
+            "description": "A photo that came with a 3MF"
           }
         ],
         "responses": {
           "200": {
             "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/files/{file_id}/versions/{number}/photos/{photo}": {
+      "post": {
+        "tags": [
+          "files"
+        ],
+        "summary": "Take Photo",
+        "description": "Add a photo that came with a 3MF to those of the project. It is never there twice.",
+        "operationId": "takePhoto",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "File Id"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Number"
+            }
+          },
+          {
+            "name": "photo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Photo"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Photo"
+                }
+              }
+            }
           },
           "401": {
             "content": {
@@ -5134,7 +5262,7 @@
           "photos"
         ],
         "summary": "Update Photo",
-        "description": "Change the caption of a photo.",
+        "description": "Change the caption of a photo, or what small pictures show of it.",
         "operationId": "updatePhoto",
         "security": [
           {
@@ -10093,6 +10221,14 @@
             "title": "Variant",
             "description": "The one that was saved last"
           },
+          "photos": {
+            "type": "integer",
+            "maximum": 24.0,
+            "minimum": 0.0,
+            "title": "Photos",
+            "description": "Photos of the object that a 3MF brings along, its cover first",
+            "default": 0
+          },
           "variants": {
             "items": {
               "type": "string"
@@ -10416,6 +10552,12 @@
         "title": "FileUpdate",
         "description": "Rename a file, or correct its role."
       },
+      "Framing": {
+        "type": "integer",
+        "maximum": 100.0,
+        "minimum": 0.0,
+        "description": "What small pictures show of a photo that they cut: from its top or its left (0) to its other end (100)"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -10520,6 +10662,10 @@
             ],
             "title": "Cover",
             "description": "First photo of the project"
+          },
+          "cover_framing": {
+            "$ref": "#/components/schemas/Framing",
+            "description": "The framing of that photo"
           }
         },
         "type": "object",
@@ -10531,7 +10677,8 @@
           "excerpt",
           "file_id",
           "object",
-          "cover"
+          "cover",
+          "cover_framing"
         ],
         "title": "Hit",
         "description": "Something that was found."
@@ -12133,6 +12280,9 @@
             "type": "integer",
             "title": "Height"
           },
+          "framing": {
+            "$ref": "#/components/schemas/Framing"
+          },
           "print_id": {
             "anyOf": [
               {
@@ -12153,6 +12303,7 @@
           "caption",
           "width",
           "height",
+          "framing",
           "print_id"
         ],
         "title": "Photo",
@@ -12161,17 +12312,31 @@
       "PhotoUpdate": {
         "properties": {
           "caption": {
-            "type": "string",
-            "maxLength": 200,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Caption"
+          },
+          "framing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Framing"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
-        "required": [
-          "caption"
-        ],
         "title": "PhotoUpdate",
-        "description": "Change the caption of a photo."
+        "description": "Change the caption of a photo, or its framing. What is left out stays as it is."
       },
       "Picture": {
         "properties": {
@@ -13049,6 +13214,10 @@
             "title": "Cover",
             "description": "A photo that stands for it, without an object"
           },
+          "cover_framing": {
+            "$ref": "#/components/schemas/Framing",
+            "description": "The framing of that photo"
+          },
           "object": {
             "anyOf": [
               {
@@ -13072,6 +13241,7 @@
           "files",
           "version",
           "cover",
+          "cover_framing",
           "object"
         ],
         "title": "ProjectSummary",
@@ -13399,6 +13569,11 @@
           "height": {
             "type": "integer",
             "title": "Height"
+          },
+          "framing": {
+            "type": "integer",
+            "title": "Framing",
+            "description": "What a small picture shows of it, from 0 to 100"
           }
         },
         "type": "object",
@@ -13406,7 +13581,8 @@
           "id",
           "caption",
           "width",
-          "height"
+          "height",
+          "framing"
         ],
         "title": "PublicPhoto",
         "description": "A photo of the project."

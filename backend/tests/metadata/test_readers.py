@@ -14,11 +14,11 @@ import zlib
 from pathlib import Path
 
 import pytest
-from library import archive
-from PIL import Image
+from library import archive, picture
+from PIL import ExifTags, Image
 
 from slicebook.metadata.__main__ import main
-from slicebook.metadata.details import Details, Personal
+from slicebook.metadata.details import MOST_PHOTOS, Details, Personal
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 
@@ -304,6 +304,77 @@ def test_a_plain_3mf(tmp_path: Path) -> None:
     details = _read(tmp_path, ".3mf", archive(**{"Metadata/thumbnail.png": png()}))
     assert (details.slicer, len(details.plates), details.plates[0].picture) == (None, 1, True)
     assert _read(tmp_path, ".3mf", archive(a=b"")) == Details()
+
+
+MODEL_PHOTO = "Auxiliaries/Model Pictures/8820_1426_n"
+PROFILE_PHOTO = "Auxiliaries/Profile Pictures/8820_1426_n"
+
+
+def _sizes(folder: Path) -> list[tuple[int, int]]:
+    """Of the photos that were kept, in their order."""
+    found = sorted(folder.glob("photo_*.jpg"), key=lambda path: int(path.stem[6:]))
+    sizes: list[tuple[int, int]] = []
+    for path in found:
+        with Image.open(path) as photo:
+            sizes.append(photo.size)
+    return sizes
+
+
+def test_the_photos_that_come_with_a_model(tmp_path: Path) -> None:
+    """Its cover once, then those of the model, then those of the profile that are not the same."""
+    portrait = picture((60, 80), "WEBP")
+    details = _read(
+        tmp_path,
+        ".3mf",
+        _bambu(
+            **{
+                f"{PROFILE_PHOTO}.webp": portrait,
+                f"{PROFILE_PHOTO}_2.png": picture((50, 50), "PNG"),
+                f"{MODEL_PHOTO}.webp": portrait,
+                f"{MODEL_PHOTO}.JPG": picture((2000, 1000)),
+                "Auxiliaries/Assembly Guide/guide.pdf": b"%PDF",
+                "Auxiliaries/Model Pictures/notes.txt": b"words",
+                "Auxiliaries/.thumbnails/thumbnail_3mf.png": png((24, 18)),
+                "Auxiliaries/.thumbnails/thumbnail_middle.png": png((68, 51)),
+            }
+        ),
+    )
+    assert details.photos == 4
+    assert _sizes(tmp_path) == [(68, 51), (60, 80), (1600, 800), (50, 50)]
+    assert "8820" not in details.model_dump_json()
+
+
+def test_a_photo_of_a_model_does_not_say_where_it_was_taken(tmp_path: Path) -> None:
+    """The same rule as for the others."""
+    exif = Image.Exif()
+    exif[ExifTags.Base.Make] = "PhoneMaker"
+    exif[ExifTags.Base.Orientation] = 6
+    _read(tmp_path, ".3mf", _bambu(**{f"{MODEL_PHOTO}.jpg": picture((80, 40), exif=exif)}))
+    assert _sizes(tmp_path) == [(40, 80)]
+    assert b"PhoneMaker" not in (tmp_path / "photo_1.jpg").read_bytes()
+
+
+def test_a_photo_that_cannot_be_read_is_left_out(tmp_path: Path) -> None:
+    """The others stay, and so does everything that the file says of the print."""
+    damaged, good = b"a photo that lost a few points", picture((30, 20))
+    content = _bambu(
+        **{f"{MODEL_PHOTO}_1.jpg": damaged, f"{MODEL_PHOTO}_2.jpg": good[:200]}
+        | {f"{MODEL_PHOTO}_3.jpg": good}
+    )
+    details = _read(tmp_path, ".gcode.3mf", content.replace(damaged, damaged.upper()))
+    assert (details.photos, _sizes(tmp_path)) == (1, [(30, 20)])
+    assert details.plates[0].seconds == 9360
+
+
+def test_a_file_full_of_photos_gives_the_first_ones(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Neither more than a page can show, nor longer than someone waits."""
+    many = {f"{MODEL_PHOTO}_{number}.jpg": picture((number, 9)) for number in range(1, 31)}
+    assert _read(tmp_path, ".3mf", _bambu(**many)).photos == MOST_PHOTOS
+    monkeypatch.setattr("slicebook.metadata.__main__._PATIENCE", -1)
+    details = _read(tmp_path, ".3mf", _bambu(**many))
+    assert (details.photos, len(details.plates)) == (0, 2)
 
 
 @pytest.mark.parametrize(

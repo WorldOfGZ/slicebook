@@ -13,6 +13,13 @@ The first object stands for its project. When it says little, open the menu of t
 any object, plate or photo will do. An object that is chosen also opens first on the page of the project and on its
 public links. An object that nobody opened yet has no picture: it is drawn once you choose it.
 
+A 3MF from a site of models often brings its cover and photos of the finished object. They are proposed there too, under
+the name of the file. The one you choose joins the photos of the project.
+
+Small pictures are all of the same shape, so a photo that stands upright, or a very wide one, is cut. Open it, and
+slide the frame over what you want to show. It opens by itself when you choose such a photo for the project. Lists, the search
+and public links follow. **Centre** goes back to the middle.
+
 The search bar, at the top of every page, looks in titles, tags, files, comments, notes and links. All the words
 must be there, in any order, with or without accents: `lamp arm` finds the arm of the lamp.
 
@@ -22,7 +29,7 @@ must be there, in any order, with or without accents: `lamp arm` finds the arm o
 
 | Kind | Formats | What Slicebook does with them |
 | --- | --- | --- |
-| Mesh | STL, OBJ, 3MF | Shows them in three dimensions, measures them, compares their versions |
+| Mesh | STL, OBJ, 3MF | Shows them in three dimensions, measures them, compares their versions, finds the photos in a 3MF |
 | Sliced file | G-code, binary G-code, sliced 3MF | Reads the time, the weight, the filaments and the plates |
 | Source | SolidWorks, FreeCAD | Shows the preview they hold, and what they say: program, material, mass, variants |
 | | STEP, Fusion, Blender... | Keeps them |

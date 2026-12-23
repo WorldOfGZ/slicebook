@@ -69,7 +69,7 @@ def test_a_link_shows_a_project_and_nothing_about_people(
     assert (shown["title"], shown["description"]) == ("Desk lamp", "On the desk")
     assert [file["name"] for file in shown["files"]] == ["bracket.stl", "plate.gcode.3mf"]
     assert shown["notes"] == [{"title": "Assembly", "content": "Glue it"}]
-    assert [photo["caption"] for photo in shown["photos"]] == ["Front"]
+    assert [(photo["caption"], photo["framing"]) for photo in shown["photos"]] == [("Front", 50)]
     for secret in ("owner", "Private words", "Paul", "2026-", "U1", "failed", project["id"]):
         assert secret not in answer.text, secret
     for file in project["files"]:

@@ -14,6 +14,7 @@ from slicebook.models.base import Base
 from slicebook.models.integration import IntegrationConfig
 from slicebook.models.printer import Offer, Printer
 from slicebook.models.project import (
+    CENTRED,
     Analysis,
     Cause,
     FileRole,
@@ -35,6 +36,7 @@ from slicebook.models.setting import Setting
 from slicebook.models.trash import TrashEntry, TrashKind
 
 __all__ = [
+    "CENTRED",
     "AccountLink",
     "Analysis",
     "ApiToken",

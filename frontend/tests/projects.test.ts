@@ -73,7 +73,7 @@ const PROJECT: Project = {
   updated_at: '2026-12-21T18:00:00Z',
   files: [ARM, PLATE],
   notes: [NOTE],
-  photos: [{ id: 'ph1', caption: 'Front', width: 800, height: 600, print_id: null }],
+  photos: [{ id: 'ph1', caption: 'Front', width: 800, height: 600, framing: 50, print_id: null }],
   links: [{ id: 'l1', title: 'Screw', url: 'https://example.com/screw' }],
   prints: [],
   members: [
@@ -144,7 +144,7 @@ describe('library', () => {
   it('shows every project but the archived ones', async () => {
     serve({
       'GET /projects': [
-        summary('Mount', { files: 1, version: 3, cover: 'ph1' }),
+        summary('Mount', { files: 1, version: 3, cover: 'ph1', cover_framing: 10 }),
         summary('Drawer', { files: 2, status: 'done' }),
         summary('Old', { status: 'archived' }),
       ],
@@ -153,6 +153,7 @@ describe('library', () => {
     const cards = () => wrapper.findAll('li').map((card) => card.text());
     expect(cards()).toEqual(['Mountv3, in progress', 'Drawer2 files, done']);
     expect(wrapper.get('li img').attributes('src')).toBe('/api/v1/projects/Mount/photos/ph1/preview');
+    expect(wrapper.get('li img').attributes('style')).toContain('object-position: 10% 10%');
     await wrapper.get('select').setValue('archived');
     expect(cards()).toEqual(['Oldno file, archived']);
     await wrapper.get('select').setValue('idea');
@@ -768,10 +769,82 @@ describe('photos', () => {
     const photo = () => wrapper.get('img[alt="Front"]').trigger('click');
     await photo();
     await submit('Back');
-    expect(requests.at(-2)?.body).toEqual({ caption: 'Back' });
+    expect(requests.at(-2)?.body).toEqual({ caption: 'Back', framing: 50 });
     await photo();
+    // Small pictures have its shape: they show all of it.
+    expect(dialog().find('[role="slider"]').exists()).toBe(false);
+    expect(dialog().text()).not.toContain('Centre');
     await agree(requests, () => click('Delete the photo', dialog()), 'It goes to the trash.', 'Delete the photo');
     expect(requests.at(-2)?.route).toBe('DELETE /projects/p1/photos/ph1');
+  });
+});
+
+describe('the frame of a photo', () => {
+  const PHOTO = { id: 'ph1', caption: 'Front', framing: 50, print_id: null };
+
+  /** A photo open in its window, drawn 300 pixels large as its shape allows. */
+  async function framed(width: number, height: number, routes = {}) {
+    const shown = { ...PHOTO, width, height };
+    vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(width);
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(height);
+    Element.prototype.setPointerCapture = vi.fn();
+    const { wrapper, requests } = await openProject({
+      'GET /projects/p1': { ...PROJECT, photos: [shown] },
+      'PATCH /projects/p1/photos/ph1': shown,
+      ...routes,
+    });
+    await wrapper.get('img[alt="Front"]').trigger('click');
+    const frame = dialog().get('[role="slider"]');
+    const style = () => (frame.element as HTMLElement).style;
+    const value = () => Number(frame.attributes('aria-valuenow'));
+    const drag = async (from: object, to: object) => {
+      await frame.trigger('pointerdown', { button: 0, pointerId: 1, ...from });
+      await frame.trigger('pointermove', to);
+      await frame.trigger('pointerup');
+    };
+    return { wrapper, requests, frame, style, value, drag };
+  }
+
+  it('slides along a photo that stands upright', async () => {
+    const { wrapper, requests, frame, style, value, drag } = await framed(300, 400);
+    // 225 of its 400 pixels are kept: 175 are left to slide on.
+    expect(frame.attributes('aria-orientation')).toBe('vertical');
+    expect([style().top, style().height]).toEqual(['21.875%', '56.25%']);
+    await drag({ clientX: 0, clientY: 200 }, { clientX: 90, clientY: 165 });
+    expect(value()).toBe(30);
+    expect([style().top, style().height]).toEqual(['13.125%', '56.25%']);
+    // Let go, it stays there. It never leaves the photo.
+    await frame.trigger('pointermove', { clientY: 0 });
+    expect(value()).toBe(30);
+    await drag({ clientY: 200 }, { clientY: -900 });
+    expect([value(), style().top]).toEqual([0, '0%']);
+    // Another button of the mouse is not a hand.
+    await drag({ clientY: 200, button: 2 }, { clientY: 300 });
+    expect(value()).toBe(0);
+
+    await dialog().get('form').trigger('submit');
+    await flushPromises();
+    expect(requests.at(-2)?.body).toEqual({ caption: 'Front', framing: 0 });
+    expect(wrapper.find('[role="slider"]').exists()).toBe(false);
+  });
+
+  it('slides sideways on a wide one, with the keyboard too, and goes back to the middle', async () => {
+    const { frame, style, value, drag } = await framed(800, 300);
+    expect(frame.attributes('aria-orientation')).toBe('horizontal');
+    expect([style().left, style().width]).toEqual(['25%', '50%']);
+    await drag({ clientX: 100, clientY: 0 }, { clientX: 300, clientY: 80 });
+    expect(value()).toBe(100);
+    for (const [key, there] of [['ArrowLeft', 98], ['ArrowUp', 96], ['ArrowRight', 98], ['ArrowDown', 100], ['ArrowDown', 100], ['Home', 0], ['End', 100], ['a', 100]] as const) {
+      await frame.trigger('keydown', { key });
+      expect([key, value()]).toEqual([key, there]);
+    }
+    await click('Centre', dialog());
+    expect(value()).toBe(50);
+  });
+
+  it('shows in the lists of the page', async () => {
+    const { wrapper } = await openProject({ 'GET /projects/p1': { ...PROJECT, photos: [{ ...PHOTO, width: 3, height: 4, framing: 15 }] } });
+    expect(wrapper.get('img[alt="Front"]').attributes('style')).toContain('object-position: 15% 15%');
   });
 });
 

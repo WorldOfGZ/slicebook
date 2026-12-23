@@ -26,6 +26,11 @@ def plate(version_id: uuid.UUID, number: int) -> Path:
     return folder(version_id) / f"plate_{number}.webp"
 
 
+def photo(version_id: uuid.UUID, number: int) -> Path:
+    """A photo that the author of a model put in the file."""
+    return folder(version_id) / f"photo_{number}.jpg"
+
+
 def light(version_id: uuid.UUID, number: int) -> Path:
     """The light copy of a plate, or of the whole object with 0 (metadata/light.py)."""
     return folder(version_id) / f"light_{number}.bin"

@@ -176,7 +176,10 @@ def _describe(project: Project) -> dict[str, Any]:
             {"title": note.title, "file": note.filename, "created_at": _date(note.created_at)}
             for note in project.notes
         ],
-        "photos": [{"caption": photo.caption, "file": photo.filename} for photo in project.photos],
+        "photos": [
+            {"caption": photo.caption, "file": photo.filename, "framing": photo.framing}
+            for photo in project.photos
+        ],
         "prints": [
             {
                 "printed_at": _date(entry.printed_at),

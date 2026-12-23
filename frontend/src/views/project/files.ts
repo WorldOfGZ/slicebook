@@ -1,4 +1,5 @@
 import type { ObjectPicture, Plate, Project, ProjectFile, Version } from '@/api/client';
+import type { FilePhoto } from '@/components/ProjectPicture.vue';
 import { formatOf } from '@/three/read';
 import type { Source } from '@/three/worker';
 
@@ -38,6 +39,7 @@ export interface StandIn {
   name: string;
   object?: ObjectPicture;
   photoId?: string;
+  framing?: number;
 }
 
 /**
@@ -59,7 +61,17 @@ export function standIns(project: Project): StandIn[] {
     ...files.filter(({ object }) => object?.plate),
   ]
     .map(({ id, name, object }): StandIn => ({ id, name, object }))
-    .concat(project.photos.map(({ id, caption }) => ({ id, name: caption, photoId: id })));
+    .concat(project.photos.map(({ id, caption, framing }) => ({ id, name: caption, photoId: id, framing })));
+}
+
+/** The photos that the author of a model put in its file, the last version that has some. */
+export function photosIn(file: ProjectFile): FilePhoto[] {
+  const version = file.versions.findLast(({ details }) => details?.photos);
+  return Array.from({ length: version?.details?.photos ?? 0 }, (_, index) => ({
+    file_id: file.id,
+    number: version?.number ?? 0,
+    photo: index + 1,
+  }));
 }
 
 /** The version just before, to compare with. */

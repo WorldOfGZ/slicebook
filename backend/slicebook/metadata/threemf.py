@@ -5,10 +5,12 @@ The names come from src/libslic3r/Format/bbs_3mf.cpp, in both slicers.
 
 import json
 import re
+import zlib
+from collections.abc import Iterator
 from contextlib import suppress
 from pathlib import Path
 from typing import Any
-from zipfile import ZipFile
+from zipfile import BadZipFile, ZipFile
 
 from slicebook.metadata import values
 from slicebook.metadata.details import Details, Filament, Personal, Plate
@@ -21,6 +23,13 @@ _PARTS = "Metadata/model_settings.config"
 _SLICED = "Metadata/slice_info.config"
 _PICTURE = re.compile(r"Metadata/plate_(\d+)\.png")
 _OTHER_PICTURES = ("Metadata/thumbnail.png", "Thumbnails/thumbnail.png")
+# Its cover, as sites and slicers cut it. The same in three sizes: the largest first.
+_COVERS = [f"Auxiliaries/.thumbnails/thumbnail_{size}.png" for size in ("middle", "3mf", "small")]
+# Photos of the object, then of the prints of others.
+_ALBUMS = tuple(
+    re.compile(rf"Auxiliaries/{album} Pictures/[^/]+\.(?:jpe?g|png|webp)", re.IGNORECASE)
+    for album in ("Model", "Profile")
+)
 # An archive can hold a file that fills the memory once unpacked.
 _LIMIT = 64 * 1024 * 1024
 
@@ -52,6 +61,29 @@ def read(path: Path) -> tuple[Details, Pictures]:
     details.plates.sort(key=lambda plate: plate.number)
     details.personal = sorted(personal)
     return details, pictures
+
+
+def photos(path: Path) -> Iterator[bytes]:
+    """The photos that the author of a model put in the file, one at a time, its cover first.
+
+    Their names are left behind: those of social networks lead to an account.
+    """
+    with ZipFile(path) as archive:
+        entries = {entry.filename: entry for entry in archive.infolist()}
+        covers = [name for name in _COVERS if name in entries][:1]
+        albums = [name for album in _ALBUMS for name in entries if album.fullmatch(name)]
+        seen: set[tuple[int, int]] = set()
+        for name in (*covers, *albums):
+            # The same photo is often in both albums.
+            same = (entries[name].CRC, entries[name].file_size)
+            if same in seen:
+                continue
+            seen.add(same)
+            try:
+                content = take(archive, name)
+            except BadZipFile, EOFError, RuntimeError, ValueError, zlib.error:
+                continue
+            yield content
 
 
 def take(archive: ZipFile, name: str) -> bytes:

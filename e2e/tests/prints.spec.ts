@@ -60,7 +60,13 @@ test('a print is written down from the home page in seconds, with a photo', asyn
   await page.getByRole('button', { name: `Change: ${name}, v1` }).click();
   const change = page.getByRole('dialog', { name: 'Change the print' });
   await change.getByLabel('Remarks').fill('Too cold.');
-  await change.getByRole('button', { name: 'Delete' }).click();
+  // Twice in a row, as a finger does. The question opens under it, and the second one is no answer.
+  const remove = change.getByRole('button', { name: 'Delete' });
+  // The window has just opened too: this waits for its buttons to answer.
+  await remove.hover();
+  const { x, y, width, height } = (await remove.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
+  await page.mouse.click(x + width / 2, y + height / 2);
+  await page.mouse.click(x + width / 2, y + height / 2);
   const question = page.getByRole('dialog', { name: /^Delete the print of/ });
   await expect(question).toContainText('It goes to the trash with its photos.');
   await checkAccessibility();

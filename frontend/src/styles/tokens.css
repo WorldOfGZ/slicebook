@@ -39,6 +39,10 @@
   --change: light-dark(#cf2a1b, #f0523e);
   --change-removed: color-mix(in srgb, var(--change) 30%, transparent);
 
+  /* Over a photo, the same in both themes: what is cut, and the frame around what stays */
+  --veil: rgb(0 0 0 / 55%);
+  --on-photo: #ffffff;
+
   /* QR codes, the same in both themes */
   --qr-ink: #000000;
   --qr-paper: #ffffff;
@@ -79,6 +83,8 @@
 
   /* Motion */
   --duration: 120ms;
+  /* The second tap of a double one comes before. Not a movement: it stays when they are reduced. */
+  --double-tap: 500ms;
 }
 
 :root[data-theme='light'] {

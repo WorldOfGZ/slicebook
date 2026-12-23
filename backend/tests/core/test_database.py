@@ -244,6 +244,42 @@ def test_prints_no_longer_say_what_was_told_of_their_spools() -> None:
     assert read() == [[told], trashed(told)]
 
 
+def test_photos_that_are_there_stay_centred() -> None:
+    """As they were shown until then."""
+    _start_from("0020")
+    with get_engine().connect() as connection:
+        _fill(connection)
+        connection.commit()
+    command.upgrade(alembic_config(), "0021")
+    with get_engine().connect() as connection:
+        assert connection.scalar(text("SELECT framing FROM photos")) == 50
+
+
+def test_3mf_that_are_there_are_read_again_for_their_photos() -> None:
+    """Those that were read, whatever the case of their name. What they said stays until then."""
+    _start_from("0019")
+    with get_engine().connect() as connection:
+        _fill(connection)
+        connection.commit()
+
+    def state(name: str, analysis: str) -> str:
+        with get_engine().connect() as connection:
+            connection.execute(text("UPDATE files SET name = :name"), {"name": name})
+            values = {"analysis": analysis}
+            connection.execute(text("UPDATE file_versions SET analysis = :analysis"), values)
+            connection.commit()
+        command.upgrade(alembic_config(), "0020")
+        with get_engine().connect() as connection:
+            found = connection.scalar(text("SELECT analysis FROM file_versions"))
+        command.downgrade(alembic_config(), "0019")
+        return found or ""
+
+    assert state("TAPIS.3MF", "done") == "pending"
+    assert state("plate.gcode.3mf", "done") == "pending"
+    assert state("broken.3mf", "failed") == "failed"
+    assert state("plate.gcode", "done") == "done"
+
+
 def test_cad_files_that_are_there_are_read_again() -> None:
     """They were kept without a look, in capitals or not. The others stay as they are."""
     _start_from("0014")
