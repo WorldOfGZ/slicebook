@@ -341,6 +341,7 @@
     "prints": "Last prints"
   },
   "imports": {
+    "changed": "Imported, but no longer what was exported. Open them to check, their originals stay in \"_import\": {names}",
     "content": "{files}, {notes}, {photos}",
     "done": "Imported.",
     "empty": "No folder is waiting.",
@@ -349,6 +350,7 @@
     "import": "Import",
     "import_one": "Import {name}",
     "left": "Left aside, because their content does not match their extension: {names}",
+    "missing": "In the export, but not in this folder: {names}",
     "notes": "no note | {n} note | {n} notes",
     "open": "Open the project",
     "photos": "no photo | {n} photo | {n} photos",

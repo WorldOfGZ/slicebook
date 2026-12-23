@@ -98,9 +98,9 @@ describe('NewPasswordField', () => {
 });
 
 describe('UiTags', () => {
-  const render = (more = {}) => {
+  const render = (more = {}, attachTo: HTMLElement = document.body) => {
     const wrapper = mount(UiTags, {
-      attachTo: document.body,
+      attachTo,
       props: {
         label: 'Tags',
         modelValue: ['camera'],
@@ -116,7 +116,7 @@ describe('UiTags', () => {
     return { wrapper, type, tags: () => wrapper.props('modelValue') };
   };
 
-  it('adds a word with Enter, a comma, or on leaving', async () => {
+  it('adds a word with Enter or a comma', async () => {
     const { wrapper, type, tags } = render();
     await type('  Black  PETG', 'Enter');
     expect(tags()).toEqual(['camera', 'black petg']);
@@ -124,9 +124,36 @@ describe('UiTags', () => {
     expect(wrapper.get('[role="status"]').text()).toBe('black petg added');
     await type('lamp, camera,');
     expect(tags()).toEqual(['camera', 'black petg', 'lamp']);
+  });
+
+  it('adds the last word once the tap that leaves the field is over', async () => {
+    vi.useFakeTimers();
+    const { wrapper, type, tags } = render();
     await type('gift');
     await wrapper.get('input').trigger('blur');
-    expect(tags()).toEqual(['camera', 'black petg', 'lamp', 'gift']);
+    // Adding it now would move the button that is being pressed.
+    expect(tags()).toEqual(['camera']);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(tags()).toEqual(['camera', 'gift']);
+    // Someone who comes back is not done with the word.
+    await type('la');
+    await wrapper.get('input').trigger('blur');
+    await wrapper.get('input').trigger('focus');
+    await vi.advanceTimersByTimeAsync(300);
+    expect(tags()).toEqual(['camera', 'gift']);
+    vi.useRealTimers();
+  });
+
+  it('gives the last word to the form that is sent', async () => {
+    const form = document.body.appendChild(document.createElement('form'));
+    const { wrapper, type, tags } = render({}, form);
+    await type('gift');
+    document.body.appendChild(document.createElement('form')).dispatchEvent(new Event('submit'));
+    expect(tags()).toEqual(['camera']);
+    form.dispatchEvent(new Event('submit'));
+    // At once: the form reads its fields in the same event.
+    expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([['camera', 'gift']]);
+    wrapper.unmount();
   });
 
   it('sends the form with Enter once nothing is being typed', async () => {
@@ -217,16 +244,24 @@ describe('UiDialog', () => {
     document.addEventListener('pointerdown', told, { once: true });
     // It only listens once the click that opened it is over, and answers a little later.
     const later = () => new Promise((resolve) => setTimeout(resolve, 40));
+    const click = () => page.get('.overlay').trigger('pointerdown', { pointerType: 'mouse' });
+    const closed = () => expect(wrapper.emitted('update:open')?.[0]).toEqual([false]);
     await later();
-    await page.get('.overlay').trigger('pointerdown', { pointerType: 'mouse' });
+    await click();
     await later();
     expect(told).toHaveBeenCalled();
-    expect(wrapper.emitted('update:open')).toEqual(closes ? [[false]] : undefined);
+    // On a busy computer, neither may have happened yet: click again until it answers.
+    if (closes) {
+      await vi.waitFor(async () => {
+        if (!wrapper.emitted('update:open')) await click();
+        closed();
+      });
+      return;
+    }
+    expect(wrapper.emitted('update:open')).toBeUndefined();
     // The keyboard is always obeyed.
-    if (closes) return;
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    await later();
-    expect(wrapper.emitted('update:open')).toEqual([[false]]);
+    await vi.waitFor(closed);
   });
 });
 

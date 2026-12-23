@@ -30,7 +30,7 @@ from slicebook.schemas.projects import (
 )
 from slicebook.schemas.shapes import Drawing, Picture, Shape
 from slicebook.services import accounts, files, handovers, shares, spools, uploads
-from slicebook.storage import pictures
+from slicebook.storage import names, pictures
 
 router = APIRouter(prefix="/projects/{project_id}", tags=["files"])
 _CREATED = status.HTTP_201_CREATED
@@ -43,8 +43,11 @@ PICTURE_HEADERS = {"Cache-Control": "private, max-age=3600"}
 
 
 def disposition(name: str) -> str:
-    """Tell a browser to save, under a name in any language (RFC 6266)."""
-    return f"attachment; filename*=utf-8''{quote(name)}"
+    """Tell a browser to save, under a name in any language (RFC 6266).
+
+    Not all of them read it: the same name in plain letters comes first.
+    """
+    return f"attachment; filename=\"{names.ascii_only(name)}\"; filename*=utf-8''{quote(name)}"
 
 
 def describe_files(db: Db, found: Sequence[ProjectFile]) -> list[File]:

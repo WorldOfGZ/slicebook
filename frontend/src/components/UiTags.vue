@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useId, useTemplateRef } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, useId, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import UiIcon from './UiIcon.vue';
@@ -18,6 +18,8 @@ const props = defineProps<{
 const tags = defineModel<string[]>({ required: true });
 
 const OFFERED = 8;
+/** Longer than a tap or a click. */
+const TAP = 300;
 
 const { t } = useI18n();
 const id = useId();
@@ -52,6 +54,26 @@ function pick(tag: string): void {
   add(tag);
   input.value?.focus();
 }
+
+/**
+ * Whoever leaves the field is done with the word. It takes room once it is added, and moves what is
+ * below: the button that is being pressed would no longer be there at the end of the tap.
+ */
+let leaving = 0;
+const stay = () => clearTimeout(leaving);
+function leave(): void {
+  stay();
+  leaving = window.setTimeout(() => add(text.value), TAP);
+}
+/** The form that is sent takes the word with it. */
+function onSubmit({ target }: Event): void {
+  if (target === input.value?.form) add(text.value);
+}
+onMounted(() => document.addEventListener('submit', onSubmit, true));
+onBeforeUnmount(() => {
+  stay();
+  document.removeEventListener('submit', onSubmit, true);
+});
 
 /** A comma adds what comes before it, also when a phone or a paste brings it. */
 function onInput(): void {
@@ -96,7 +118,8 @@ function onKey(event: KeyboardEvent): void {
         :aria-describedby="hint ? `${id}-hint` : undefined"
         @input="onInput"
         @keydown="onKey"
-        @blur="add(text)"
+        @focus="stay"
+        @blur="leave"
       />
     </div>
     <p v-if="hint" :id="`${id}-hint`" class="hint">{{ hint }}</p>

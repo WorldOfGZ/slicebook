@@ -30,6 +30,15 @@ jobs:
           fi
           echo "value=$version" >> "$GITHUB_OUTPUT"
 
+  # The same checks as on main, on what is about to be published.
+  security:
+    needs: version
+    uses: ./.github/workflows/security.yml
+
+  e2e:
+    needs: version
+    uses: ./.github/workflows/e2e.yml
+
   build:
     needs: version
     runs-on: ${{ matrix.runner }}
@@ -71,7 +80,7 @@ jobs:
         run: sh docker/check-cpu.sh "$GHCR_IMAGE:build-amd64"
 
   publish:
-    needs: [version, build]
+    needs: [version, build, security, e2e]
     runs-on: ubuntu-latest
     permissions:
       contents: write

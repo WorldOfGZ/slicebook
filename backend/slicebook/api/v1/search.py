@@ -61,6 +61,9 @@ class ImportJob(BaseModel):
     total: int
     project_id: uuid.UUID | None
     left: list[str] = Field(description="Files that could not be taken, and stay where they are")
+    changed: list[str] = Field(
+        description="Versions that came, but whose content is not what the export says"
+    )
     error: ErrorCode | None
 
 
@@ -81,6 +84,7 @@ class ImportFolder(BaseModel):
     photos: int
     size: int
     exported: bool = Field(description="Exported by Slicebook: its history comes with it")
+    missing: list[str] = Field(description="Files that the export names, and that are not there")
     job: ImportJob | None
 
 
@@ -99,6 +103,7 @@ def _job(job: imports.Job) -> ImportJob:
         total=job.total,
         project_id=job.project_id,
         left=job.left[:100],
+        changed=job.changed[:100],
         error=job.error,
     )
 
@@ -115,6 +120,7 @@ def list_imports(_caller: AdminDep) -> list[ImportFolder]:
             photos=found.photos,
             size=found.size,
             exported=found.exported,
+            missing=found.missing[:100],
             job=_job(found.job) if found.job else None,
         )
         for found in imports.look()

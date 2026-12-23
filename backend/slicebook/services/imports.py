@@ -69,6 +69,8 @@ class Job:
     project_id: uuid.UUID | None = None
     # Files that were left where they are.
     left: list[str] = field(default_factory=list)
+    # Versions that are not what the export says: they came all the same.
+    changed: list[str] = field(default_factory=list)
     error: ErrorCode | None = None
 
 
@@ -79,6 +81,8 @@ class _Copy:
     sent_as: str | None = None
     number: int | None = None
     created_at: datetime | None = None
+    # What an export says of its content.
+    sha256: str | None = None
 
 
 @dataclass
@@ -86,6 +90,8 @@ class _Plan:
     files: dict[str, list[_Copy]] = field(default_factory=dict)
     notes: list[tuple[str, Path]] = field(default_factory=list)
     photos: list[tuple[str, Path]] = field(default_factory=list)
+    # What an export names, and that is not in the folder.
+    missing: list[str] = field(default_factory=list)
     manifest: _Manifest | None = None
 
     @property
@@ -109,6 +115,8 @@ class Candidate:
     size: int
     # Exported by Slicebook, with its history.
     exported: bool
+    # What the export names, and that is not there.
+    missing: list[str]
     job: Job | None
 
 
@@ -140,6 +148,7 @@ class _Version(_Known):
     sent_as: _Name | None = None
     side: Side = 0
     created_at: datetime | None = None
+    sha256: str | None = None
     sources: list[_Source] = []
 
 
@@ -233,7 +242,9 @@ def _glimpse(folder: Path) -> Candidate | None:
     except OSError as exc:
         job = _jobs.get(folder.name)
         if job and job.state in _UNDER_WAY:
-            return Candidate(folder.name, _title(folder.name), {}, 0, 0, 0, exported=False, job=job)
+            return Candidate(
+                folder.name, _title(folder.name), {}, 0, 0, 0, exported=False, missing=[], job=job
+            )
         if isinstance(exc, FileNotFoundError):
             return None
         raise
@@ -249,6 +260,7 @@ def _describe(folder: Path) -> Candidate:
         photos=len(plan.photos),
         size=sum(path.stat().st_size for path in plan.paths),
         exported=plan.manifest is not None,
+        missing=plan.missing,
         job=_jobs.get(folder.name),
     )
 
@@ -274,16 +286,26 @@ def _manifest(folder: Path) -> _Manifest | None:
 
 
 def _exported(folder: Path, manifest: _Manifest) -> _Plan:
+    plan = _Plan(manifest=manifest)
+
     def inside(*parts: str) -> Path | None:
         """A file that the manifest names, if it is really in the folder."""
         path = folder.joinpath(*parts)
-        real = path.is_file() and path.resolve().is_relative_to(folder.resolve())
-        return path if real else None
+        if path.is_file() and path.resolve().is_relative_to(folder.resolve()):
+            return path
+        plan.missing.append("/".join(parts))
+        return None
 
-    plan = _Plan(manifest=manifest)
     for file in manifest.files:
         copies = [
-            _Copy(path, version.comment, version.sent_as, version.number, version.created_at)
+            _Copy(
+                path,
+                version.comment,
+                version.sent_as,
+                version.number,
+                version.created_at,
+                version.sha256,
+            )
             for version in sorted(file.versions, key=lambda one: one.number)
             if (path := inside(file.name, version.file))
         ]
@@ -391,7 +413,12 @@ def _run(job: Job, user_id: uuid.UUID, folder: Path, title: str, remove: bool) -
         try:
             _import(db, job, db.get_one(User, user_id), folder, title, remove=remove)
             job.state = State.DONE
-            logger.info("import done", files=job.total, left=len(job.left))
+            logger.info(
+                "import done",
+                files=job.total,
+                left=len(job.left),
+                changed=len(job.changed),
+            )
         except AppError as exc:
             logger.warning("import failed", code=exc.code.value)
             job.state, job.error = State.FAILED, exc.code
@@ -427,12 +454,17 @@ def _import(  # noqa: PLR0913 - what was asked
             job.left.append(path.relative_to(folder).as_posix())
         job.done += 1
 
+    def bring(copy: _Copy, label: files.Label) -> None:
+        version = files.adopt(db, project.id, user, copy.path, label).versions[-1]
+        if copy.sha256 and copy.sha256 != version.sha256:
+            job.changed.append(copy.path.relative_to(folder).as_posix())
+
     for name, copies in plan.files.items():
         for copy in copies:
             label = files.Label(
                 name, copy.comment, None, copy.number, copy.created_at, copy.sent_as
             )
-            attempt(copy.path, lambda c=copy, k=label: files.adopt(db, project.id, user, c.path, k))
+            attempt(copy.path, lambda c=copy, k=label: bring(c, k))
     for note_title, path in plan.notes:
         text = path.read_bytes().decode(errors="replace")
         attempt(
@@ -449,7 +481,9 @@ def _import(  # noqa: PLR0913 - what was asked
     if about:
         _bring_history(db, project.id, user, about, kept)
     if remove:
-        _remove(folder, taken)
+        # What is not as it was exported may be all that is left of it.
+        doubtful = {folder / name for name in job.changed}
+        _remove(folder, [path for path in taken if path not in doubtful])
 
 
 def _bring_history(

@@ -2,7 +2,11 @@ name: End to end
 
 # Builds the image and tests it as a user would run it.
 on:
+  push:
+    branches: [main]
   pull_request:
+  # The release asks for it before it publishes anything.
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -10,7 +14,8 @@ permissions:
 
 concurrency:
   group: e2e-${{ github.ref }}
-  cancel-in-progress: true
+  # On main, a run that began goes to its end.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   image:
@@ -39,9 +44,9 @@ jobs:
           cache-dependency-path: e2e/package-lock.json
       - run: npm ci
         working-directory: e2e
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium webkit
         working-directory: e2e
-      - name: Browser tests, on a phone and a computer
+      - name: Browser tests, on phones and a computer
         working-directory: e2e
         run: |
           docker run -d --name slicebook-e2e -p 8021:8020 slicebook:e2e

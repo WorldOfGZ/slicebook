@@ -1,4 +1,4 @@
-import { expect, OWNER_STATE, test } from './fixtures';
+import { createProject, expect, OWNER_STATE, test } from './fixtures';
 
 test.use({ storageState: OWNER_STATE });
 
@@ -13,11 +13,8 @@ test('a print is written down from the home page in seconds, with a photo', asyn
   page,
   checkAccessibility,
 }) => {
-  await page.goto('/');
-  await page.getByRole('button', { name: 'New project' }).first().click();
   const title = `Shelf ${Date.now()}`;
-  await page.getByLabel('Title').fill(title);
-  await page.getByRole('button', { name: 'Create the project' }).click();
+  await createProject(page, title);
   await page.getByRole('button', { name: 'Add files' }).click();
   const name = `shelf-${Date.now()}.gcode`;
   const file = { name, mimeType: 'text/plain', buffer: Buffer.from(GCODE) };

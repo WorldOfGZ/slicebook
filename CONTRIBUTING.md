@@ -9,7 +9,7 @@ python -m venv .venv
 . .venv/bin/activate            # Windows: .venv\Scripts\activate
 pip install --require-hashes -r backend/requirements-dev.lock
 (cd frontend && npm install)
-(cd e2e && npm install && npx playwright install chromium)
+(cd e2e && npm install && npx playwright install chromium webkit)
 ```
 
 With VS Code, copy `.vscode/settings.json.example` to `.vscode/settings.json`: the tests of the backend and of the interface

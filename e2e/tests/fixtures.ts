@@ -20,9 +20,13 @@ export const test = base.extend<{ watch: void; checkAccessibility: (...ignored: 
     await use({ 'X-Forwarded-For': `10.${part()}.${part()}.${part()}` });
   },
   watch: [
-    async ({ page, baseURL }, use) => {
+    async ({ page, baseURL, browserName }, use) => {
       const problems: string[] = [];
-      page.on('pageerror', (error) => problems.push(`error: ${error.message}`));
+      page.on('pageerror', ({ message }) => {
+        // When a page is left while it loads, WebKit calls what it gave up a failure.
+        const left = browserName === 'webkit' && message.startsWith('Unable to preload CSS');
+        if (!left) problems.push(`error: ${message}`);
+      });
       page.on('console', (message) => {
         // The browser itself reports every refusal of the server, such as a wrong password.
         const expected = /status of 4\d\d/.test(message.text());
@@ -94,6 +98,14 @@ export async function signIn(page: Page, username: string, password: string): Pr
   await page.getByLabel('Username').fill(username);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
+}
+
+/** Create a project from the home page. With Enter: the button moves once the tags of the others are there. */
+export async function createProject(page: Page, title: string): Promise<void> {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'New project' }).first().click();
+  await page.getByLabel('Title').fill(title);
+  await page.getByLabel('Title').press('Enter');
 }
 
 /** Create a link with the button of the administrator, and read it. */

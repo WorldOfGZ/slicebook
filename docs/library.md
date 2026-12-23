@@ -49,3 +49,7 @@ left aside, and named.
 
 **Export (zip)**, in the menu of a project, gives the same folder as above in one archive, with every version. Unpack
 it into `library/_import` of any instance and import it: its history comes back. The names of accounts are not in it.
+
+What comes back is checked. A file that the export names and that is not in the folder is told before you start, for
+example when the archive was not fully unpacked. A version whose content is no longer the one that was exported is
+imported, then named so that you can look at it, and its original is never erased.

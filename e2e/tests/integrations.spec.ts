@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 
-import { expect, OWNER_STATE, test } from './fixtures';
+import { createProject, expect, OWNER_STATE, test } from './fixtures';
 
 test.use({ storageState: OWNER_STATE });
 
@@ -60,10 +60,7 @@ test('Spoolman and costs are switched on without a restart', async ({ page, chec
   await page.getByRole('switch', { name: 'Cost' }).click();
   await expect(page.getByRole('switch', { name: 'Cost' })).toBeChecked();
 
-  await page.goto('/');
-  await page.getByRole('button', { name: 'New project' }).first().click();
-  await page.getByLabel('Title').fill(`Hinge ${Date.now()}`);
-  await page.getByRole('button', { name: 'Create the project' }).click();
+  await createProject(page, `Hinge ${Date.now()}`);
   await page.getByRole('button', { name: 'Add files' }).first().click();
   const file = { name: 'hinge.gcode', mimeType: 'text/plain', buffer: Buffer.from(GCODE) };
   await page.getByRole('dialog').getByLabel('Choose').first().setInputFiles(file);

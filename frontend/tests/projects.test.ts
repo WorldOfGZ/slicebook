@@ -554,6 +554,26 @@ describe('sending files', () => {
       return { requests, windows, arrive: () => arrive({ ...UPLOAD, received: 5 }) };
     }
 
+    /** Whether the browser would ask before it closes the page. */
+    const asks = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+
+    it('has the browser ask before the page is closed', async () => {
+      expect(asks()).toBe(false);
+      const { windows, arrive } = await leave();
+      expect(asks()).toBe(true);
+      await click('Keep sending');
+      arrive();
+      await vi.waitFor(() => expect(windows()).toEqual([]), PATIENCE);
+      expect(asks()).toBe(false);
+    });
+
+    it('lets the page be closed once they were stopped', async () => {
+      const { arrive } = await leave();
+      await click('Stop sending');
+      arrive();
+      await vi.waitFor(() => expect(asks()).toBe(false), PATIENCE);
+    });
+
     it('asks before it stops them', async () => {
       const { windows, arrive, requests } = await leave();
       await click('Keep sending');

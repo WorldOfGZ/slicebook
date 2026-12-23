@@ -92,7 +92,9 @@ def _read_model(archive: ZipFile, details: Details) -> set[Personal]:
     # It may be cut in the middle, if there was no geometry until there.
     with suppress(Broken):
         parse(heading, start, text)
-    details.slicer = values.words(texts.get("Application", ""))
+    # OrcaSlicer pretends to be Bambu Studio there, and gives its own name apart.
+    orca = texts.get("OrcaSlicer", "").strip()
+    details.slicer = values.program(f"OrcaSlicer {orca}" if orca else texts.get("Application", ""))
     return {kind for name, kind in _PERSONAL.items() if texts.get(name, "").strip()}
 
 

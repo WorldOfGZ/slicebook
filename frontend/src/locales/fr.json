@@ -341,6 +341,7 @@
     "prints": "Dernières impressions"
   },
   "imports": {
+    "changed": "Importés, mais différents de ce qui avait été exporté. Ouvrez-les pour vérifier, leurs originaux restent dans \"_import\" : {names}",
     "content": "{files}, {notes}, {photos}",
     "done": "Importé.",
     "empty": "Aucun dossier en attente.",
@@ -349,6 +350,7 @@
     "import": "Importer",
     "import_one": "Importer {name}",
     "left": "Laissés de côté, car leur contenu ne correspond pas à leur extension : {names}",
+    "missing": "Dans l'export, mais pas dans ce dossier : {names}",
     "notes": "aucune note | {n} note | {n} notes",
     "open": "Ouvrir le projet",
     "photos": "aucune photo | {n} photo | {n} photos",

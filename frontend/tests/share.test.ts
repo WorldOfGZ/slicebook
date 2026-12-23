@@ -412,11 +412,11 @@ describe('search', () => {
 describe('import', () => {
   const FOLDER: ImportFolder = {
     name: 'Old mounts', title: 'Old mounts', files: [{ name: 'arm.stl', versions: 2 }],
-    notes: 1, photos: 0, size: 3_000_000, exported: false, job: null,
+    notes: 1, photos: 0, size: 3_000_000, exported: false, missing: [], job: null,
   };
 
   it('shows what a folder becomes, then follows the import', async () => {
-    const job = { state: 'done', done: 3, total: 3, project_id: 'p1', error: null, left: ['fake.stl'] };
+    const job = { state: 'done', done: 3, total: 3, project_id: 'p1', error: null, left: ['fake.stl'], changed: [] };
     let folders = [FOLDER];
     const requests = serve({
       'GET /imports': () => folders,
@@ -439,5 +439,20 @@ describe('import', () => {
     expect(wrapper.text()).toContain('Imported.');
     expect(wrapper.text()).toContain('fake.stl');
     expect(wrapper.get('a').attributes('href')).toBe('/projects/p1');
+    expect(wrapper.find('.warning').exists()).toBe(false);
+  });
+
+  it('names what is not as it was exported', async () => {
+    const job = {
+      state: 'done', done: 1, total: 1, project_id: 'p1', error: null, left: [], changed: ['arm.stl/v001_arm.stl'],
+    } as const;
+    serve({
+      'GET /imports': [{ ...FOLDER, exported: true, missing: ['arm.stl/v002_arm.stl'], job }] as unknown as ImportFolder[],
+    });
+    const wrapper = await open(ImportPage);
+    expect(wrapper.findAll('.warning').map((one) => one.text())).toEqual([
+      'In the export, but not in this folder: arm.stl/v002_arm.stl',
+      'Imported, but no longer what was exported. Open them to check, their originals stay in "_import": arm.stl/v001_arm.stl',
+    ]);
   });
 });

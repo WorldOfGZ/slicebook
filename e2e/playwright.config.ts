@@ -19,9 +19,11 @@ export default defineConfig({
     trace: 'on-first-retry',
   },
   projects: [
-    // Installs the instance once, for the tests of both sizes.
+    // Installs the instance once, for all the tests.
     { name: 'install', testMatch: 'install.setup.ts', use: devices['Pixel 7'] },
     { name: 'phone', dependencies: ['install'], testIgnore: AFTER, use: devices['Pixel 7'] },
+    // WebKit, the engine of every browser on an iPhone.
+    { name: 'iphone', dependencies: ['install'], testIgnore: AFTER, use: devices['iPhone 15'] },
     {
       name: 'computer',
       dependencies: ['install'],
@@ -30,7 +32,7 @@ export default defineConfig({
     },
     // Changes the whole instance: once the others are done.
     // One after the other, each with its own part of the settings.
-    { name: 'integrations', dependencies: ['phone', 'computer'], testMatch: 'integrations.spec.ts', use: devices['Desktop Chrome'] },
+    { name: 'integrations', dependencies: ['phone', 'iphone', 'computer'], testMatch: 'integrations.spec.ts', use: devices['Desktop Chrome'] },
     { name: 'printers', dependencies: ['integrations'], testMatch: 'printers.spec.ts', use: devices['Desktop Chrome'] },
   ],
 });

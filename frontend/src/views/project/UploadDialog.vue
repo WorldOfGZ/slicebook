@@ -15,6 +15,7 @@ import UiProgress from '@/components/UiProgress.vue';
 import UiSelect from '@/components/UiSelect.vue';
 import UiTextArea from '@/components/UiTextArea.vue';
 import { useSizes } from '@/i18n/format';
+import { useLeaving } from '@/leaving';
 
 import { destinations } from './names';
 
@@ -46,6 +47,7 @@ function stop(): void {
   open.value = false;
 }
 watch(busy, () => (stopping.value = false));
+useLeaving(busy);
 
 watch(open, (now) => {
   if (!now) {

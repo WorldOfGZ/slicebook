@@ -19,6 +19,8 @@ _THUMBNAIL = re.compile(
 # "*+" and "++" never come back: a line can be as long as its author wants.
 _PAIR = re.compile(r"^;[ \t]*+([\w .\[\]()%-]++)[ \t]*+[=:][ \t]*+(.*)$", re.MULTILINE)
 _BY = re.compile(r"^;\s*generated (?:by|with) (\S.*?)(?: on (\d{4}-.*))?$", re.MULTILINE | re.I)
+# Bambu Studio only gives its name, on the second line.
+_BAMBU = re.compile(r"\A; HEADER_BLOCK_START\n; (BambuStudio [\d.]+)$", re.MULTILINE)
 
 type Pictures = dict[int, bytes]
 
@@ -37,6 +39,8 @@ def read(path: Path) -> tuple[Details, Pictures]:
         details.slicer = values.words(by[1].replace("Cura_SteamEngine", "Cura"))
         if by[2]:
             details.personal = [Personal.DATES]
+    elif bambu := _BAMBU.match(content):
+        details.slicer = bambu[1]
     picture = _largest(content)
     details.plates[0].picture = picture is not None
     return details, {1: picture} if picture else {}

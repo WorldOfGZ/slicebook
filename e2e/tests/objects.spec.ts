@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 
 import type { Page } from '@playwright/test';
 
-import { box, expect, OWNER_STATE, test } from './fixtures';
+import { box, createProject, expect, OWNER_STATE, test } from './fixtures';
 
 test.use({ storageState: OWNER_STATE });
 
@@ -48,10 +48,7 @@ async function send(page: Page, button: string, name: string, buffer: Buffer): P
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
-  await page.getByRole('button', { name: 'New project' }).first().click();
-  await page.getByLabel('Title').fill(`Box ${Date.now()}`);
-  await page.getByRole('button', { name: 'Create the project' }).click();
+  await createProject(page, `Box ${Date.now()}`);
   await expect(page.getByRole('button', { name: 'Add files' })).toBeVisible();
 });
 

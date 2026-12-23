@@ -34,7 +34,8 @@ test('help opens on tap or hover and closes with the keyboard', async ({ page, i
 
 test('the dialog keeps the focus and gives it back', async ({ page }) => {
   const opener = page.getByRole('button', { name: 'Open' });
-  await opener.click();
+  // With the keyboard, like whoever needs the focus back: Safari gives it to no button that is touched.
+  await opener.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Delete this version?' });
   await expect(dialog).toBeVisible();
   for (let press = 0; press < 6; press += 1) await page.keyboard.press('Tab');

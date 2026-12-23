@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 
-import { expect, OWNER_STATE, test } from './fixtures';
+import { createProject, expect, OWNER_STATE, test } from './fixtures';
 
 test.use({ storageState: OWNER_STATE });
 
@@ -58,10 +58,7 @@ test('a printer is followed from the server, and proposes to write its prints do
   inContainer(['-d'], 'python', '-c', PRINTER);
   const name = `gear ${Date.now()}`;
 
-  await page.goto('/');
-  await page.getByRole('button', { name: 'New project' }).first().click();
-  await page.getByLabel('Title').fill('Gearbox');
-  await page.getByRole('button', { name: 'Create the project' }).click();
+  await createProject(page, 'Gearbox');
   await page.getByRole('button', { name: 'Add files' }).first().click();
   const file = { name: `${name}.stl`, mimeType: 'model/stl', buffer: Buffer.from('solid a\nendsolid a\n') };
   await page.getByRole('dialog').getByLabel('Choose').first().setInputFiles(file);

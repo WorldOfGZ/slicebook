@@ -39,6 +39,12 @@ def words(text: object) -> str | None:
     return " ".join(str(text).strip('"').split())[:_MAX_TEXT] or None
 
 
+def program(text: object) -> str | None:
+    """A program and its version, written "BambuStudio-02.09" by some and "Cura 5.10" by others."""
+    name = words(text)
+    return re.sub(r"-(?=\d)", " ", name.replace("_", " "), count=1) if name else None
+
+
 def at[T](values: list[T], index: int) -> T | None:
     """One value of a list that may be shorter than expected."""
     return values[index] if index < len(values) else None

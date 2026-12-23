@@ -150,7 +150,9 @@ def test_an_export_comes_back_whole(admin: Browser) -> None:
     """Files, history, notes, photos, prints, colours, origins and tags."""
     before = _rich(admin)
     answer = admin.send_raw(f"/projects/{before['id']}/export")
-    assert "desk-lamp.zip" in answer.headers["Content-Disposition"]
+    assert answer.headers["Content-Disposition"] == (
+        "attachment; filename=\"desk-lamp.zip\"; filename*=utf-8''desk-lamp.zip"
+    )
     with zipfile.ZipFile(io.BytesIO(answer.content)) as archive:
         assert archive.testzip() is None
         archive.extractall(_waiting())
@@ -160,6 +162,7 @@ def test_an_export_comes_back_whole(admin: Browser) -> None:
         {"name": "arm.stl", "versions": 2},
         {"name": "plate.gcode", "versions": 1},
     ]
+    assert found["missing"] == []
     assert _import(admin, "desk-lamp", "Copy", remove=True) == {}, "the folder is gone"
     after = _project_named(admin, "Copy")
     for same in ("description", "status", "tags"):
@@ -179,6 +182,27 @@ def test_an_export_comes_back_whole(admin: Browser) -> None:
     assert entry["version"] == {"file_id": copied["plate.gcode"], "number": 1}
     assert entry["photos"] == [after["photos"][0]["id"]]
     assert [note["title"] for note in after["notes"]] == ["Assembly"]
+
+
+def test_a_damaged_export_says_so(admin: Browser) -> None:
+    """What came is checked against what was sent. Nothing doubtful is erased."""
+    before = _rich(admin)
+    answer = admin.send_raw(f"/projects/{before['id']}/export")
+    with zipfile.ZipFile(io.BytesIO(answer.content)) as archive:
+        archive.extractall(_waiting())
+    root = _waiting() / "desk-lamp"
+    (root / "arm.stl" / "v001_arm.stl").write_bytes(TALLER)
+    (root / "plate.gcode" / "v001_plate.gcode").unlink()
+    (root / "_notes" / "assembly.md").unlink()
+    (found,) = admin.send("GET", "/imports").json()
+    assert found["missing"] == ["plate.gcode/v001_plate.gcode", "_notes/assembly.md"]
+    job = _import(admin, "desk-lamp", "Copy", remove=True)
+    assert (job["state"], job["left"]) == ("done", [])
+    assert job["changed"] == ["arm.stl/v001_arm.stl"]
+    kept = [path.name for path in root.rglob("*") if path.is_file()]
+    assert kept == ["v001_arm.stl"], "the only original that is left"
+    (arm,) = _project_named(admin, "Copy")["files"]
+    assert [version["number"] for version in arm["versions"]] == [1, 3]
 
 
 @pytest.mark.parametrize("kind", ["files", "photos"])

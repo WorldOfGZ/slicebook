@@ -75,10 +75,16 @@ async function start(): Promise<void> {
         <strong>{{ row.name }}</strong>
         <span class="muted">{{ describe(row) }}</span>
         <span v-if="row.exported" class="muted">{{ t('imports.exported') }}</span>
+        <UiStatus v-if="row.missing.length" kind="warning">
+          {{ t('imports.missing', { names: row.missing.join(', ') }) }}
+        </UiStatus>
         <template v-if="row.job">
           <UiStatus v-if="working(row)">{{ t('imports.running', { done: row.job.done, total: row.job.total }) }}</UiStatus>
           <UiStatus v-else-if="row.job.error" kind="danger">{{ t(`errors.${row.job.error}`) }}</UiStatus>
           <UiStatus v-else kind="success">{{ t('imports.done') }}</UiStatus>
+          <UiStatus v-if="row.job.changed.length" kind="warning">
+            {{ t('imports.changed', { names: row.job.changed.join(', ') }) }}
+          </UiStatus>
           <span v-if="row.job.left.length" class="muted">{{ t('imports.left', { names: row.job.left.join(', ') }) }}</span>
           <RouterLink v-if="row.job.project_id && !working(row)" :to="`/projects/${row.job.project_id}`">
             {{ t('imports.open') }}

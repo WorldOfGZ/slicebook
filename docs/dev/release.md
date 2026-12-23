@@ -6,7 +6,7 @@ changelog.
 
 ## Each time
 
-1. CI is green on `main`, and the end-to-end tests too: **Actions > End to end > Run workflow**.
+1. CI, End to end and Security are green on `main`. They run on each push there.
 2. `CHANGELOG.md` says what changed under `[Unreleased]`. What has to be done before the update is under
    `### Breaking changes`: people read it first.
 3. After a visible change, the pictures of the documentation are taken again: `npm run screenshots` in `e2e/`.
@@ -17,6 +17,14 @@ changelog.
    ```
 
 5. Merge the pull request that files the changelog.
+
+The tag runs End to end and Security again, and nothing is published if one of them fails: a flaw may have been found in
+a dependency since the last push. Correct it on `main`, then put the tag on the new commit:
+
+```bash
+git push --delete origin v0.1.0 && git tag -d v0.1.0
+git tag v0.1.0 && git push origin v0.1.0
+```
 
 **Which number.** Slicebook stays in 0.x until it is stable and tried enough. Until then, `0.1.1` only fixes, and `0.2.0`
 brings something new or asks for something to be done. The image gets the tags `latest`, `0.1` and `0.1.1`. A tag for the

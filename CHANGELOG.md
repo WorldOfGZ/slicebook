@@ -11,7 +11,13 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 
 ### Fixes
 
-- None.
+- Importing a project that Slicebook exported checks it: files that are missing are told before, and versions that are no
+  longer what was exported are named after. Their originals are never erased.
+- Closing the tab while files or photos are being sent asks first, on browsers that can. Those of an iPhone cannot.
+- Pressing **Save** right after typing a tag could do nothing: adding the tag moved the button away.
+- A 3MF of OrcaSlicer says that it comes from OrcaSlicer, and no longer from Bambu Studio. A G-code of Bambu Studio says
+  where it comes from. This is for files sent from now on.
+- Files that are downloaded keep their name with programs that do not read names in every language.
 
 ### Breaking changes
 

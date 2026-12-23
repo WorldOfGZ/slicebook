@@ -13,6 +13,7 @@ import UiForm from '@/components/UiForm.vue';
 import UiNotice from '@/components/UiNotice.vue';
 import UiProgress from '@/components/UiProgress.vue';
 import UiSection from '@/components/UiSection.vue';
+import { useLeaving } from '@/leaving';
 import { redraw } from '@/photo';
 
 const PHOTO = '/api/v1/projects/{project_id}/photos/{photo_id}';
@@ -23,6 +24,7 @@ const { t } = useI18n();
 const sending = useAction();
 const change = useAction();
 const progress = ref(0);
+useLeaving(sending.busy);
 /** Those of a print are shown with it. */
 const photos = computed(() => props.project.photos.filter(({ print_id }) => !print_id));
 const picker = useTemplateRef<HTMLInputElement>('picker');

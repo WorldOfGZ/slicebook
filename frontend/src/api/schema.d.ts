@@ -2268,6 +2268,11 @@ export interface components {
              * @description Exported by Slicebook: its history comes with it
              */
             exported: boolean;
+            /**
+             * Missing
+             * @description Files that the export names, and that are not there
+             */
+            missing: string[];
             job: components["schemas"]["ImportJob"] | null;
         };
         /**
@@ -2287,6 +2292,11 @@ export interface components {
              * @description Files that could not be taken, and stay where they are
              */
             left: string[];
+            /**
+             * Changed
+             * @description Versions that came, but whose content is not what the export says
+             */
+            changed: string[];
             error: components["schemas"]["ErrorCode"] | null;
         };
         /**

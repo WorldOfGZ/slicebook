@@ -1,8 +1,13 @@
-"""What sliced files say. The G-code is a real one, cut; the 3MF follow the code of the slicers."""
+"""What sliced files say. Those of `fixtures` are real, the others follow the code of the slicers.
+
+The G-code of Snapmaker Orca is cut. The others come whole from the command line of each slicer, in
+a container: two boxes made for this, in two colours, and only the first one for PrusaSlicer.
+"""
 
 import io
 import json
 import struct
+import zipfile
 import zlib
 from pathlib import Path
 
@@ -41,6 +46,49 @@ def test_gcode_of_snapmaker_orca(tmp_path: Path) -> None:
     assert filament.metres == pytest.approx(0.564, abs=0.001)
 
 
+# What the same two boxes take, for each slicer.
+SLICED_BOXES = {
+    "bambu-studio-2.9.2.gcode.3mf": ("BambuStudio 02.09.02.65", 1807, [4.41, 1.67]),
+    "orcaslicer-2.5.4.gcode.3mf": ("OrcaSlicer 2.5.4", 1140, [1.86, 1.57]),
+}
+
+
+@pytest.mark.parametrize("name", SLICED_BOXES)
+def test_a_real_project_and_its_gcode_say_the_same(tmp_path: Path, name: str) -> None:
+    """One comes from the settings of the project, the other from the comments of the G-code."""
+    slicer, seconds, grams = SLICED_BOXES[name]
+    with zipfile.ZipFile(FIXTURES / name) as project:
+        gcode = project.read("Metadata/plate_1.gcode")
+    whole = Details.model_validate_json(main(FIXTURES / name, ".gcode.3mf", tmp_path))
+    alone = _read(tmp_path, ".gcode", gcode)
+    for details in (whole, alone):
+        assert (details.slicer, details.printer) == (slicer, "Bambu Lab A1 mini")
+        assert (details.nozzle, details.layer_height) == (0.4, 0.2)
+        (plate,) = details.plates
+        assert plate.seconds == seconds
+        assert plate.grams == pytest.approx(sum(grams), abs=0.011)
+        assert [one.grams for one in plate.filaments] == grams
+        assert [(one.type, one.color) for one in plate.filaments] == [
+            ("PLA", "#f0b010"),
+            ("PLA", "#2f6f8f"),
+        ]
+    assert whole.plates[0].objects == ["base.stl", "lid.stl"]
+    assert alone.plates[0].layers == 20
+
+
+def test_real_files_of_prusaslicer(tmp_path: Path) -> None:
+    """Its 3MF holds the object, and no plate."""
+    path = FIXTURES / "prusaslicer-2.7.2.bgcode"
+    details = Details.model_validate_json(main(path, ".bgcode", tmp_path))
+    (plate,) = details.plates
+    assert (details.slicer, details.nozzle, details.layer_height) == ("PrusaSlicer 2.7.2", 0.4, 0.2)
+    assert (plate.seconds, plate.grams) == (285, 1.01)
+    assert (plate.filaments[0].type, plate.filaments[0].color) == ("PETG", "#f0b010")
+    path = FIXTURES / "prusaslicer-2.7.2.3mf"
+    details = Details.model_validate_json(main(path, ".3mf", tmp_path))
+    assert (details.slicer, details.plates) == ("PrusaSlicer 2.7.2", [])
+
+
 BAMBU = """; HEADER_BLOCK_START
 ; BambuStudio 02.09.02.65
 ; model printing time: 8m 1s; total estimated time: 1h 14m 2s
@@ -69,6 +117,7 @@ CURA = """;FLAVOR:Marlin
 def test_gcode_of_bambu_studio(tmp_path: Path) -> None:
     """The time includes the preparation, and a filament that is not used is left out."""
     details = _read(tmp_path, ".gcode", BAMBU.encode())
+    assert details.slicer == "BambuStudio 02.09.02.65"
     (plate,) = details.plates
     assert (plate.seconds, plate.grams, plate.layers) == (4442, 4.5, 90)
     kinds = [(filament.type, filament.color) for filament in plate.filaments]
@@ -202,7 +251,7 @@ def _bambu(**changes: bytes | None) -> bytes:
 def test_a_sliced_bambu_studio_project(tmp_path: Path) -> None:
     """Every plate, with its time, its weight and its picture."""
     details = _read(tmp_path, ".gcode.3mf", _bambu())
-    assert (details.slicer, details.printer) == ("BambuStudio-02.09.02.65", "Bambu Lab A1 mini")
+    assert (details.slicer, details.printer) == ("BambuStudio 02.09.02.65", "Bambu Lab A1 mini")
     assert (details.nozzle, details.layer_height) == (0.4, 0.2)
     first, second = details.plates
     assert (first.number, first.name, first.objects) == (1, "Arms", ["arm.stl"])

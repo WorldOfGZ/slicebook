@@ -2,7 +2,7 @@ import { randomInt } from 'node:crypto';
 
 import type { Browser, Page } from '@playwright/test';
 
-import { box, expect, inside, OWNER_STATE, test } from './fixtures';
+import { box, createProject, expect, inside, OWNER_STATE, test } from './fixtures';
 
 const AUTHOR = 'exported by Jane Doe';
 
@@ -37,10 +37,7 @@ async function asOwner<T>(browser: Browser, work: (page: Page) => Promise<T>): P
 /** Create a project with one object, then a link to it. */
 function shareProject(browser: Browser, title: string, fill?: (dialog: Page) => Promise<void>) {
   return asOwner(browser, async (page) => {
-    await page.goto('/');
-    await page.getByRole('button', { name: 'New project' }).first().click();
-    await page.getByLabel('Title').fill(title);
-    await page.getByRole('button', { name: 'Create the project' }).click();
+    await createProject(page, title);
     await page.getByRole('button', { name: 'Add files' }).first().click();
     const buffer = box(40, 30, 10, AUTHOR);
     const files = { name: 'arm.stl', mimeType: 'application/octet-stream', buffer };

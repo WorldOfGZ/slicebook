@@ -1,8 +1,10 @@
 import { createHash } from 'node:crypto';
+import { createServer, request } from 'node:http';
+import type { AddressInfo } from 'node:net';
 
 import type { Page } from '@playwright/test';
 
-import { expect, OWNER_STATE, test } from './fixtures';
+import { createProject, expect, OWNER, OWNER_STATE, signIn, test } from './fixtures';
 
 test.use({ storageState: OWNER_STATE });
 
@@ -10,10 +12,7 @@ const WIDTHS = [320, 390, 844, 1024, 1440, 2560];
 const cube = (words: string) => Buffer.from(`solid ${words}\nendsolid ${words}\n`.repeat(2000));
 
 async function newProject(page: Page, title: string): Promise<string> {
-  await page.goto('/');
-  await page.getByRole('button', { name: 'New project' }).first().click();
-  await page.getByLabel('Title').fill(title);
-  await page.getByRole('button', { name: 'Create the project' }).click();
+  await createProject(page, title);
   await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible();
   return new URL(page.url()).pathname;
 }
@@ -38,7 +37,7 @@ async function fitsEveryWidth(page: Page): Promise<void> {
   if (before) await page.setViewportSize(before);
 }
 
-test('a file keeps all its versions', async ({ page, checkAccessibility }) => {
+test('a file keeps all its versions', async ({ page, isMobile, checkAccessibility }) => {
   await newProject(page, `Camera mount ${Date.now()}`);
   await send(page, 'Add files', 'First try', 'arm.stl', cube('first'));
   await send(page, 'Add a version', 'Stronger', 'arm final.stl', cube('second'));
@@ -48,7 +47,7 @@ test('a file keeps all its versions', async ({ page, checkAccessibility }) => {
   await page.getByRole('button', { name: /^Version 1/ }).click();
   const download = page.waitForEvent('download');
   // On a computer, it is one of the ways to open the file. A phone has no slicer.
-  if (test.info().project.name === 'phone') await page.getByRole('link', { name: 'Download' }).click();
+  if (isMobile) await page.getByRole('link', { name: 'Download' }).click();
   else {
     await page.getByRole('button', { name: 'Other ways to open arm.stl' }).click();
     // A menu belongs to its button, not to a part of the page.
@@ -69,11 +68,11 @@ test('a file keeps all its versions', async ({ page, checkAccessibility }) => {
   await fitsEveryWidth(page);
 });
 
-test('a slicer fetches a file without being signed in', async ({ page, checkAccessibility }) => {
+test('a slicer fetches a file without being signed in', async ({ page, isMobile, checkAccessibility }) => {
   await newProject(page, `Hook ${Date.now()}`);
   await send(page, 'Add files', 'First try', 'crochet \u00e9t\u00e9.stl', cube('hook'));
   const start = page.getByRole('button', { name: 'Open in a slicer' });
-  if (test.info().project.name === 'phone') {
+  if (isMobile) {
     await expect(page.getByRole('link', { name: 'Download' })).toBeVisible();
     await expect(start).toHaveCount(0);
     return;
@@ -220,39 +219,68 @@ test('a photo does not say where it was taken', async ({ page }) => {
   expect((await content.body()).includes('GPS')).toBe(false);
 });
 
-test('nothing typed is lost when a sign-in in front of the server ends', async ({ page, context, checkAccessibility }) => {
-  const path = await newProject(page, `Lamp ${Date.now()}`);
-  // As Cloudflare Access or Authelia do: every answer leads to another site.
-  const away = () => context.route('**/api/v1/**', (route) => route.fulfill({ status: 302, headers: { location: 'https://team.example.com/sign-in' } }));
-  const ended = page.getByRole('dialog', { name: 'Your access has ended' });
-  await page.getByRole('button', { name: 'New note' }).click();
-  await page.getByLabel('Title').fill('Assembly');
-  await page.getByLabel('Text', { exact: true }).fill('Glue it');
-  await away();
-  await page.getByRole('button', { name: 'Save' }).click();
-  await expect(ended).toContainText('What you typed stays here');
-  await checkAccessibility();
-  const opened = context.waitForEvent('page');
-  await ended.getByRole('link', { name: 'Sign in again' }).click();
-  const other = await opened;
-  await context.unroute('**/api/v1/**');
-  await other.close();
-  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  await expect(ended).toBeHidden();
-  await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('heading', { name: 'Assembly' })).toBeVisible();
+test.describe('behind a proxy with its own sign-in', () => {
+  /** As Cloudflare Access or Authelia do once it has ended: every answer leads to another page. */
+  let ended = false;
+  test.use({
+    // Another address is another browser for the page: it would end the session that the tests share.
+    storageState: { cookies: [], origins: [] },
+    baseURL: async ({ baseURL }, use) => {
+      const proxy = createServer((asked, answer) => {
+        if (ended && asked.url?.startsWith('/api/v1/')) {
+          answer.writeHead(302, { location: '/sign-in-of-the-proxy' }).end();
+          return;
+        }
+        const onward = request(new URL(asked.url ?? '/', baseURL), { method: asked.method, headers: asked.headers }, (found) => {
+          answer.writeHead(found.statusCode ?? 502, found.headers);
+          found.pipe(answer);
+        });
+        // The browser went away, or the server did.
+        onward.on('error', () => answer.destroy());
+        asked.pipe(onward);
+      });
+      await new Promise<void>((ready) => proxy.listen(0, 'localhost', ready));
+      await use(`http://localhost:${(proxy.address() as AddressInfo).port}`);
+      proxy.close();
+      proxy.closeAllConnections();
+    },
+  });
 
-  // Nothing is being typed: the page is loaded again.
-  await away();
-  await page.getByRole('link', { name: 'Projects' }).first().click();
-  await expect(ended).toBeVisible();
-  await context.unroute('**/api/v1/**');
-  await ended.getByRole('button', { name: 'Sign in again' }).click();
-  await expect(ended).toBeHidden();
-  await expect(page.locator(`a[href="${path}"]`).first()).toBeVisible();
+  test('nothing typed is lost when it ends', async ({ page, context, checkAccessibility }) => {
+    await page.goto('/');
+    await signIn(page, OWNER.username, OWNER.password);
+    await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible();
+    const path = await newProject(page, `Lamp ${Date.now()}`);
+    const told = page.getByRole('dialog', { name: 'Your access has ended' });
+    await page.getByRole('button', { name: 'New note' }).click();
+    await page.getByLabel('Title').fill('Assembly');
+    await page.getByLabel('Text', { exact: true }).fill('Glue it');
+    ended = true;
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(told).toContainText('What you typed stays here');
+    await checkAccessibility();
+    const opened = context.waitForEvent('page');
+    await told.getByRole('link', { name: 'Sign in again' }).click();
+    const other = await opened;
+    ended = false;
+    await other.close();
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect(told).toBeHidden();
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('heading', { name: 'Assembly' })).toBeVisible();
+
+    // Nothing is being typed: the page is loaded again.
+    ended = true;
+    await page.getByRole('link', { name: 'Projects' }).first().click();
+    await expect(told).toBeVisible();
+    ended = false;
+    await told.getByRole('button', { name: 'Sign in again' }).click();
+    await expect(told).toBeHidden();
+    await expect(page.locator(`a[href="${path}"]`).first()).toBeVisible();
+  });
 });
 
-test('notes and links live with the project, which can be deleted', async ({ page, checkAccessibility }) => {
+test('notes and links live with the project, which can be deleted', async ({ page, browserName, checkAccessibility }) => {
   // The phone and the computer may start at the same instant.
   const title = `Drawer ${Date.now()} ${test.info().project.name}`;
   await newProject(page, title);
@@ -266,7 +294,8 @@ test('notes and links live with the project, which can be deleted', async ({ pag
   // The browser undoes a button like anything that was typed.
   await text.press('ControlOrMeta+z');
   await expect(text).toHaveValue('Glue it well');
-  await text.press('ControlOrMeta+b');
+  // The page follows the device, which is an iPhone, and the browser the computer of the tests.
+  await text.press(browserName === 'webkit' ? 'Meta+b' : 'ControlOrMeta+b');
   await text.press('ControlOrMeta+End');
   await text.press('Enter');
   await page.getByRole('button', { name: 'Numbered list' }).click();

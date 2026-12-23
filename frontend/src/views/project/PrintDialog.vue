@@ -14,6 +14,7 @@ import UiSegments from '@/components/UiSegments.vue';
 import UiSelect from '@/components/UiSelect.vue';
 import UiTextArea from '@/components/UiTextArea.vue';
 import { useMeasures } from '@/i18n/format';
+import { useLeaving } from '@/leaving';
 import { redraw } from '@/photo';
 import { useSession } from '@/stores/session';
 
@@ -35,6 +36,7 @@ const { t } = useI18n();
 const { duration, grams: weigh } = useMeasures();
 const session = useSession();
 const { busy, error, run } = useAction();
+useLeaving(busy);
 
 const result = ref<Print['result']>('success');
 const cause = ref<NonNullable<Print['cause']> | ''>('');
