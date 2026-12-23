@@ -9,11 +9,18 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 
 - The files of a project can be limited to one role, such as the sources or the sliced files. An icon and a label tell the
   role of each one.
+- What a print costs and what it sells for are two things. A sliced file shows its cost and, if you set a margin or a tax,
+  its selling price. **See the details** opens every amount, with the numbers behind it.
+- The cost can also count the time you spend on each plate, and a share for the prints that fail. From 10 prints written
+  down, the settings propose the share that your journal gives. A tax can be added to the price.
+- The settings of Cost show what your prices give for one of your files, while you type.
 
 ### Fixes
 
 - When a file was made from another one with a long name, the button that changes it was out of sight.
 - An open list no longer has the colour of the field that it covers.
+- Dragging the picture of a sliced file, or any other of the page, no longer proposes to add it to the project.
+- The scroll bar of a long window no longer hides its round corners.
 - Importing a project that Slicebook exported checks it: files that are missing are told before, and versions that are no
   longer what was exported are named after. Their originals are never erased.
 - Closing the tab while files or photos are being sent asks first, on browsers that can. Those of an iPhone cannot.
@@ -25,7 +32,9 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 
 ### Breaking changes
 
-- None.
+- The margin is now a part of the selling price: at 50 %, what costs 10 sells for 20, and no longer for 15. **Yours is
+  converted by the update, so your prices stay the same**: 50 % becomes 33.3 %.
+- In the API and in exports, `cost.total` no longer holds the margin. The selling price is in `cost.sale`.
 
 ## 0.2.0 (2026-12-23)
 

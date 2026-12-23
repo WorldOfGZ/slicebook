@@ -1,7 +1,7 @@
 """The print journal, and what the home page shows."""
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from datetime import datetime
 from typing import Annotated
 
@@ -10,7 +10,7 @@ from pydantic import AwareDatetime
 
 from slicebook.api.access import CallerDep, Db, EditorDep
 from slicebook.api.v1.files import picture_of
-from slicebook.models import FileRole, Result
+from slicebook.models import FileRole, Result, User
 from slicebook.models import Print as Entry
 from slicebook.models.base import utc_now
 from slicebook.schemas.projects import (
@@ -58,6 +58,26 @@ def describe_prints(db: Db, entries: Sequence[Entry]) -> list[Print]:
         )
         for entry in entries
     ]
+
+
+def describe_recent(
+    db: Db, user: User, estimate: spools.Estimate, limit: int, role: FileRole | None
+) -> Iterator[RecentFile]:
+    """The files that changed last, one after the other: some callers stop early."""
+    for version, file, project in prints.recent_versions(db, user, limit, role):
+        cost = estimate(version)
+        yield RecentFile(
+            project_id=project.id,
+            project=project.title,
+            file_id=file.id,
+            name=file.name,
+            role=file.role,
+            number=version.number,
+            comment=version.comment,
+            created_at=version.created_at,
+            object=picture_of(version),
+            cost=Cost.model_validate(cost) if cost else None,
+        )
 
 
 def _used(spool: spools.Used, source: str | None) -> UsedSpool:
@@ -155,19 +175,4 @@ def list_recent_files(
     role: FileRole | None = None,
 ) -> list[RecentFile]:
     """The files that changed last, in every project the caller can see."""
-    estimate = spools.estimator(db)
-    return [
-        RecentFile(
-            project_id=project.id,
-            project=project.title,
-            file_id=file.id,
-            name=file.name,
-            role=file.role,
-            number=version.number,
-            comment=version.comment,
-            created_at=version.created_at,
-            object=picture_of(version),
-            cost=Cost.model_validate(cost) if (cost := estimate(version)) else None,
-        )
-        for version, file, project in prints.recent_versions(db, caller.user, limit, role)
-    ]
+    return list(describe_recent(db, caller.user, spools.estimator(db), limit, role))

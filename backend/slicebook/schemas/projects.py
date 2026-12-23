@@ -306,12 +306,27 @@ class UsedSpool(BaseModel):
     )
 
 
+class Sale(BaseModel):
+    """What it would sell for."""
+
+    price: float = Field(description="Tax included")
+    before_tax: float = Field(description="The cost and the margin")
+    margin: float
+    tax: float
+
+
 class Cost(BaseModel):
     """What a print costs, and why."""
 
-    total: float
+    total: float = Field(description="Without margin nor tax")
     currency: str
-    parts: dict[str, float] = Field(description="filament, electricity, machine, margin")
+    parts: dict[str, float] = Field(
+        description="Adds up to the total: filament, electricity, machine, preparation, failures"
+    )
+    basis: dict[str, float] = Field(
+        description="The numbers it was worked out with, such as grams, filament_price or margin"
+    )
+    sale: Sale | None = Field(description="Null when neither a margin nor a tax is set")
 
 
 class NewPrint(BaseModel):

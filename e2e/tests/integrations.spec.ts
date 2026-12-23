@@ -60,6 +60,25 @@ test('Spoolman and costs are switched on without a restart', async ({ page, chec
   await page.getByRole('switch', { name: 'Cost' }).click();
   await expect(page.getByRole('switch', { name: 'Cost' })).toBeChecked();
 
+  // What sells is apart from what costs, and fields side by side are at the same height.
+  await page.getByRole('button', { name: 'Set up: Cost' }).click();
+  const prices = page.getByRole('dialog');
+  await prices.getByLabel('Margin, in % of the price').fill('50');
+  await prices.getByLabel('Tax, in %').fill('20');
+  for (const [width, columns] of [[1280, 3], [800, 2], [390, 1], [320, 1]] as const) {
+    await page.setViewportSize({ width, height: 800 });
+    const lefts = await prices.locator('input').evaluateAll((all) => all.map((one) => Math.round(one.getBoundingClientRect().left)));
+    expect(new Set(lefts).size, `columns at ${width} px`).toBe(columns);
+    const heights = await prices.locator('input').evaluateAll((all) => all.map((one) => Math.round(one.getBoundingClientRect().top)));
+    // Eight costs, then the sale: next to them, below them, or everything in one column.
+    expect(new Set(heights).size, `lines at ${width} px`).toBe({ 3: 4, 2: 5, 1: 10 }[columns]);
+    expect(await prices.evaluate((one) => one.scrollWidth - one.clientWidth), `${width} px`).toBe(0);
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await checkAccessibility();
+  await prices.getByRole('button', { name: 'Save' }).click();
+  await expect(prices).toBeHidden();
+
   await createProject(page, `Hinge ${Date.now()}`);
   await page.getByRole('button', { name: 'Add files' }).first().click();
   const file = { name: 'hinge.gcode', mimeType: 'text/plain', buffer: Buffer.from(GCODE) };
@@ -67,6 +86,19 @@ test('Spoolman and costs are switched on without a restart', async ({ page, chec
   await page.getByRole('button', { name: 'Send' }).click();
   // 40 g at 20 a kilogram, the usual price.
   await expect(page.getByText('€0.80').first()).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'See the details' }).click();
+  const costs = page.getByRole('dialog', { name: 'Costs and sale' });
+  await expect(costs.getByRole('region', { name: 'Costs' })).toContainText('40 g at €20.00 a kilogram');
+  await expect(costs.getByRole('region', { name: 'Costs' })).toContainText(/Total cost\s*€0\.80/);
+  // Half of the price is the margin, then comes the tax.
+  await expect(costs.getByRole('region', { name: 'Sale' })).toContainText(/Price before tax\s*€1\.60\s*€0\.80 ÷ \(1 - 50%\)/);
+  await expect(costs.getByRole('region', { name: 'Sale' })).toContainText(/Selling price\s*€1\.92/);
+  await checkAccessibility();
+  for (const width of [320, 390, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await costs.evaluate((one) => one.scrollWidth - one.clientWidth), `${width} px`).toBe(0);
+  }
+  await page.keyboard.press('Escape');
 
   await page.getByRole('button', { name: 'Write a print down' }).click();
   // The only orange PETG there is: nobody has to choose it.
@@ -75,7 +107,7 @@ test('Spoolman and costs are switched on without a restart', async ({ page, chec
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
   // The price of that spool, now.
-  await expect(page.getByText('Snapmaker U1, 2 h 00 min, 40 g, €1.20')).toBeVisible();
+  await expect(page.getByText('Snapmaker U1, 2 h 00 min, 40 g, cost €1.20')).toBeVisible();
   await page.getByRole('button', { name: 'Write a print down' }).first().click();
   await expect(page.getByLabel('Spool 1')).toContainText('Orange, PETG, 80 g left');
   await page.keyboard.press('Escape');
@@ -122,8 +154,18 @@ test('Spoolman and costs are switched on without a restart', async ({ page, chec
 
   // The settings say where costs are seen, and lead to one.
   await page.goto('/settings/integrations');
-  await expect(page.getByRole('link', { name: /^For example: hinge\.gcode, €/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'For example, hinge.gcode: cost €0.80, selling price €1.92' })).toBeVisible();
   await checkAccessibility();
+  // An example follows what is typed.
+  await page.getByRole('button', { name: 'Set up: Cost' }).click();
+  await expect(prices).toContainText('For example, hinge.gcode: 2 h 00 min, 40 g');
+  await expect(prices.locator('dl')).toContainText('€1.92');
+  await prices.getByLabel('Margin, in % of the price').fill('0');
+  await prices.getByLabel('Tax, in %').fill('0');
+  await expect(prices.locator('dl')).not.toContainText('Selling price');
+  await expect(prices.locator('dl')).toContainText('€0.80');
+  await page.keyboard.press('Escape');
+  await expect(prices).toBeHidden();
   for (const name of ['Spoolman', 'Cost']) {
     await page.getByRole('switch', { name }).click();
     await expect(page.getByRole('switch', { name })).not.toBeChecked();

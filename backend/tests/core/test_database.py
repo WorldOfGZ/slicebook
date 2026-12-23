@@ -4,6 +4,7 @@ import json
 import uuid
 from datetime import UTC, datetime
 from itertools import pairwise
+from typing import Any
 
 import pytest
 from alembic import command
@@ -108,6 +109,56 @@ def test_spools_say_who_knows_them() -> None:
     assert [used["source"] for used in spools()] == ["spoolman", ""]
     command.downgrade(alembic_config(), "0010")
     assert spools() == old
+
+
+def test_the_margin_leaves_the_cost() -> None:
+    """No price moves: neither those of prints, in the trash or not, nor what the setting gives."""
+    _start_from("0015")
+    parts = {"filament": 10, "machine": 2}
+    sold = {"total": 18, "currency": "EUR", "parts": {**parts, "margin": 6}}
+    kept = {"total": 12, "currency": "EUR", "parts": parts}
+    settings = {"filament_price": 25, "margin": 50}
+    trash = {"files": [], "prints": [{"id": "a", "cost": sold}, {"id": "b", "cost": None}]}
+
+    def write(cost: object) -> None:
+        with get_engine().connect() as connection:
+            for query, value in (
+                ("UPDATE prints SET cost = :value", cost),
+                ("UPDATE trash SET content = :value", trash),
+                ("UPDATE integrations SET integration = 'cost', settings = :value", settings),
+            ):
+                connection.execute(text(query), {"value": json.dumps(value)})
+            connection.commit()
+
+    def read() -> list[Any]:
+        with get_engine().connect() as connection:
+            return [
+                json.loads(connection.scalar(text(f"SELECT {column} FROM {table}")) or "")  # noqa: S608
+                for table, column in (
+                    ("prints", "cost"),
+                    ("trash", "content"),
+                    ("integrations", "settings"),
+                )
+            ]
+
+    with get_engine().connect() as connection:
+        _fill(connection)
+    write(sold)
+    command.upgrade(alembic_config(), "0016")
+    sale = {"price": 18, "before_tax": 18, "margin": 6, "tax": 0}
+    now = {**kept, "basis": {}, "sale": sale}
+    trashed = {"files": [], "prints": [{"id": "a", "cost": now}, {"id": "b", "cost": None}]}
+    assert read() == [now, trashed, {"filament_price": 25, "margin": 33.3333}]
+    # 12 is two thirds of 18.
+    assert round(12 / (1 - 33.3333 / 100), 2) == 18
+    command.downgrade(alembic_config(), "0015")
+    assert read() == [sold, trash, settings]
+    # A cost without a margin stays the same.
+    write(kept)
+    command.upgrade(alembic_config(), "0016")
+    assert read()[0] == {**kept, "basis": {}, "sale": None}
+    command.downgrade(alembic_config(), "0015")
+    assert read()[0] == kept
 
 
 def test_cad_files_that_are_there_are_read_again() -> None:

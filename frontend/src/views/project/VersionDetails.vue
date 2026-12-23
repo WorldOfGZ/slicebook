@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import type { Project } from '@/api/client';
@@ -7,6 +7,7 @@ import HelpTip from '@/components/HelpTip.vue';
 import type { Difference, Shown } from '@/components/ObjectViewer.vue';
 import { useDates, useMeasures, useSizes } from '@/i18n/format';
 
+import CostDialog from './CostDialog.vue';
 import { before, type Chosen, madeFrom, totals } from './files';
 
 /** What is known about a version, or what changed since the one before. */
@@ -36,6 +37,8 @@ interface Row {
   value: string;
   /** Before the change. */
   old?: string;
+  /** Leads to how the cost is worked out. */
+  explained?: boolean;
 }
 const row = (name: string, value: Text): Row[] =>
   value ? [{ name: t(`files.${name}`), value }] : [];
@@ -45,8 +48,20 @@ const uses = computed(() =>
     .map(({ file: { name }, version: { number } }) => t('files.name_version', { name, number }))
     .join(', '),
 );
+/** The cost, then the price for those who sell. The last of them leads to the details. */
+const pricing = ref(false);
+const priced = computed<Row[]>(() => {
+  const { cost } = version.value;
+  if (!cost) return [];
+  const rows = [
+    ...row('cost', money(cost.total, cost.currency)),
+    ...row('price', cost.sale && money(cost.sale.price, cost.currency)),
+  ];
+  const explained = Object.keys(cost.parts).length > 0;
+  return rows.map((one, at) => ({ ...one, explained: explained && at === rows.length - 1 }));
+});
 const known = computed<Row[]>(() => {
-  const { details, author, size: bytes, created_at, sent_as, cost } = version.value;
+  const { details, author, size: bytes, created_at, sent_as } = version.value;
   const { seconds, grams: weight } = totals(version.value);
   const shape = props.shape ?? version.value.shape;
   return [
@@ -54,7 +69,7 @@ const known = computed<Row[]>(() => {
     ...row('volume', shape && volume(shape.volume)),
     ...row('time', !!seconds && duration(seconds)),
     ...row('weight', !!weight && grams(weight)),
-    ...row('cost', cost && money(cost.total, cost.currency)),
+    ...priced.value,
     ...row('printer', details?.printer),
     ...row('layer_height', !!details?.layer_height && millimetres(details.layer_height)),
     ...row('slicer', details?.slicer),
@@ -86,7 +101,7 @@ const changed = computed<Row[]>(() => {
   const { difference } = props;
   const layer = (of: typeof details) => !!of?.layer_height && millimetres(of.layer_height);
   const time = ({ seconds }: typeof now) => !!seconds && duration(seconds);
-  const priced = ({ cost }: typeof old) => !!cost && money(cost.total, cost.currency);
+  const costing = ({ cost }: typeof old) => !!cost && money(cost.total, cost.currency);
   const weight = ({ grams: value }: typeof now) => !!value && grams(value);
   return [
     ...(difference
@@ -97,20 +112,11 @@ const changed = computed<Row[]>(() => {
       : []),
     ...change('time', time(now), time(then)),
     ...change('weight', weight(now), weight(then)),
-    ...change('cost', priced(version.value), priced(old)),
+    ...change('cost', costing(version.value), costing(old)),
     ...change('printer', details?.printer ?? false, previous?.printer ?? false),
     ...change('layer_height', layer(details), layer(previous)),
     ...change('size', size(version.value.size), size(old.size)),
   ];
-});
-
-/** Where the cost comes from, when there is more than one reason. */
-const parts = computed(() => {
-  const { cost } = version.value;
-  const all = Object.entries(cost?.parts ?? {});
-  if (!cost || all.length < 2) return '';
-  const list = all.map(([name, value]) => t(`cost.${name}`, { price: money(value, cost.currency) }));
-  return t('cost.made_of', { list: list.join(', ') });
 });
 
 const variants = computed(() => version.value.details?.variants ?? []);
@@ -132,10 +138,11 @@ const personal = computed(() =>
           <dd>{{ volume(difference.removed) }}</dd>
         </div>
       </template>
-      <div v-for="{ name, value, old } in comparing ? changed : known" :key="name">
+      <div v-for="{ name, value, old, explained } in comparing ? changed : known" :key="name">
         <dt>{{ name }}</dt>
         <dd>
           <template v-if="old"><span class="old">{{ old }}</span>{{ ' ' }}<span aria-hidden="true">{{ t('files.arrow') }}</span>{{ ' ' }}</template>{{ value }}
+          <button v-if="explained" type="button" @click="pricing = true">{{ t('cost.see') }}</button>
         </dd>
       </div>
       <template v-if="!comparing">
@@ -146,7 +153,6 @@ const personal = computed(() =>
         </div>
       </template>
     </dl>
-    <p v-if="parts && !comparing" class="muted">{{ parts }}</p>
     <details v-if="variants.length && !comparing">
       <summary>{{ t('files.variants', { n: variants.length }) }}</summary>
       <ul><li v-for="name in variants" :key="name">{{ name }}</li></ul>
@@ -157,6 +163,12 @@ const personal = computed(() =>
       <span>{{ t('personal.contains', { list: personal }) }}</span>
       <HelpTip :topic="chosen.file.cleaned ? 'personal' : 'personal_stays'" :subject="t('personal.title')" />
     </p>
+    <CostDialog
+      v-if="version.cost"
+      v-model:open="pricing"
+      :cost="version.cost"
+      :file="t('files.name_version', { name: chosen.file.name, number: version.number })"
+    />
   </div>
 </template>
 
@@ -210,6 +222,29 @@ dl :deep(dd) {
   font-weight: var(--weight-strong);
   text-align: right;
   text-overflow: ellipsis;
+}
+
+/* Those of the slot have the same */
+dl :deep(dd button) {
+  min-height: 1.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: inherit;
+  text-align: right;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+dl :deep(dd button:disabled) {
+  text-decoration: none;
+  cursor: default;
+}
+
+dd > button {
+  display: block;
+  margin-left: auto;
 }
 
 .old {

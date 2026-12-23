@@ -27,12 +27,27 @@ Another manager of spools? If it has an API, it can be [added](dev/integrations.
 
 ## Cost
 
-Works out what a sliced file and a print cost, on your server. In **Settings > Integrations**, set up Cost: the price
-of a kilogram of filament, the power of your printer, the price of a kWh, its wear for an hour, a margin. What stays at
-zero does not count.
+Works out what a sliced file and a print cost you, and what to sell them for, on your server. In
+**Settings > Integrations**, set up Cost. What stays at zero does not count.
 
-Costs are shown in the details of a sliced file, on the page of a project and on prints. If a spool of Spoolman has a
-price, that one is used.
+![The settings of Cost: what a print costs on two columns, the sale on the third one, with an example](images/cost-settings.webp)
+
+| Setting | What it is |
+| --- | --- |
+| **Kilogram of filament** | Your usual price. If a spool of Spoolman has a price, that one is used |
+| **Average power, in watts** and **Price of a kWh** | The electricity, for as long as the file says |
+| **Preparation, in minutes** and **An hour of your work** | Your time, for each plate |
+| **Wear, for an hour** | The price of the printer divided by the hours that you expect from it |
+| **Failed prints, in %** | What failed prints cost is shared among the others. At 10 %, nine prints pay for ten |
+| **Margin, in % of the price** | A part of the price, not of the cost: at 50 %, what costs 10 sells for 20 |
+| **Tax, in %** | Added to the price, margin included |
+
+- You do not sell? Leave the margin and the tax at zero: nothing speaks of a price.
+- From 10 prints written down, the settings say how many of them failed. **Use it** takes that share, and nothing does it for
+  you.
+- The example follows what you type, with the last sliced file. Nothing is saved before **Save**.
+
+Costs are shown in the details of a sliced file, on the page of a project and on prints.
 
 ## Printers
 

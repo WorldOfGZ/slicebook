@@ -56,7 +56,10 @@ async function furnish(api: Api, projects: Map<string, Project>): Promise<void> 
   const camera = projects.get('Camera mount')?.id;
   await api.call('PUT', `/projects/${camera}/members`, { username: 'sam', role: 'editor' });
   pretend();
-  const cost = { currency: 'EUR', filament_price: 22, power: 110, electricity_price: 0.25, machine_price: 0.1 };
+  const cost = {
+    currency: 'EUR', filament_price: 22, power: 110, electricity_price: 0.25, machine_price: 0.1,
+    preparation: 5, hourly_price: 15, failures: 8, margin: 40, tax: 20,
+  };
   await api.call('PUT', '/integrations/cost', { enabled: true, settings: cost });
   await expect
     .poll(async () => {
@@ -156,8 +159,11 @@ test('the pictures of the documentation', async ({ browser }) => {
   await expect(page.getByRole('heading', { name: 'Shelf 1' })).toBeVisible();
   await album.take(page, 'filament');
   await page.goto(`${mount}?file=${camera.files.find((one) => one.name === 'arm.gcode')?.id}`);
-  await expect(page.getByText('Estimated cost')).toBeVisible();
+  await expect(button(page, 'See the details')).toBeVisible();
   await album.take(page, 'sliced-file');
+  await button(page, 'See the details').click();
+  await album.take(page, 'cost', await around(dialog(page)));
+  await page.keyboard.press('Escape');
 
   // Windows.
   await page.goto(`${mount}?file=${arm?.id}`);
@@ -191,6 +197,12 @@ test('the pictures of the documentation', async ({ browser }) => {
     await expect(page.locator('.sections h2').first()).toBeVisible();
     await album.take(page, `settings-${name}`, await downTo(page.locator('.settings')));
   }
+
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await page.goto(`${ADDRESS}/settings/integrations`);
+  await button(page, 'Set up: Cost').click();
+  await expect(dialog(page).locator('dl')).toBeVisible();
+  await album.take(page, 'cost-settings', await around(dialog(page)));
 
   // A visitor, on a computer and on a phone, then the owner on a phone.
   const visitor = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'light' });

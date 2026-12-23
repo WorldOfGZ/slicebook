@@ -3,10 +3,10 @@
 import { DOMWrapper, flushPromises, mount } from '@vue/test-utils';
 import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
 import { createPinia, setActivePinia } from 'pinia';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { defineComponent, h, onBeforeMount, type Component } from 'vue';
 
-import type { Project, ProjectFile, Version } from '@/api/client';
+import type { Cost, Project, ProjectFile, Version } from '@/api/client';
 import DropZone from '@/components/DropZone.vue';
 import SearchBox from '@/components/SearchBox.vue';
 import UiSecret from '@/components/UiSecret.vue';
@@ -112,6 +112,27 @@ describe('dropping files', () => {
     expect(wrapper.emitted('files')).toEqual([[[arm]]]);
   });
 
+  it('leaves alone a picture of the page, which browsers take for a file', async () => {
+    const wrapper = zone();
+    const picture = document.body.appendChild(document.createElement('img'));
+    const copy = new File(['webp'], 'picture.webp', { type: 'image/webp' });
+    picture.dispatchEvent(new Event('dragstart', { bubbles: true }));
+    expect(drag('dragover').dataTransfer.dropEffect).toBe('none');
+    await flushPromises();
+    expect(page.text()).not.toContain('Drop here');
+    expect(drag('drop', [copy]).event.defaultPrevented).toBe(true);
+    expect(wrapper.emitted('files')).toBeUndefined();
+    // It was let go: what comes next is from elsewhere.
+    picture.dispatchEvent(new Event('dragend', { bubbles: true }));
+    drag('drop', [copy]);
+    expect(wrapper.emitted('files')).toHaveLength(1);
+    // One that the page removed meanwhile never says so.
+    picture.dispatchEvent(new Event('dragstart', { bubbles: true }));
+    picture.remove();
+    drag('drop', [copy]);
+    expect(wrapper.emitted('files')).toHaveLength(2);
+  });
+
   it('refuses them without leaving the page', () => {
     const wrapper = zone(true);
     const { event, dataTransfer } = drag('dragover');
@@ -140,19 +161,85 @@ describe('a text to copy', () => {
 });
 
 describe('what a version costs', () => {
-  const show = (parts: Record<string, number>) => {
+  const PARTS = { filament: 0.84, electricity: 0.06, machine: 0.23, preparation: 1.25, failures: 0.21 };
+  const BASIS = {
+    seconds: 8280, grams: 38, filament_price: 22, power: 110, electricity_price: 0.1985, machine_price: 0.1,
+    minutes: 5, hourly_price: 15, failures: 8, margin: 40, tax: 20,
+  };
+  const show = async (cost: Partial<Cost>) => {
     const version = {
       number: 1, size: 1000, sent_as: null, created_at: '2026-12-21T18:00:00Z', details: null, shape: null, light: [], sources: [],
-      cost: { total: 1.5, currency: 'EUR', parts },
+      cost: { total: 2.59, currency: 'EUR', parts: PARTS, basis: BASIS, sale: null, ...cost },
     } as unknown as Version;
-    const file = { id: 'f1', name: 'plate.gcode', role: 'sliced', versions: [version] } as unknown as ProjectFile;
+    const file = { id: 'f1', name: 'arm.gcode', role: 'sliced', versions: [version] } as unknown as ProjectFile;
     const project = { id: 'p1', files: [file], members: [] } as unknown as Project;
-    return mount(VersionDetails, { props: { project, chosen: { file, version }, comparing: false } }).text();
+    const wrapper = mount(VersionDetails, { props: { project, chosen: { file, version }, comparing: false }, attachTo: document.body });
+    onTestFinished(() => wrapper.unmount());
+    const button = wrapper.findAll('button').find((one) => one.text() === 'See the details');
+    await button?.trigger('click');
+    const dialog = new DOMWrapper(document.body).find('[role="dialog"]');
+    /** What each line of the window says, by the name of its block. */
+    const lines = () =>
+      Object.fromEntries(
+        dialog.findAll('section').map((block) => [
+          block.attributes('aria-label'),
+          block.findAll('dl > div').map((line) => line.findAll('dt, dd').map((one) => one.text().replace(/\u00a0/g, ' '))),
+        ]),
+      );
+    return { text: wrapper.text(), button, dialog, lines };
   };
 
-  it('is explained when there is more than one reason', () => {
-    expect(show({ filament: 1.2, electricity: 0.3 })).toMatch(/filament \D*1\.20, electricity \D*0\.30/);
-    expect(show({ filament: 1.5 })).not.toContain('Cost: ');
+  it('is one figure, and the window has every amount with its numbers', async () => {
+    const { text, dialog, lines } = await show({ sale: { price: 5.18, before_tax: 4.32, margin: 1.73, tax: 0.86 } });
+    expect(text).toMatch(/Cost€2\.59\s*Selling price€5\.18/);
+    expect(dialog.get('h2').text()).toBe('Costs and sale');
+    expect(dialog.text()).toContain('arm.gcode, v1: 38 g, 2 h 18 min');
+    expect(lines()).toEqual({
+      Costs: [
+        ['Filament', '€0.84', '38 g at €22.00 a kilogram'],
+        // Its price keeps the decimals that a bill has.
+        ['Electricity', '€0.06', '110 W for 2 h 18 min, at €0.1985 a kWh'],
+        ['Wear of the printer', '€0.23', '2 h 18 min at €0.10 an hour'],
+        ['Preparation', '€1.25', '5 min at €15.00 an hour'],
+        ['Failed prints', '€0.21', '8% of the prints'],
+        ['Total cost', '€2.59'],
+      ],
+      Sale: [
+        ['Margin', '€1.73', '40% of the price before tax'],
+        ['Price before tax', '€4.32', '€2.59 ÷ (1 - 40%)'],
+        ['Tax', '€0.86', '20% of the price before tax'],
+        ['Selling price', '€5.18'],
+      ],
+    });
+  });
+
+  it('says no more than what counts in the price', async () => {
+    const margin = await show({ sale: { price: 4.32, before_tax: 4.32, margin: 1.73, tax: 0 } });
+    expect(margin.lines().Sale).toEqual([
+      ['Margin', '€1.73', '40% of the selling price'],
+      ['Selling price', '€4.32', '€2.59 ÷ (1 - 40%)'],
+    ]);
+  });
+
+  it('says it of a tax alone as well', async () => {
+    const tax = await show({ sale: { price: 3.11, before_tax: 2.59, margin: 0, tax: 0.52 } });
+    expect(tax.lines().Sale).toEqual([
+      ['Tax', '€0.52', '20% of the price before tax'],
+      ['Selling price', '€3.11'],
+    ]);
+  });
+
+  it('has no sale for those who do not sell, nor numbers that are not known', async () => {
+    const { text, dialog, lines } = await show({ total: 1.2, parts: { filament: 0.9, glue: 0.3 }, basis: {} });
+    expect(text).not.toContain('Selling price');
+    expect(dialog.get('h2').text()).toBe('Costs');
+    expect(lines()).toEqual({ Costs: [['Filament', '€0.90'], ['glue', '€0.30'], ['Total cost', '€1.20']] });
+  });
+
+  it('has nothing to open when nothing is known of it', async () => {
+    const { text, button } = await show({ parts: {}, basis: {} });
+    expect(text).toContain('€2.59');
+    expect(button).toBeUndefined();
   });
 });
 

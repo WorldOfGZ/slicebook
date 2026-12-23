@@ -161,8 +161,8 @@ describe('writing down what a printer proposes', () => {
 
 describe('the settings of printers', () => {
   const fields: PrinterSetup['kinds'][number]['fields'] = [
-    { name: 'address', kind: 'url', required: true, value: null, known: false },
-    { name: 'key', kind: 'secret', required: false, value: null, known: false },
+    { name: 'address', kind: 'url', required: true, value: null, known: false, group: null, suggestion: null },
+    { name: 'key', kind: 'secret', required: false, value: null, known: false, group: null, suggestion: null },
   ];
   const texts = { en: { name: 'Klipper', help: 'Only reads.', address: 'Address', address_hint: '', key: 'API key', key_hint: '' } };
   const kinds = [{ id: 'moonraker', fields, texts }];

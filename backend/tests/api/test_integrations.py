@@ -155,6 +155,8 @@ def test_a_password_is_never_shown_again(admin: Browser, spoolman: FakeSpoolman)
         "required": False,
         "value": None,
         "known": True,
+        "group": None,
+        "suggestion": None,
     }
     with open_database() as db:
         assert SECRET not in str(db.scalars(select(IntegrationConfig)).one().settings)
@@ -351,6 +353,14 @@ def test_costs_of_files_and_prints(admin: Browser, spoolman: FakeSpoolman) -> No
         "total": 0.89,
         "currency": "EUR",
         "parts": {"filament": 0.82, "electricity": 0.07},
+        "basis": {
+            "seconds": 9360,
+            "grams": 41.2,
+            "filament_price": 20,
+            "power": 100,
+            "electricity_price": 0.25,
+        },
+        "sale": None,
     }
     add_version(admin, project, "arm.stl")
     # The home page shows it, and the settings find an example.
@@ -369,11 +379,79 @@ def test_costs_of_files_and_prints(admin: Browser, spoolman: FakeSpoolman) -> No
         "color": "#f0b010",
         "grams": 100,
     }
+    # Whoever sells sees a price as well, and the cost stays what it is.
+    _switch(admin, "cost", margin=50, tax=20, failures=20)
+    now = estimate()
+    assert now is not None
+    assert (now["parts"]["failures"], now["total"]) == (0.22, 1.11)
+    assert now["sale"] == {"price": 2.66, "before_tax": 2.22, "margin": 1.11, "tax": 0.44}
+    sold = _write(admin, project, seconds=7200, grams=100)["cost"]
+    assert (sold["total"], sold["sale"]["price"], "failures" in sold["parts"]) == (
+        2.05,
+        4.92,
+        False,
+    )
     _switch(admin, "cost", filament_price=90)
-    assert _print(admin, project)["cost"]["total"] == 3.44
+    assert {one["cost"]["total"] for one in reload(admin, project)["prints"]} == {3.44, 2.05}
     _switch(admin, "cost", enabled=False)
     assert (_print(admin, project)["cost"], estimate()) == (None, None)
     assert (folder(project) / "_slicebook.json").exists()
+
+
+def test_prices_are_tried_before_they_are_saved(
+    admin: Browser, invite: Callable[..., Browser]
+) -> None:
+    """On the last file that says its time and its weight. Nothing is kept, not even a state."""
+    path = "/integrations/cost/example"
+
+    def example(**settings: object) -> Any:
+        answer = admin.send("POST", path, {"settings": settings})
+        assert answer.status_code == 200, answer.text
+        return answer.json()
+
+    assert example() is None
+    project = new_project(admin)
+    add_version(admin, project, "plate.gcode.3mf", _bambu())
+    for _ in range(400):
+        if reload(admin, project)["files"][0]["versions"][0]["analysis"] == "done":
+            break
+        time.sleep(0.05)
+    found = example(filament_price=100, margin=50)
+    assert (found["name"], found["cost"]["total"], found["cost"]["sale"]["price"]) == (
+        "plate.gcode.3mf",
+        4.12,
+        8.24,
+    )
+    # What was saved counts where nothing is typed.
+    _switch(admin, "cost", enabled=False, filament_price=50)
+    assert example()["cost"]["total"] == 2.06
+    (cost,) = (one for one in admin.send("GET", "/integrations").json() if one["id"] == "cost")
+    assert (cost["enabled"], cost["state"]) == (False, None)
+    assert admin.send("POST", path, {"settings": {"margin": 100}}).status_code == 422
+    for other in ("spoolman", "moonraker", "nothing"):
+        assert admin.send("POST", f"/integrations/{other}/example", {}).status_code == 404
+    assert invite("bob").send("POST", path, {}).status_code == 403
+
+
+def test_the_journal_says_how_often_prints_fail(admin: Browser) -> None:
+    """Proposed once there are enough of them, and never saved alone."""
+
+    def proposed() -> dict[str, Any]:
+        (cost,) = (one for one in admin.send("GET", "/integrations").json() if one["id"] == "cost")
+        asked = {one["name"]: one["suggestion"] for one in cost["fields"] if one["suggestion"]}
+        assert asked == {"failures": "failed_prints"}
+        assert next(one["value"] for one in cost["fields"] if one["name"] == "failures") == 0
+        return cost["suggestions"]
+
+    project = new_project(admin)
+    for result in ("failed", "partial", *["success"] * 7):
+        _write(admin, project, result=result)
+    assert proposed() == {}
+    _write(admin, project)
+    assert proposed() == {"failed_prints": {"value": 10, "count": 10}}
+    settings = admin.send("GET", "/settings").json()
+    admin.send("PUT", "/settings", {**settings, "print_journal": False})
+    assert proposed() == {}
 
 
 def test_a_print_that_goes_away_takes_nothing(

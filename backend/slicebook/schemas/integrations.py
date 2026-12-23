@@ -4,7 +4,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from slicebook.integrations.contract import Capability, Problem
+from slicebook.integrations.contract import Capability, Problem, Suggestion
 from slicebook.services.integration_settings import Kind
 
 
@@ -18,6 +18,15 @@ class SettingField(BaseModel):
     required: bool
     value: str | float | None = Field(description="Never given for a secret")
     known: bool = Field(description="Whether something is saved: the only thing said of a secret")
+    group: str | None = Field(description="Its title is ``group_<group>`` in the texts")
+    suggestion: Suggestion | None = Field(description="What can help to choose, when it is known")
+
+
+class Suggested(BaseModel):
+    """A value that the application proposes, and how many times it was seen."""
+
+    value: float
+    count: int
 
 
 class IntegrationState(BaseModel):
@@ -39,6 +48,9 @@ class IntegrationView(BaseModel):
     fields: list[SettingField]
     state: IntegrationState | None = Field(description="Null until something was asked")
     texts: dict[str, dict[str, str]] = Field(description="By language: name, summary, help...")
+    suggestions: dict[Suggestion, Suggested] = Field(
+        description="For the fields that ask for one. Absent when too little is known"
+    )
 
 
 class IntegrationUpdate(BaseModel):
@@ -50,6 +62,12 @@ class IntegrationUpdate(BaseModel):
         max_length=50,
         description="What is absent stays. A secret stays too, unless the address changes",
     )
+
+
+class TriedSettings(BaseModel):
+    """Settings to try without saving them. What is absent is as it was saved."""
+
+    settings: dict[str, str | float | None] = Field(default={}, max_length=50)
 
 
 class SpoolView(BaseModel):

@@ -48,5 +48,10 @@ counted twice.
 
 ## Costs
 
-With [costs](integrations.md#cost) switched on, sliced files and prints say what they cost: filament, electricity,
-wear of the printer, and a margin if you sell them. A print keeps the cost of its day when prices change.
+With [costs](integrations.md#cost) switched on, sliced files and prints say what they cost. If you set a margin or a tax,
+a sliced file also says what to sell it for. **See the details** shows every amount, and the numbers behind it.
+
+![The window of costs: filament, electricity, wear, preparation and failed prints, then the margin, the tax and the price](images/cost.webp)
+
+A print keeps the cost of its day when prices change. It does not hold a share for failed prints: those that you wrote down
+already have their own cost.

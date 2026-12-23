@@ -93,6 +93,15 @@ Everything else is grey. The yellow is the application's own: it does not follow
 - Writing a print down starts with the result. Everything the file already says is folded, with a
   summary in sight.
 
+## Costs
+
+- A file shows its cost and, for those who sell, its price: two figures in its details. **See the details** opens a window
+  with every amount, and under each one the numbers that it comes from. Chosen by the maintainer in December 2026, among
+  three.
+- Costs come first, the sale next to them, and below them on a phone. They are never added up in one list.
+- Without a margin nor a tax, there is no sale anywhere.
+- Lists only show the cost, with the word in front of it.
+
 ## Public page
 
 - What a visitor sees: the title, the object, the files. Notes and photos come after. One yellow
@@ -136,6 +145,9 @@ Everything else is grey. The yellow is the application's own: it does not follow
 - The logs are for reading closely: one line under the other whatever the width, the time and how serious it is first, and
   the details in the letters of a machine. They are in English in every language, because they are made to be shown.
 - What leaves the application is seen first, whole, in the window that gives it.
+- Fields side by side share their lines: label, field and hint start at the same height in every column, however long
+  a label or a hint is. Asked for by the maintainer in December 2026.
+- What costs and what sells are two groups, side by side when there is room, with an example that follows what is typed.
 - An integration that does not work says why on its line, and in its window, which stays open. It is never
   switched off by itself.
 
@@ -155,5 +167,6 @@ Everything else is grey. The yellow is the application's own: it does not follow
 - One family, Archivo, served by the application (licence in `/licenses/archivo.txt`). Titles of
   screens are wide and tight; the rest is plain.
 - Buttons are pills without outline. Fields keep an outline, which shows where to write.
+- The scroll bar of a window has no track and stops before the round corners. It never cuts them.
 - Surfaces differ by their grey. No shadow except under an object, no gradient, no glass effect.
 - Sentences start with a capital and nothing is written all in capitals. No emoji.

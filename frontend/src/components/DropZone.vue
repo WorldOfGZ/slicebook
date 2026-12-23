@@ -11,10 +11,19 @@ const emit = defineEmits<{ files: [files: File[]] }>();
 const over = ref(false);
 let gone = 0;
 
+/**
+ * What is dragged from this page. Browsers make a file of a picture: one that moved by a few pixels
+ * was taken for a new file. One that left the page meanwhile never says that it was let go.
+ */
+let ours: EventTarget | null = null;
+const onStart = (event: DragEvent) => (ours = event.target);
+const onEnd = () => (ours = null);
+const refused = () => props.disabled || (ours instanceof Node && ours.isConnected);
+
 function onDrag(event: DragEvent): void {
   if (!event.dataTransfer?.types.includes('Files')) return;
   event.preventDefault();
-  if (props.disabled) {
+  if (refused()) {
     event.dataTransfer.dropEffect = 'none';
     return;
   }
@@ -32,12 +41,16 @@ function onDrop(event: DragEvent): void {
   over.value = false;
   // A folder has no type, and cannot be read as a file.
   const files = [...event.dataTransfer.files].filter((file) => file.size || file.type);
-  if (files.length && !props.disabled) emit('files', files);
+  if (files.length && !refused()) emit('files', files);
 }
+window.addEventListener('dragstart', onStart);
+window.addEventListener('dragend', onEnd);
 window.addEventListener('dragover', onDrag);
 window.addEventListener('drop', onDrop);
 onBeforeUnmount(() => {
   clearTimeout(gone);
+  window.removeEventListener('dragstart', onStart);
+  window.removeEventListener('dragend', onEnd);
   window.removeEventListener('dragover', onDrag);
   window.removeEventListener('drop', onDrop);
 });

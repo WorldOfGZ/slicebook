@@ -66,6 +66,20 @@ class Manifest(BaseModel):
     several: bool = False
 
 
+@dataclass(frozen=True)
+class Group:
+    """Settings that go together in the form, under a title: ``group_<name>`` in the texts."""
+
+    name: str
+
+
+class Suggestion(StrEnum):
+    """What the application knows that can help to choose a setting. Shown, never typed alone."""
+
+    # Which part of the prints that people wrote down failed, in percent.
+    FAILED_PRINTS = "failed_prints"
+
+
 class Integration(ABC):
     """An integration that is switched on, with its settings."""
 
@@ -119,19 +133,45 @@ class Used:
 
 
 @dataclass(frozen=True)
+class Work:
+    """What is priced: a sliced file, or a print that someone wrote down."""
+
+    seconds: int | None
+    filament: Sequence[Used]
+    # Each one is a print of its own: the printer is prepared as many times.
+    plates: int = 1
+    # Those that fail are written down too, with what they cost: this one does not pay for them.
+    printed: bool = False
+
+
+@dataclass(frozen=True)
+class Sale:
+    """What it would sell for: the cost and the margin, then the tax."""
+
+    price: float
+    before_tax: float
+    margin: float
+    tax: float
+
+
+@dataclass(frozen=True)
 class Cost:
     """What a print costs, and why. The parts add up to the total."""
 
     total: float
     currency: str
     parts: dict[str, float]
+    # The numbers it was worked out with, so that people can check it.
+    basis: dict[str, float] = field(default_factory=dict)
+    # Never a part of the cost. None for those who do not sell.
+    sale: Sale | None = None
 
 
 class CostProvider(Integration):
     """Knows what a print costs."""
 
     @abstractmethod
-    def cost(self, seconds: int | None, filament: Sequence[Used]) -> Cost | None:
+    def cost(self, work: Work) -> Cost | None:
         """The cost of a print, or nothing when too little is known."""
 
 

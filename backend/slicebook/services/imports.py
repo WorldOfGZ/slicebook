@@ -16,9 +16,16 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
 from threading import Lock, Thread
-from typing import Annotated
+from typing import Annotated, Self
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    ValidationError,
+    model_validator,
+)
 from sqlalchemy.orm import Session
 
 from slicebook.core.database import open_database
@@ -177,10 +184,32 @@ class _Spool(_Known):
     grams: Annotated[float, Field(gt=0, le=100_000)]
 
 
+type _Amount = Annotated[float, Field(ge=0, le=1e9)]
+
+
+class _Sale(_Known):
+    price: _Amount
+    before_tax: _Amount
+    margin: _Amount
+    tax: _Amount
+
+
 class _Cost(_Known):
-    total: Annotated[float, Field(ge=0, le=1e9)]
+    total: _Amount
     currency: Annotated[str, StringConstraints(pattern=r"^[A-Z]{3}$")]
-    parts: dict[_Name, Annotated[float, Field(ge=0, le=1e9)]] = {}
+    parts: dict[_Name, _Amount] = {}
+    basis: dict[_Name, _Amount] = {}
+    sale: _Sale | None = None
+
+    @model_validator(mode="after")
+    def _margin_apart(self) -> Self:
+        """Until v0.2, the margin was one of the costs (docs/adr/0025)."""
+        margin = self.parts.pop("margin", None)
+        if margin is not None:
+            price = self.total
+            self.sale = _Sale(price=price, before_tax=price, margin=margin, tax=0)
+            self.total = max(0, round(price - margin, 2))
+        return self
 
 
 class _Print(_Known):

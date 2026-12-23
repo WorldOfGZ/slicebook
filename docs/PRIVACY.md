@@ -34,7 +34,7 @@ All of it is in `/data`, in the database unless stated otherwise. Files, notes a
 | Settings of integrations: addresses, prices, and passwords, which are encrypted | Reach what an administrator chose | Until they are changed. A password is forgotten when its address changes |
 | Printers: name, address, an encrypted key, the number of the last job looked at | Read what they are doing. **What they do is not kept**, and a job that comes from no project is not even named | Until they are forgotten |
 | Offers: the file of a project that a printer finished, when, how long, how much filament | Propose to write the print down | Until someone answers, 7 days at most |
-| Spools and cost of a print: name, colour, weight, price | Know what it took. Spoolman may forget a spool, the print does not | Until the print is deleted, then in the trash |
+| Spools of a print, what it cost and its selling price: name, colour, weight, and the prices of that day | Know what it took. Spoolman may forget a spool, the print does not | Until the print is deleted, then in the trash |
 | Photos | Show the result. Only the picture is kept, see below. A small copy is in `/data/previews`. | Until they are deleted, then in the trash |
 | Trash: what was deleted, by whom and when. Its files are in `/library/.trash`. | Undo a mistake | 30 days, adjustable in Settings > Server, or until someone erases it |
 | Copies of the database, in `/data/backups`. They hold everything this list says is in the database. | Undo an update that went wrong. Made only before an update that changes the database. | The last 3, for 30 days at most. What is deleted meanwhile, an account for example, stays in them until then |
@@ -152,4 +152,4 @@ and its changelog, once a day and at every start. GitHub sees the IP address of 
 name `Slicebook`, and nothing else: neither the version in use nor anything of the instance. The home page
 asks the question once, and Settings > Server changes the answer.
 
-Public pages never show costs, spools nor prints, and never make an integration speak.
+Public pages never show costs, selling prices, spools nor prints, and never make an integration speak.

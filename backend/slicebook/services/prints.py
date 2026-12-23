@@ -211,6 +211,28 @@ def any_visible(db: Session, user: User) -> bool:
     return db.scalar(query.limit(1)) is not None
 
 
+@dataclass(frozen=True)
+class Failed:
+    """Which part of the prints failed, in percent, and how many prints say so."""
+
+    share: int
+    prints: int
+
+
+# With fewer, one that fails says nothing of the next ones.
+_ENOUGH = 10
+
+
+def failed(db: Session, user: User) -> Failed | None:
+    """How often prints fail, once enough were written down."""
+    if not instance.read(db).print_journal:
+        return None
+    lost = func.count(Print.id).filter(Print.result == Result.FAILED)
+    query = select(func.count(Print.id), lost).select_from(Print).join(Project)
+    prints, bad = db.execute(_visible(query, user)).one()
+    return Failed(round(100 * bad / prints), prints) if prints >= _ENOUGH else None
+
+
 def recent_versions(
     db: Session, user: User, limit: int, role: FileRole | None = None
 ) -> Sequence[tuple[FileVersion, ProjectFile, Project]]:

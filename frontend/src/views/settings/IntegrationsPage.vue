@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { useAction } from '@/api/action';
-import { api, type Integration, type RecentFile, unwrap } from '@/api/client';
+import { api, type Cost, type Integration, type RecentFile, unwrap } from '@/api/client';
 import HelpTip from '@/components/HelpTip.vue';
 import SettingFields from '@/components/SettingFields.vue';
 import UiButton from '@/components/UiButton.vue';
@@ -20,7 +20,7 @@ import { useSession } from '@/stores/session';
 
 /** What Slicebook can work with. Each integration brings its own texts and its own form. */
 const { t, locale } = useI18n();
-const { money } = useMeasures();
+const { duration, grams, money } = useMeasures();
 const session = useSession();
 const loading = useAction();
 const switching = useAction();
@@ -60,6 +60,11 @@ async function price(): Promise<void> {
   }
 }
 
+const costOf = ({ total, currency, sale }: Cost) =>
+  sale
+    ? t('cost.short_sale', { price: money(total, currency), sale: money(sale.price, currency) })
+    : t('cost.short', { price: money(total, currency) });
+
 const text = (one: Integration, key: string) => textOf(one.texts, locale.value, key);
 
 /** Send what changes, then learn how it went. Others see the difference at once. */
@@ -93,6 +98,37 @@ function edit(one: Integration, start = false): void {
   saving.error.value = undefined;
   values.value = saved(one.fields);
 }
+
+/** What the prices that are being typed make of a file: a margin means little without it. */
+const example = ref<RecentFile | null>();
+const PAUSE = 300;
+let typing = 0;
+/** The last question. The answer to another one comes too late to be shown. */
+let asked = 0;
+watch([edited, values], ([one], [before]) => {
+  clearTimeout(typing);
+  asked += 1;
+  if (one?.id !== before?.id) example.value = undefined;
+  if (one?.capabilities.includes('cost_provider')) typing = window.setTimeout(() => void work(one, asked), PAUSE);
+});
+onBeforeUnmount(() => clearTimeout(typing));
+
+async function work(one: Integration, question: number): Promise<void> {
+  let found: RecentFile | null | undefined;
+  try {
+    found = await unwrap(
+      api.POST('/api/v1/integrations/{integration}/example', {
+        params: { path: { integration: one.id } },
+        body: { settings: toSend(one.fields, values.value) },
+      }),
+    );
+  } catch {
+    // Not typed to the end yet: saving says what is wrong.
+  }
+  if (question === asked) example.value = found;
+}
+const measured = ({ basis }: Cost) =>
+  [basis.seconds && duration(basis.seconds), basis.grams && grams(basis.grams)].filter(Boolean).join(', ');
 
 async function flip(one: Integration, on: boolean): Promise<void> {
   // Something has to be typed first.
@@ -149,7 +185,7 @@ const again = (one: Integration) =>
         <template v-if="priced !== undefined && knowsCosts(one)">
           <span class="summary">{{ t('integrations.costs') }}</span>
           <RouterLink v-if="priced?.cost" class="summary" :to="{ path: `/projects/${priced.project_id}`, query: { file: priced.file_id } }">
-            {{ t('integrations.costs_example', { file: priced.name, price: money(priced.cost.total, priced.cost.currency) }) }}
+            {{ t('integrations.costs_example', { file: priced.name, cost: costOf(priced.cost) }) }}
           </RouterLink>
           <span v-else class="summary">{{ t('integrations.costs_none') }}</span>
         </template>
@@ -174,6 +210,7 @@ const again = (one: Integration) =>
     :open="!!edited"
     :title="edited ? text(edited, 'name') : ''"
     :text="edited && text(edited, 'help')"
+    :wide="edited?.fields.some(({ group }) => group)"
     @update:open="editing = undefined"
   >
     <UiForm
@@ -187,9 +224,24 @@ const again = (one: Integration) =>
         v-model="values"
         :fields="edited.fields"
         :texts="edited.texts"
+        :suggestions="edited.suggestions"
         :busy="saving.busy.value"
         @forget="forget(edited, $event)"
-      />
+      >
+        <div v-if="example?.cost" class="example">
+          <p class="summary">{{ t('integrations.example', { file: example.name, list: measured(example.cost) }) }}</p>
+          <dl>
+            <div>
+              <dt>{{ t('cost.total') }}</dt>
+              <dd>{{ money(example.cost.total, example.cost.currency) }}</dd>
+            </div>
+            <div v-if="example.cost.sale">
+              <dt>{{ t('cost.price') }}</dt>
+              <dd>{{ money(example.cost.sale.price, example.cost.currency) }}</dd>
+            </div>
+          </dl>
+        </div>
+      </SettingFields>
       <UiNotice v-if="tried && edited.state?.problem" kind="warning">
         {{ t('integrations.saved_but', { problem: t(`integrations.problem_${edited.state.problem}`) }) }}
       </UiNotice>
@@ -200,5 +252,34 @@ const again = (one: Integration) =>
 <style scoped>
 .summary {
   display: block;
+}
+
+.example,
+.example dl {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.example {
+  padding: var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--surface-page);
+}
+
+.example .summary {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.example dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+dd {
+  margin: 0;
+  font-weight: var(--weight-strong);
 }
 </style>

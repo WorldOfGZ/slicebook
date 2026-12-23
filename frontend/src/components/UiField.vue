@@ -37,16 +37,24 @@ const describedBy = computed(
         {{ t('common.show') }}
       </button>
     </div>
-    <slot name="below" />
-    <p v-if="error" :id="`${id}-error`" class="error">{{ error }}</p>
-    <p v-if="hint" :id="`${id}-hint`" class="hint">{{ hint }}</p>
+    <div class="notes">
+      <slot name="below" />
+      <p v-if="error" :id="`${id}-error`" class="error">{{ error }}</p>
+      <p v-if="hint" :id="`${id}-hint`" class="hint">{{ hint }}</p>
+      <slot name="after" />
+    </div>
   </div>
 </template>
 
 <style scoped>
-.field {
+.field,
+.notes {
   display: grid;
   gap: var(--space-1);
+}
+
+.notes:empty {
+  display: none;
 }
 
 .label {

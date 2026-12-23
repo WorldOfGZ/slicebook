@@ -14,7 +14,7 @@ decides anything ([ADR 0020](../adr/0020-integration-contract.md)). What it can 
 | Class | Questions |
 | --- | --- |
 | `FilamentSource` | Which spools are there? Take this many grams from this one |
-| `CostProvider` | What does this print cost? |
+| `CostProvider` | What does this print cost, and what would it sell for? |
 | `PrinterSource` | What are you doing? What ended since? What does this file hold? |
 
 There is nothing to do in the interface: it makes the form from your settings, and shows your spools, costs or
@@ -136,6 +136,15 @@ page and run it, so it works as it is.
 
 **Settings.** The form follows the types: `Address` for an address, `SecretStr | None` for what must be encrypted,
 `float` or `int` for a number, text for the rest. A field without a default is required.
+
+A long form is easier to read in two groups, side by side: `Annotated[float, Group("sale")]` puts a setting in the group
+whose title is `group_sale` in your texts. `Suggestion.FAILED_PRINTS`, next to it, proposes the share of failed prints of
+the journal under the field.
+
+**Costs.** `CostProvider.cost` gets a `Work`: how long, which filament, how many plates, and whether the print was written down
+or is only an estimate. Answer with a `Cost`: a total, its parts, the numbers they come from, and a `Sale` apart, or `None`
+([ADR 0025](../adr/0025-cost-and-sale.md)). The interface knows the names of the parts of
+[the one that comes with Slicebook](../../backend/slicebook/integrations/cost/integration.py), and shows others as they are.
 
 **Requests.** Only go out through `Outgoing`. It has limits of time and size, never follows a redirection, and turns
 failures into messages that people understand. It never logs an address.

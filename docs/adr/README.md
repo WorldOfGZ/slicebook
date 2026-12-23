@@ -30,3 +30,4 @@ decision that changes gets a new file that replaces the old one; the old one sta
 | [0022](0022-files-for-slicers.md) | A slicer fetches a file at an address that lasts a few minutes |
 | [0023](0023-new-versions.md) | New versions are asked of GitHub, after a yes |
 | [0024](0024-logs-to-show.md) | The logs are made to be shown |
+| [0025](0025-cost-and-sale.md) | What a print costs is not what it sells for |

@@ -71,6 +71,32 @@ function onOutside(event: Event): void {
   --surface-control: var(--surface-page);
 }
 
+/* The bar of a long window has no track, which would draw square corners over the round ones, and
+   stops before them. */
+.dialog::-webkit-scrollbar,
+.dialog :deep(*)::-webkit-scrollbar {
+  width: 0.75rem;
+}
+
+.dialog::-webkit-scrollbar-track {
+  margin-block: var(--radius-md);
+}
+
+.dialog::-webkit-scrollbar-thumb,
+.dialog :deep(*)::-webkit-scrollbar-thumb {
+  border: 0.1875rem solid transparent;
+  border-radius: var(--radius-pill);
+  background: var(--line-control) content-box;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .dialog,
+  .dialog :deep(*) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-control) transparent;
+  }
+}
+
 /* On a page, a form keeps short lines. Here, the window is the measure. */
 .dialog :deep(form) {
   max-width: none;

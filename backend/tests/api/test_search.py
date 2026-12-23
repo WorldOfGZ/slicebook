@@ -264,12 +264,33 @@ def test_imported_prints_take_nothing_from_the_spools(admin: Browser) -> None:
             }
         ]
         assert entry["cost"]["total"] == 0.36
+        assert entry["cost"]["basis"] == {"grams": 12, "filament_price": 29.9}
         again = _project_named(admin, "Vase again")
         path = f"/projects/{again['id']}/prints/{entry['id']}"
         body = {"result": "partial", "spools": [{"id": "2", "grams": 3}]}
         changed = admin.send("PUT", path, body).json()
         assert [spool["name"] for spool in changed["spools"]] == ["Prusament Orange", "Galaxy"]
         assert spoolman.used == [("1", 12), ("2", 3)]
+
+
+def test_the_margin_of_an_old_export_is_not_a_cost(admin: Browser) -> None:
+    """Until v0.2, it was one of its parts."""
+    old = {"total": 18, "currency": "EUR", "parts": {"filament": 12, "margin": 6}}
+    print_ = {"printed_at": "2026-12-01T10:00:00Z", "result": "success", "cost": old}
+    folder = _waiting() / "sold"
+    folder.mkdir(parents=True)
+    about = {"format": 1, "title": "Sold", "prints": [print_]}
+    (folder / "_slicebook.json").write_text(json.dumps(about), encoding="utf-8")
+    admin.send("PUT", "/integrations/cost", {"enabled": True, "settings": {}})
+    _import(admin, "sold", "Sold")
+    (entry,) = _project_named(admin, "Sold")["prints"]
+    assert entry["cost"] == {
+        "total": 12,
+        "currency": "EUR",
+        "parts": {"filament": 12},
+        "basis": {},
+        "sale": {"price": 18, "before_tax": 18, "margin": 6, "tax": 0},
+    }
 
 
 def test_an_old_folder_becomes_a_project(admin: Browser) -> None:

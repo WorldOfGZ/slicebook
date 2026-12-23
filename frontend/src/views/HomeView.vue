@@ -84,7 +84,7 @@ onBeforeUnmount(() => {
 
 /** The cost of a sliced file, for those who follow it. */
 const about = ({ project, created_at, cost }: RecentFile) =>
-  [project, day(created_at), cost && money(cost.total, cost.currency)].filter(Boolean).join(', ');
+  [project, day(created_at), cost && t('cost.short', { price: money(cost.total, cost.currency) })].filter(Boolean).join(', ');
 /** Whether the caller may write in the project of a file. */
 const editable = (file: RecentFile) =>
   projects.value?.some(({ id, role }) => id === file.project_id && role !== 'viewer');

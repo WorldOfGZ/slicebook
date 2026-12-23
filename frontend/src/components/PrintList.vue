@@ -32,7 +32,7 @@ const describe = (print: Print) =>
     print.printer,
     print.seconds && duration(print.seconds),
     print.grams && grams(print.grams),
-    print.cost && money(print.cost.total, print.cost.currency),
+    print.cost && t('cost.short', { price: money(print.cost.total, print.cost.currency) }),
   ]
     .filter(Boolean)
     .join(', ');

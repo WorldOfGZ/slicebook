@@ -106,11 +106,11 @@ describe('writing a print down', () => {
   it('shows the spools and the cost of a print', async () => {
     const spool = { id: '1', source: 'Spoolman', name: 'Prusament Orange', material: 'PETG', color: '#f0b010', grams: 41.2 };
     const print: Print = {
-      ...PRINT, cost: { total: 1.3, currency: 'EUR', parts: { filament: 1.3 } },
+      ...PRINT, cost: { total: 1.3, currency: 'EUR', parts: { filament: 1.3 }, basis: {}, sale: null },
       spools: [{ ...spool, told: 'yes' }, { ...spool, id: '2', name: 'Galaxy', told: 'unsure' }],
     };
     const { wrapper } = await openProject({ 'GET /projects/p1': { ...PROJECT, prints: [print] } });
-    expect(wrapper.text()).toContain('41 g, \u20ac1.30');
+    expect(wrapper.text()).toContain('41 g, cost \u20ac1.30');
     expect(wrapper.text()).toContain('Galaxy, 41 g, to check in Spoolman');
   });
 
@@ -233,7 +233,7 @@ describe('home', () => {
   });
   const routes = {
     'GET /projects': [summary('Lamp', 'active'), summary('Vase', 'done')],
-    'GET /recent-files': [{ ...recent('sliced'), cost: { total: 0.89, currency: 'EUR', parts: {} } }, recent('mesh')],
+    'GET /recent-files': [{ ...recent('sliced'), cost: { total: 0.89, currency: 'EUR', parts: {}, basis: {}, sale: null } }, recent('mesh')],
     'GET /prints': [{ project_id: 'Lamp', project: 'Lamp', print: PRINT }],
   };
 
@@ -244,7 +244,7 @@ describe('home', () => {
     expect(wrapper.text()).toContain('Lampv1, in progress');
     expect(wrapper.text()).not.toContain('Vase');
     expect(wrapper.text()).toContain('mesh.x, v2');
-    expect(wrapper.findAll('.aside .text .muted').slice(0, 2).map((one) => one.text())).toEqual(['Lamp, Dec 21, 2026, €0.89', 'Lamp, Dec 21, 2026']);
+    expect(wrapper.findAll('.aside .text .muted').slice(0, 2).map((one) => one.text())).toEqual(['Lamp, Dec 21, 2026, cost €0.89', 'Lamp, Dec 21, 2026']);
     expect(wrapper.text()).toContain('Last prints');
     await click('Write down: sliced.x');
     expect(push).toHaveBeenCalledWith({ path: '/projects/Lamp', query: { file: 'sliced', print: 'new' } });

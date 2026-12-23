@@ -1473,6 +1473,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/integrations/{integration}/example": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try Costs
+         * @description What settings would make of the last sliced file. Nothing is saved.
+         *
+         *     For an integration that says what a print costs. Null when no file gives its time or weight.
+         */
+        post: operations["tryCosts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/spools": {
         parameters: {
             query?: never;
@@ -2015,17 +2037,29 @@ export interface components {
          * @description What a print costs, and why.
          */
         Cost: {
-            /** Total */
+            /**
+             * Total
+             * @description Without margin nor tax
+             */
             total: number;
             /** Currency */
             currency: string;
             /**
              * Parts
-             * @description filament, electricity, machine, margin
+             * @description Adds up to the total: filament, electricity, machine, preparation, failures
              */
             parts: {
                 [key: string]: number;
             };
+            /**
+             * Basis
+             * @description The numbers it was worked out with, such as grams, filament_price or margin
+             */
+            basis: {
+                [key: string]: number;
+            };
+            /** @description Null when neither a margin nor a tax is set */
+            sale: components["schemas"]["Sale"] | null;
         };
         /**
          * Details
@@ -2407,6 +2441,13 @@ export interface components {
                 [key: string]: {
                     [key: string]: string;
                 };
+            };
+            /**
+             * Suggestions
+             * @description For the fields that ask for one. Absent when too little is known
+             */
+            suggestions: {
+                [key: string]: components["schemas"]["Suggested"];
             };
         };
         /**
@@ -3578,6 +3619,26 @@ export interface components {
          */
         Role: "admin" | "member" | "viewer";
         /**
+         * Sale
+         * @description What it would sell for.
+         */
+        Sale: {
+            /**
+             * Price
+             * @description Tax included
+             */
+            price: number;
+            /**
+             * Before Tax
+             * @description The cost and the margin
+             */
+            before_tax: number;
+            /** Margin */
+            margin: number;
+            /** Tax */
+            tax: number;
+        };
+        /**
          * Scope
          * @description What an API token may do, each level including the previous one.
          * @enum {string}
@@ -3652,6 +3713,13 @@ export interface components {
              * @description Whether something is saved: the only thing said of a secret
              */
             known: boolean;
+            /**
+             * Group
+             * @description Its title is ``group_<group>`` in the texts
+             */
+            group: string | null;
+            /** @description What can help to choose, when it is known */
+            suggestion: components["schemas"]["Suggestion"] | null;
         };
         /**
          * SettingsView
@@ -3896,6 +3964,22 @@ export interface components {
          */
         State: "waiting" | "running" | "done" | "failed";
         /**
+         * Suggested
+         * @description A value that the application proposes, and how many times it was seen.
+         */
+        Suggested: {
+            /** Value */
+            value: number;
+            /** Count */
+            count: number;
+        };
+        /**
+         * Suggestion
+         * @description What the application knows that can help to choose a setting. Shown, never typed alone.
+         * @enum {string}
+         */
+        Suggestion: "failed_prints";
+        /**
          * Token
          * @description A personal token, without its secret.
          */
@@ -3998,6 +4082,19 @@ export interface components {
          * @enum {string}
          */
         TrashKind: "project" | "file" | "version" | "note" | "photo" | "link" | "print";
+        /**
+         * TriedSettings
+         * @description Settings to try without saving them. What is absent is as it was saved.
+         */
+        TriedSettings: {
+            /**
+             * Settings
+             * @default {}
+             */
+            settings: {
+                [key: string]: string | number | null;
+            };
+        };
         /**
          * TwoStepActivation
          * @description Prove that the application has the secret.
@@ -9434,6 +9531,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IntegrationView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    tryCosts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                integration: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TriedSettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecentFile"] | null;
                 };
             };
             /** @description Unauthorized */

@@ -5,22 +5,34 @@ from dataclasses import asdict
 from fastapi import APIRouter
 
 from slicebook.api.access import AdminDep, CallerDep, Db
+from slicebook.api.v1.prints import describe_recent
 from slicebook.core.errors import AppError, ErrorCode
 from slicebook.integrations import catalogue
-from slicebook.models import Role
+from slicebook.integrations.contract import Suggestion
+from slicebook.models import FileRole, Role, User
 from slicebook.schemas.integrations import (
     IntegrationState,
     IntegrationUpdate,
     IntegrationView,
     SettingField,
     SpoolView,
+    Suggested,
+    TriedSettings,
 )
-from slicebook.services import integrations, spools
+from slicebook.schemas.projects import RecentFile
+from slicebook.services import integrations, prints, spools
 
 router = APIRouter(tags=["integrations"])
 
 
-def _describe(one: integrations.Overview) -> IntegrationView:
+def _suggestions(db: Db, user: User, one: integrations.Overview) -> dict[Suggestion, Suggested]:
+    asked = {field.suggestion for field in one.fields}
+    if Suggestion.FAILED_PRINTS in asked and (known := prints.failed(db, user)):
+        return {Suggestion.FAILED_PRINTS: Suggested(value=known.share, count=known.prints)}
+    return {}
+
+
+def _describe(db: Db, user: User, one: integrations.Overview) -> IntegrationView:
     return IntegrationView(
         id=one.manifest.id,
         capabilities=one.manifest.capabilities,
@@ -29,20 +41,21 @@ def _describe(one: integrations.Overview) -> IntegrationView:
         fields=[SettingField.model_validate(field) for field in one.fields],
         state=IntegrationState.model_validate(one.state) if one.state else None,
         texts=catalogue.texts(one.manifest.id),
+        suggestions=_suggestions(db, user, one),
     )
 
 
-def _one(db: Db, name: str) -> IntegrationView:
+def _one(db: Db, user: User, name: str) -> IntegrationView:
     for one in integrations.overview(db):
         if one.manifest.id == name:
-            return _describe(one)
+            return _describe(db, user, one)
     raise AppError(ErrorCode.NOT_FOUND, "Unknown integration", 404)
 
 
 @router.get("/integrations", operation_id="listIntegrations")
-def list_integrations(db: Db, _caller: AdminDep) -> list[IntegrationView]:
+def list_integrations(db: Db, caller: AdminDep) -> list[IntegrationView]:
     """Every integration, with its settings and its state."""
-    return [_describe(one) for one in integrations.overview(db)]
+    return [_describe(db, caller.user, one) for one in integrations.overview(db)]
 
 
 @router.put("/integrations/{integration}", operation_id="updateIntegration")
@@ -58,11 +71,22 @@ def update_integration(
 
 
 @router.post("/integrations/{integration}/check", operation_id="checkIntegration")
-def check_integration(db: Db, _caller: AdminDep, integration: str) -> IntegrationView:
+def check_integration(db: Db, caller: AdminDep, integration: str) -> IntegrationView:
     """Try an integration again, and finish what was waiting for it."""
     integrations.check(db, integration)
     spools.settle(db)
-    return _one(db, integration)
+    return _one(db, caller.user, integration)
+
+
+@router.post("/integrations/{integration}/example", operation_id="tryCosts")
+def try_costs(db: Db, caller: AdminDep, integration: str, body: TriedSettings) -> RecentFile | None:
+    """What settings would make of the last sliced file. Nothing is saved.
+
+    For an integration that says what a print costs. Null when no file gives its time or weight.
+    """
+    estimate = spools.trial(db, integration, body.settings)
+    files = describe_recent(db, caller.user, estimate, 50, FileRole.SLICED)
+    return next((one for one in files if one.cost), None)
 
 
 @router.get("/spools", operation_id="listSpools")

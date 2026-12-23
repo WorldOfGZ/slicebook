@@ -1,5 +1,5 @@
 import { DOMWrapper, flushPromises } from '@vue/test-utils';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { Integration, Plate, Print, Project, Spool } from '@/api/client';
 import { router } from '@/router';
@@ -31,16 +31,27 @@ const field = (label: string) => {
 const SPOOLMAN: Integration = {
   id: 'spoolman', capabilities: ['filament_source'], outgoing: true, enabled: false, state: null,
   fields: [
-    { name: 'address', kind: 'url', required: true, value: null, known: false },
-    { name: 'password', kind: 'secret', required: false, value: null, known: false },
+    { name: 'address', kind: 'url', required: true, value: null, known: false, group: null, suggestion: null },
+    { name: 'password', kind: 'secret', required: false, value: null, known: false, group: null, suggestion: null },
   ],
+  suggestions: {},
   texts: { en: { name: 'Spoolman', summary: 'Your spools', help: 'It sends the weight.', address: 'Address', address_hint: 'Like http://nas', password: 'Password', password_hint: 'Encrypted' } },
 };
 const COST: Integration = {
   id: 'cost', capabilities: ['cost_provider'], outgoing: false, enabled: false, state: null,
-  fields: [{ name: 'power', kind: 'number', required: false, value: 100, known: true }],
+  fields: [
+    { name: 'power', kind: 'number', required: false, value: 100, known: true, group: 'costs', suggestion: null },
+    { name: 'failures', kind: 'number', required: false, value: 0, known: true, group: 'costs', suggestion: 'failed_prints' },
+    { name: 'margin', kind: 'number', required: false, value: 0, known: true, group: 'sale', suggestion: null },
+  ],
+  suggestions: {},
   // Only in the reference language: it is still shown.
-  texts: { en: { name: 'Cost', summary: 'What a print costs', help: 'Worked out here.', power: 'Power', power_hint: 'In watts' } },
+  texts: {
+    en: {
+      name: 'Cost', summary: 'What a print costs', help: 'Worked out here.', power: 'Power', power_hint: 'In watts',
+      failures: 'Failed prints', margin: 'Margin', group_costs: 'Costs', group_sale: 'Sale',
+    },
+  },
 };
 const at = '2026-12-22T10:00:00Z';
 
@@ -95,13 +106,70 @@ describe('integrations', () => {
   it('says where costs are seen, with an example', async () => {
     const on = { ...COST, enabled: true };
     const file = { project_id: 'p1', project: 'Lamp', file_id: 'f1', name: 'plate.gcode', cost: null };
-    const files = [file, { ...file, file_id: 'f2', name: 'arm.gcode', cost: { total: 0.89, currency: 'EUR', parts: {} } }];
+    const files = [file, { ...file, file_id: 'f2', name: 'arm.gcode', cost: { total: 0.89, currency: 'EUR', parts: {}, basis: {}, sale: null } }];
     await start({ 'PUT /integrations/cost': on, 'GET /recent-files': files }, COST);
     expect(page.text()).not.toContain('details of a sliced file');
     await flip();
     expect(page.text()).toContain('Shown in the details of a sliced file');
     const link = page.get('a[href="/projects/p1?file=f2"]');
-    expect(link.text()).toBe('For example: arm.gcode, €0.89');
+    expect(link.text()).toBe('For example, arm.gcode: cost €0.89');
+  });
+
+  it('puts costs and the sale apart, and tries the prices on a file while they are typed', async () => {
+    const basis = { seconds: 8280, grams: 38 };
+    const tried = (cost: number, price: number) => ({
+      project_id: 'p1', project: 'Lamp', file_id: 'f2', name: 'arm.gcode', version: 1, created_at: at, object: null, comment: '',
+      cost: { total: cost, currency: 'EUR', parts: {}, basis, sale: { price, before_tax: price, margin: 1, tax: 0 } },
+    });
+    let answer: unknown = tried(1.5, 2.5);
+    const { sent } = await start({
+      'PUT /integrations/cost': { ...COST, enabled: true },
+      'POST /integrations/cost/example': () => answer,
+      'GET /recent-files': [tried(1.5, 2.5)],
+    }, { ...COST, enabled: true, suggestions: { failed_prints: { value: 8.3, count: 12 } } });
+    expect(page.text()).toContain('For example, arm.gcode: cost €1.50, selling price €2.50');
+    await click('Set up: Cost');
+    const groups = () => dialog().findAll('[role="group"]');
+    expect(groups().map((one) => one.attributes('aria-label'))).toEqual(['Costs', 'Sale']);
+    expect(groups()[0]?.findAll('label').map((one) => one.text())).toEqual(['Power', 'Failed prints']);
+    const example = () => dialog().find('.example');
+    await vi.waitFor(() => expect(example().exists()).toBe(true));
+    expect(example().text()).toContain('For example, arm.gcode: 2 h 18 min, 38 g');
+    expect(example().text()).toMatch(/Total cost\s*€1\.50\s*Selling price\s*€2\.50/);
+
+    // The share is proposed, and typed only when one asks for it.
+    expect(dialog().text()).toContain('From the 12 prints written down: 8.3%.');
+    expect(field('Failed prints').element.value).toBe('0');
+    await click('Use it');
+    expect(field('Failed prints').element.value).toBe('8.3');
+    expect(dialog().text()).not.toContain('Use it');
+
+    // Two changes in a row are one question, and what cannot be worked out shows nothing.
+    const before = sent('POST /integrations/cost/example').length;
+    answer = fail(422, 'invalid_settings');
+    await field('Margin').setValue('4');
+    await field('Margin').setValue('400');
+    await vi.waitFor(() => expect(example().exists()).toBe(false));
+    expect(sent('POST /integrations/cost/example').slice(before)).toEqual([
+      { settings: { power: 100, failures: 8.3, margin: 400 } },
+    ]);
+  });
+
+  it('shows no example in the window of something else, nor an answer that comes too late', async () => {
+    const cost = { total: 1.5, currency: 'EUR', parts: {}, basis: {}, sale: null };
+    let answer: (found: unknown) => void = () => undefined;
+    const { sent } = await start(
+      { 'POST /integrations/cost/example': () => new Promise((resolve) => (answer = resolve)), 'GET /recent-files': [] },
+      { ...COST, enabled: true }, SPOOLMAN,
+    );
+    await click('Set up: Cost');
+    await vi.waitFor(() => expect(sent('POST /integrations/cost/example')).toHaveLength(1));
+    await click('Close');
+    await click('Set up: Spoolman');
+    answer({ project_id: 'p1', project: 'Lamp', file_id: 'f2', name: 'arm.gcode', cost });
+    await flushPromises();
+    expect(dialog().text()).toContain('It sends the weight.');
+    expect(dialog().find('.example').exists()).toBe(false);
   });
 
   it('says what is missing when no file has a cost', async () => {
@@ -122,7 +190,7 @@ describe('integrations', () => {
     expect(field('Power').element.value).toBe('100');
     await field('Power').setValue('0,25');
     await submit();
-    expect(sent('PUT /integrations/cost')).toEqual([{ enabled: false, settings: { power: 0.25 } }]);
+    expect(sent('PUT /integrations/cost')).toEqual([{ enabled: false, settings: { power: 0.25, failures: 0, margin: 0 } }]);
   });
 
   it('keeps a password that is not typed again, and forgets it when asked', async () => {

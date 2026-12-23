@@ -40,7 +40,7 @@ const LINES = [1, 2, 3, 4, 5].flatMap((step) => {
 
 <template>
   <div class="picture" :class="{ full, photo: !object && photoId, drawn: object }">
-    <img v-if="address" :src="address" alt="" :style="width" :loading="full ? 'eager' : 'lazy'" />
+    <img v-if="address" :src="address" alt="" :style="width" :loading="full ? 'eager' : 'lazy'" draggable="false" />
     <svg v-else viewBox="0 0 200 126" aria-hidden="true">
       <path class="plate" d="M100 10 190 61.96 100 113.92 10 61.96z" />
       <path v-for="line in LINES" :key="line" :d="line" />

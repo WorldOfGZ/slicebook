@@ -123,6 +123,14 @@ test('files are dropped on the page, whatever their names', async ({ page, check
   }, names);
   await expect(page.getByRole('dialog').getByRole('listitem')).toHaveCount(2);
   await checkAccessibility();
+  // The bar of a long window has no track, so its corners stay round.
+  await page.setViewportSize({ width: 1440, height: 300 });
+  const track = await page.getByRole('dialog').evaluate((one) => {
+    const { backgroundColor, marginTop } = getComputedStyle(one, '::-webkit-scrollbar-track');
+    return { long: one.scrollHeight > one.clientHeight, backgroundColor, marginTop };
+  });
+  expect(track).toEqual({ long: true, backgroundColor: 'rgba(0, 0, 0, 0)', marginTop: '16px' });
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Send' }).click();
   await expect(page.getByRole('dialog')).toBeHidden({ timeout: 20_000 });
 

@@ -36,6 +36,12 @@ export function useMeasures() {
       Math.round(value) < 1000 ? t('units.g', { value: write(value, 0) }) : t('units.kg', { value: write(value / 1000) }),
     money: (value: number, currency: string) =>
       new Intl.NumberFormat(locale.value, { style: 'currency', currency }).format(value),
+    /** The price of one unit: a kWh costs 0.1985. */
+    rate: (value: number, currency: string) =>
+      new Intl.NumberFormat(locale.value, { style: 'currency', currency, maximumFractionDigits: 4 }).format(value),
+    /** From 0 to 100. */
+    percent: (value: number) =>
+      new Intl.NumberFormat(locale.value, { style: 'percent', maximumFractionDigits: 1 }).format(value / 100),
     duration: (seconds: number) => {
       const minutes = Math.max(1, Math.round(seconds / 60));
       const hours = Math.floor(minutes / 60);

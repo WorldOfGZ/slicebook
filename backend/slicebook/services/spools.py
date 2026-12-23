@@ -30,6 +30,7 @@ from slicebook.integrations.contract import (
     IntegrationError,
     Problem,
     Spool,
+    Work,
 )
 from slicebook.integrations.contract import Used as Filament
 from slicebook.models import FileVersion, Print
@@ -145,30 +146,57 @@ def cost(db: Session, entry: Print) -> dict[str, Any] | None:
     if rest > 0:
         filament.append(Filament(rest))
     try:
-        found = integrations.ask(provider, lambda one: one.cost(entry.seconds, filament))
+        work = Work(entry.seconds, filament, printed=True)
+        found = integrations.ask(provider, lambda one: one.cost(work))
     except IntegrationError:
         return entry.cost
     return asdict(found) if found else None
 
 
-def estimator(db: Session) -> Callable[[FileVersion], dict[str, Any] | None]:
+type Estimate = Callable[[FileVersion], dict[str, Any] | None]
+
+
+def estimator(db: Session) -> Estimate:
     """What a sliced file would cost to print, all its plates together."""
     provider = integrations.switched_on(db, CostProvider)
 
     def estimate(version: FileVersion) -> dict[str, Any] | None:
-        plates = (version.details or {}).get("plates", [])
-        seconds = sum(plate["seconds"] or 0 for plate in plates)
-        grams = sum(plate["grams"] or 0 for plate in plates)
-        if provider is None or not (seconds or grams):
+        work = _work(version)
+        if provider is None or work is None:
             return None
-        filament = [Filament(grams)] if grams else []
         try:
-            found = integrations.ask(provider, lambda one: one.cost(seconds, filament))
+            found = integrations.ask(provider, lambda one: one.cost(work))
         except IntegrationError:
             return None
         return asdict(found) if found else None
 
     return estimate
+
+
+def trial(db: Session, name: str, values: dict[str, Any]) -> Estimate:
+    """The same, with settings that someone is typing."""
+    provider = integrations.tried(db, name, CostProvider, values)
+
+    def estimate(version: FileVersion) -> dict[str, Any] | None:
+        work = _work(version)
+        found = provider.cost(work) if work else None
+        return asdict(found) if found else None
+
+    return estimate
+
+
+def _work(version: FileVersion) -> Work | None:
+    """What a sliced file asks of the printer. None when it does not say it."""
+    plates = [
+        plate
+        for plate in (version.details or {}).get("plates", [])
+        if plate["seconds"] or plate["grams"]
+    ]
+    seconds = sum(plate["seconds"] or 0 for plate in plates)
+    grams = sum(plate["grams"] or 0 for plate in plates)
+    if not plates:
+        return None
+    return Work(seconds, [Filament(grams)] if grams else [], plates=len(plates))
 
 
 def costs_shown(db: Session) -> bool:

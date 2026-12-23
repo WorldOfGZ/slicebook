@@ -352,23 +352,6 @@ h3 {
   white-space: pre-line;
 }
 
-dd button {
-  min-height: 1.75rem;
-  padding: 0;
-  border: 0;
-  background: none;
-  font-weight: inherit;
-  text-align: right;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-  cursor: pointer;
-}
-
-dd button:disabled {
-  text-decoration: none;
-  cursor: default;
-}
-
 .color {
   display: inline-flex;
   align-items: center;

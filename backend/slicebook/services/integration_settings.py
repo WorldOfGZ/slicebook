@@ -10,7 +10,13 @@ from pydantic.fields import FieldInfo
 from slicebook.core import crypto
 from slicebook.core.errors import AppError, ErrorCode
 from slicebook.integrations import catalogue
-from slicebook.integrations.contract import Integration, IntegrationError, Problem
+from slicebook.integrations.contract import (
+    Group,
+    Integration,
+    IntegrationError,
+    Problem,
+    Suggestion,
+)
 from slicebook.integrations.outgoing import IS_ADDRESS
 
 type Values = dict[str, Any]
@@ -35,6 +41,9 @@ class FormField:
     # Never the one of a secret, only whether there is one.
     value: str | float | None
     known: bool
+    # Those of a group come one after the other.
+    group: str | None = None
+    suggestion: Suggestion | None = None
 
 
 def start(name: str, settings: Values) -> Integration:
@@ -76,7 +85,17 @@ def form(name: str, settings: Values) -> list[FormField]:
         value = settings.get(key, None if field.is_required() else field.default)
         secret = kind == Kind.SECRET
         found.append(
-            FormField(key, kind, field.is_required(), None if secret else value, known=bool(value))
+            FormField(
+                key,
+                kind,
+                field.is_required(),
+                None if secret else value,
+                known=bool(value),
+                group=next((one.name for one in field.metadata if isinstance(one, Group)), None),
+                suggestion=next(
+                    (one for one in field.metadata if isinstance(one, Suggestion)), None
+                ),
+            )
         )
     return found
 

@@ -124,6 +124,18 @@ def switched_on[T: Integration](db: Session, kind: type[T]) -> tuple[str, T] | N
     return None
 
 
+def tried[T: Integration](db: Session, name: str, kind: type[T], values: Values) -> T:
+    """An integration with settings that are not saved, to see what they would give."""
+    if name not in catalogue.manifests() or not issubclass(catalogue.load(name), kind):
+        raise AppError(ErrorCode.NOT_FOUND, "Unknown integration", 404)
+    row = _rows(db).get(name)
+    settings = integration_settings.validated(name, row.settings if row else {}, values)
+    found = integration_settings.start(name, settings)
+    if not isinstance(found, kind):  # pragma: no cover - its class was looked at above
+        raise TypeError(name)
+    return found
+
+
 def ask[T: Integration, R](found: tuple[str, T], question: Callable[[T], R]) -> R:
     """Ask something, and remember how it went. Raises ``IntegrationError``, and nothing else."""
     name, integration = found

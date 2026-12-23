@@ -7711,6 +7711,105 @@
         }
       }
     },
+    "/api/v1/integrations/{integration}/example": {
+      "post": {
+        "tags": [
+          "integrations"
+        ],
+        "summary": "Try Costs",
+        "description": "What settings would make of the last sliced file. Nothing is saved.\n\nFor an integration that says what a print costs. Null when no file gives its time or weight.",
+        "operationId": "tryCosts",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "integration",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Integration"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TriedSettings"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/RecentFile"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Trycosts"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/spools": {
       "get": {
         "tags": [
@@ -9662,7 +9761,8 @@
         "properties": {
           "total": {
             "type": "number",
-            "title": "Total"
+            "title": "Total",
+            "description": "Without margin nor tax"
           },
           "currency": {
             "type": "string",
@@ -9674,14 +9774,35 @@
             },
             "type": "object",
             "title": "Parts",
-            "description": "filament, electricity, machine, margin"
+            "description": "Adds up to the total: filament, electricity, machine, preparation, failures"
+          },
+          "basis": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Basis",
+            "description": "The numbers it was worked out with, such as grams, filament_price or margin"
+          },
+          "sale": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Sale"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when neither a margin nor a tax is set"
           }
         },
         "type": "object",
         "required": [
           "total",
           "currency",
-          "parts"
+          "parts",
+          "basis",
+          "sale"
         ],
         "title": "Cost",
         "description": "What a print costs, and why."
@@ -10515,6 +10636,17 @@
             "type": "object",
             "title": "Texts",
             "description": "By language: name, summary, help..."
+          },
+          "suggestions": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Suggested"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/Suggestion"
+            },
+            "type": "object",
+            "title": "Suggestions",
+            "description": "For the fields that ask for one. Absent when too little is known"
           }
         },
         "type": "object",
@@ -10525,7 +10657,8 @@
           "enabled",
           "fields",
           "state",
-          "texts"
+          "texts",
+          "suggestions"
         ],
         "title": "IntegrationView",
         "description": "An integration, switched on or not."
@@ -13140,6 +13273,37 @@
         "title": "Role",
         "description": "What an account may do in general. Rights on a project come on top of it."
       },
+      "Sale": {
+        "properties": {
+          "price": {
+            "type": "number",
+            "title": "Price",
+            "description": "Tax included"
+          },
+          "before_tax": {
+            "type": "number",
+            "title": "Before Tax",
+            "description": "The cost and the margin"
+          },
+          "margin": {
+            "type": "number",
+            "title": "Margin"
+          },
+          "tax": {
+            "type": "number",
+            "title": "Tax"
+          }
+        },
+        "type": "object",
+        "required": [
+          "price",
+          "before_tax",
+          "margin",
+          "tax"
+        ],
+        "title": "Sale",
+        "description": "What it would sell for."
+      },
       "Scope": {
         "type": "string",
         "enum": [
@@ -13278,6 +13442,29 @@
             "type": "boolean",
             "title": "Known",
             "description": "Whether something is saved: the only thing said of a secret"
+          },
+          "group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group",
+            "description": "Its title is ``group_<group>`` in the texts"
+          },
+          "suggestion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Suggestion"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What can help to choose, when it is known"
           }
         },
         "type": "object",
@@ -13286,7 +13473,9 @@
           "kind",
           "required",
           "value",
-          "known"
+          "known",
+          "group",
+          "suggestion"
         ],
         "title": "SettingField",
         "description": "A setting to type. Its texts are ``<name>`` and ``<name>_hint`` in the integration's."
@@ -13813,6 +14002,33 @@
         "title": "State",
         "description": "How far an import is."
       },
+      "Suggested": {
+        "properties": {
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value",
+          "count"
+        ],
+        "title": "Suggested",
+        "description": "A value that the application proposes, and how many times it was seen."
+      },
+      "Suggestion": {
+        "type": "string",
+        "enum": [
+          "failed_prints"
+        ],
+        "title": "Suggestion",
+        "description": "What the application knows that can help to choose a setting. Shown, never typed alone."
+      },
       "Token": {
         "properties": {
           "id": {
@@ -14028,6 +14244,32 @@
         ],
         "title": "TrashKind",
         "description": "What an entry was."
+      },
+      "TriedSettings": {
+        "properties": {
+          "settings": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "maxProperties": 50,
+            "title": "Settings",
+            "default": {}
+          }
+        },
+        "type": "object",
+        "title": "TriedSettings",
+        "description": "Settings to try without saving them. What is absent is as it was saved."
       },
       "TwoStepActivation": {
         "properties": {
