@@ -114,6 +114,50 @@ describe('writing a print down', () => {
     expect(wrapper.text()).toContain('Galaxy, 41 g');
   });
 
+  it('says what the cost of a print is made of, from its line and from the window that corrects it', async () => {
+    const cost: Print['cost'] = {
+      total: 2.96, currency: 'EUR', parts: { filament: 0.36, machine: 0.1, preparation: 2.5 }, filaments: [],
+      // What it was worth that day is kept, but a print says what it cost.
+      sale: { price: 4.18, before_tax: 3.48, margin: 0.52, tax: 0.7 },
+      basis: { seconds: 4500, grams: 23, filament_price: 15.5, machine_price: 0.08, minutes: 10, hourly_price: 15 },
+    };
+    const print: Print = { ...PRINT, file_name: 'eyes.gcode', number: 1, version: null, cost };
+    const { wrapper } = await openProject({ 'GET /projects/p1': { ...PROJECT, prints: [print] } });
+    const windows = () => page.findAll('[role="dialog"]');
+    const said = () => windows().at(-1)?.findAll('dl > div').map((line) => line.findAll('dt, dd').map((one) => one.text().replace(/\u00a0/g, ' ')));
+    const lines = [
+      ['Filament', '€0.36', '23 g at €15.50 a kilogram'],
+      ['Wear of the printer', '€0.10', '1 h 15 min at €0.08 an hour'],
+      ['Preparation', '€2.50', '10 min of your work at €15.00 an hour'],
+      ['Total cost', '€2.96'],
+    ];
+    // Nothing is made for a window that nobody opened.
+    expect(windows()).toHaveLength(0);
+    await wrapper.get('[aria-label="cost €2.96: eyes.gcode, v1"]').trigger('click');
+    await flushPromises();
+    expect(windows().at(-1)?.text()).toContain('eyes.gcode, v1: 23 g, 1 h 15 min');
+    expect(said()).toEqual(lines);
+    await windows().at(-1)?.trigger('keydown', { key: 'Escape' });
+    await flushPromises();
+    expect(windows()).toHaveLength(0);
+
+    await wrapper.get('[aria-label^="Change: eyes.gcode"]').trigger('click');
+    await flushPromises();
+    expect(windows().at(-1)?.get('.cost').text().replace(/\s+/g, ' ')).toBe('Cost€2.96See the detailsWorked out again when you save.');
+    await windows().at(-1)?.get('.cost button').trigger('click');
+    await flushPromises();
+    // Over the form, which stays.
+    expect(windows()).toHaveLength(2);
+    expect(said()).toEqual(lines);
+  });
+
+  it('only gives the total of a print that came without its details', async () => {
+    const print: Print = { ...PRINT, cost: { total: 1.3, currency: 'EUR', parts: {}, basis: {}, sale: null, filaments: [] } };
+    const { wrapper } = await openProject({ 'GET /projects/p1': { ...PROJECT, prints: [print] } });
+    expect(wrapper.text()).toContain('cost €1.30');
+    expect(wrapper.find('[aria-haspopup="dialog"][aria-label^="cost"]').exists()).toBe(false);
+  });
+
   it('takes another plate, a cause and a photo', async () => {
     vi.mocked(redraw).mockResolvedValue({ size: 5, slice: () => 'drawn' } as unknown as Blob);
     const { requests } = await openProject({
@@ -221,7 +265,7 @@ describe('what a project cost', () => {
       told('a', 'failed', spent(0.86)), told('b', 'partial', spent(2.41)), told('c', 'success', spent(2.67)), told('d', 'success', spent(6.46)),
     ]);
     expect(lines).toEqual([
-      'Spent in all€12.404 prints, 4 h 00 min, 80 g', '€9.13for objects that came out well', '€3.271 partial print, 1 failed print',
+      'Spent in all€12.404 prints, 4 h 00 min, 80 gSee the details', '€9.13for objects that came out well', '€3.271 partial print, 1 failed print',
     ]);
     expect(card.findAll('.bar span').map((one) => [one.classes('lost'), one.attributes('style')])).toEqual([
       [false, expect.stringContaining('73.6')], [true, expect.stringContaining('26.3')],
@@ -230,7 +274,7 @@ describe('what a project cost', () => {
 
   it('compares nothing when all of them went the same way', async () => {
     const good = await show([told('a', 'success', spent(1)), told('b', 'success', spent(2))]);
-    expect(good.lines).toEqual(['Spent in all€3.002 prints, 2 h 00 min, 40 g']);
+    expect(good.lines).toEqual(['Spent in all€3.002 prints, 2 h 00 min, 40 gSee the details']);
     good.wrapper.unmount();
     const { card, lines } = await show([told('a', 'failed', spent(1)), told('b', 'failed', spent(2))]);
     expect(lines.slice(1)).toEqual(['€3.002 failed prints']);
@@ -245,7 +289,7 @@ describe('what a project cost', () => {
     const made = { objects: 2, each: 7.12, currency: 'EUR', missing: [] };
     const first = await show(prints, { made });
     expect(first.lines).toEqual([
-      'One object comes to€7.122 complete objects', 'Spent in all€14.233 prints, 3 h 00 min, 60 g',
+      'One object comes to€7.122 complete objects', 'Spent in all€14.233 prints, 3 h 00 min, 60 gSee the details',
       '€13.46for objects that came out well', '€0.772 objects failed',
     ]);
     first.wrapper.unmount();
@@ -270,6 +314,22 @@ describe('what a project cost', () => {
     wrapper.unmount();
     const many = await waits(...['a', 'b', 'c', 'd', 'e', 'f'].map((name) => part(name)));
     expect(many.line).toContain('Missing: a, b, c, d and 2 others');
+  });
+
+  it('says what all of it is made of', async () => {
+    const cost = (filament: number, grams: number) => ({
+      ...spent(filament + 2.5), parts: { filament, preparation: 2.5 }, basis: { grams, filament_price: 20, minutes: 10, hourly_price: 15 },
+    });
+    const { card } = await show([told('a', 'success', cost(0.4, 20)), told('b', 'failed', cost(1, 50))]);
+    await card.get('.see button').trigger('click');
+    await flushPromises();
+    const window = page.get('[role="dialog"]');
+    expect(window.text()).toContain('Spent in all: 70 g');
+    expect(window.findAll('dl > div').map((line) => line.findAll('dt, dd').map((one) => one.text().replace(/\u00a0/g, ' ')))).toEqual([
+      ['Filament', '€1.40', '70 g at €20.00 a kilogram'],
+      ['Preparation', '€5.00', '20 min of your work at €15.00 an hour'],
+      ['Total cost', '€6.40'],
+    ]);
   });
 
   it('counts the objects whose cost nobody knows', async () => {
@@ -311,7 +371,7 @@ describe('what a project cost', () => {
       told('a', 'success', spent(9, 'USD')), told('b', 'success', null), told('c', 'success', spent(2)), told('d', 'failed', spent(1), { grams: null }),
     ]);
     // Without the weight of one of them, a total would be wrong.
-    expect(lines[0]).toBe('Spent in all€3.002 prints, 2 h 00 min');
+    expect(lines[0]).toBe('Spent in all€3.002 prints, 2 h 00 minSee the details');
     expect(lines.at(-1)).toBe('2 prints have no cost in EUR, and are not in these amounts.');
   });
 

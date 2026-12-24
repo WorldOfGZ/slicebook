@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n';
 import { useAction } from '@/api/action';
 import { api, type Offer, type Print, PRINT_CAUSES, PRINT_RESULTS, type Project, type RememberedJob, type Spool, unwrap } from '@/api/client';
 import { patiently, sendFile } from '@/api/upload';
+import CostLink from '@/components/CostLink.vue';
 import UiButton from '@/components/UiButton.vue';
 import UiCheck from '@/components/UiCheck.vue';
 import UiDialog from '@/components/UiDialog.vue';
@@ -40,7 +41,7 @@ const props = defineProps<{
 const open = defineModel<boolean>('open', { required: true });
 const emit = defineEmits<{ saved: [] }>();
 const { t } = useI18n();
-const { duration, grams: weigh } = useMeasures();
+const { duration, grams: weigh, money } = useMeasures();
 const session = useSession();
 const { busy, error, run } = useAction();
 useLeaving(busy);
@@ -267,6 +268,11 @@ function choose(value: string): void {
   foresee();
 }
 
+/** What the print was called when it was written down, and not what someone is choosing. */
+const subject = computed(() => {
+  const { print } = props;
+  return print?.file_name ? t('files.name_version', { name: print.file_name, number: print.number }) : t(`prints.${print?.result ?? result.value}`);
+});
 const summary = computed(() =>
   [
     picked.value &&
@@ -412,6 +418,12 @@ async function save(): Promise<void> {
             <UiField v-model="minutes" :label="t('prints.minutes')" type="number" inputmode="numeric" min="0" max="59" />
             <UiField v-if="!withSpools || spoolsAway" v-model="weight" :label="t('prints.grams')" type="number" inputmode="decimal" min="0" step="any" />
           </div>
+          <p v-if="print?.cost" class="cost">
+            <span>{{ t('files.cost') }}</span>
+            <strong>{{ money(print.cost.total, print.cost.currency) }}</strong>
+            <CostLink :cost="print.cost" :text="t('cost.see')" :subject="subject" spent />
+            <span class="muted">{{ t('prints.cost_again') }}</span>
+          </p>
         </div>
       </details>
       <template #actions><slot /></template>
@@ -453,6 +465,22 @@ summary .muted {
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   padding-top: var(--space-2);
+}
+
+.cost {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+}
+
+.cost strong {
+  font-weight: var(--weight-strong);
+}
+
+.cost .muted {
+  flex-basis: 100%;
+  font-size: var(--text-sm);
 }
 
 .numbers {

@@ -10,11 +10,11 @@ import pytest
 from conftest import Browser
 from library import add_version, manifest, new_project, plate_of, reload
 from metadata.test_readers import _bambu
-from sqlalchemy import update
+from sqlalchemy import select, update
 
 from slicebook.core.config import get_settings
 from slicebook.core.database import open_database
-from slicebook.models import Analysis, FileVersion
+from slicebook.models import Analysis, FileVersion, ProjectFile
 from slicebook.services import analysis
 
 BODY = (("chest", 60), ("legs", 60), ("hips", 40), ("arms", 40))
@@ -399,7 +399,7 @@ def test_when_a_file_only_prints_again_what_is_there(admin: Browser) -> None:
     project = new_project(admin)
     _sliced(admin, project, "wheel.gcode", plate_of(("wheel", 10)))
     _sliced(admin, project, "all.gcode", plate_of(("wheel", 10), ("body", 90)))
-    # The same plate for another printer: people say which one counts.
+    # The same plate, for the same printer: people say whether one of them is a try.
     _sliced(admin, project, "all again.gcode", plate_of(("wheel", 10), ("body", 90)))
     _sliced(admin, project, "two.gcode", plate_of(("wheel", 10), ("wheel", 10)))
     _sliced(admin, project, "other.gcode", plate_of(("Body", 10), ("cube", 10)))
@@ -429,6 +429,87 @@ def test_when_a_file_only_prints_again_what_is_there(admin: Browser) -> None:
         while analysis.read_next(db):
             pass
     assert _quantities(admin, project)["wheel.gcode"] == 3
+
+
+U1, A1 = "Snapmaker U1", "Bambu Lab A1 mini"
+
+
+def test_the_same_plate_for_two_printers_counts_once(admin: Browser) -> None:
+    """Whichever printer makes it, it is the same object, and only one is needed."""
+    project = new_project(admin)
+    first = _sliced(admin, project, "body u1.gcode", plate_of(*BODY, printer=U1))
+    second = _sliced(admin, project, "body a1.gcode", plate_of(*BODY, printer=A1))
+    assert _quantities(admin, project) == {"body a1.gcode": 0, "body u1.gcode": 1}
+    # What one costs, and not two.
+    assert reload(admin, project)["complete"]["total"] == 20
+    _write(admin, project, second, 210)
+    assert _made(admin, project) == (1, 21)
+    _write(admin, project, first, 200)
+    assert _made(admin, project) == (2, 20.5)
+
+    # A third printer, whose plate is too small for all of it.
+    _sliced(admin, project, "half.gcode", plate_of(*BODY[:2], printer="Voron 0"))
+    assert _quantities(admin, project)["half.gcode"] == 0
+
+
+def test_the_first_of_two_files_stays_whichever_is_read_first(admin: Browser) -> None:
+    """Files that are sent together are read from the last one."""
+    project = new_project(admin)
+    for name, printer in (("one.gcode", U1), ("two.gcode", A1), ("three.gcode", "Voron 0")):
+        _sliced(admin, project, name, plate_of(*BODY, printer=printer))
+    with open_database() as db:
+        db.execute(update(ProjectFile).values(quantity=1))
+        db.execute(update(FileVersion).values(analysis=Analysis.PENDING, details=None))
+        db.commit()
+        while analysis.read_next(db):
+            pass
+    assert _quantities(admin, project) == {"one.gcode": 1, "three.gcode": 0, "two.gcode": 0}
+
+
+def test_two_printers_change_nothing_that_someone_chose(admin: Browser) -> None:
+    """A lamp takes four feet, whichever printer makes them."""
+    foot = (("foot", 10),)
+    project = new_project(admin)
+    _sliced(admin, project, "foot u1.gcode", plate_of(*foot, printer=U1), quantity=4)
+    _sliced(admin, project, "foot a1.gcode", plate_of(*foot, printer=A1))
+    assert _quantities(admin, project) == {"foot a1.gcode": 0, "foot u1.gcode": 4}
+
+    # Someone was faster than the reading: the first one gives way to a number, and not to a zero.
+    for chosen, left in ((3, 0), (0, 1)):
+        project = new_project(admin)
+        _sliced(admin, project, "foot u1.gcode", plate_of(*foot, printer=U1))
+        late = _sliced(admin, project, "foot a1.gcode", plate_of(*foot, printer=A1))
+        with open_database() as db:
+            files = {one.name: one for one in db.scalars(select(ProjectFile))}
+            files["foot u1.gcode"].quantity = 1
+            files["foot a1.gcode"].quantity = chosen
+            version = db.get(FileVersion, files["foot a1.gcode"].versions[0].id)
+            assert version is not None
+            version.analysis, version.details = Analysis.PENDING, None
+            db.commit()
+            while analysis.read_next(db):
+                pass
+        assert late["name"] == "foot a1.gcode"
+        assert _quantities(admin, project) == {"foot a1.gcode": chosen, "foot u1.gcode": left}
+        admin.send("DELETE", f"/projects/{project['id']}")
+
+
+@pytest.mark.parametrize(
+    ("one", "other"),
+    [
+        (plate_of(*BODY, printer=U1), plate_of(*BODY, printer="snapmaker  u1")),
+        (plate_of(*BODY, printer=U1), plate_of(*BODY, printer="")),
+        (plate_of(*BODY, printer=U1), plate_of(*BODY[:3], ("wings", 9), printer=A1)),
+        (plate_of(("body", 9), printer=U1), plate_of(("body", 9), printer=A1)),
+    ],
+    ids=["the same printer", "a printer that is not named", "other objects", "names of nobody"],
+)
+def test_what_does_not_make_two_files_the_same(admin: Browser, one: bytes, other: bytes) -> None:
+    """In doubt, both count, and people say it."""
+    project = new_project(admin)
+    _sliced(admin, project, "one.gcode", one)
+    _sliced(admin, project, "other.gcode", other)
+    assert _quantities(admin, project) == {"one.gcode": 1, "other.gcode": 1}
 
 
 def test_a_plate_that_makes_several_objects(admin: Browser) -> None:

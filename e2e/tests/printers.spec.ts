@@ -284,7 +284,7 @@ test('a printer that only files name has its own prices', async ({ page, checkAc
 
   // Ten hours of wear, and 50 g at the usual price.
   await page.goto(address);
-  await page.getByRole('button', { name: 'See the details' }).click();
+  await page.getByRole('button', { name: 'See the details', exact: true }).click();
   await expect(dialog).toContainText('50 g, 10 h 00 min, rate of Old Faithful');
   await expect(dialog).toContainText('10 h 00 min at €0.20 an hour (€1,000 over 5,000 h)');
   await expect(dialog).toContainText(/Total cost\s*€3\.00/);

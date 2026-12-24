@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n';
 
 import { useAction } from '@/api/action';
 import { api, type Article, type Hardware, type Project, type ProjectFile, unwrap } from '@/api/client';
+import CostLink from '@/components/CostLink.vue';
 import FileName from '@/components/FileName.vue';
 import UiButton from '@/components/UiButton.vue';
 import UiConfirm from '@/components/UiConfirm.vue';
@@ -13,6 +14,7 @@ import UiForm from '@/components/UiForm.vue';
 import UiSection from '@/components/UiSection.vue';
 
 import { addsUp, isSum, objectsOf, type Share, useComplete } from './complete';
+import { currentOf } from './files';
 import PartField from './PartField.vue';
 
 /** What it takes to make the object with all its parts: its prints, and what is bought for it. */
@@ -27,12 +29,18 @@ const files = computed(() => [
   ...complete.value.files.flatMap((one) => {
     const file = props.project.files.find(({ id }) => id === one.file_id);
     if (!file) return [];
-    const about = [taking(one.seconds, one.grams), file.yields > 1 && t('complete.makes', { n: file.yields })].filter(Boolean);
-    return [{ file, about: about.join('. '), amount: price(one.total) }];
+    const version = currentOf(file);
+    const amount = price(one.total);
+    // The cost of one print, which is what the window of its details explains.
+    const cost = amount ? version?.cost : undefined;
+    const several = file.quantity > 1 && file.yields === 1 && cost;
+    const takes = [taking(one.seconds, one.grams), several && t('complete.each', { price: price(cost.total) })].filter(Boolean).join(', ');
+    const about = [takes, file.yields > 1 && t('complete.makes', { n: file.yields })].filter(Boolean).join('. ');
+    return [{ file, about, amount, cost, title: t('files.name_version', { name: file.name, number: version?.number }) }];
   }),
   ...props.project.files
     .filter(({ role, quantity }) => role === 'sliced' && !quantity)
-    .map((file) => ({ file, about: t('files.no_part'), amount: undefined })),
+    .map((file) => ({ file, about: t('files.no_part'), amount: undefined, cost: undefined, title: file.name })),
 ]);
 const bought = computed(() =>
   props.project.hardware.map((one) => ({
@@ -124,13 +132,16 @@ function askToRemove(): void {
       <UiButton @click="edit()">{{ t('complete.add') }}</UiButton>
     </template>
     <ul v-if="files.length || bought.length">
-      <li v-for="{ file, about, amount } in files" :key="file.id">
+      <li v-for="{ file, about, amount, cost, title } in files" :key="file.id">
         <span class="times">{{ t('complete.times', { n: file.quantity }) }}</span>
         <span class="text">
           <FileName :name="file.name" />
           <span class="muted">{{ about }}</span>
         </span>
-        <span class="amount">{{ amount }}</span>
+        <span class="amount">
+          <CostLink v-if="amount && cost" :cost="cost" :text="amount" :subject="title" />
+          <template v-else>{{ amount }}</template>
+        </span>
         <UiButton
           v-if="editable"
           :aria-label="t('common.action_on', { action: t('common.change'), subject: file.name })"

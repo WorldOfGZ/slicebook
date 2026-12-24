@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n';
 import type { ObjectPicture, Print, PrintInProject } from '@/api/client';
 import { useDates, useMeasures } from '@/i18n/format';
 
+import CostLink from './CostLink.vue';
 import PrintResult from './PrintResult.vue';
 import ProjectPicture from './ProjectPicture.vue';
 import UiButton from './UiButton.vue';
@@ -41,7 +42,6 @@ const describe = (print: Print) =>
     print.printer,
     print.seconds && duration(print.seconds),
     print.grams && (print.lost ? t('prints.lost_of', { weight: grams(print.grams), part: grams(print.lost) }) : grams(print.grams)),
-    print.cost && t('cost.short', { price: money(print.cost.total, print.cost.currency) }),
   ]
     .filter(Boolean)
     .join(', ');
@@ -76,7 +76,14 @@ const title = (print: Print) => fileOf(print) || t(`prints.${print.result}`);
       <RouterLink v-if="project" :to="`/projects/${project_id}`">{{ project }}</RouterLink>
       <strong v-if="fileOf(print)">{{ fileOf(print) }}</strong>
       <span v-if="reason(print)">{{ reason(print) }}</span>
-      <span v-if="describe(print)" class="muted">{{ describe(print) }}</span>
+      <span v-if="describe(print) || print.cost" class="muted">
+        {{ describe(print) }}<template v-if="print.cost">{{ describe(print) && ', ' }}<CostLink
+          :cost="print.cost"
+          :text="t('cost.short', { price: money(print.cost.total, print.cost.currency) })"
+          :subject="title(print)"
+          spent
+        /></template>
+      </span>
       <span v-for="spool in print.spools" :key="spool.id + spool.name" class="muted spool">
         <UiSwatch :color="spool.color" />
         {{ `${spool.name}, ${grams(spool.grams)}` }}

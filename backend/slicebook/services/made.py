@@ -1,4 +1,6 @@
-"""What the prints of a project made: how many objects, and what one came to (docs/adr/0038, 0039).
+"""What the prints of a project made: how many objects, and what one came to.
+
+See docs/adr/0038, 0039 and 0041.
 
 An object is complete when each of its parts came out well once, from whichever print. What it came
 to counts everything that was spent for it, what failed included. Good parts that still wait for
@@ -303,17 +305,21 @@ def _left(takes: Mapping[Part, Fraction], lots: defaultdict[Part, _Lot], objects
     )
 
 
-# Files that print again what another one makes
+# Files that make what another one makes
 
 
 def settle(project: Project, file: ProjectFile) -> None:
     """Count a part once, when the objects of a file have just been read for the first time.
 
-    Someone who prints alone what failed on a plate has one more file, and not one more part. Only
-    when the names leave no doubt, and not in place of a number that someone chose.
+    Someone who prints alone what failed on a plate has one more file, and not one more part. The
+    same goes for whoever slices one plate for two printers (docs/adr/0041). Only when the names
+    leave no doubt, and not in place of a number that someone chose.
     """
     mine = _objects(file)
     for other in project.files:
+        if not file.quantity:
+            # Another one stands for it: it takes the place of nothing.
+            return
         theirs = _objects(other)
         if other is file or not other.quantity or not _tell(mine) or not _tell(theirs):
             continue
@@ -321,6 +327,26 @@ def settle(project: Project, file: ProjectFile) -> None:
             file.quantity = 0
         elif theirs < mine and _untouched(other):
             other.quantity = 0
+        elif mine == theirs and _for_two_printers(file, other):
+            # Files that come together are read from the last one: the first one stays, whichever
+            # was read before.
+            first, last = sorted((file, other), key=lambda one: one.id)
+            for one in (last, first):
+                if _untouched(one):
+                    one.quantity = 0
+                    break
+
+
+def _for_two_printers(one: ProjectFile, other: ProjectFile) -> bool:
+    """For the same one, it may be another try, or really twice the same part."""
+    names = {_printer(one), _printer(other)}
+    return len(names) > 1 and "" not in names
+
+
+def _printer(file: ProjectFile) -> str:
+    """The one that a file is sliced for. Nothing when it does not say."""
+    name = (file.shown.details or {}).get("printer") or ""
+    return " ".join(name.split()).casefold()
 
 
 def _untouched(file: ProjectFile) -> bool:

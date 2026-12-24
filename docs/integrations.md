@@ -60,7 +60,7 @@ A file with four filaments has four prices. For each one, Slicebook takes the fi
    by themselves. Those that Spoolman prices have nothing to fill in.
 4. **Kilogram of filament**, your usual price.
 
-**See the details**, next to the cost of a file, has a line for each filament and says which price it took.
+**See the details**, next to the cost of a file, or a click on the cost of a print, has a line for each filament and says which price it took.
 
 - A spool at zero in Spoolman is not free: it is a price that nobody typed. Slicebook counts the price of its filament instead,
   and warns you. Correct it in Spoolman.

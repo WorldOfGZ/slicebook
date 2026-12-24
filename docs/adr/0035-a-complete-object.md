@@ -26,7 +26,8 @@ costs was worked out by hand, on a paper that nobody found again when the price 
 
 ## Consequences
 
-- Two files that hold the same plate, for two printers, both count at first: one of them has to be put to zero.
+- Two files that hold the same plate, for two printers, both count at first: one of them has to be put to zero. *Superseded* by
+  [ADR 0041](0041-one-plate-for-two-printers.md) when their objects have names.
 - The hardware of a print that was written down is not in its cost: a print is a plate, and not an object.
 - Without the Cost integration, the page still adds times and weights. There is no amount, because nothing says in which currency.
 

@@ -867,6 +867,7 @@
     "cause_supports": "Supports",
     "cause_unknown": "Je ne sais pas",
     "complete_object": "Objet complet | Objets complets",
+    "cost_again": "Recalculé quand vous enregistrez.",
     "count": "{n} impression | {n} impressions",
     "count_failed": "dont {n} ratée | dont {n} ratées",
     "delete_text": "Elle part à la corbeille avec ses photos. Vous pourrez l'y retrouver, jusqu'à ce qu'elle se vide.",

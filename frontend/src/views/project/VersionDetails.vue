@@ -3,12 +3,12 @@ import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import type { Project, Version } from '@/api/client';
+import CostDialog from '@/components/CostDialog.vue';
 import HelpTip from '@/components/HelpTip.vue';
 import type { Difference, Shown } from '@/components/ObjectViewer.vue';
 import { useDates, useMeasures, useSizes } from '@/i18n/format';
 
 import { addsUp, useComplete } from './complete';
-import CostDialog from './CostDialog.vue';
 import { type Chosen, madeFrom, totals } from './files';
 import SlicingCard from './SlicingCard.vue';
 import SlicingChanges from './SlicingChanges.vue';

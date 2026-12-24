@@ -2,7 +2,7 @@ import { DOMWrapper, flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { Project, ProjectFile, Version } from '@/api/client';
+import type { Cost, Project, ProjectFile, Version } from '@/api/client';
 import { router } from '@/router';
 import { useSession } from '@/stores/session';
 import ProjectView from '@/views/project/ProjectView.vue';
@@ -100,6 +100,24 @@ describe('a complete object', () => {
     // In the list of the files, only what is not simply one says it.
     const labels = page.findAll('.list li').map((one) => one.findAll('.label').slice(1).map((label) => label.text()));
     expect(labels).toEqual([['4 x'], [], ['Not counted'], []]);
+  });
+
+  it('says what the cost of a file is made of, and what one print of it costs', async () => {
+    const cost: Cost = { total: 0.82, currency: 'EUR', parts: { filament: 0.82 }, basis: { grams: 41.2, seconds: 9360, filament_price: 20 }, sale: null, filaments: [] };
+    const versions = [{ ...VERSION, cost }];
+    await visit({
+      role: 'viewer', hardware: [],
+      files: [file('arm.gcode', 'sliced', 4, 1, versions), file('clip.gcode', 'sliced', 1, 10, versions), file('base.gcode', 'sliced', 1, 1, versions)],
+      complete: { ...COMPLETE, files: [...COMPLETE.files, counted('clip.gcode', 936, 4.1, 0.08)] },
+    });
+    expect(lines()?.slice(0, 3)).toEqual([
+      '4 x | arm.gcode | 10 h 24 min, 165 g, €0.82 each | €3.28',
+      '1 x | base.gcode | 2 h 36 min, 41 g | €0.82',
+      '1 x | clip.gcode | 16 min, 4 g. One print makes 10. | €0.08',
+    ]);
+    await click('€3.28: arm.gcode, v1', list());
+    expect(dialog().text()).toContain('arm.gcode, v1: 41 g, 2 h 36 min');
+    expect(dialog().findAll('dl > div').map((one) => one.get('.amount').text())).toEqual(['€0.82', '€0.82']);
   });
 
   it('says how many, without a word of money, while nothing works costs out', async () => {

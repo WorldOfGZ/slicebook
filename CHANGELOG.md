@@ -7,7 +7,10 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 
 ### Features
 
-- None.
+- The cost of a print says what it is made of: click on it, in the journal, in the window that corrects a print or in the
+  **Parts list**. What a project cost in all says it too: filament, electricity, wear and preparation.
+- The same plate sliced for two printers counts once in the **Parts list**. Both files counted, so an object cost twice its price
+  and waited for a print on each printer. Now a print of either file makes it. Files that are there already do not change.
 
 ### Fixes
 

@@ -867,6 +867,7 @@
     "cause_supports": "Supports",
     "cause_unknown": "I do not know",
     "complete_object": "Complete object | Complete objects",
+    "cost_again": "Worked out again when you save.",
     "count": "{n} print | {n} prints",
     "count_failed": "{n} failed | {n} failed",
     "delete_text": "It goes to the trash with its photos. You can bring it back until the trash empties itself.",
