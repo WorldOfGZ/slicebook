@@ -1,5 +1,6 @@
 """A pretend Spoolman, which answers like version 0.27 does."""
 
+import gzip
 import json
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -19,6 +20,7 @@ class FakeSpoolman:
         self.asked: list[tuple[str, str, Any]] = []
         self.logins: list[str | None] = []
         # None: answer. A number: this status. "cut": hang up. "html": another server.
+        # "gzip" and "half": behind a proxy that compresses, and that may lose the end.
         self.mood: int | str | None = None
         self.page = "<html>Hello</html>"
         orange = {
@@ -94,6 +96,11 @@ def fake_spoolman() -> Iterator[FakeSpoolman]:
         def _send(self, status: int, body: object) -> None:
             content = (body if isinstance(body, str) else json.dumps(body)).encode()
             self.send_response(status)
+            if fake.mood in {"gzip", "half"}:
+                content = gzip.compress(content)
+                self.send_header("content-encoding", "gzip")
+            if fake.mood == "half":
+                content = content[: len(content) // 2]
             self.send_header("content-length", str(len(content)))
             self.end_headers()
             self.wfile.write(content)

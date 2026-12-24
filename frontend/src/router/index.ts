@@ -20,7 +20,14 @@ declare module 'vue-router' {
 const routes: RouteRecordRaw[] = [
   { path: '/', component: HomeView },
   { path: '/search', component: () => import('@/views/SearchView.vue') },
-  { path: '/filament', component: () => import('@/views/filament/FilamentView.vue') },
+  {
+    path: '/filament',
+    // The same page: what was read stays when one goes from one to the other.
+    children: [
+      { path: '', component: () => import('@/views/filament/FilamentView.vue') },
+      { path: 'statistics', component: () => import('@/views/filament/FilamentView.vue'), props: { view: 'statistics' } },
+    ],
+  },
   { path: '/prints', component: () => import('@/views/PrintsView.vue') },
   {
     path: '/projects',

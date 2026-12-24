@@ -75,7 +75,7 @@ const PROJECT: Project = {
   files: [ARM, PLATE],
   notes: [NOTE],
   photos: [{ id: 'ph1', caption: 'Front', width: 800, height: 600, framing: 50, print_id: null }],
-  links: [{ id: 'l1', title: 'Screw', url: 'https://example.com/screw' }], hardware: [], complete: EMPTY,
+  links: [{ id: 'l1', title: 'Screw', url: 'https://example.com/screw' }], hardware: [], complete: EMPTY, made: null,
   prints: [],
   members: [
     { user_id: 'owner-id', username: 'owner', role: 'owner' },
@@ -465,7 +465,7 @@ describe('the files of a project', () => {
     });
     const holding = (id: string, ...plates: ReturnType<typeof plate>[]) => ({
       ...ARM, id, name: `${id}.3mf`,
-      versions: [version(1, { details: { slicer: 'Orca', printer: null, nozzle: null, layer_height: null, personal: [], plates } })],
+      versions: [version(1, { details: { slicer: 'Orca', printer: null, nozzle: null, layer_height: null, bed: [], personal: [], plates } })],
     });
     const files = [ARM, holding('game', plate(1, 'a', 'b'), plate(2, 'c')), holding('lone', plate(1)), holding('one', plate(1, 'a'))];
     await openProject({}, { files: files as ProjectFile[] });

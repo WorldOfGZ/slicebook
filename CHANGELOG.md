@@ -47,7 +47,13 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
   the list of projects and public links show it. When a print comes out well with another version, its window proposes it.
 - **Print again** gathers what it takes to print something months later: the file, how it went, the spool and whether enough is left on
   it, the settings, the time and the cost. When a spool is too light, it names another one that has enough.
-- A project says what its prints cost together, and how much of it went into those that did not come out well.
+- A project says what one object comes to and what was spent in all, and how much of it was lost. Ten prints of the same figure
+  no longer make it look ten times more expensive.
+- When a part of a plate failed, a plan of the plate says which one: touch it, and only its filament counts as lost. What you stopped on
+  the screen of a Klipper printer is ticked already. G-code files that are there already are read again after the update.
+- The **Filament** page has **Statistics**: what your prints used, what it cost and what was lost, month by month, by filament and
+  by material. The card of a spool says what it was used for in a year, and how long the rest lasts.
+- Prints of the same file that ended well share one line on the home page: **Write all down** takes them at once.
 - Slicebook can be installed as an application, on a phone and on a computer: its own icon, and no bars of the browser. It takes an
   address in https, and **Settings** say how to do it with your browser.
 - Files can be sent without choosing a project first: drop them on the home page, or use **Add files**. They wait under **To sort**,

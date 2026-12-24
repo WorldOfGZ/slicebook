@@ -12,6 +12,7 @@ import { drawnColor, havePlaces, isLow, shareOf } from '@/spools';
 import { useSession } from '@/stores/session';
 
 import { useSpare } from './spare';
+import SpoolUse from './SpoolUse.vue';
 
 /** Everything about a spool. It is moved and corrected where it is managed. */
 const props = defineProps<{ spool: Spool; spools: Spool[] }>();
@@ -77,6 +78,7 @@ watch(
   <UiStatus v-if="zero" kind="warning">
     {{ t('filament.zero', { source: spool.source ?? t('filament.manager') }) }}
   </UiStatus>
+  <SpoolUse v-if="session.journal === 'used'" :spool="spool" />
   <template v-if="prints.length">
     <h3>{{ t('filament.prints') }}</h3>
     <PrintList :prints="prints" empty="" />

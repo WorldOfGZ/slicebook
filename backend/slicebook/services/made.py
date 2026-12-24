@@ -42,16 +42,18 @@ class _Lot:
         return self.worth * count / self.count if self.count else 0
 
 
-def lost(entry: Print) -> float | None:
-    """What of the cost of a print gave nothing."""
-    if not entry.cost:
-        return None
-    total: float = entry.cost["total"]
+def lost_share(entry: Print) -> float:
+    """Which part of a print gave nothing, from 0 to 1."""
     if entry.result == Result.SUCCESS:
         return 0
     if entry.result == Result.PARTIAL and entry.lost is not None and entry.grams:
-        return round(total * min(1, entry.lost / entry.grams), 2)
-    return total
+        return min(1, entry.lost / entry.grams)
+    return 1
+
+
+def lost(entry: Print) -> float | None:
+    """What of the cost of a print gave nothing."""
+    return round(entry.cost["total"] * lost_share(entry), 2) if entry.cost else None
 
 
 def of(project: Project) -> Made | None:

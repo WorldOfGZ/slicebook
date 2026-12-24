@@ -98,7 +98,9 @@ async function look(): Promise<void> {
     // The next time.
   }
 }
-const forget = (offer: Offer) => (offers.value = offers.value.filter((one) => one !== offer));
+/** By its number: the list may have been read again since. */
+const forget = ({ id }: Offer) => (offers.value = offers.value.filter((one) => one.id !== id));
+const reload = () => Promise.all([load(), look()]);
 /** Someone says where the job of a printer comes from. */
 const claimed = ref<Printer>();
 /** Where someone may say that a print comes from. */
@@ -142,7 +144,7 @@ onBeforeUnmount(() => {
 
     <!-- What waits for an answer. It keeps its place when the screen turns, and what was chosen there. -->
     <div class="tasks">
-      <OfferList v-if="offers.length" :offers="offers" @declined="forget" />
+      <OfferList :offers="offers" @answered="forget" @written="reload" />
       <SortSection v-if="canCreate && projects" :projects="places" @sorted="load" />
       <LastPrints v-if="wide && prints.length && canWrite" :prints="prints" />
     </div>

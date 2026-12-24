@@ -29,7 +29,7 @@ const props = defineProps<{
 const emit = defineEmits<{ edit: [print: Print] }>();
 const { t } = useI18n();
 const { day } = useDates();
-const { duration, grams, money } = useMeasures();
+const { duration, grams, money, together } = useMeasures();
 
 const rows = computed(() => props.prints.map((one) => ({ ...one, id: one.print.id })));
 
@@ -40,11 +40,25 @@ const describe = (print: Print) =>
     print.plate && t('files.plate', { number: print.plate }),
     print.printer,
     print.seconds && duration(print.seconds),
-    print.grams && grams(print.grams),
+    print.grams && (print.lost ? t('prints.lost_of', { weight: grams(print.grams), part: grams(print.lost) }) : grams(print.grams)),
     print.cost && t('cost.short', { price: money(print.cost.total, print.cost.currency) }),
   ]
     .filter(Boolean)
     .join(', ');
+/** What failed of a partial print, then why: "Failed: hips. Came off the plate". */
+function reason({ cause, failed_pieces: failed }: Print): string {
+  const copies = (name: string) => failed.filter((one) => one.name === name).length;
+  const names = [...new Set(failed.map(({ name }) => name))].map((name) => {
+    if (!name) return t('prints.objects', copies(name));
+    return copies(name) > 1 ? t('prints.times', { name, n: copies(name) }) : name;
+  });
+  return [
+    names.length && t('prints.failed_ones', { list: together(names) }, failed.length),
+    cause && t(`prints.cause_${cause}`),
+  ]
+    .filter(Boolean)
+    .join('. ');
+}
 const title = (print: Print) => fileOf(print) || t(`prints.${print.result}`);
 </script>
 
@@ -61,7 +75,7 @@ const title = (print: Print) => fileOf(print) || t(`prints.${print.result}`);
       </span>
       <RouterLink v-if="project" :to="`/projects/${project_id}`">{{ project }}</RouterLink>
       <strong v-if="fileOf(print)">{{ fileOf(print) }}</strong>
-      <span v-if="print.cause">{{ t(`prints.cause_${print.cause}`) }}</span>
+      <span v-if="reason(print)">{{ reason(print) }}</span>
       <span v-if="describe(print)" class="muted">{{ describe(print) }}</span>
       <span v-for="spool in print.spools" :key="spool.id + spool.name" class="muted spool">
         <UiSwatch :color="spool.color" />

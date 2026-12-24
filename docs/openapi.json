@@ -7852,6 +7852,114 @@
         }
       }
     },
+    "/api/v1/prints/filament": {
+      "get": {
+        "tags": [
+          "prints"
+        ],
+        "summary": "Add Up Filament",
+        "description": "The filament that the prints the caller can see used, and what of it gave nothing.",
+        "operationId": "addUpFilament",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "between",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "minItems": 2,
+              "maxItems": 121,
+              "description": "Moments, such as the first of each month where the reader lives. What was used is added up from each one to the next",
+              "title": "Between"
+            },
+            "description": "Moments, such as the first of each month where the reader lives. What was used is added up from each one to the next"
+          },
+          {
+            "name": "spool",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only from this spool",
+              "title": "Spool"
+            },
+            "description": "Only from this spool"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilamentUse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/recent-files": {
       "get": {
         "tags": [
@@ -12416,6 +12524,26 @@
         "title": "Activity",
         "description": "An entry of the audit log."
       },
+      "Amount": {
+        "properties": {
+          "grams": {
+            "type": "number",
+            "title": "Grams"
+          },
+          "lost": {
+            "type": "number",
+            "title": "Lost",
+            "description": "Of these grams, as in the prints"
+          }
+        },
+        "type": "object",
+        "required": [
+          "grams",
+          "lost"
+        ],
+        "title": "Amount",
+        "description": "Filament, and how much of it gave nothing."
+      },
       "Analysis": {
         "type": "string",
         "enum": [
@@ -13374,6 +13502,114 @@
         ],
         "title": "FilamentCost",
         "description": "What one filament of a print costs."
+      },
+      "FilamentPaid": {
+        "properties": {
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "description": "The last one: others are left out"
+          },
+          "grams": {
+            "type": "number",
+            "title": "Grams",
+            "description": "What it is the price of"
+          },
+          "price": {
+            "type": "number",
+            "title": "Price"
+          },
+          "lost": {
+            "type": "number",
+            "title": "Lost",
+            "description": "Of this price, what gave nothing"
+          }
+        },
+        "type": "object",
+        "required": [
+          "currency",
+          "grams",
+          "price",
+          "lost"
+        ],
+        "title": "FilamentPaid",
+        "description": "What the filament of the prints whose cost is known cost."
+      },
+      "FilamentUse": {
+        "properties": {
+          "first": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First",
+            "description": "The first print that says what it used, whatever the time asked about"
+          },
+          "prints": {
+            "type": "integer",
+            "title": "Prints"
+          },
+          "silent": {
+            "type": "integer",
+            "title": "Silent",
+            "description": "The prints that do not say what they used: not counted"
+          },
+          "total": {
+            "$ref": "#/components/schemas/Amount"
+          },
+          "paid": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FilamentPaid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when no cost is known, or for a single spool"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/UseStep"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
+          "filaments": {
+            "items": {
+              "$ref": "#/components/schemas/UseOfFilament"
+            },
+            "type": "array",
+            "title": "Filaments",
+            "description": "The most used first"
+          },
+          "materials": {
+            "items": {
+              "$ref": "#/components/schemas/UseOfMaterial"
+            },
+            "type": "array",
+            "title": "Materials",
+            "description": "The most used first"
+          }
+        },
+        "type": "object",
+        "required": [
+          "first",
+          "prints",
+          "silent",
+          "total",
+          "paid",
+          "steps",
+          "filaments",
+          "materials"
+        ],
+        "title": "FilamentUse",
+        "description": "The filament that prints used."
       },
       "File": {
         "properties": {
@@ -15504,6 +15740,11 @@
             "title": "Stopped",
             "description": "The ``label`` of the objects that were stopped before the end"
           },
+          "plates": {
+            "type": "integer",
+            "title": "Plates",
+            "description": "How many its file has. With several and no ``plate``, someone has to say which"
+          },
           "pieces": {
             "anyOf": [
               {
@@ -15544,6 +15785,7 @@
           "grams",
           "filament",
           "stopped",
+          "plates",
           "pieces",
           "object"
         ],
@@ -16017,14 +16259,9 @@
         "description": "One print. The numbers are missing when the file is not sliced."
       },
       "Point": {
-        "prefixItems": [
-          {
-            "type": "number"
-          },
-          {
-            "type": "number"
-          }
-        ],
+        "items": {
+          "type": "number"
+        },
         "type": "array",
         "maxItems": 2,
         "minItems": 2
@@ -19437,6 +19674,122 @@
         ],
         "title": "UploadState",
         "description": "How far an upload is."
+      },
+      "UseOfFilament": {
+        "properties": {
+          "grams": {
+            "type": "number",
+            "title": "Grams"
+          },
+          "lost": {
+            "type": "number",
+            "title": "Lost",
+            "description": "Of these grams, as in the prints"
+          },
+          "material": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Of its spools. Null when no spool was chosen"
+          },
+          "color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color",
+            "description": "As #rrggbb"
+          }
+        },
+        "type": "object",
+        "required": [
+          "grams",
+          "lost",
+          "material",
+          "name",
+          "color"
+        ],
+        "title": "UseOfFilament",
+        "description": "What was used of a filament, from one spool or from several that are the same."
+      },
+      "UseOfMaterial": {
+        "properties": {
+          "grams": {
+            "type": "number",
+            "title": "Grams"
+          },
+          "lost": {
+            "type": "number",
+            "title": "Lost",
+            "description": "Of these grams, as in the prints"
+          },
+          "material": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material"
+          }
+        },
+        "type": "object",
+        "required": [
+          "grams",
+          "lost",
+          "material"
+        ],
+        "title": "UseOfMaterial",
+        "description": "What was used of a material."
+      },
+      "UseStep": {
+        "properties": {
+          "grams": {
+            "type": "number",
+            "title": "Grams"
+          },
+          "lost": {
+            "type": "number",
+            "title": "Lost",
+            "description": "Of these grams, as in the prints"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start"
+          }
+        },
+        "type": "object",
+        "required": [
+          "grams",
+          "lost",
+          "start"
+        ],
+        "title": "UseStep",
+        "description": "What was used from a moment to the next step."
       },
       "UsedSpool": {
         "properties": {

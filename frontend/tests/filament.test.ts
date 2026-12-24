@@ -93,7 +93,7 @@ describe('the filament page', () => {
     const [first, second] = wrapper.findAll('.spool');
     expect(first?.get('img').attributes('src')).toContain('spool-1.webp');
     expect(second?.get('img').attributes('src')).toContain('spool-6.webp');
-    await wrapper.get('input[value="left"]').setValue();
+    await wrapper.get('select').setValue('left');
     expect(wrapper.findAll('h2')).toHaveLength(0);
     // Its place is then said next to its weight.
     expect(wrapper.findAll('li').map((one) => one.get('.muted').text())).toEqual([
@@ -102,8 +102,8 @@ describe('the filament page', () => {
   });
 
   it('opens a card, with what the spool was used for', async () => {
-    const print = { id: 'x', printed_at: '2026-12-19T12:00:00Z', result: 'success', cause: null, version: null, file_name: 'moon.3mf', number: 1, plate: null, printer: '', seconds: null, grams: 12, spools: [], cost: null, notes: '', author: null, photos: [] };
-    const { requests } = await start({ 'GET /spools': SPOOLS, 'GET /prints': [{ project_id: 'p1', project: 'Game', print }] });
+    const print = { id: 'x', printed_at: '2026-12-19T12:00:00Z', result: 'success', cause: null, version: null, file_name: 'moon.3mf', number: 1, plate: null, printer: '', seconds: null, grams: 12, spools: [], cost: null, notes: '', failed_pieces: [], lost: null, lost_cost: null, author: null, photos: [] };
+    const { requests } = await start({ 'GET /spools': SPOOLS, 'GET /prints': [{ project_id: 'p1', project: 'Game', print }], 'GET /prints/filament': fail(503, 'network') });
     await page.get('li button').trigger('click');
     await flushPromises();
     const card = page.get('[role="dialog"]');
@@ -115,7 +115,9 @@ describe('the filament page', () => {
     const link = card.get('a[target="_blank"]');
     expect(link.text()).toBe('Open in Spoolman');
     expect(link.attributes()).toMatchObject({ href: 'http://nas:7912/spool/show/20', rel: 'noopener noreferrer' });
-    expect(requests.at(-1)?.route).toBe('GET /prints');
+    // What it was used for could not be added up: the rest says enough.
+    expect(card.text()).not.toContain('Use over 12 months');
+    expect(requests.map(({ route }) => route)).toEqual(['GET /spools', 'GET /prints', 'GET /prints/filament']);
   });
 
   it('keeps the card next to the shelves on a wide screen', async () => {
@@ -170,7 +172,7 @@ describe('the filament page', () => {
   it('does without places when nobody wrote any', async () => {
     const loose = SPOOLS.map((one) => ({ ...one, location: null }));
     const { wrapper } = await start({ 'GET /spools': loose, 'GET /prints': [] });
-    expect(wrapper.findAll('input[type="radio"]').map((one) => one.attributes('value'))).toEqual(['color', 'left']);
+    expect(wrapper.findAll('select option').map((one) => one.attributes('value'))).toEqual(['color', 'left']);
     expect(wrapper.findAll('h2')).toHaveLength(0);
     expect(wrapper.text()).not.toContain('No place');
     expect(names()).toEqual(['Red', 'Red', 'Blue', 'Cool White', 'Black']);

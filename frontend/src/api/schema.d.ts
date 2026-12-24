@@ -1438,6 +1438,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/prints/filament": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Add Up Filament
+         * @description The filament that the prints the caller can see used, and what of it gave nothing.
+         */
+        get: operations["addUpFilament"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/recent-files": {
         parameters: {
             query?: never;
@@ -2480,6 +2500,19 @@ export interface components {
             address: string | null;
         };
         /**
+         * Amount
+         * @description Filament, and how much of it gave nothing.
+         */
+        Amount: {
+            /** Grams */
+            grams: number;
+            /**
+             * Lost
+             * @description Of these grams, as in the prints
+             */
+            lost: number;
+        };
+        /**
          * Analysis
          * @description Whether what a file says about itself was read (services/analysis.py).
          * @enum {string}
@@ -2942,6 +2975,62 @@ export interface components {
              * @description Whether its spool is given as worth nothing: the price is then the one of the filament that it is a spool of
              */
             zero_price: boolean;
+        };
+        /**
+         * FilamentPaid
+         * @description What the filament of the prints whose cost is known cost.
+         */
+        FilamentPaid: {
+            /**
+             * Currency
+             * @description The last one: others are left out
+             */
+            currency: string;
+            /**
+             * Grams
+             * @description What it is the price of
+             */
+            grams: number;
+            /** Price */
+            price: number;
+            /**
+             * Lost
+             * @description Of this price, what gave nothing
+             */
+            lost: number;
+        };
+        /**
+         * FilamentUse
+         * @description The filament that prints used.
+         */
+        FilamentUse: {
+            /**
+             * First
+             * @description The first print that says what it used, whatever the time asked about
+             */
+            first: string | null;
+            /** Prints */
+            prints: number;
+            /**
+             * Silent
+             * @description The prints that do not say what they used: not counted
+             */
+            silent: number;
+            total: components["schemas"]["Amount"];
+            /** @description Null when no cost is known, or for a single spool */
+            paid: components["schemas"]["FilamentPaid"] | null;
+            /** Steps */
+            steps: components["schemas"]["UseStep"][];
+            /**
+             * Filaments
+             * @description The most used first
+             */
+            filaments: components["schemas"]["UseOfFilament"][];
+            /**
+             * Materials
+             * @description The most used first
+             */
+            materials: components["schemas"]["UseOfMaterial"][];
         };
         /**
          * File
@@ -3976,6 +4065,11 @@ export interface components {
              */
             stopped: string[];
             /**
+             * Plates
+             * @description How many its file has. With several and no ``plate``, someone has to say which
+             */
+            plates: number;
+            /**
              * Pieces
              * @description How many objects its plate has. Null when the file does not say it
              */
@@ -4218,10 +4312,7 @@ export interface components {
              */
             pieces: components["schemas"]["Piece"][];
         };
-        Point: [
-            number,
-            number
-        ];
+        Point: number[];
         /**
          * Print
          * @description A print that someone wrote down.
@@ -5731,6 +5822,64 @@ export interface components {
              * @description Where the next piece starts
              */
             received: number;
+        };
+        /**
+         * UseOfFilament
+         * @description What was used of a filament, from one spool or from several that are the same.
+         */
+        UseOfFilament: {
+            /** Grams */
+            grams: number;
+            /**
+             * Lost
+             * @description Of these grams, as in the prints
+             */
+            lost: number;
+            /** Material */
+            material: string | null;
+            /**
+             * Name
+             * @description Of its spools. Null when no spool was chosen
+             */
+            name: string | null;
+            /**
+             * Color
+             * @description As #rrggbb
+             */
+            color: string | null;
+        };
+        /**
+         * UseOfMaterial
+         * @description What was used of a material.
+         */
+        UseOfMaterial: {
+            /** Grams */
+            grams: number;
+            /**
+             * Lost
+             * @description Of these grams, as in the prints
+             */
+            lost: number;
+            /** Material */
+            material: string | null;
+        };
+        /**
+         * UseStep
+         * @description What was used from a moment to the next step.
+         */
+        UseStep: {
+            /** Grams */
+            grams: number;
+            /**
+             * Lost
+             * @description Of these grams, as in the prints
+             */
+            lost: number;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
         };
         /**
          * UsedSpool
@@ -11039,6 +11188,67 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PrintInProject"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    addUpFilament: {
+        parameters: {
+            query: {
+                /** @description Moments, such as the first of each month where the reader lives. What was used is added up from each one to the next */
+                between: string[];
+                /** @description Only from this spool */
+                spool?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilamentUse"];
                 };
             };
             /** @description Unauthorized */

@@ -45,21 +45,21 @@ const PRINTING: Printer = {
 const UNKNOWN: Printer = { ...PRINTING, job: null, unknown: true };
 /** A project with a sliced file of two plates, after a mesh. */
 const plate = (number: number) => ({
-  number, name: '', seconds: 100, grams: 1, layers: null, objects: [], picture: false, filaments: [],
+  number, name: '', seconds: 100, grams: 1, layers: null, objects: [], picture: false, pieces: [], filaments: [],
 });
 const version = {
   number: 1, size: 10, sha256: 'x', comment: '', sent_as: null, created_at: '2026-12-21T10:00:00Z', author: null,
   analysis: 'done', shape: null, picture: null, light: [], cost: null, sources: [],
-  details: { slicer: null, printer: 'Another', nozzle: null, layer_height: null, personal: [], plates: [plate(1), plate(2)] },
+  details: { slicer: null, printer: 'Another', nozzle: null, layer_height: null, bed: [], personal: [], plates: [plate(1), plate(2)] },
 };
 const PROJECT = {
-  ...SUMMARY, description: '', cover: null, folder: 'game', created_at: SUMMARY.updated_at, notes: [], photos: [], links: [], hardware: [], complete: EMPTY, prints: [],
+  ...SUMMARY, description: '', cover: null, folder: 'game', created_at: SUMMARY.updated_at, notes: [], photos: [], links: [], hardware: [], complete: EMPTY, made: null, prints: [],
   members: [], files: [{ id: 'f1', name: 'game.3mf', role: 'mesh', color: null, cleaned: true, versions: [version] }],
 } as unknown as Project;
 const OFFER: Offer = {
   id: 'o1', project_id: 'p1', project: 'Game', version: { file_id: 'f1', number: 1 }, file_name: 'game.3mf',
   number: 1, plate: 2, sure: false, printer: 'U1', printed_at: '2026-12-21T17:19:00Z', result: 'failed',
-  seconds: 5400, grams: 12.5, object: null,
+  seconds: 5400, grams: 12.5, object: null, stopped: [], plates: 2, pieces: null,
   filament: [
     { material: 'PLA', color: '#111111', grams: 12, loaded: false }, { material: 'PLA', color: '#ffffff', grams: 0.5, loaded: false },
   ],
@@ -125,6 +125,111 @@ describe('the home page', () => {
     wrapper.unmount();
     await vi.advanceTimersByTimeAsync(30_000);
     expect(asked('GET /printers')).toBe(2);
+  });
+
+  describe('with several prints of a file', () => {
+    const FILAMENT = [{ material: 'PLA', color: '#111111', grams: 200, loaded: true }];
+    const ended = (id: string, printed_at: string, more: Partial<Offer> = {}): Offer => ({
+      ...OFFER, id, printed_at, result: 'success', sure: true, plate: null, plates: 1, seconds: 3600, grams: 200, filament: FILAMENT, ...more,
+    });
+    const THREE = [ended('o3', '2026-12-23T10:00:00Z'), ended('o2', '2026-12-22T10:00:00Z'), ended('o1', '2026-12-19T10:00:00Z')];
+    const lines = (wrapper: { findAll: (selector: string) => { text: () => string }[] }) =>
+      wrapper.findAll('section ul > li .text').map((one) => one.text()).filter((text) => text.startsWith('Game'));
+    const WRITE = { 'POST /projects/p1/prints': { id: 'new' }, 'GET /prints': [], 'DELETE /offers/o2': undefined, 'DELETE /offers/o3': undefined };
+
+    it('takes a single line, and writes them all down as the printer says', async () => {
+      const { wrapper, bodies, asked } = await start(() => [], () => THREE, {}, WRITE);
+      expect(lines(wrapper)).toEqual(['Game3 finished prints, U1, Dec 19 to 23, 3 h 00 min, 600 gSee them one by one']);
+      await click('Write all down: Game');
+      const sent = bodies('POST /projects/p1/prints');
+      // The oldest first, as they were made.
+      expect(sent.map((one) => (one as { offer: string }).offer)).toEqual(['o1', 'o2', 'o3']);
+      expect(sent[0]).toEqual({
+        result: 'success', printed_at: '2026-12-19T10:00:00Z', version: { file_id: 'f1', number: 1 }, plate: null, printer: 'U1',
+        seconds: 3600, grams: 200, failed_pieces: [], notes: '', offer: 'o1',
+      });
+      expect(useSession().journal).toBe('used');
+      // The rest of the page shows them.
+      expect(asked('GET /prints')).toBe(1);
+    });
+
+    it('finds their spools as someone would, and does without them', async () => {
+      const spool = { id: '7', source: 'Spoolman', name: 'Black', material: 'PLA', color: '#111111', left: 500, used_at: null };
+      let away = false;
+      const { bodies } = await start(() => [], () => THREE.slice(1), {}, { ...WRITE, 'GET /spools': () => (away ? fail(503, 'unavailable') : [spool]) });
+      useSession().features = ['printer_source', 'filament_source'];
+      await click('Write all down: Game');
+      expect(bodies('POST /projects/p1/prints')).toMatchObject([{ spools: [{ id: '7', grams: 200 }] }, { spools: [{ id: '7', grams: 200 }] }]);
+      away = true;
+      await click('Write all down: Game');
+      expect(bodies('POST /projects/p1/prints').at(-1)).not.toHaveProperty('spools');
+    });
+
+    it('does not write twice what was answered from somewhere else', async () => {
+      let list = THREE;
+      const { wrapper, bodies } = await start(() => [], () => list, {}, WRITE);
+      list = THREE.slice(2);
+      await click('Write all down: Game');
+      expect(bodies('POST /projects/p1/prints')).toMatchObject([{ offer: 'o1' }]);
+      expect(lines(wrapper)).toHaveLength(1);
+    });
+
+    it('keeps those that could not be written', async () => {
+      const left = [...THREE];
+      const { wrapper } = await start(() => [], () => left, {}, {
+        ...WRITE, 'POST /projects/p1/prints': () => (left.length < 3 ? fail(507, 'disk_full') : (left.pop(), { id: 'new' })),
+      });
+      await click('Write all down: Game');
+      expect(wrapper.get('[role="alert"]').text()).toContain(en.errors.disk_full);
+      expect(lines(wrapper)[0]).toContain('2 finished prints');
+    });
+
+    it('opens one by one', async () => {
+      const { wrapper, asked } = await start(() => [], () => THREE, {}, WRITE);
+      await click('See them one by one');
+      expect(lines(wrapper)).toHaveLength(4);
+      expect(lines(wrapper)[1]).toMatch(/^GameFinished, U1, Dec 23, 2026.* 1 h 00 min, 200 g$/);
+      const crosses = wrapper.findAll('button.decline');
+      await crosses[2]?.trigger('click');
+      await flushPromises();
+      expect(asked('DELETE /offers/o2')).toBe(1);
+      expect(lines(wrapper)).toHaveLength(3);
+      await click('Close the list');
+      expect(lines(wrapper)).toHaveLength(1);
+    });
+
+    it('asks before it leaves them all out', async () => {
+      const requests = await start(() => [], () => THREE, {}, WRITE);
+      await click('Do not write down: Game');
+      expect(dialog().text()).toContain('Do not write these 3 prints down?');
+      await click('Cancel');
+      expect(requests.asked('DELETE /offers/o1')).toBe(0);
+      await click('Do not write down: Game');
+      await click('Do not write down');
+      expect(['o1', 'o2', 'o3'].map((id) => requests.asked(`DELETE /offers/${id}`))).toEqual([1, 1, 1]);
+      expect(requests.wrapper.text()).not.toContain('To write down?');
+      expect(page.find('[role="dialog"]').exists()).toBe(false);
+    });
+
+    it('leaves apart what someone has to look at', async () => {
+      const { wrapper } = await start(() => [], () => [
+        ended('a', '2026-12-23T10:00:00Z', { result: 'partial', stopped: ['HIPS'], pieces: 4 }),
+        ended('b', '2026-12-23T09:00:00Z', { result: 'partial', stopped: ['HIPS', 'ARMS'], pieces: null }),
+        ended('c', '2026-12-22T10:00:00Z', { result: 'failed' }),
+        // Which plate it was, nobody knows.
+        ended('d', '2026-12-22T09:00:00Z', { plates: 3 }),
+        ended('e', '2026-12-22T08:00:00Z', { plates: 3 }),
+        ended('f', '2026-12-22T07:00:00Z', { version: null }),
+        // Two printers, the same day.
+        ended('g', '2026-12-21T10:00:00Z', { plate: 2, plates: 3, printer: 'Voron' }),
+        ended('h', '2026-12-21T09:00:00Z', { plate: 2, plates: 3, seconds: null, grams: null }),
+      ]);
+      expect(lines(wrapper).map((one) => one.replace(/, U1.*/, ''))).toEqual([
+        'Game1 object of 4 stopped by the printer', 'Game2 objects stopped by the printer', 'GameStopped', 'GameFinished', 'GameFinished', 'GameFinished',
+        'Game, Plate 22 finished prints, Voron and U1, Dec 21, 1 h 00 min, 200 gSee them one by one'.replace(/, U1.*/, ''),
+      ]);
+      expect(lines(wrapper).at(-1)).toContain('2 finished prints, Voron and U1, Dec 21, 1 h 00 min, 200 g');
+    });
   });
 
   describe('with a print that nobody recognises', () => {

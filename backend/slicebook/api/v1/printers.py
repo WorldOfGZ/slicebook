@@ -1,6 +1,7 @@
 """Printers, which are only ever read, and the prints that they propose (docs/adr/0021, 0029)."""
 
 import uuid
+from typing import Any
 
 from fastapi import APIRouter, status
 
@@ -270,6 +271,7 @@ def list_offers(db: Db, caller: CallerDep) -> list[OfferView]:
                 grams=offer.grams,
                 filament=[OfferedFilament.model_validate(one) for one in offer.filament],
                 stopped=offer.stopped,
+                plates=len(_plates(version)),
                 pieces=_pieces(version, offer.plate),
                 object=_drawn(version, offer.plate),
             )
@@ -277,12 +279,16 @@ def list_offers(db: Db, caller: CallerDep) -> list[OfferView]:
     return found
 
 
+def _plates(version: FileVersion | None) -> list[dict[str, Any]]:
+    return ((version.details if version else None) or {}).get("plates", [])
+
+
 def _pieces(version: FileVersion | None, number: int | None) -> int | None:
-    plates = ((version.details if version else None) or {}).get("plates", [])
-    return (
-        sum(len(plate.get("pieces", [])) for plate in plates if number in {None, plate["number"]})
-        or None
-    )
+    plates = _plates(version)
+    if number is None and len(plates) > 1:
+        return None
+    found = [plate for plate in plates if number in {None, plate["number"]}]
+    return sum(len(plate.get("pieces", [])) for plate in found) or None
 
 
 @router.delete("/offers/{offer_id}", operation_id="declineOffer", status_code=_DONE)

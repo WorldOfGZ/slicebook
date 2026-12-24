@@ -4,7 +4,10 @@ import { useId } from 'vue';
 
 import UiIcon from './UiIcon.vue';
 
-/** Something that is so or not, with what it means under it. A switch turns something on instead. */
+/**
+ * Something that is so or not, with what it means under it. A switch turns something on instead. The slot
+ * is for a label in several parts: --check-indent then puts the hint under one of them.
+ */
 defineProps<{ label: string; hint?: string; disabled?: boolean }>();
 const checked = defineModel<boolean>({ default: false });
 const id = useId();
@@ -22,7 +25,7 @@ const id = useId();
     >
       <CheckboxIndicator class="mark"><UiIcon name="check" /></CheckboxIndicator>
     </CheckboxRoot>
-    <label :for="id">{{ label }}</label>
+    <label :for="id"><slot>{{ label }}</slot></label>
     <p v-if="hint" :id="`${id}-hint`" class="muted">{{ hint }}</p>
   </div>
 </template>
@@ -74,6 +77,7 @@ label {
 
 .muted {
   grid-column: 2;
+  padding-left: var(--check-indent, 0);
   font-size: var(--text-sm);
 }
 </style>

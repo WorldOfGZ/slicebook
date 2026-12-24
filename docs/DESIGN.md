@@ -107,6 +107,14 @@ Everything else is grey. The yellow is the application's own: it does not follow
 - What is left is seen on the spool, and written under it. Below 100 g, the weight takes the colour of a
   warning, and the card says it in words.
 - What all names start with, such as the brand, is said once at the top.
+- What was used has a view of its own beside the spools, **Statistics**, and not a summary under the shelves. What the page is
+  narrowed to, an order or a period, is a list before the two views. Chosen by the maintainer in December 2026, among three.
+- What gave something is in the colour of the text, what was lost is red and hatched: the colour is never the only
+  difference. A column is thin, and only the highest one has its number. The others say theirs under the pointer, the finger
+  or the keyboard, and always to a screen reader.
+- The bar of a filament has its colour, with an outline: white filament shows on a pale page, black filament on a dark one.
+- A number that would mislead is not there: how long a spool lasts needs two months of prints, and a cost says for which
+  weight it stands when some prints have none.
 - The card of a spool says the rest: where another one of the same filament waits, and what it was used
   for. Nothing is changed here: spools are moved and corrected where they are managed, and a button on the
   card opens that page in another tab.
@@ -146,6 +154,14 @@ Everything else is grey. The yellow is the application's own: it does not follow
   2026, among three.
 - What a slicer announces is always called expected. A difference that the numbers on screen do not show is not told, and a
   print that failed gives no number.
+- What failed on a plate is touched on a plan of it, seen from above. The list next to it has the same numbers. An object that failed is
+  hatched and red, never red alone. From nine objects on, the plan is larger and takes the place of the list, which would be too long. What
+  is lost is told under them, in grams then in money, and changes as they are touched. Chosen by the maintainer in December 2026, among
+  three.
+- What one object comes to and what was spent in all are side by side, in the same size: neither is hidden behind the other. A bar
+  under them tells what was lost. Chosen by the maintainer in December 2026, among three.
+- Prints of the same file that went well are one line, with one button for all of them. What went wrong stays apart: it has something
+  to say. Chosen by the maintainer in December 2026, among three.
 - Writing a print down starts with the result. Everything the file already says is folded, with a
   summary in sight. What the printer remembers is one button away, next to the photo: the list opens under it, and closes on the
   choice.

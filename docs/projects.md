@@ -122,6 +122,7 @@ details of a sliced file, with **See what it takes** under its cost, or from the
 - **Change**, on the line of a file, then **For one complete object** says how many times it takes it. It is once unless you say
   otherwise. A plate that already holds the four pieces counts once. **Change the file**, in the menu of a file, sets it too.
 - Zero leaves a file out: a test, a jig, or the same plate sliced for another printer. Its line stays, so that you can count it again.
+  A file that only holds objects of a larger plate, to print one of them again, starts at zero.
 - **Add hardware** writes down what is not printed: screws, magnets, a bulb. Give it a quantity and, if you know it, the price of one.
   A name that you typed in another project is proposed, with its price. There is no stock to keep.
 - With [Cost](integrations.md#cost) switched on, the total says what an object costs and what it sells for. An article without a price says so on

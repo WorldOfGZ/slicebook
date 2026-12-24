@@ -21,7 +21,7 @@ const SLICING: Slicing = {
   filaments: [{ type: 'PLA', profile: 'Bambu PLA Basic @BBL A1M', nozzle: 220, bed: 65 }], changed: [], others: {}, objects: [],
 };
 const details = (slicing: Partial<Slicing> | null = {}, more: Partial<Details> = {}): Details => ({
-  slicer: 'OrcaSlicer 2.5.4', printer: 'Bambu Lab A1 mini', nozzle: 0.4, layer_height: 0.2, plates: [], personal: [], variants: [], photos: 0,
+  slicer: 'OrcaSlicer 2.5.4', printer: 'Bambu Lab A1 mini', nozzle: 0.4, layer_height: 0.2, plates: [], bed: [], personal: [], variants: [], photos: 0,
   slicing: slicing && { ...SLICING, ...slicing }, ...more,
 });
 const version = (number: number, its: Details): Version => ({
@@ -35,7 +35,7 @@ async function show(comparing: boolean, ...its: Details[]) {
   const file: ProjectFile = { id: 'plate', name: 'hook.gcode.3mf', role: 'sliced', color: null, cleaned: true, good: null, quantity: 1, versions };
   const project: Project = {
     id: 'p1', title: 'Hook', description: '', status: 'active', role: 'owner', tags: [], cover: null, folder: 'hook',
-    created_at: '2026-12-21T18:00:00Z', updated_at: '2026-12-21T18:00:00Z', files: [file], notes: [], photos: [], links: [], hardware: [], complete: EMPTY, prints: [],
+    created_at: '2026-12-21T18:00:00Z', updated_at: '2026-12-21T18:00:00Z', files: [file], notes: [], photos: [], links: [], hardware: [], complete: EMPTY, made: null, prints: [],
     members: [{ user_id: 'owner-id', username: 'owner', role: 'owner' }],
   };
   const chosen = { file, version: versions.at(-1) ?? version(1, details()) };

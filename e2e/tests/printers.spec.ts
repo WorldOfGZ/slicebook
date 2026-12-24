@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 
 import type { Locator, Page } from '@playwright/test';
 
+import { labelOf, type Placed, plateOf } from '../plate';
 import { createProject, expect, OWNER_STATE, test } from './fixtures';
 
 test.use({ storageState: OWNER_STATE });
@@ -17,7 +18,7 @@ const PRINTER = `
 import json, time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import urlsplit, parse_qs
-now = {"state": "standby", "file": "", "at": 0}
+now = {"state": "standby", "file": "", "at": 0, "stopped": []}
 jobs, asked = [], []
 about = {"size": 1, "estimated_time": 7200, "filament_total": 10, "filament_type": "PLA", "filament_weight": [20]}
 class Handler(BaseHTTPRequestHandler):
@@ -26,7 +27,10 @@ class Handler(BaseHTTPRequestHandler):
         query = {name: values[0] for name, values in parse_qs(parts.query).items()}
         found = None
         if parts.path == "/do/start":
-            now.update(state="printing", file=query["file"], at=0.25)
+            now.update(state="printing", file=query["file"], at=0.25, stopped=[])
+            found = "ok"
+        elif parts.path == "/do/stop":
+            now["stopped"].append(query["what"])
             found = "ok"
         elif parts.path == "/do/end":
             jobs.insert(0, {"job_id": f"{len(jobs) + 1:06X}", "filename": now["file"], "status": "completed", "end_time": time.time(), "print_duration": 7500, "filament_used": 10, "metadata": about})
@@ -37,7 +41,7 @@ class Handler(BaseHTTPRequestHandler):
         elif parts.path == "/server/info":
             found = {"klippy_connected": True}
         elif parts.path == "/printer/objects/query":
-            found = {"status": {"print_stats": {"state": now["state"], "filename": now["file"]}, "virtual_sdcard": {"progress": now["at"]}}}
+            found = {"status": {"print_stats": {"state": now["state"], "filename": now["file"]}, "virtual_sdcard": {"progress": now["at"]}, "exclude_object": {"excluded_objects": now["stopped"]}}}
         elif parts.path == "/server/files/metadata":
             found = about
         elif parts.path == "/server/history/list":
@@ -69,7 +73,7 @@ async function fitsEverywhere(page: Page, dialog?: Locator): Promise<void> {
 // After all the others (playwright.config.ts): it adds something to the home page of everyone.
 test('a printer is followed from the server, and proposes to write its prints down', async ({ page, checkAccessibility }) => {
   // The server looks every 20 seconds at a printer that does nothing.
-  test.setTimeout(240_000);
+  test.setTimeout(360_000);
   inContainer(['-d'], 'python', '-c', PRINTER);
   const now = Date.now();
   const name = `gear ${now}`;
@@ -155,6 +159,51 @@ test('a printer is followed from the server, and proposes to write its prints do
   await expect(dialog).toContainText('U1, 2 h 05 min, 20 g');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('U1, 2 h 05 min, 20 g')).toHaveCount(2);
+
+  // A plate with several objects: someone stops one of them on the screen of the printer.
+  const objects: Placed[] = [
+    { name: 'wheel', grams: 6, at: [60, 60], half: 20 },
+    { name: 'axle', grams: 4, at: [150, 60], half: [20, 5] },
+    { name: 'cover', grams: 12, at: [60, 150], half: [30, 20] },
+  ];
+  const plate = `wheels ${now}.gcode`;
+  await page.getByRole('button', { name: 'Add files' }).first().click();
+  await dialog.getByLabel('Choose').first().setInputFiles({ name: plate, mimeType: 'text/plain', buffer: plateOf(objects) });
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(dialog).toBeHidden();
+  await page.goto('/');
+  make(`start?file=${encodeURIComponent(plate)}`);
+  await expect(page.getByText(`U1 prints ${project}`)).toBeVisible({ timeout: 40_000 });
+  make(`stop?what=${labelOf(objects, 'axle')}`);
+  make('end');
+  await expect(offers).toContainText('1 object of 3 stopped by the printer', { timeout: 40_000 });
+  await checkAccessibility();
+  await fitsEverywhere(page);
+  await offers.getByRole('button', { name: `Write down: ${project}`, exact: true }).click();
+  await expect(dialog.getByRole('radio', { name: 'Partial' })).toBeChecked();
+  await expect(dialog.getByRole('checkbox', { name: 'axle' })).toBeChecked();
+  // 2 g of the 22 were never laid down: the axle has lost what is left of its 4.
+  await expect(dialog.getByText('Lost: 2 g out of 20 g')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Failed: axle')).toBeVisible();
+
+  // Then the same one again and again, and all of them are written down at once.
+  await page.goto('/');
+  make(`start?file=${encodeURIComponent(plate)}`);
+  await expect(page.getByText(`U1 prints ${project}`)).toBeVisible({ timeout: 40_000 });
+  for (let times = 0; times < 3; times += 1) make('end');
+  await expect(offers).toContainText('3 finished prints', { timeout: 40_000 });
+  await checkAccessibility();
+  await fitsEverywhere(page);
+  await offers.getByRole('button', { name: 'See them one by one' }).click();
+  await expect(offers.getByRole('listitem')).toHaveCount(4);
+  await checkAccessibility();
+  await fitsEverywhere(page);
+  await offers.getByRole('button', { name: `Write all down: ${project}` }).click();
+  await expect(offers).toBeHidden();
+  await page.goto(address);
+  await expect(page.getByRole('region', { name: 'Prints' }).getByText(`${plate}, v1`)).toHaveCount(4);
+
   // From the beginning to the end, the printer was only read.
   expect(JSON.parse(make('asked')).result).toEqual(['GET']);
 

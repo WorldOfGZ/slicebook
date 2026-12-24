@@ -22,7 +22,10 @@ import { useSession } from '@/stores/session';
 import { announced, blank, type Ended, type Row, total, traced, written } from './filament';
 import FilamentRows from './FilamentRows.vue';
 import { type Chosen, currentOf, find, keyOf, madeOf, versionsOf } from './files';
+import { chosenSpools, endedOf, rowsOf } from './offered';
+import { lostOf } from './pieces';
 import PrinterJobs from './PrinterJobs.vue';
+import WhatFailed from './WhatFailed.vue';
 
 /** Writes a print down, next to the printer: a result, a photo, and the rest is already filled in. */
 const props = defineProps<{
@@ -122,6 +125,34 @@ const weight = computed({
   set: (value) => (rows.value = [blank(value)]),
 });
 
+/** Spools that came with an import cannot be changed here, but their weight counts. */
+const imported = computed(() =>
+  (props.print?.spools ?? []).reduce((sum, one) => sum + (one.id ? 0 : one.grams), 0),
+);
+
+/** Of a partial print, the objects that failed. What the printer stopped is ticked already. */
+const failed = ref<string[]>([]);
+const typed = ref('');
+const shown = computed(() => (plates.value.length > 1 ? plates.value.find(({ number }) => number === Number(plate.value)) : plates.value[0]));
+/** Another plate has other objects. Those of a file that is gone stay as they were written. */
+const chosenPieces = computed(() => {
+  const known = [...(shown.value?.pieces ?? []), ...(gone.value ? (props.print?.failed_pieces ?? []) : [])];
+  return failed.value.filter((label) => known.some((one) => one.label === label));
+});
+const used = computed(() => Math.round((total(rows.value) + imported.value) * 100) / 100);
+const lost = computed(
+  () => lostOf(shown.value, chosenPieces.value, used.value) ?? (typed.value ? Math.min(Number(typed.value), used.value) : undefined),
+);
+/** What a gram comes to, with the rest of the print. The exact cost comes once it is saved. */
+const rate = computed(() => {
+  const { print } = props;
+  if (print?.cost && print.grams) return { price: print.cost.total / print.grams, currency: print.cost.currency };
+  const cost = picked.value?.version.cost;
+  const whole = total(announced(plates.value));
+  // The others pay for those that fail: this one is the one that failed.
+  return cost && whole ? { price: (cost.total - (cost.parts.failures ?? 0)) / whole, currency: cost.currency } : undefined;
+});
+
 function setTime(seconds?: number | null): void {
   const total = Math.round((seconds ?? 0) / 60);
   hours.value = total ? String(Math.floor(total / 60)) : '';
@@ -135,10 +166,8 @@ function follow(offer: Offer | RememberedJob): void {
   printer.value = offer.printer;
   if (offer.plate && plates.value.length > 1) plate.value = String(offer.plate);
   setTime(offer.seconds);
-  ended.value = { at: new Date(offer.printed_at), seconds: offer.seconds ?? 0 };
-  if (offer.filament.length) {
-    rows.value = guess(offer.filament.map((one) => ({ ...one, grams: String(one.grams), spool: '' })));
-  }
+  ended.value = endedOf(offer);
+  if (offer.filament.length) rows.value = guess(rowsOf(offer));
 }
 
 /** What someone found in the memory of a printer. Its name may say which file it was. */
@@ -205,6 +234,9 @@ watch(
     error.value = saved = taken.value = ended.value = undefined;
     better.value = [];
     drop();
+    failed.value = print?.failed_pieces.map(({ label }) => label) ?? props.offer?.stopped ?? [];
+    // With objects to tick, their weight says it.
+    typed.value = print?.failed_pieces.length && !gone.value ? '' : String(print?.lost ?? '');
     result.value = print?.result ?? 'success';
     cause.value = print?.cause ?? '';
     notes.value = print?.notes ?? '';
@@ -248,21 +280,14 @@ const summary = computed(() =>
 );
 const seconds = computed(() => (Number(hours.value) * 60 + Number(minutes.value)) * 60);
 
-/** Spools that came with an import cannot be changed here, but their weight counts. */
-const imported = computed(() =>
-  (props.print?.spools ?? []).reduce((sum, one) => sum + (one.id ? 0 : one.grams), 0),
-);
-const chosenSpools = () =>
-  rows.value
-    .filter(({ spool, grams }) => spool && Number(grams) > 0)
-    .map(({ spool, grams }) => ({ id: spool, grams: Number(grams) }));
-
 const PRINTS = '/api/v1/projects/{project_id}/prints';
 async function save(): Promise<void> {
   const project = { project_id: props.project.id };
   const body = {
     result: result.value,
     cause: cause.value || null,
+    failed_pieces: result.value === 'partial' ? chosenPieces.value : [],
+    lost: result.value === 'partial' ? (lost.value ?? null) : null,
     notes: notes.value,
     printed_at: new Date(when.value).toISOString(),
     version: picked.value && {
@@ -272,10 +297,10 @@ async function save(): Promise<void> {
     plate: plates.value.length > 1 ? Number(plate.value) || null : null,
     printer: printer.value,
     seconds: seconds.value || null,
-    grams: total(rows.value) + imported.value || null,
+    grams: used.value || null,
     // Away, or switched off: what was written of the spools stays.
     offer: props.offer?.id ?? taken.value?.offer ?? undefined,
-    spools: withSpools.value && !spoolsAway.value ? chosenSpools() : undefined,
+    spools: withSpools.value && !spoolsAway.value ? chosenSpools(rows.value) : undefined,
   };
   progress.value = 0;
   const done = await run(async () => {
@@ -322,6 +347,18 @@ async function save(): Promise<void> {
     <UiForm :submit="t('common.save')" :busy="busy" :error="error" @submit="save">
       <UiSegments v-model="result" :label="t('prints.result')" :options="results" />
       <UiSelect v-if="result !== 'success'" v-model="cause" :label="t('prints.cause')" :options="causes" />
+      <WhatFailed
+        v-if="result === 'partial'"
+        v-model:typed="typed"
+        :failed="chosenPieces"
+        :plate="shown"
+        :bed="picked?.version.details?.bed ?? []"
+        :used="used"
+        :lost="lost"
+        :stopped="offer?.stopped ?? []"
+        :rate="rate"
+        @update:failed="failed = $event"
+      />
       <UiCheck
         v-for="one in trials"
         :key="keyOf(one)"

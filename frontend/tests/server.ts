@@ -19,18 +19,18 @@ export function fail(status: number, code: string): Response {
  * Returns the requests it got, so that a test can check what was sent.
  */
 export function serve(routes: Record<string, Answer>) {
-  const requests: { route: string; body: unknown; headers: Headers }[] = [];
+  const requests: { route: string; query: URLSearchParams; body: unknown; headers: Headers }[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, options) => {
     const request =
       input instanceof Request ? input : new Request(new URL(input, window.location.href), options);
     // As a browser does: nothing leaves once it was stopped.
     request.signal.throwIfAborted();
-    const { pathname } = new URL(request.url);
+    const { pathname, searchParams: query } = new URL(request.url);
     const route = `${request.method} ${pathname.replace('/api/v1', '')}`;
     const text = await request.text();
     const json = request.headers.get('content-type')?.includes('json');
     const body: unknown = json ? JSON.parse(text) : undefined;
-    requests.push({ route, body, headers: request.headers });
+    requests.push({ route, query, body, headers: request.headers });
     if (!(route in routes)) throw new Error(`unexpected request: ${route}`);
     const answer = routes[route];
     // An answer may take its time.

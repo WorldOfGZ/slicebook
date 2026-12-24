@@ -16,6 +16,7 @@ from slicebook.models.base import utc_now
 from slicebook.schemas.projects import (
     Cost,
     FailedPiece,
+    FilamentUse,
     NewPrint,
     Print,
     PrintInProject,
@@ -23,7 +24,7 @@ from slicebook.schemas.projects import (
     Source,
     UsedSpool,
 )
-from slicebook.services import accounts, costs, made, prints, rights, spools
+from slicebook.services import accounts, consumption, costs, made, prints, rights, spools
 
 in_project = APIRouter(prefix="/projects/{project_id}/prints", tags=["prints"])
 router = APIRouter(tags=["prints"])
@@ -177,6 +178,26 @@ def list_prints(  # noqa: PLR0913, PLR0917 - the filters of a list
         )
         for one, (entry, project) in zip(described, found, strict=True)
     ]
+
+
+@router.get("/prints/filament", operation_id="addUpFilament")
+def add_up_filament(
+    db: Db,
+    caller: CallerDep,
+    between: Annotated[
+        list[AwareDatetime],
+        Query(
+            min_length=2,
+            max_length=121,
+            description="Moments, such as the first of each month where the reader lives. What was "
+            "used is added up from each one to the next",
+        ),
+    ],
+    spool: Annotated[str | None, Query(max_length=40, description="Only from this spool")] = None,
+) -> FilamentUse:
+    """The filament that the prints the caller can see used, and what of it gave nothing."""
+    found = consumption.add_up(db, caller.user, between, spool)
+    return FilamentUse.model_validate(found, from_attributes=True)
 
 
 @router.get("/recent-files", operation_id="listRecentFiles")

@@ -15,7 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from slicebook.integrations.contract import FilamentSource, Spool, material_name
-from slicebook.models import FileVersion
+from slicebook.models import FileVersion, Print
 from slicebook.services import colors, integrations
 
 type Plate = dict[str, Any]
@@ -133,8 +133,11 @@ def share(grams: float, filaments: Sequence[Filament]) -> list[Filament]:
     return [replace(one, grams=one.grams * grams / whole) for one in filaments]
 
 
-def left(grams: float, announced: Sequence[Filament], taken: Sequence[Filament]) -> list[Filament]:
+def not_given(entry: Print, grams: float, details: dict[str, Any] | None) -> list[Filament]:
     """What a print took from no spool: what its file announces, and that no spool gave."""
+    plates = [plate for plate in sliced(details) if entry.plate in {None, plate.get("number")}]
+    announced = of_plates(plates)
+    taken = [Filament(used["grams"], used["material"], used["color"]) for used in entry.spools]
 
     def given(one: Filament) -> bool:
         return any(

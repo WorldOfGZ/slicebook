@@ -173,6 +173,8 @@ other exception is caught too, and shown as a mistake of the integration.
 ([ADR 0021](../adr/0021-printers-are-read.md)). With `several = true` in the manifest, there can be several, each with
 its settings, in **Settings > Printers**. If a printer knows what is in its heads, give it in `PrinterState.loaded`: the spools of
 a print are then found without a doubt ([ADR 0031](../adr/0031-spools-of-a-print.md)). Never read the number of a spool there.
+If it can stop one object and go on with the others, say which ones in `PrinterState.left_out`, by the names that the G-code gives them
+([ADR 0038](../adr/0038-what-failed-on-a-plate.md)).
 
 **A new kind of question** is a new class in `contract.py`, and a change in what asks it. Open an issue first.
 

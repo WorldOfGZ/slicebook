@@ -161,7 +161,7 @@ test('Spoolman and costs are switched on without a restart', async ({ page, chec
   const spent = page.getByRole('region', { name: 'Prints' }).locator('.spent');
   await expect(spent).toContainText('€2.40');
   await expect(spent).toContainText('2 prints, 4 h 00 min, 80 g');
-  await expect(spent.getByRole('listitem')).toHaveText([/^€1\.20\s*1 good$/, /^€1\.20\s*1 failed$/]);
+  await expect(spent.getByRole('listitem')).toHaveText([/^€1\.20\s*for objects that came out well$/, /^€1\.20\s*1 failed print$/]);
   // Both words stay on one line, even when one of them needs two.
   await spent.locator('li .muted').last().evaluate((one) => (one.textContent = 'one partial, and another one that failed'));
   for (const width of [320, 390, 1280]) {
@@ -202,14 +202,39 @@ test('Spoolman and costs are switched on without a restart', async ({ page, chec
   await checkAccessibility();
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect(beside).toHaveCount(0);
-  await page.getByRole('radio', { name: 'Left' }).check();
+  await page.getByLabel('Order of the spools').selectOption('left');
   await page.getByRole('button', { name: /Orange/ }).click();
   const card = page.getByRole('dialog');
   await expect(card).toContainText('80 g');
   await expect(card).toContainText('hinge.gcode');
+  await expect(card.getByRole('heading', { name: 'Use over 12 months' })).toBeVisible();
+  await expect(card).toContainText(/Used\s*80 g\s*Lost\s*40 g/);
   await expect(card.getByRole('link', { name: 'Open in Spoolman' })).toHaveAttribute('href', 'http://127.0.0.1:7999/spool/show/1');
   await checkAccessibility();
   await page.keyboard.press('Escape');
+
+  // All the prints together: a good one, and one that failed.
+  await page.getByRole('radio', { name: 'Statistics' }).check();
+  await expect(page).toHaveURL(/\/filament\/statistics$/);
+  const statistics = page.getByRole('main');
+  await expect(statistics.locator('.figures')).toContainText(/Filament used\s*[\d.,]+ k?g/);
+  await expect(statistics.getByRole('listitem').filter({ hasText: 'Orange' })).toContainText('40 g lost');
+  // A finger gets the numbers of a column, and they stay on the screen.
+  const last = statistics.locator('ol').getByRole('button').last();
+  await last.focus();
+  const words = statistics.locator('ol .tip').last();
+  for (const width of [2560, 1024, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(extra, `${width} px`).toBe(0);
+    await expect(words).toBeVisible();
+    const { x = 0, width: wide = 0 } = (await words.boundingBox()) ?? {};
+    expect(x + wide, `${width} px`).toBeLessThanOrEqual(width);
+  }
+  await checkAccessibility();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goBack();
+  await expect(page.getByRole('radio', { name: 'Spools' })).toBeChecked();
 
   // The settings say where costs are seen, and lead to one.
   await page.goto('/settings/integrations');

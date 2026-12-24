@@ -16,7 +16,7 @@ from sqlalchemy import select, update
 
 from slicebook.core.database import open_database
 from slicebook.main import create_app
-from slicebook.models import Offer, Printer
+from slicebook.models import FileVersion, Offer, Printer
 from slicebook.models.base import utc_now
 from slicebook.services import printers, upkeep
 from slicebook.services.recognition import core
@@ -634,7 +634,8 @@ def test_an_object_that_was_stopped(admin: Browser, u1: FakePrinter) -> None:
     _look()
     _end(u1)
     (offer,) = _offers(admin)
-    assert (offer["result"], offer["stopped"], offer["pieces"]) == ("partial", [HIPS], 4)
+    assert (offer["result"], offer["stopped"]) == ("partial", [HIPS])
+    assert (offer["plates"], offer["pieces"]) == (1, 4)
 
     # The same file again. Until it starts, the printer still says it of the one before.
     _look(3)
@@ -668,6 +669,29 @@ def test_objects_that_were_stopped_while_slicebook_was_away(
     _look()
     found = [(one["result"], one["stopped"], one["pieces"]) for one in _offers(admin)]
     assert found == [("partial", [HIPS], None), ("success", [], None)]
+
+
+def test_a_file_of_several_plates_without_the_one_that_was_printed(
+    admin: Browser, u1: FakePrinter
+) -> None:
+    """Someone has to say which: nobody knows how many objects were on it either."""
+    project = new_project(admin, "Lamp")
+    add_version(admin, project, "lamp.stl")
+    _add(admin, u1)
+    u1.start("lamp_PLA_1h.gcode")
+    _look()
+    _end(u1)
+    plates = [{"number": number, "picture": None, "pieces": [{}, {}]} for number in (1, 2)]
+    with open_database() as db:
+        db.scalars(select(FileVersion)).one().details = {"plates": plates}
+        db.commit()
+    (offer,) = _offers(admin)
+    assert (offer["plate"], offer["plates"], offer["pieces"]) == (None, 2, None)
+    with open_database() as db:
+        db.scalars(select(Offer)).one().plate = 2
+        db.commit()
+    (offer,) = _offers(admin)
+    assert (offer["plate"], offer["plates"], offer["pieces"]) == (2, 2, 2)
 
 
 def test_who_may_read_what_a_printer_remembers(

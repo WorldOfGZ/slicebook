@@ -38,7 +38,7 @@ const prints = computed(() =>
     <template v-if="editable" #action>
       <UiButton @click="adding = true">{{ t('prints.add') }}</UiButton>
     </template>
-    <SpentCard :prints="prints.map(({ print }) => print)" />
+    <SpentCard :prints="prints.map(({ print }) => print)" :made="project.made" :hardware="!!project.complete.hardware" />
     <PrintList :prints="prints" empty="" :editable="editable" @edit="edited = $event" />
   </UiSection>
 

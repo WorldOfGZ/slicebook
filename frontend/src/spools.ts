@@ -18,7 +18,7 @@ export function drawnColor(color: string | null): string {
 export const isLow = ({ left }: Spool) => left !== null && left < LOW;
 
 /** How full it looks, from 0 to 1. A spool whose weight is unknown is drawn full. */
-export const shareOf = ({ left, full }: Spool) =>
+export const shareOf = ({ left, full }: Pick<Spool, 'left' | 'full'>) =>
   left === null ? 1 : Math.min(1, Math.max(0, left / (full || 1000)));
 
 type Named = Pick<Spool, 'id' | 'name' | 'brand'>;

@@ -197,6 +197,9 @@ class OfferView(BaseModel):
     stopped: list[str] = Field(
         description="The ``label`` of the objects that were stopped before the end"
     )
+    plates: int = Field(
+        description="How many its file has. With several and no ``plate``, someone has to say which"
+    )
     pieces: int | None = Field(
         description="How many objects its plate has. Null when the file does not say it"
     )

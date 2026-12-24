@@ -1,8 +1,9 @@
 """What a sliced file, a slicer project or the file of a CAD program says about itself."""
 
 from enum import StrEnum
+from typing import Annotated
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, WithJsonSchema
 
 
 class Personal(StrEnum):
@@ -24,7 +25,13 @@ class Filament(BaseModel):
     metres: float | None = None
 
 
-type Point = tuple[float, float]
+# Described as a list: many programs that read the API have no word for a pair.
+type Point = Annotated[
+    tuple[float, float],
+    WithJsonSchema(
+        {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+    ),
+]
 
 
 class Piece(BaseModel):

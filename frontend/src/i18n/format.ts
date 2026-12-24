@@ -65,12 +65,36 @@ export function useMeasures() {
 
 /** Dates in the language of the interface and the time zone of the browser. */
 export function useDates() {
-  const { locale } = useI18n();
+  const { t, locale } = useI18n();
   const format = (value: string, options: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat(locale.value, options).format(new Date(value));
+  /** Two dates in as few words as possible, with a word where browsers put a dash. */
+  const between = (from: string, to: string, options: Intl.DateTimeFormatOptions, word: string) => {
+    const parts = new Intl.DateTimeFormat(locale.value, options).formatRangeToParts(new Date(from), new Date(to));
+    if (parts.every(({ source }) => source === 'shared')) return { one: true, said: parts.map(({ value }) => value).join('') };
+    const said = parts.map(({ source, type, value }) =>
+      source === 'shared' && type === 'literal' && /[-\u2010-\u2015]/.test(value) ? ` ${word} ` : value,
+    );
+    return { one: false, said: said.join('') };
+  };
   return {
     /** A day without an hour is the same day everywhere. */
     day: (value: string) => format(value, { dateStyle: 'medium', ...(value.length === 10 && { timeZone: 'UTC' }) }),
+    /** "19 to 23 Dec", with a word where browsers put a dash. */
+    days: (from: string, to: string) => {
+      const { one, said } = between(from, to, { day: 'numeric', month: 'short' }, t('units.until'));
+      return one ? said : t('units.days', { days: said });
+    },
+    /** "January to December 2026" */
+    months: (from: string, to: string) =>
+      between(from, to, { month: 'long', year: 'numeric' }, t('units.until_month')).said,
+    /** "December 2026" */
+    month: (value: string) => format(value, { month: 'long', year: 'numeric' }),
+    /** The same, of these last months. */
+    monthLong: (value: string) => format(value, { month: 'long' }),
+    /** Under a drawing: "Dec" */
+    monthName: (value: string) => format(value, { month: 'short' }),
+    year: (value: string) => format(value, { year: 'numeric' }),
     moment: (value: string) => format(value, { dateStyle: 'medium', timeStyle: 'short' }),
     /** To the second, for what follows closely. */
     instant: (value: string) => format(value, { dateStyle: 'short', timeStyle: 'medium' }),

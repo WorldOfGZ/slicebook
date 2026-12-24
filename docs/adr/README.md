@@ -43,3 +43,4 @@ decision that changes gets a new file that replaces the old one, which stays, ma
 | [0035](0035-a-complete-object.md) | A complete object is counted from its files |
 | [0036](0036-old-notes.md) | A note keeps what it said before |
 | [0037](0037-copies-and-checks.md) | The database is copied every day, and the library checked on demand |
+| [0038](0038-what-failed-on-a-plate.md) | A plate says what failed on it, and the prints what an object came to |

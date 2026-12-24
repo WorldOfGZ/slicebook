@@ -2,13 +2,17 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import type { Print } from '@/api/client';
+import type { Print, Project } from '@/api/client';
 import { useMeasures } from '@/i18n/format';
 
-/** What the prints of a project cost together, and the part of it that gave nothing. */
+/** What one object came to, what the prints of a project cost together, and the part that gave nothing. */
 const props = defineProps<{
   /** The last one first. */
   prints: Print[];
+  /** How many objects they made. Nothing when no file says what an object is made of. */
+  made: Project['made'];
+  /** Whether something else is bought for each object: its price is not in here. */
+  hardware?: boolean;
 }>();
 const { t } = useI18n();
 const { duration, money, weight } = useMeasures();
@@ -28,39 +32,60 @@ const about = computed(() => {
   // A sum that lacks one of them would be wrong, and nobody would know.
   const whole = (of: (print: Print) => number | null) => (all.every((one) => of(one) !== null) ? sum(all, of) : 0);
   const [seconds, grams] = [whole((one) => one.seconds), whole((one) => one.grams)];
-  return [t('prints.count', all.length), seconds && duration(seconds), grams && weight(grams)].filter(Boolean).join(', ');
+  const parts = [t('prints.count', all.length), seconds && duration(seconds), grams && weight(grams)].filter(Boolean);
+  return parts.map((part, at) => (at < parts.length - 1 ? `${part}, ` : part));
 });
 
-/** What came out well, then what did not. */
+/** What gave something, then what did not: the prints that failed, and of the others the objects that did. */
 const shares = computed(() => {
-  const of = (...results: Print['result'][]) => {
-    const all = counted.value.filter(({ result }) => results.includes(result));
-    const said = results.flatMap((result) => {
-      const n = all.filter((one) => one.result === result).length;
-      return n ? t(`prints.spent_${result}`, n) : [];
-    });
-    return { lost: !results.includes('success'), cost: spent(all), said: said.join(', ') };
-  };
-  return [of('success'), of('partial', 'failed')].filter(({ said }) => said);
+  const lost = sum(counted.value, (one) => one.lost_cost);
+  const objects = sum(counted.value, (one) => one.failed_pieces.length);
+  const whole = (result: Print['result']) =>
+    counted.value.filter((one) => one.result === result && !one.failed_pieces.length && one.lost_cost).length;
+  const said = [
+    objects && t('prints.lost_objects', objects),
+    whole('partial') && t('prints.lost_partial', whole('partial')),
+    whole('failed') && t('prints.lost_failed', whole('failed')),
+  ];
+  // Cents that were rounded one print after the other.
+  const good = Math.max(0, total.value - lost);
+  return [
+    { lost: false, cost: good, said: t('prints.for_good') },
+    { lost: true, cost: lost, said: said.filter(Boolean).join(', ') },
+  ].filter(({ cost }) => cost >= 0.005);
 });
 /** When everything came out well, there is nothing to compare. */
 const lost = computed(() => shares.value.some((one) => one.lost));
+const object = computed(() => {
+  const { made, hardware } = props;
+  if (!made) return undefined;
+  if (made.each === null) return { is: t('prints.complete_object'), worth: t('prints.none_yet'), about: t('prints.so_far') };
+  const about = [t('prints.objects_made', made.objects), hardware && t('prints.no_hardware')].filter(Boolean).join(', ');
+  return { is: t('prints.each_object'), worth: money(made.each, made.currency), about };
+});
 const left = computed(() => props.prints.length - counted.value.length);
 </script>
 
 <template>
   <!-- With a single print, its line already says it. -->
   <div v-if="prints.length > 1 && total" class="spent">
-    <p class="head">
-      <span class="visually-hidden">{{ t('prints.spent') }}</span>
-      <strong>{{ price(total) }}</strong>
-      <span class="muted">{{ about }}</span>
-    </p>
+    <div class="two">
+      <p v-if="object" class="head">
+        <span class="muted">{{ object.is }}</span>
+        <strong>{{ object.worth }}</strong>
+        <span class="muted">{{ object.about }}</span>
+      </p>
+      <p class="head">
+        <span class="muted">{{ t('prints.spent') }}</span>
+        <strong>{{ price(total) }}</strong>
+        <span class="muted"><span v-for="part in about" :key="part" class="part">{{ part }}</span></span>
+      </p>
+    </div>
     <template v-if="lost">
       <div class="bar" aria-hidden="true">
         <span v-for="one in shares" :key="one.said" :class="{ lost: one.lost }" :style="{ flexGrow: one.cost }" />
       </div>
-      <ul>
+      <ul class="two">
         <li v-for="one in shares" :key="one.said" :class="{ lost: one.lost }">
           <strong>{{ price(one.cost) }}</strong>
           <span class="muted">{{ one.said }}</span>
@@ -81,18 +106,28 @@ const left = computed(() => props.prints.length - counted.value.length);
   background: var(--surface-raised);
 }
 
+.two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
 .head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0 var(--space-4);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
 }
 
 .head strong {
   font-size: var(--text-xl);
   font-weight: var(--weight-title);
   line-height: 1.2;
+}
+
+/* A number stays with its unit. */
+.part {
+  display: inline-block;
+  white-space: pre;
 }
 
 .bar {
@@ -115,9 +150,6 @@ const left = computed(() => props.prints.length - counted.value.length);
 }
 
 ul {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;

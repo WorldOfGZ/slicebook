@@ -24,15 +24,15 @@ const PRINT: Print = {
   id: 'pr1', printed_at: '2026-12-20T17:30:00Z', result: 'failed', cause: 'adhesion',
   version: { file_id: 'plate', number: 1 }, file_name: 'plate.gcode.3mf', number: 1, plate: null,
   printer: 'Snapmaker U1', seconds: 9360, grams: 41.2, notes: 'A corner lifted.', author: 'owner',
-  photos: ['ph1'], spools: [], cost: null,
+  photos: ['ph1'], spools: [], cost: null, failed_pieces: [], lost: null, lost_cost: null,
 };
 const plate = (number: number, seconds: number, grams: number) => ({
-  number, name: '', seconds, grams, layers: null, filaments: [], objects: [], picture: false,
+  number, name: '', seconds, grams, layers: null, filaments: [], objects: [], picture: false, pieces: [],
 });
 const PROJECT: Project = {
   id: 'p1', title: 'Camera mount', description: '', status: 'active', role: 'owner', tags: [],
   cover: null, folder: 'camera-mount', created_at: '2026-12-21T18:00:00Z', updated_at: '2026-12-21T18:00:00Z',
-  notes: [], links: [], hardware: [], complete: EMPTY, prints: [PRINT],
+  notes: [], links: [], hardware: [], complete: EMPTY, made: null, prints: [PRINT],
   photos: [{ id: 'ph1', caption: '', width: 8, height: 6, framing: 50, print_id: 'pr1' }],
   members: [{ user_id: 'owner-id', username: 'owner', role: 'owner' }],
   files: [
@@ -44,7 +44,7 @@ const PROJECT: Project = {
           author: 'owner', analysis: 'done', shape: null, picture: null, light: [], cost: null, side: 0, sources: [],
           details: {
             slicer: 'OrcaSlicer', printer: 'Bambu Lab A1 mini', nozzle: 0.4, layer_height: 0.2,
-            plates: [plate(1, 9360, 41.2), plate(2, 1800, 5)], personal: [], variants: [], photos: 0,
+            plates: [plate(1, 9360, 41.2), plate(2, 1800, 5)], bed: [], personal: [], variants: [], photos: 0,
           },
         },
       ],
@@ -209,10 +209,11 @@ describe('prints of a project', () => {
 
 describe('what a project cost', () => {
   const spent = (total: number, currency = 'EUR') => ({ total, currency, parts: { filament: total }, basis: {}, sale: null, filaments: [] });
+  /** As the server says it: all of a print that failed is lost, and so is a partial one that says no more. */
   const told = (id: string, result: Print['result'], cost: Print['cost'], more: Partial<Print> = {}): Print =>
-    ({ ...PRINT, id, result, cause: null, cost, seconds: 3600, grams: 20, photos: [], ...more });
-  const show = async (prints: Print[]) => {
-    const { wrapper } = await openProject({ 'GET /projects/p1': { ...PROJECT, prints } });
+    ({ ...PRINT, id, result, cause: null, cost, lost_cost: cost && (result === 'success' ? 0 : cost.total), seconds: 3600, grams: 20, photos: [], ...more });
+  const show = async (prints: Print[], more: Partial<Project> = {}) => {
+    const { wrapper } = await openProject({ 'GET /projects/p1': { ...PROJECT, ...more, prints } });
     const card = wrapper.find('.spent');
     return { wrapper, card, lines: card.exists() ? card.findAll('.head, li, .spent > .muted').map((one) => one.text()) : [] };
   };
@@ -221,7 +222,9 @@ describe('what a project cost', () => {
     const { card, lines } = await show([
       told('a', 'failed', spent(0.86)), told('b', 'partial', spent(2.41)), told('c', 'success', spent(2.67)), told('d', 'success', spent(6.46)),
     ]);
-    expect(lines).toEqual(['Cost of the prints:€12.404 prints, 4 h 00 min, 80 g', '€9.132 good', '€3.271 partial, 1 failed']);
+    expect(lines).toEqual([
+      'Spent in all€12.404 prints, 4 h 00 min, 80 g', '€9.13for objects that came out well', '€3.271 partial print, 1 failed print',
+    ]);
     expect(card.findAll('.bar span').map((one) => [one.classes('lost'), one.attributes('style')])).toEqual([
       [false, expect.stringContaining('9.13')], [true, expect.stringContaining('3.27')],
     ]);
@@ -229,11 +232,30 @@ describe('what a project cost', () => {
 
   it('compares nothing when all of them went the same way', async () => {
     const good = await show([told('a', 'success', spent(1)), told('b', 'success', spent(2))]);
-    expect(good.lines).toEqual(['Cost of the prints:€3.002 prints, 2 h 00 min, 40 g']);
+    expect(good.lines).toEqual(['Spent in all€3.002 prints, 2 h 00 min, 40 g']);
     good.wrapper.unmount();
     const { card, lines } = await show([told('a', 'failed', spent(1)), told('b', 'failed', spent(2))]);
-    expect(lines.slice(1)).toEqual(['€3.002 failed']);
+    expect(lines.slice(1)).toEqual(['€3.002 failed prints']);
     expect(card.findAll('.bar span')).toHaveLength(1);
+  });
+
+  it('only counts the objects that failed of a partial print, and says what one came to', async () => {
+    const pieces = [{ label: 'A', name: 'hips' }, { label: 'B', name: 'arms' }];
+    const prints = [
+      told('a', 'success', spent(1.81)), told('b', 'partial', spent(5.98), { failed_pieces: pieces, lost: 5, lost_cost: 0.77 }), told('c', 'success', spent(6.44)),
+    ];
+    const made = { objects: 2, each: 7.12, currency: 'EUR' };
+    const first = await show(prints, { made });
+    expect(first.lines).toEqual([
+      'One object comes to€7.122 complete objects', 'Spent in all€14.233 prints, 3 h 00 min, 60 g',
+      '€13.46for objects that came out well', '€0.772 objects failed',
+    ]);
+    first.wrapper.unmount();
+    const bought = await show(prints, { made: { ...made, objects: 1 }, complete: { ...EMPTY, hardware: 2 } });
+    expect(bought.lines[0]).toBe('One object comes to€7.121 complete object, without the hardware');
+    bought.wrapper.unmount();
+    const none = await show(prints, { made: { objects: 0, each: null, currency: 'EUR' } });
+    expect(none.lines[0]).toBe('Complete objectNoneso far');
   });
 
   it('says what it could not count, and never adds two currencies up', async () => {
@@ -241,7 +263,7 @@ describe('what a project cost', () => {
       told('a', 'success', spent(9, 'USD')), told('b', 'success', null), told('c', 'success', spent(2)), told('d', 'failed', spent(1), { grams: null }),
     ]);
     // Without the weight of one of them, a total would be wrong.
-    expect(lines[0]).toBe('Cost of the prints:€3.002 prints, 2 h 00 min');
+    expect(lines[0]).toBe('Spent in all€3.002 prints, 2 h 00 min');
     expect(lines.at(-1)).toBe('2 prints are not counted: they have no cost in EUR.');
   });
 

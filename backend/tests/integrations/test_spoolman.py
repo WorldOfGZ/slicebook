@@ -105,6 +105,7 @@ def test_a_proxy_may_want_a_password(server: FakeSpoolman) -> None:
         (500, Problem.UNEXPECTED),
         (503, Problem.NOT_READY),
         ("cut", Problem.UNREACHABLE),
+        ("half", Problem.UNREACHABLE),
         ("html", Problem.UNEXPECTED),
         # Not followed: the address is the one that the administrator gave.
         (302, Problem.UNEXPECTED),
@@ -118,6 +119,13 @@ def test_failures_say_what_is_known(
     with pytest.raises(IntegrationError) as failure:
         _client(server).spools()
     assert failure.value.problem == problem
+
+
+def test_a_proxy_may_compress(server: FakeSpoolman) -> None:
+    """What comes out is the same."""
+    plain = _client(server).spools()
+    server.mood = "gzip"
+    assert _client(server).spools() == plain
 
 
 def test_nobody_answers() -> None:

@@ -279,7 +279,7 @@ const spool = (id: string, material: string, color: string | null, left: number 
   id, number: id, name: `Spool ${id}`, material, color, left, location: null, brand: null, full: 1000, price_per_kg: null, used_at: null, page: null, source: null, zero_price: false,
 });
 const plate = (...filaments: Plate['filaments']): Plate => ({
-  number: 1, name: '', seconds: 3600, grams: 50, layers: null, objects: [], picture: false, filaments,
+  number: 1, name: '', seconds: 3600, grams: 50, layers: null, objects: [], picture: false, pieces: [], filaments,
 });
 const filament = (type: string, color: string, grams: number) => ({ type, color, grams, metres: null });
 
@@ -366,7 +366,7 @@ describe('filament', () => {
 });
 
 describe('a print and its spools', () => {
-  const details = { slicer: null, printer: 'U1', nozzle: null, layer_height: null, personal: [], plates: [plate(filament('PETG', '#f0b010', 41.2))] };
+  const details = { slicer: null, printer: 'U1', nozzle: null, layer_height: null, bed: [], personal: [], plates: [plate(filament('PETG', '#f0b010', 41.2))] };
   const version = { number: 1, details, sources: [] };
   const project = { id: 'p1', prints: [], files: [{ id: 'f1', name: 'plate.gcode', role: 'sliced', versions: [version] }] } as unknown as Project;
   const write = async (routes: Record<string, unknown>, print?: Print, offer?: Offer) => {
@@ -448,7 +448,7 @@ describe('a print and its spools', () => {
 
   it('keeps a spool that is not at hand any more', async () => {
     const used = { id: '9', source: 'Spoolman', name: 'Gone', material: 'PLA', color: null, grams: 12 };
-    const old = { id: 'old', printed_at: at, result: 'success', cause: null, notes: '', printer: '', plate: null, seconds: null, grams: 12, spools: [used], version: null, file_name: null, number: null } as unknown as Print;
+    const old = { id: 'old', printed_at: at, result: 'success', cause: null, notes: '', printer: '', plate: null, seconds: null, grams: 12, spools: [used], version: null, file_name: null, number: null, failed_pieces: [], lost: null } as unknown as Print;
     const sent = await write({ 'GET /spools': [spool('1', 'PLA', '#111111')] }, old);
     const list = dialog().get<HTMLSelectElement>('fieldset .row select');
     expect(list.element.selectedOptions[0]?.text).toBe('Gone, no longer in Spoolman');

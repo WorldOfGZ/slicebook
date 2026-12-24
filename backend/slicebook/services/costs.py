@@ -173,14 +173,7 @@ def of_print(
     filaments = [_chosen(spools, used) for used in entry.spools]
     rest = round((entry.grams or 0) - sum(used["grams"] for used in entry.spools), 2)
     if rest > 0:
-        plates = [
-            plate
-            for plate in materials.sliced(details)
-            if entry.plate in {None, plate.get("number")}
-        ]
-        taken = [Filament(used["grams"], used["material"], used["color"]) for used in entry.spools]
-        others = materials.left(rest, materials.of_plates(plates), taken)
-        filaments += [_look(spools, one) for one in others]
+        filaments += [_look(spools, one) for one in materials.not_given(entry, rest, details)]
     work = Work(entry.seconds, [], printed=True)
     printer = Printers(db).of_print(entry.printer)
     try:

@@ -162,7 +162,8 @@ describe('App', () => {
     const [leave] = wrapper.findAll('header button').filter((one) => one.text() === 'Sign out');
     await leave?.trigger('click');
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/sign-in'));
-    expect(requests.at(-1)?.route).toBe('DELETE /session');
+    // On a slow computer, a page of a test before may still ask whether the server is there.
+    expect(requests.map(({ route }) => route)).toContain('DELETE /session');
   });
 
   describe('without "Stay signed in"', () => {

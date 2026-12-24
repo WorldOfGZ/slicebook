@@ -13,6 +13,8 @@ With a [printer](#printers) that is linked, **Fill in from the printer** shows i
 result, the time and the filament that it took are filled in. It works days later too, for as long as the printer remembers
 the print.
 
+When several prints of the same file wait on the home page, **Write all down** takes them at once, each one with its own time and weight.
+
 ![The window that writes a print down: the result, a photo, remarks, and the spool with its weight already filled in](images/print.webp)
 
 Prints appear on the page of their project. A file that was printed says so next to its details: how it went, the time and
@@ -29,6 +31,23 @@ A mistake, such as the wrong spool? **Change** corrects a print or deletes it, o
 
 An administrator can switch the **Print journal** off in **Settings > Server**. What was written is then hidden, and
 not deleted.
+
+## When a part of the plate failed
+
+One object came loose, and the others are fine: choose **Partial**. The window shows the plate from above, with a number on each object.
+Touch those that failed, or tick them in the list. The page then says what was lost, in grams and in money, and only that counts as lost.
+
+![A partial print: the plate from above, the object that failed, what it weighs and what it cost](images/partial.webp)
+
+If you stopped an object from the screen of a [printer](#printers) that is linked, it is ticked already. The filament that it did not take is
+not counted as lost.
+
+This needs a G-code that names its objects. Snapmaker Orca, OrcaSlicer, PrusaSlicer and Bambu Studio write them. Otherwise, type the weight in
+**Lost filament (g)**. If you say nothing, the whole print counts as lost.
+
+Print again what is missing, from the same file or from another one. A part is known by its name, so the object is then complete. A file that
+only holds objects of a larger plate of the project counts for nothing in [a complete object](projects.md#a-complete-object), so nothing is counted
+twice.
 
 ## Print again
 
@@ -65,7 +84,10 @@ Only administrators see the name of a print that Slicebook does not know. It is 
 ![The home page: a printer at work, a print to write down, projects in progress, last files and last prints](images/home.webp)
 
 When a print of a project ends, the home page offers to write it down, already filled in with what really happened.
-Without an answer, the offer goes away after 7 days. If it is not the right project, choose **Do not write down**, then
+Prints of the same file that went well share one line: **Write all down**, or **See them one by one**. A print where the printer stopped an
+object always has a line of its own.
+
+You never have to answer. A print that is not written down counts nowhere, and its offer goes away after 7 days. If it is not the right project, choose **Do not write down**, then
 fill the print in from the printer in the right one.
 
 ## Filament
@@ -89,6 +111,25 @@ It also says which prints each one was used for.
 What is left comes from Spoolman, and Slicebook never changes it. If Spoolman does not answer, the print is written down
 without its spools.
 
+### What you used
+
+**Statistics**, at the top of the **Filament** page, adds up what your prints used: how much, what it cost, what was lost, and
+how it goes month after month. Then come your filaments and your materials, the most used first. Hover over a month, or touch it, to
+read its numbers.
+
+![The statistics: the filament used in a year, its cost and what was lost, by month, by filament and by material](images/statistics.webp)
+
+- Only the prints that you wrote down count, with the weight that you gave.
+- All the filament of a failed print is lost. Of a partial one, it is what the
+  [objects that failed](#when-a-part-of-the-plate-failed) weigh, or all of it if you said nothing.
+- The cost is the one of the filament alone, without electricity nor wear. It needs [costs](integrations.md#cost).
+- Once your prints go back further than 12 months, you can choose a year, or look at everything since the beginning.
+- Each person sees the prints of their projects. An administrator sees all of them.
+
+The card of a spool says the same of this spool, and how long what is left lasts if you go on at this pace.
+
+### When a spool is gone
+
 A spool that you archive or delete in Spoolman leaves the **Filament** page and the lists. The prints that used it do not
 change: each one keeps the name, the colour, the weight and the price that it was written down with. If Spoolman gives the number
 of a deleted spool to a new one, Slicebook tells them apart.
@@ -103,8 +144,17 @@ a sliced file also says what to sell it for. **See the details** shows every amo
 Each printer may have [its own prices](integrations.md#what-each-printer-costs). A cost that was made with them names the
 printer.
 
-From two prints on, a project says above them what they cost together, and how much of it went into those that were partial or
-failed. A print that was written down without a cost, or in another currency, is not counted, and the page says so.
+From two prints on, a project shows two amounts above them:
+
+- **One object comes to** is what you spent for the complete objects, divided by how many there are. What failed on the way is in it.
+  Good parts that still wait for the others are not, and neither is the hardware. It follows how many times
+  [an object takes each file](projects.md#a-complete-object).
+- **Spent in all** is the sum of all the prints.
+
+![The prints of a project: what one object comes to, what was spent in all, and what was lost](images/spent.webp)
+
+The bar then tells what went into objects that came out well from what was lost: prints that failed, and the objects that failed on the
+others. A print that was written down without a cost, or in another currency, is not counted, and the page says so.
 
 A print keeps the cost of its day when prices change. It does not hold a share for failed prints: those that you wrote down
 already have their own cost.

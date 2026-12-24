@@ -45,7 +45,7 @@ async function visit(more: Partial<Project> = {}, routes: Parameters<typeof serv
   const project: Project = {
     id: 'p1', title: 'Lamp', description: '', status: 'active', role: 'owner', tags: [], cover: null, folder: 'lamp',
     created_at: '2026-12-21T18:00:00Z', updated_at: '2026-12-21T18:00:00Z', files: FILES, notes: [], photos: [], links: [], prints: [],
-    hardware: [SCREW, MAGNET], complete: COMPLETE, members: [{ user_id: 'owner-id', username: 'owner', role: 'owner' }], ...more,
+    hardware: [SCREW, MAGNET], complete: COMPLETE, made: null, members: [{ user_id: 'owner-id', username: 'owner', role: 'owner' }], ...more,
   };
   const requests = serve({ 'GET /projects/p1': project, 'GET /hardware': [], ...routes });
   setActivePinia(createPinia());

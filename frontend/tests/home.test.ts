@@ -19,7 +19,7 @@ const PRINT = {
   project_id: 'lamp', project: 'Lamp', editable: true, object: null,
   print: {
     id: 'pr1', result: 'success', printed_at: '2026-12-20T18:00:00Z', file_name: 'arm.gcode', number: 1, plate: null,
-    seconds: 60, grams: 4, version: null, photos: [], spools: [],
+    seconds: 60, grams: 4, version: null, photos: [], spools: [], failed_pieces: [], lost: null,
   },
 };
 const PRINTER = {
@@ -28,7 +28,7 @@ const PRINTER = {
 const OFFER = {
   id: 'o1', project_id: 'lamp', project: 'Lamp', version: { file_id: 'f1', number: 1 }, file_name: 'arm.gcode', number: 1,
   plate: null, sure: true, printer: 'U1', printed_at: '2026-12-21T17:19:00Z', result: 'success', seconds: 60, grams: 4,
-  object: null, filament: [],
+  object: null, filament: [], stopped: [], plates: 1, pieces: null,
 };
 const WAITING = {
   id: 'w1', name: 'hook.stl', size: 1200, created_at: '2026-12-24T09:00:00Z', analysis: 'none',

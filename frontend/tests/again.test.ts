@@ -22,7 +22,7 @@ const version = (number: number, more: Partial<Version> = {}): Version => ({
   author: 'owner', analysis: 'done', details: null, shape: null, picture: null, light: [], cost: null, side: 0, sources: [], ...more,
 });
 const plate = (number: number, more = {}) => ({
-  number, name: '', seconds: 8280, grams: 38.4, layers: 320, objects: [], picture: false,
+  number, name: '', seconds: 8280, grams: 38.4, layers: 320, objects: [], picture: false, pieces: [],
   filaments: [{ type: 'PETG', color: '#f0b010', grams: 38.4, metres: 12.8 }], ...more,
 });
 const SLICING = {
@@ -31,7 +31,7 @@ const SLICING = {
   bed: null, outer_wall_speed: null, infill_speed: null, filaments: [{ type: 'PETG', profile: null, nozzle: 245, bed: 70 }], changed: [], others: {}, objects: [],
 };
 const details = (...plates: ReturnType<typeof plate>[]) => ({
-  slicer: 'OrcaSlicer 2.5', printer: 'Workshop printer', nozzle: 0.4, layer_height: 0.2, plates, personal: [], variants: [], photos: 0, slicing: SLICING,
+  slicer: 'OrcaSlicer 2.5', printer: 'Workshop printer', nozzle: 0.4, layer_height: 0.2, plates, bed: [], personal: [], variants: [], photos: 0, slicing: SLICING,
 }) as unknown as Version['details'];
 const file = (id: string, name: string, role: ProjectFile['role'], versions: Version[], good: number | null = null): ProjectFile => ({
   id, name, role, color: null, cleaned: true, good, quantity: 1, versions,
@@ -41,12 +41,12 @@ const ARM = file('arm', 'arm.stl', 'mesh', [version(1), version(2), version(3)])
 const GCODE = file('gcode', 'arm.gcode', 'sliced', [version(1, { details: details(plate(1)), ...from(2) }), version(2, { details: details(plate(1)), ...from(3) })]);
 const print = (id: string, more: Partial<Print> = {}): Print => ({
   id, printed_at: '2026-11-03T20:15:00Z', result: 'success', cause: null, version: { file_id: 'gcode', number: 1 }, file_name: 'arm.gcode', number: 1,
-  plate: null, printer: 'Workshop printer', seconds: 8340, grams: 38.4, notes: 'Solid.', author: 'owner', photos: [], cost: null,
+  plate: null, printer: 'Workshop printer', seconds: 8340, grams: 38.4, notes: 'Solid.', author: 'owner', photos: [], cost: null, failed_pieces: [], lost: null, lost_cost: null,
   spools: [{ id: '1', source: 'Spoolman', name: 'Halden Yellow', material: 'PETG', color: '#f0b010', grams: 38.4 }], ...more,
 });
 const project = (files: ProjectFile[], prints: Print[] = [], role: Project['role'] = 'owner'): Project => ({
   id: 'p1', title: 'Camera mount', description: '', status: 'active', role, tags: [], cover: null, folder: 'camera-mount',
-  created_at: '2026-12-21T18:00:00Z', updated_at: '2026-12-21T18:00:00Z', files, notes: [], photos: [], links: [], hardware: [], complete: EMPTY, prints,
+  created_at: '2026-12-21T18:00:00Z', updated_at: '2026-12-21T18:00:00Z', files, notes: [], photos: [], links: [], hardware: [], complete: EMPTY, made: null, prints,
   members: [{ user_id: 'owner-id', username: 'owner', role: 'owner' }],
 });
 const spool = (id: string, more: Partial<Spool> = {}): Spool => ({

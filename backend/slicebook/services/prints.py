@@ -204,6 +204,12 @@ def recent(  # noqa: PLR0913 - the filters of a list
     return list(islice(found, limit))
 
 
+def visible(db: Session, user: User) -> Sequence[Print]:
+    """Every print that the account can see, the first ones first."""
+    query = _visible(select(Print).join(Project), user)
+    return db.scalars(query.order_by(Print.printed_at, Print.id)).all()
+
+
 def versions_of(
     db: Session, entries: Sequence[Print]
 ) -> dict[uuid.UUID | None, tuple[uuid.UUID, int]]:

@@ -40,7 +40,7 @@ const ARM: ProjectFile = {
   id: 'arm', name: 'arm.stl', role: 'mesh', color: null, cleaned: true, good: null, quantity: 1, versions: [version(1), version(2)],
 };
 const plate = (number: number, more = {}) => ({
-  number, name: '', seconds: 9360, grams: 41.2, layers: 320, objects: ['Arm.stl'], picture: true,
+  number, name: '', seconds: 9360, grams: 41.2, layers: 320, objects: ['Arm.stl'], picture: true, pieces: [],
   filaments: [{ type: 'PETG', color: '#f0b010', grams: 41.2, metres: 13.8 }], ...more,
 });
 const sliced = (number: number, more: Partial<Version> = {}) =>
@@ -48,7 +48,7 @@ const sliced = (number: number, more: Partial<Version> = {}) =>
     shape: null, picture: null, analysis: 'done',
     details: {
       slicer: 'OrcaSlicer 2.5', printer: 'Snapmaker U1', nozzle: 0.4, layer_height: 0.2,
-      plates: [plate(1)], personal: ['account', 'paths'], variants: [], photos: 0,
+      plates: [plate(1)], bed: [], personal: ['account', 'paths'], variants: [], photos: 0,
     },
     ...more,
   });
@@ -59,7 +59,7 @@ const PLATE: ProjectFile = {
 const project = (...files: ProjectFile[]): Project => ({
   id: 'p1', title: 'Camera mount', description: '', status: 'active', role: 'owner', tags: [],
   cover: null, folder: 'camera-mount', created_at: '2026-12-21T18:00:00Z', updated_at: '2026-12-21T18:00:00Z',
-  files, notes: [], photos: [], links: [], hardware: [], complete: EMPTY, prints: [],
+  files, notes: [], photos: [], links: [], hardware: [], complete: EMPTY, made: null, prints: [],
   members: [{ user_id: 'owner-id', username: 'owner', role: 'owner' }],
 });
 
@@ -394,7 +394,7 @@ describe('an object', () => {
   it('says when its file lost its colours, whose preview still shows them', async () => {
     // As a CAD program writes it: a picture, and nothing about plates nor filaments.
     const bare = plate(1, { seconds: null, grams: null, layers: null, objects: [], filaments: [] });
-    const details = { slicer: null, printer: null, nozzle: null, layer_height: null, plates: [bare], personal: [], variants: [], photos: 0 };
+    const details = { slicer: null, printer: null, nozzle: null, layer_height: null, plates: [bare], bed: [], personal: [], variants: [], photos: 0 };
     const cad = { ...ARM, name: 'rug.3MF', versions: [version(1, { details })] };
     const { wrapper } = await show([cad]);
     await vi.waitFor(() => expect(wrapper.text()).toContain('does not hold the colours of its object'), PATIENCE);
@@ -454,7 +454,7 @@ describe('an object', () => {
 
   it('offers a choice as soon as a 3MF brings one photo', async () => {
     const offered = async (photos: number) => {
-      const bare = sliced(1, { details: { plates: [], personal: [], variants: [], photos } });
+      const bare = sliced(1, { details: { plates: [], bed: [], personal: [], variants: [], photos } });
       const { wrapper } = await show([{ ...PLATE, name: 'man.gcode', versions: [bare] }]);
       await wrapper.get('[aria-label="Project actions"]').trigger('click');
       await vi.waitFor(() => expect(page.find('[role="menuitem"]').exists()).toBe(true), PATIENCE);
@@ -614,7 +614,7 @@ describe('a sliced file', () => {
   it('of a CAD program shows its preview, what it says, and the exports it gave', async () => {
     const bare = plate(1, { seconds: null, grams: null, layers: null, objects: [], filaments: [] });
     const details = {
-      slicer: null, printer: null, nozzle: null, layer_height: null, plates: [bare], personal: ['author' as const],
+      slicer: null, printer: null, nozzle: null, layer_height: null, plates: [bare], bed: [], personal: ['author' as const],
       program: 'SolidWorks 2023', material: 'POLYURETHANE', mass: 498.74, variant: 'Runway 09', variants: ['Runway 05', 'Runway 09'], photos: 0,
     };
     const source: ProjectFile = {

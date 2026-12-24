@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 import { type BrowserContext, expect, type Locator, type Page, test } from '@playwright/test';
 
+import { labelOf, type Placed, plateOf } from '../plate';
 import { takeBanners } from './banner';
 import { Api, HERE, inside, OWNER, pretend, ROOT, sql } from './instance';
 import { Album } from './picture';
@@ -97,6 +98,74 @@ interface Project {
   id: string;
   title: string;
   files: { id: string; name: string; versions: { number: number }[] }[];
+}
+
+/** What makes a whole feeder, on one plate. */
+const FEEDER: Placed[] = [
+  { name: 'gear', grams: 14, at: [66, 142], half: 34 },
+  { name: 'idler', grams: 6, at: [150, 162], half: 20 },
+  { name: 'body', grams: 31, at: [140, 92], half: [42, 26] },
+  { name: 'lever', grams: 9, at: [66, 66], half: [12, 30] },
+];
+
+/** Grams of each month of the year, and what of them was lost. */
+const YEAR = [
+  [420, 60], [610, 35], [380, 120], [900, 80], [740, 0], [520, 45], [310, 20], [280, 0], [860, 150], [1120, 70], [940, 0], [610, 90],
+] as const;
+
+/** A year of prints, and what they used. The last picture: they would be in the lists of the others. */
+async function takeYear(album: Album, page: Page, api: Api): Promise<void> {
+  const { id } = await api.call<{ id: string }>('POST', '/projects', { title: 'Shelf brackets' });
+  const spools = await api.call<{ id: string; name: string }[]>('GET', '/spools');
+  // The more a spool is used, the more often it is here.
+  const used = ['Yellow', 'Graphite', 'White', 'Yellow', 'Rust', 'Yellow', 'Blue', 'Graphite', 'White', 'Lilac', 'Rust', 'Moss'];
+  for (const [at, [grams, lost]] of YEAR.entries()) {
+    for (const part of [0, 1, 2]) {
+      const spool = spools.find(({ name }) => name.endsWith(used[(at + 5 * part) % used.length] ?? ''));
+      const own = Math.round(grams / 3);
+      const failed = part === 1 && lost ? { result: 'partial', cause: 'adhesion', lost } : {};
+      await api.call('POST', `/projects/${id}/prints`, {
+        result: 'success', printed_at: `2026-${String(at + 1).padStart(2, '0')}-${10 + part * 4}T16:20:00Z`,
+        printer: 'Workshop printer', seconds: own * 160, grams: own, spools: [{ id: spool?.id, grams: own }], ...failed,
+      });
+    }
+  }
+  await page.setViewportSize({ width: 1280, height: 1150 });
+  await page.goto(`${ADDRESS}/filament/statistics`);
+  await expect(page.getByRole('heading', { name: 'Month by month' })).toBeVisible();
+  await album.take(page, 'statistics');
+}
+
+/** A partial print, and what a project says of its prints. */
+async function takePlate(album: Album, page: Page, api: Api): Promise<void> {
+  const name = 'feeder_PETG_2h40m.gcode';
+  const { id } = await api.call<{ id: string }>('POST', '/projects', { title: 'Filament feeder' });
+  await page.setViewportSize({ width: 1280, height: 1500 });
+  await page.goto(`${ADDRESS}/projects/${id}`);
+  await button(page, 'Add files').first().click();
+  const file = { name, mimeType: 'text/plain', buffer: plateOf(FEEDER, '2h 40m 0s', 'Workshop printer') };
+  await dialog(page).getByLabel('Choose', { exact: true }).setInputFiles(file);
+  await button(dialog(page), 'Send').click();
+  await expect(page.getByText('2 h 40 min').first()).toBeVisible({ timeout: 20_000 });
+  const [plate] = (await api.call<Project>('GET', `/projects/${id}`)).files;
+  const failed = { result: 'partial', cause: 'adhesion', failed_pieces: [labelOf(FEEDER, 'idler')], lost: 6 };
+  for (const [day, said] of [[14, {}], [16, {}], [19, failed]] as const) {
+    await api.call('POST', `/projects/${id}/prints`, {
+      result: 'success', version: { file_id: plate?.id, number: 1 }, printer: 'Workshop printer',
+      printed_at: `2026-12-${day}T16:20:00Z`, seconds: 9600 + day * 10, grams: 60, ...said,
+    });
+  }
+  await page.reload();
+  const prints = page.getByRole('region', { name: 'Prints' });
+  await expect(prints.getByText('Failed: idler')).toBeVisible();
+  await prints.scrollIntoViewIfNeeded();
+  await album.take(page, 'spent', await around(prints, 24));
+
+  await button(prints, 'Write a print down').click();
+  await dialog(page).getByRole('radio', { name: 'Partial' }).check();
+  await dialog(page).getByLabel('Cause').selectOption({ label: 'Came off the plate' });
+  await dialog(page).getByRole('checkbox', { name: 'idler' }).check();
+  await album.take(page, 'partial', await around(dialog(page)));
 }
 
 test('the pictures of the documentation', async ({ browser }) => {
@@ -300,4 +369,7 @@ test('the pictures of the documentation', async ({ browser }) => {
 
   const versions = `${ADDRESS}/api/v1/projects/${camera.id}/files/${arm?.id}/versions`;
   await takeBanners(album, page, ADDRESS, (number) => `${versions}/${number}/picture`);
+  // The last ones: their projects would be in the other pictures.
+  await takePlate(album, page, api);
+  await takeYear(album, page, api);
 });

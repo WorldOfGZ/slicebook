@@ -599,6 +599,58 @@ class PrintInProject(BaseModel):
     print: Print
 
 
+class Amount(BaseModel):
+    """Filament, and how much of it gave nothing."""
+
+    grams: float
+    lost: float = Field(description="Of these grams, as in the prints")
+
+
+class UseStep(Amount):
+    """What was used from a moment to the next step."""
+
+    start: datetime
+
+
+class UseOfMaterial(Amount):
+    """What was used of a material."""
+
+    material: str | None
+
+
+class UseOfFilament(UseOfMaterial):
+    """What was used of a filament, from one spool or from several that are the same."""
+
+    name: str | None = Field(description="Of its spools. Null when no spool was chosen")
+    color: str | None = Field(description="As #rrggbb")
+
+
+class FilamentPaid(BaseModel):
+    """What the filament of the prints whose cost is known cost."""
+
+    currency: str = Field(description="The last one: others are left out")
+    grams: float = Field(description="What it is the price of")
+    price: float
+    lost: float = Field(description="Of this price, what gave nothing")
+
+
+class FilamentUse(BaseModel):
+    """The filament that prints used."""
+
+    first: datetime | None = Field(
+        description="The first print that says what it used, whatever the time asked about"
+    )
+    prints: int
+    silent: int = Field(description="The prints that do not say what they used: not counted")
+    total: Amount
+    paid: FilamentPaid | None = Field(
+        description="Null when no cost is known, or for a single spool"
+    )
+    steps: list[UseStep]
+    filaments: list[UseOfFilament] = Field(description="The most used first")
+    materials: list[UseOfMaterial] = Field(description="The most used first")
+
+
 class RecentFile(BaseModel):
     """The last version of a file that changed lately."""
 
