@@ -14245,6 +14245,8 @@ export interface operations {
             query?: {
                 /** @description From unlock */
                 key?: string | null;
+                /** @description Only to know whether it can be had */
+                view?: boolean;
             };
             header?: never;
             path: {

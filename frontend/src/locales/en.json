@@ -939,6 +939,7 @@
     "description_hint": "What it is for, how to print it.",
     "edit": "Change the project",
     "export": "Export (zip)",
+    "export_failed": "The archive was not made: a file of this project is not in the library any more. An administrator finds which one in Settings > Backup.",
     "menu": "Project actions",
     "status": "Status",
     "tags": "Tags",

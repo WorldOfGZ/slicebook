@@ -180,9 +180,12 @@ def export_project(access: ViewerDep) -> StreamingResponse:
 
     It can be imported again, here or in another instance, with its history.
     """
+    # Looked for before the first byte is sent: one that is missing is then an error, and not an
+    # archive that stops in the middle, which some browsers keep as if it were whole.
+    contents = list(archives.of_project(access.project))
     name = f"{access.project.folder}.zip"
     return StreamingResponse(
-        archives.stream(archives.of_project(access.project)),
+        archives.stream(contents),
         media_type="application/zip",
         headers={"Content-Disposition": disposition(name)},
     )

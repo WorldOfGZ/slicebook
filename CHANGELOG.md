@@ -17,6 +17,10 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
   missing, and before it leaves one behind when it is deleted.
 - When two versions cannot be compared because the server does not give one of the files, the page names that version, and no
   longer blames the device.
+- A download that fails no longer replaces the page with a line of code: the page stays, and says why. On a shared page, an
+  iPhone saved the error as if it were the file.
+- **Export (zip)** says when a file is missing. It gave an archive that stopped in the middle, which some browsers kept as if
+  it were whole.
 - Objects of more than a million triangles can be compared: the page gave up before the end of the work.
 
 ### Breaking changes

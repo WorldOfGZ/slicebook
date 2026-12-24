@@ -16,6 +16,7 @@
   "share": {
     "download": "Télécharger",
     "download_all": "Tout télécharger",
+    "download_failed": "Ce téléchargement n'a pas marché. Réessayez plus tard, ou prévenez la personne qui vous a donné ce lien.",
     "download_one": "Télécharger {name}",
     "failed_text": "Vérifiez votre connexion, puis réessayez.",
     "failed_title": "La page ne répond pas",

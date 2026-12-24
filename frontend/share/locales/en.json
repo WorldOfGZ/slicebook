@@ -16,6 +16,7 @@
   "share": {
     "download": "Download",
     "download_all": "Download everything",
+    "download_failed": "This download did not work. Try again later, or tell the person who gave you this link.",
     "download_one": "Download {name}",
     "failed_text": "Check your connection, then try again.",
     "failed_title": "The page does not answer",

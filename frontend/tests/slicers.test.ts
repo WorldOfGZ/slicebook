@@ -127,6 +127,28 @@ describe('the button that opens a file', () => {
     expect(wrapper.get('[role="status"]').text()).toBe('');
   });
 
+  it('downloads what the server can give, and says why it cannot', async () => {
+    localStorage.setItem('slicebook.slicers', 'orcaslicer');
+    const content = '/projects/p1/files/f1/versions/3/content';
+    let there = false;
+    const { wrapper } = await start(chosen('game.3mf'), {
+      [`GET ${content}`]: () => (there ? new Response('P', { status: 206 }) : fail(503, 'library_unavailable')),
+    });
+    const download = async () => {
+      const menu = page.findAll('button').find((one) => one.attributes('aria-label') === 'Other ways to open game.3mf');
+      await menu?.trigger('keydown', { key: 'Enter' });
+      await flushPromises();
+      await click('Download', '[role="menuitem"]');
+    };
+    await download();
+    expect(opened).toEqual([]);
+    expect(wrapper.get('[role="alert"]').text()).toContain('The server cannot reach the library.');
+    there = true;
+    await download();
+    expect(opened).toEqual([`${window.location.origin}/api/v1${content}`]);
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+  });
+
   it('is set up from the account too', async () => {
     serve({});
     const wrapper = await open(AccountPage);

@@ -13,7 +13,8 @@ import { canOpen, hasSlicers } from '@/slicers';
 import { useSession } from '@/stores/session';
 
 import { lastTime, supplies, takes } from './again';
-import { type Chosen, contentOf, currentOf, madeOf, pictureOf } from './files';
+import DownloadButton from './DownloadButton.vue';
+import { type Chosen, currentOf, madeOf, pictureOf } from './files';
 import SlicerButton from './SlicerButton.vue';
 import { useSlicing } from './slicing';
 import SupplyList from './SupplyList.vue';
@@ -155,7 +156,7 @@ const openable = computed(() => hasSlicers() && canOpen(props.chosen.file.name))
     <template #actions>
       <UiButton v-if="editable" class="note" @click="emit('write', at)">{{ t('prints.add') }}</UiButton>
       <SlicerButton v-if="openable" class="main" :project="project" :chosen="chosen" />
-      <UiButton v-else class="main" variant="primary" :href="contentOf(project, chosen)">{{ t('common.download') }}</UiButton>
+      <DownloadButton v-else class="main" variant="primary" :project="project" :chosen="chosen" />
     </template>
   </UiDialog>
 </template>

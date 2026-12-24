@@ -939,6 +939,7 @@
     "description_hint": "À quoi il sert, comment l'imprimer.",
     "edit": "Modifier le projet",
     "export": "Exporter (zip)",
+    "export_failed": "L'archive n'a pas été faite : un fichier de ce projet n'est plus dans la bibliothèque. Un administrateur trouve lequel dans Réglages > Sauvegarde.",
     "menu": "Actions sur le projet",
     "status": "Statut",
     "tags": "Mots-clés",

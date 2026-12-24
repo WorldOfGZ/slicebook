@@ -17,7 +17,7 @@ import TrashView from '@/views/TrashView.vue';
 import FileList from '@/views/project/FileList.vue';
 import ProjectView from '@/views/project/ProjectView.vue';
 
-import { EMPTY, agree, fail, open, serve, signedIn } from './server';
+import { EMPTY, agree, fail, followed, open, serve, signedIn } from './server';
 
 const Blob = SendableBlob as typeof globalThis.Blob;
 const file = (name: string) => Object.assign(new Blob(['solid']), { name }) as File;
@@ -403,6 +403,67 @@ describe('project', () => {
     expect(dialog().text()).toContain('with its 2 versions');
     await click('Delete', dialog());
     expect(requests.at(-2)?.route).toBe('DELETE /projects/p1/files/arm');
+  });
+});
+
+describe('downloading', () => {
+  const CONTENT = '/projects/p1/files/plate/versions/1/content';
+  const alert = () => page.get('[role="alert"]').text();
+
+  it('stays on the page when the server cannot give the file', async () => {
+    const addresses = followed();
+    let answer = fail(404, 'file_missing');
+    const { requests } = await openProject({ [`GET ${CONTENT}`]: () => answer }, { files: [PLATE] });
+    const link = page.get(`a[href="/api/v1${CONTENT}"]`);
+    await link.trigger('click');
+    await flushPromises();
+    expect(alert()).toContain('This file is not in the library any more.');
+    expect(addresses).toEqual([]);
+
+    answer = new Response('G', { status: 206 });
+    await link.trigger('click');
+    // A second click while the server is thinking asks for nothing more.
+    expect(link.attributes('aria-busy')).toBe('true');
+    await link.trigger('click');
+    await flushPromises();
+    expect(addresses).toEqual([`/api/v1${CONTENT}`]);
+    expect(page.find('[role="alert"]').exists()).toBe(false);
+    const asked = requests.filter(({ route }) => route === `GET ${CONTENT}`);
+    // Not the whole file, which may be very large.
+    expect(asked.map(({ headers }) => headers.get('range'))).toEqual(['bytes=0-0', 'bytes=0-0']);
+  });
+
+  it('leaves the other ways to follow a link to the browser', async () => {
+    const { requests } = await openProject({}, { files: [PLATE] });
+    const click = new MouseEvent('click', { ctrlKey: true, bubbles: true, cancelable: true });
+    const stop = vi.fn((event: Event) => {
+      expect(event.defaultPrevented).toBe(false);
+      event.preventDefault();
+    });
+    document.addEventListener('click', stop, { once: true });
+    page.get(`a[href="/api/v1${CONTENT}"]`).element.dispatchEvent(click);
+    await flushPromises();
+    expect(stop).toHaveBeenCalled();
+    expect(requests.some(({ route }) => route === `GET ${CONTENT}`)).toBe(false);
+  });
+
+  it('exports a whole project, or says that a file is missing', async () => {
+    const addresses = followed();
+    const answers = [fail(404, 'file_missing'), fail(503, 'library_unavailable'), new Response('PK')];
+    await openProject({ 'GET /projects/p1/export': () => answers.shift() });
+    const exportAll = async () => {
+      await page.get('[aria-label="Project actions"]').trigger('keydown', { key: 'Enter' });
+      await vi.waitFor(() => expect(page.find('[role="menuitem"]').exists()).toBe(true), PATIENCE);
+      await click('Export (zip)');
+    };
+    await exportAll();
+    expect(alert()).toContain('The archive was not made: a file of this project is not in the library any more.');
+    await exportAll();
+    expect(alert()).toContain('The server cannot reach the library.');
+    expect(addresses).toEqual([]);
+    await exportAll();
+    expect(addresses).toEqual(['/api/v1/projects/p1/export']);
+    expect(page.find('[role="alert"]').exists()).toBe(false);
   });
 });
 

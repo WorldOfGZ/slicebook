@@ -172,12 +172,19 @@ def _picture(known: bool, path: str, kind: str) -> FileResponse:
 
 
 @router.get("/all", operation_id="getSharedArchive", response_class=StreamingResponse)
-def get_shared_archive(db: Db, secret: str, key: KeyQuery = None) -> Response:
+def get_shared_archive(
+    db: Db,
+    secret: str,
+    key: KeyQuery = None,
+    view: Annotated[bool, Query(description="Only to know whether it can be had")] = False,
+) -> Response:
     """Every file in one archive. Counts as one download."""
     share, project, shown = shares.find(db, secret)
     shares.check_key(share, key)
     # Made before the first byte is sent: a failure is then still an error, not a broken archive.
     contents = list(shares.everything(project, shown))
+    if view:
+        return Response(status_code=204, headers=_NO_STORE)
     shares.count_download(db, share)
     # A link to one file does not tell which project it is from.
     name = contents[0][0] if share.version_id else project.folder

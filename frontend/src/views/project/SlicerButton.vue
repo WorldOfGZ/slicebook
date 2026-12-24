@@ -11,7 +11,8 @@ import { useSizes } from '@/i18n/format';
 import { fitting, openIn, type Slicer, writerOf } from '@/slicers';
 import { usePreferences } from '@/stores/preferences';
 
-import { type Chosen, contentOf } from './files';
+import { downloadVersion } from './download';
+import type { Chosen } from './files';
 
 /** Opens what is shown in a slicer of this computer. The other ways are in the menu. */
 const props = defineProps<{ project: Project; chosen: Chosen }>();
@@ -51,7 +52,10 @@ const items = computed<MenuItem[]>(() => [
   {
     label: t('common.download'),
     note: size(props.chosen.version.size),
-    act: () => window.location.assign(contentOf(props.project, props.chosen)),
+    act: () => {
+      sent.value = undefined;
+      void run(() => downloadVersion(props.project, props.chosen));
+    },
   },
   { label: t('slicers.choose'), apart: true, act: () => (choosing.value = true) },
 ]);

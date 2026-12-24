@@ -61,6 +61,7 @@ docker inspect --format '{{json .State.Health}}' slicebook
 | --- | --- |
 | The server cannot reach the library | The disk or the network share is not mounted, or not writable. Nothing is lost: mount it, and go on |
 | This file is not in the library any more | It was moved or renamed by hand. Put it back at the same place, or restore it from a backup |
+| The archive of a project was not made | It would have been incomplete. **Check now**, in **Settings > Backup**, says which file is missing: put it back, or delete its version |
 | Only one file cannot be reached, and it is there | The logs say `the disk failed`, and the reason that the disk gave: [ask it in the place of Slicebook](#a-file-that-is-there-and-refused) |
 | The content does not match the extension | The file was cut short, or is something else. Export it again |
 | This file is larger than the limit | **Largest file accepted**, in **Settings > Server** |

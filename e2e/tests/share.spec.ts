@@ -89,6 +89,14 @@ test('a visitor sees a project when a proxy only opens /s/', async ({ browser, p
   await expect(large).toBeHidden();
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
 
+  // A phone would keep the error as if it were the file.
+  const json = { code: 'file_missing', message: 'gone', fields: [] };
+  await page.route('**/files/*?view=1', (route) => route.fulfill({ status: 404, json }));
+  await page.getByRole('link', { name: 'Download arm.stl' }).click();
+  await expect(page.getByRole('alert')).toContainText('This download did not work.');
+  await checkAccessibility();
+  await page.unroute('**/files/*?view=1');
+
   const download = page.waitForEvent('download');
   await page.getByRole('link', { name: 'Download arm.stl' }).click();
   const file = await download;

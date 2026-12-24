@@ -41,6 +41,15 @@ export function serve(routes: Record<string, Answer>) {
   return requests;
 }
 
+/** The addresses that the page goes to by itself, out of this pretend browser. */
+export function followed(): string[] {
+  const addresses: string[] = [];
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+    addresses.push(this.href.replace(window.location.origin, ''));
+  });
+  return addresses;
+}
+
 /** What a project says of a complete object while nothing is sliced nor bought. */
 export const EMPTY: Project['complete'] = { files: [], hardware: null, total: null, price: null, currency: null };
 
