@@ -362,6 +362,7 @@
     "added": "Added",
     "all": "Files of the project",
     "arrow": "→",
+    "away": "The disk did not give this file when Slicebook wanted to read it. What it says may be missing or out of date. Slicebook tries again by itself.",
     "becomes_file": "New file",
     "becomes_version": "New version of {name}",
     "choose": "Choose",

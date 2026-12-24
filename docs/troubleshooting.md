@@ -63,6 +63,7 @@ docker inspect --format '{{json .State.Health}}' slicebook
 | This file is not in the library any more | It was moved or renamed by hand. Put it back at the same place, or restore it from a backup |
 | The archive of a project was not made | It would have been incomplete. **Check now**, in **Settings > Backup**, says which file is missing: put it back, or delete its version |
 | Only one file cannot be reached, and it is there | The logs say `the disk failed`, and the reason that the disk gave: [ask it in the place of Slicebook](#a-file-that-is-there-and-refused) |
+| The disk did not give this file when Slicebook wanted to read it | The time, the filament and the settings that it shows may be missing or out of date. Slicebook asks again after a minute, then less and less often, and each time it starts. If it lasts, [ask it in the place of Slicebook](#a-file-that-is-there-and-refused) |
 | The content does not match the extension | The file was cut short, or is something else. Export it again |
 | This file is larger than the limit | **Largest file accepted**, in **Settings > Server** |
 | There is not enough room left | Free some room on both disks: `data` holds the files that are being sent. **Empty the trash** gives back what was deleted |

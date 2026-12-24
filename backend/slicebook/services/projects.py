@@ -203,7 +203,7 @@ def undrawn(db: Session, user: User) -> list[tuple[FileVersion, ProjectFile, Pro
             # Nothing is written as a JSON null.
             func.coalesce(func.json_type(FileVersion.picture), "null") == "null",
             # A 3MF may have the pictures of its slicer, once it is read.
-            FileVersion.analysis != Analysis.PENDING,
+            FileVersion.analysis.not_in((Analysis.PENDING, Analysis.AWAY)),
             copies.open_to(user, ProjectRole.EDITOR, ProjectRole.OWNER),
         )
         .order_by(Project.updated_at.desc(), ProjectFile.id)

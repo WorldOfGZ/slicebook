@@ -597,6 +597,22 @@ describe('a sliced file', () => {
     await vi.waitFor(() => expect(wrapper.text()).toContain('2 h 36 min'), PATIENCE);
   });
 
+  it('says when the disk did not give it, and does not ask without end', async () => {
+    let looks = 0;
+    const away = { ...PLATE, versions: [sliced(3, { analysis: 'away' })] };
+    const { wrapper } = await show([], {
+      'GET /projects/p1': () => {
+        looks += 1;
+        return project(away);
+      },
+    });
+    // What was known of it stays.
+    expect(wrapper.text()).toContain('2 h 36 min');
+    expect(wrapper.text()).toContain('Slicebook tries again by itself');
+    await new Promise((resolve) => setTimeout(resolve, 1700));
+    expect(looks).toBe(1);
+  });
+
   it('shows what changed since the version before', async () => {
     const before = sliced(2);
     if (before.details) before.details = { ...before.details, layer_height: 0.28, plates: [plate(1, { seconds: 7200 })] };

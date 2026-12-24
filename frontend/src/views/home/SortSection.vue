@@ -97,7 +97,7 @@ const tried = ref(new Set<string>());
 const naked = computed(() =>
   waiting.files.filter(
     ({ id, name, size, picture, plate, analysis }) =>
-      !picture && !plate && analysis !== 'pending' && size <= HEAVY && formatOf(name) && !tried.value.has(id),
+      !picture && !plate && !['pending', 'away'].includes(analysis) && size <= HEAVY && formatOf(name) && !tried.value.has(id),
   ),
 );
 /** The one being drawn is not left halfway when another file arrives. */

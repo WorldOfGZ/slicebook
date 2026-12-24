@@ -12562,7 +12562,8 @@
           "none",
           "pending",
           "done",
-          "failed"
+          "failed",
+          "away"
         ],
         "title": "Analysis",
         "description": "Whether what a file says about itself was read (services/analysis.py)."

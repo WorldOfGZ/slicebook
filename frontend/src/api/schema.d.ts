@@ -2517,7 +2517,7 @@ export interface components {
          * @description Whether what a file says about itself was read (services/analysis.py).
          * @enum {string}
          */
-        Analysis: "none" | "pending" | "done" | "failed";
+        Analysis: "none" | "pending" | "done" | "failed" | "away";
         /**
          * ApiError
          * @description Body of every error response.

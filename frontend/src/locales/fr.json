@@ -362,6 +362,7 @@
     "added": "Ajouté",
     "all": "Fichiers du projet",
     "arrow": "→",
+    "away": "Le disque n'a pas donné ce fichier quand Slicebook a voulu le lire. Ce qu'il dit peut manquer ou dater. Slicebook réessaie tout seul.",
     "becomes_file": "Nouveau fichier",
     "becomes_version": "Nouvelle version de {name}",
     "choose": "Choisir",

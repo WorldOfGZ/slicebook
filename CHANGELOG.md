@@ -21,6 +21,8 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
   iPhone saved the error as if it were the file.
 - **Export (zip)** says when a file is missing. It gave an archive that stopped in the middle, which some browsers kept as if
   it were whole.
+- An update reads the sliced files again. One that the disk refused at that moment kept what the older version had found, for good.
+  Slicebook now says so, asks for it again by itself, and reads those that were left aside.
 - Objects of more than a million triangles can be compared: the page gave up before the end of the work.
 
 ### Breaking changes

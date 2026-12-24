@@ -239,6 +239,14 @@ def existing(*parts: str) -> Path:
     raise AppError(ErrorCode.FILE_MISSING, "This file is not in the library any more", 404)
 
 
+def readable(*parts: str) -> Path:
+    """The path of a file that another process will open, and that could not say why it failed."""
+    path = existing(*parts)
+    with disk.reported(), path.open("rb") as reader:
+        reader.read(1)
+    return path
+
+
 def delete(*parts: str) -> None:
     """Delete one file. No error when someone already did it by hand."""
     path = locate(*parts)

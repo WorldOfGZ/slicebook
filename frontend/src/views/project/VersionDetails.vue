@@ -205,6 +205,7 @@ const personal = computed(() =>
     </details>
     <p v-if="version.analysis === 'pending'" class="muted">{{ t('files.reading') }}</p>
     <p v-if="version.analysis === 'failed'" class="muted">{{ t('files.unreadable') }}</p>
+    <p v-if="version.analysis === 'away'" class="muted">{{ t('files.away') }}</p>
     <p v-if="personal && !since" class="personal">
       <span>{{ t('personal.contains', { list: personal }) }}</span>
       <HelpTip :topic="chosen.file.cleaned ? 'personal' : 'personal_stays'" :subject="t('personal.title')" />
