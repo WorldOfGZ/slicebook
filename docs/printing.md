@@ -142,7 +142,10 @@ of a deleted spool to a new one, Slicebook tells them apart.
 ## Costs
 
 With [costs](integrations.md#cost) switched on, sliced files and prints say what they cost. If you set a margin or a tax,
-a sliced file also says what to sell it for. **See the details** shows every amount, and the numbers behind it.
+a sliced file also says what to sell it for. **See the details** shows every amount, and the numbers behind it. The cost of a print
+opens the same window when you click on it, and so does the one of a file in the [parts list](projects.md#the-parts-list).
+
+A small print that looks expensive is often mostly **Preparation**: that time counts once for each print, whatever it weighs.
 
 ![The window of costs: filament, electricity, wear, preparation and failed prints, then the margin, the tax and the price](images/cost.webp)
 
@@ -154,7 +157,7 @@ From two prints on, a project shows two amounts above them:
 - **One object comes to** is what you spent for the complete objects, divided by how many there are. What failed on the way is in it.
   Good parts that still wait for the others are not, and neither is the hardware. It follows how many times
   [an object takes each file](projects.md#the-parts-list).
-- **Spent in all** is the sum of all the prints.
+- **Spent in all** is the sum of all the prints. **See the details** tells how much of it was filament, electricity, wear and preparation.
 
 While no object is complete, the page names the parts that are missing. **See what it takes** leads to the [parts list](projects.md#the-parts-list):
 a file that is not a part of the object, such as a test, can be taken out there.
@@ -168,5 +171,5 @@ complete objects.
 Prints that were written down before you switched costs on have none. **Work out the cost with the prices of today** gives them one, from their
 time and their weight. Those that already have a cost keep it.
 
-A print keeps the cost of its day when prices change. It does not hold a share for failed prints: those that you wrote down
+A print keeps the cost of its day when prices change. Correcting it works its cost out again. It does not hold a share for failed prints: those that you wrote down
 already have their own cost.

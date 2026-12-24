@@ -91,7 +91,7 @@ test('Spoolman and costs are switched on without a restart', async ({ page, chec
   await page.getByRole('button', { name: 'Send' }).click();
   // 40 g at 30 a kilogram: the spool that has its material and its colour.
   await expect(page.getByText('€1.20').first()).toBeVisible({ timeout: 20_000 });
-  await page.getByRole('button', { name: 'See the details' }).click();
+  await page.getByRole('button', { name: 'See the details', exact: true }).click();
   const costs = page.getByRole('dialog', { name: 'Costs and sale' });
   await expect(costs.getByRole('region', { name: 'Costs' })).toContainText('Orange, 40 g at €30.00 a kilogram');
   await expect(costs.getByRole('region', { name: 'Costs' })).toContainText(/Total cost\s*€1\.20/);
@@ -139,6 +139,25 @@ test('Spoolman and costs are switched on without a restart', async ({ page, chec
   await expect(page.getByRole('dialog')).toBeHidden();
   // The price of that spool, now.
   await expect(page.getByText('Snapmaker U1, 2 h 00 min, 40 g, cost €1.20')).toBeVisible();
+  // What that cost is made of, from the line and from the window that corrects it.
+  const why = page.getByRole('dialog', { name: 'Costs', exact: true });
+  await page.getByRole('button', { name: 'cost €1.20: hinge.gcode, v1' }).click();
+  await expect(why).toContainText('Orange, 40 g at €30.00 a kilogram');
+  await expect(why).not.toContainText('Selling price');
+  await checkAccessibility();
+  await page.keyboard.press('Escape');
+  await expect(why).toBeHidden();
+  await page.getByRole('button', { name: /^Change: hinge\.gcode, v1/ }).click();
+  const correcting = page.getByRole('dialog', { name: 'Change the print' });
+  await correcting.getByRole('button', { name: 'See the details: hinge.gcode, v1' }).click();
+  await expect(why).toContainText(/Total cost\s*€1\.20/);
+  // A click next to it closes it, and leaves the form under it.
+  await page.waitForTimeout(600);
+  await page.mouse.click(5, 5);
+  await expect(why).toBeHidden();
+  await expect(correcting).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(correcting).toBeHidden();
   await page.getByRole('button', { name: 'Write a print down' }).first().click();
   // What is left is for Spoolman to say: a print takes nothing there.
   await expect(page.getByLabel('Spool 1')).toContainText('Orange, PETG, 80 g left');
@@ -165,6 +184,11 @@ test('Spoolman and costs are switched on without a restart', async ({ page, chec
   const spent = page.getByRole('region', { name: 'Prints' }).locator('.spent');
   await expect(spent).toContainText('€2.40');
   await expect(spent).toContainText('2 prints, 4 h 00 min, 80 g');
+  await spent.getByRole('button', { name: 'See the details: Spent in all' }).click();
+  const sum = page.getByRole('dialog', { name: 'Costs' });
+  await expect(sum).toContainText(/Filament\s*€2\.40\s*80\sg at €30\.00 a kilogram/);
+  await page.keyboard.press('Escape');
+  await expect(sum).toBeHidden();
   await expect(spent.getByRole('listitem')).toHaveText([/^€1\.20\s*for objects that came out well$/, /^€1\.20\s*1 failed print$/]);
   // Both words stay on one line, even when one of them needs two.
   await spent.locator('li .muted').last().evaluate((one) => (one.textContent = 'one partial, and another one that failed'));
@@ -291,7 +315,7 @@ test('Spoolman and costs are switched on without a restart', async ({ page, chec
   const example = page.getByRole('link', { name: /^For example, hinge\.gcode/ });
   await expect(example).toContainText('cost €1.00');
   await example.click();
-  await page.getByRole('button', { name: 'See the details' }).click();
+  await page.getByRole('button', { name: 'See the details', exact: true }).click();
   await expect(costs).toContainText('PETG, 40 g at €25.00 a kilogram, your price');
   await page.keyboard.press('Escape');
 
@@ -362,7 +386,7 @@ test('a project says what is missing, and what its prints without a cost came to
   await expect(card).toContainText(/Complete object\s*1\s*cost unknown/);
   await card.getByRole('button', { name: 'Work out the cost with the prices of today' }).click();
   await expect(card).toContainText(/One object comes to\s*€\d+\.\d\d\s*1 complete object/);
-  await expect(card.getByRole('button')).toHaveCount(0);
+  await expect(card.getByRole('button', { name: 'Work out the cost with the prices of today' })).toHaveCount(0);
   await expect(card).toBeFocused();
   await expect(prints.getByRole('button', { name: /^Change: / })).toHaveCount(4);
   await checkAccessibility();

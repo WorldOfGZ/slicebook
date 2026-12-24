@@ -206,7 +206,8 @@ Everything else is grey. The yellow is the application's own: it does not follow
   three.
 - Costs come first, the sale next to them, and below them on a phone. They are never added up in one list.
 - Without a margin nor a tax, there is no sale anywhere.
-- Lists only show the cost, with the word in front of it.
+- Lists only show the cost, with the word in front of it. It is underlined, and opens the same window: no amount of a print is without
+  its reasons. Asked for by the maintainer in December 2026.
 - What a project cost stands in a card above its prints: the total, then a bar shared between what came out well, in black, and
   what did not, in the colour of a danger, each with its amount and its words. Without anything lost, there is no bar. What
   could not be counted is said. Chosen by the maintainer in December 2026, among three.

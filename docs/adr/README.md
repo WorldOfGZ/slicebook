@@ -46,3 +46,4 @@ decision that changes gets a new file that replaces the old one, which stays, ma
 | [0038](0038-what-failed-on-a-plate.md) | A plate says what failed on it, and the prints what an object came to |
 | [0039](0039-several-objects-at-once.md) | One print can make several objects |
 | [0040](0040-a-complete-object-without-a-cost.md) | A complete object needs neither a cost nor a sliced file for each part |
+| [0041](0041-one-plate-for-two-printers.md) | One plate sliced for two printers counts once |

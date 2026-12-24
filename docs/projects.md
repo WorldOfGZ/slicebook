@@ -132,6 +132,10 @@ up what one complete object takes. **See what it takes**, under the cost of a sl
 - **It is not a part of it**: a test, a jig, or the same plate sliced for another printer. Its line stays, so that you can count it
   again. A file that only holds objects of a larger plate, to print one of them again, starts here.
 
+The same plate sliced for two printers counts once: the first file stays, and the other one starts as **It is not a part of it**. Prints of both
+make objects. Slicebook recognises them by the names of their objects and of their printer, when their G-code has them. Otherwise, say it on
+one of the two. The files that were there before this rule are left as they are.
+
 Printing the same file ten times changes nothing to it: that makes ten objects, and Slicebook never takes it for one that needs ten
 prints.
 

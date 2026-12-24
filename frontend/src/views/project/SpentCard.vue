@@ -4,8 +4,11 @@ import { useI18n } from 'vue-i18n';
 
 import { useAction } from '@/api/action';
 import { api, type Print, type Project, unwrap } from '@/api/client';
+import CostLink from '@/components/CostLink.vue';
 import { useMeasures } from '@/i18n/format';
 import { useSession } from '@/stores/session';
+
+import { added } from './spent';
 
 /** What one object came to, what the prints of a project cost together, and the part that gave nothing. */
 const props = defineProps<{ project: Project; editable: boolean }>();
@@ -26,6 +29,8 @@ const spent = (all: readonly Print[]) => sum(all, ({ cost }) => cost?.total);
 const currency = computed(() => prints.value.find(({ cost }) => cost)?.cost?.currency);
 const counted = computed(() => prints.value.filter(({ cost }) => cost && cost.currency === currency.value));
 const total = computed(() => spent(counted.value));
+/** What all of it is made of: often the filament is not the most of it. */
+const everything = computed(() => added(counted.value.flatMap(({ cost }) => cost ?? [])));
 const price = (value: number) => (currency.value ? money(value, currency.value) : '');
 
 const about = computed(() => {
@@ -105,6 +110,7 @@ async function priceThem(): Promise<void> {
         <span class="muted">{{ t('prints.spent') }}</span>
         <strong>{{ price(total) }}</strong>
         <span class="muted"><span v-for="part in about" :key="part" class="part">{{ part }}</span></span>
+        <span v-if="everything" class="see"><CostLink :cost="everything" :text="t('cost.see')" :subject="t('prints.spent')" /></span>
       </p>
     </div>
     <template v-if="lost">
@@ -218,6 +224,15 @@ li.lost {
   color: var(--text-muted);
   font-size: var(--text-sm);
   overflow-wrap: anywhere;
+}
+
+/* As high as the button of the other column. */
+.see {
+  display: grid;
+  align-content: center;
+  min-height: 1.75rem;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
 }
 
 button {

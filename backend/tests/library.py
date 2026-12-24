@@ -159,7 +159,7 @@ def picture(size: tuple[int, int] = (64, 48), kind: str = "JPEG", **options: Any
     return content.getvalue()
 
 
-def plate_of(*objects: tuple[str, float]) -> bytes:
+def plate_of(*objects: tuple[str, float], printer: str = "Voron 2.4") -> bytes:
     """A G-code for Klipper with these objects, a name and a weight, side by side on the bed.
 
     It takes an hour, and a gram is 100 mm of filament.
@@ -190,7 +190,7 @@ def plate_of(*objects: tuple[str, float]) -> bytes:
         "; estimated printing time (normal mode) = 1h 0m 0s",
         "; printable_area = 0x0,200x0,200x200,0x200",
         "; filament_type = PLA",
-        "; printer_model = Voron 2.4",
+        *([f"; printer_model = {printer}"] if printer else []),
     ]
     return "\n".join(lines).encode()
 
