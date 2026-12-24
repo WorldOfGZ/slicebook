@@ -130,7 +130,7 @@ async function takeYear(album: Album, page: Page, api: Api): Promise<void> {
       });
     }
   }
-  await page.setViewportSize({ width: 1280, height: 1150 });
+  await page.setViewportSize({ width: 1280, height: 1132 });
   await page.goto(`${ADDRESS}/filament/statistics`);
   await expect(page.getByRole('heading', { name: 'Month by month' })).toBeVisible();
   await album.take(page, 'statistics');
