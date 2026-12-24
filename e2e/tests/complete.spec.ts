@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import type { Page } from '@playwright/test';
 
 import { plateOf } from '../plate';
@@ -177,7 +179,8 @@ test.describe('the owner again', () => {
   test.use({ storageState: OWNER_STATE, copies: true });
 
   test('a file that is there already is not added without knowing', async ({ page, checkAccessibility }) => {
-    const mark = Date.now().toString(36);
+    // The time is not enough: two of these started at once would send the same file.
+    const mark = randomUUID().slice(0, 8);
     const hook = box(20, 30, 5, `hook ${mark}`);
     await createProject(page, `Hook ${mark}`);
     await add(page, { 'hook.stl': hook });
