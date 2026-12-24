@@ -48,6 +48,15 @@ def _read(browser: Browser, project: dict[str, Any], position: int = 0) -> dict[
     raise AssertionError("never read")
 
 
+def _read_in_the_library(project: dict[str, Any], position: int = 0) -> dict[str, Any]:
+    """What the library says of the last version of a file. It is written after the database."""
+    for _ in range(200):
+        if details := manifest(project)["files"][position]["versions"][-1]["details"]:
+            return details
+        time.sleep(0.05)
+    raise AssertionError("never written")
+
+
 def _draw(
     browser: Browser, project: dict[str, Any], file: dict[str, Any], **changed: object
 ) -> httpx2.Response:
@@ -74,8 +83,7 @@ def test_a_sliced_file_gives_its_time_and_its_weight(admin: Browser) -> None:
     assert version["details"]["printer"] == "Snapmaker U1"
     assert version["details"]["plates"][0]["seconds"] == 559
     assert reload(admin, project)["updated_at"] == before
-    kept = manifest(project)["files"][0]["versions"][0]["details"]
-    assert kept["plates"][0]["grams"] == 1.68
+    assert _read_in_the_library(project)["plates"][0]["grams"] == 1.68
 
 
 def test_the_plates_of_a_project_have_a_picture(admin: Browser) -> None:
@@ -562,14 +570,7 @@ def test_what_changes_between_two_versions_is_read_when_asked(
     assert admin.send("GET", f"{path}?since=0").status_code == 422
     version = _read(admin, project)
     assert version["details"]["slicing"]["changed"] == ["infill", "nozzle", "supports", "walls"]
-    # The library is written just after the database.
-    kept: dict[str, Any] | None = None
-    for _ in range(100):
-        if kept := manifest(project)["files"][0]["versions"][1]["details"]:
-            break
-        time.sleep(0.05)
-    assert kept
-    assert kept["slicing"] == version["details"]["slicing"]
+    assert _read_in_the_library(project)["slicing"] == version["details"]["slicing"]
 
 
 @pytest.mark.parametrize(
