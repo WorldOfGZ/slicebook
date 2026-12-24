@@ -11,7 +11,13 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 
 ### Fixes
 
-- None.
+- A file that the disk refuses to give, for example because of the access rights of a NAS, is no longer said to be missing. The
+  logs give the reason, and **Check now** tells both apart. A file that is really missing leaves a warning in the logs.
+- A network share can deny, from memory, a file that is there. Slicebook now lists the folder before it says that a file is
+  missing, and before it leaves one behind when it is deleted.
+- When two versions cannot be compared because the server does not give one of the files, the page names that version, and no
+  longer blames the device.
+- Objects of more than a million triangles can be compared: the page gave up before the end of the work.
 
 ### Breaking changes
 

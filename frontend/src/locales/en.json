@@ -1419,6 +1419,8 @@
     "gestures": "Drag to turn, pinch or use the wheel to zoom.",
     "label": "{name}, in three dimensions",
     "loading": "Loading the object, {percent} %",
+    "missing": "The file of version {number} is not in the library any more. Someone may have moved or deleted it by hand.",
+    "refused": "The server could not give the file of version {number}. Its logs say why.",
     "reset": "Reset the view",
     "show": "Show the object ({size})"
   },

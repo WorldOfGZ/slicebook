@@ -1,17 +1,21 @@
 """Files to send, and shortcuts to send them."""
 
+import errno
 import gzip
 import hashlib
 import io
 import json
+import os
 import struct
 import time
 import zipfile
-from contextlib import suppress
+from collections.abc import Iterator
+from contextlib import contextmanager, suppress
 from pathlib import Path
 from typing import Any
 
 import httpx2
+import pytest
 from conftest import Browser
 from PIL import Image
 
@@ -40,6 +44,55 @@ def manifest(project: dict[str, Any]) -> dict[str, Any]:
             return json.loads(path.read_text(encoding="utf-8"))
         time.sleep(0.02)
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+@contextmanager
+def refused(name: str) -> Iterator[None]:
+    """A NAS that keeps a file to itself: it is there, and nobody may even look at it."""
+    look = Path.stat
+
+    def refuse(path: Path, **options: Any) -> os.stat_result:
+        if path.name == name:
+            raise PermissionError(errno.EACCES, "refused", str(path))
+        return look(path, **options)
+
+    with pytest.MonkeyPatch.context() as patched:
+        patched.setattr(Path, "stat", refuse)
+        yield
+
+
+@contextmanager
+def denied(name: str, *, for_good: bool = False) -> Iterator[None]:
+    """A network share whose client says from memory that a file is not there.
+
+    This is what NFS does until someone lists the folder, unless the share is broken for good.
+    """
+    look, remove, listing = Path.stat, Path.unlink, os.listdir
+    asked = False
+
+    def deny(path: Path) -> None:
+        if path.name == name and not asked:
+            raise FileNotFoundError(errno.ENOENT, "from memory", str(path))
+
+    def stat(path: Path, **options: Any) -> os.stat_result:
+        deny(path)
+        return look(path, **options)
+
+    def unlink(path: Path, **options: Any) -> None:
+        deny(path)
+        remove(path, **options)
+
+    def listdir(path: Path) -> list[str]:
+        nonlocal asked
+        names = listing(path)
+        asked = asked or (name in names and not for_good)
+        return names
+
+    with pytest.MonkeyPatch.context() as patched:
+        patched.setattr(Path, "stat", stat)
+        patched.setattr(Path, "unlink", unlink)
+        patched.setattr(os, "listdir", listdir)
+        yield
 
 
 def new_project(browser: Browser, title: str = "Desk lamp", **fields: object) -> dict[str, Any]:

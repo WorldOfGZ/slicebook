@@ -61,15 +61,39 @@ docker inspect --format '{{json .State.Health}}' slicebook
 | --- | --- |
 | The server cannot reach the library | The disk or the network share is not mounted, or not writable. Nothing is lost: mount it, and go on |
 | This file is not in the library any more | It was moved or renamed by hand. Put it back at the same place, or restore it from a backup |
+| Only one file cannot be reached, and it is there | The logs say `the disk failed`, and the reason that the disk gave: [ask it in the place of Slicebook](#a-file-that-is-there-and-refused) |
 | The content does not match the extension | The file was cut short, or is something else. Export it again |
 | This file is larger than the limit | **Largest file accepted**, in **Settings > Server** |
 | There is not enough room left | Free some room on both disks: `data` holds the files that are being sent. **Empty the trash** gives back what was deleted |
+
+### A file that is there and refused
+
+An object can be on screen while its file is out of reach: its light copy is in `data`, not in the library. To see what
+Slicebook is told, ask in its place, on the machine where Docker runs, with the folder of the file:
+
+```bash
+docker exec slicebook sh -c 'setpriv --reuid=$PUID --regid=$PGID --clear-groups stat "/library/desk-lamp/arm.stl"/*'
+```
+
+- `Permission denied`: give this file the same rights as those that work. On a Synology, `sudo synoacltool -get` followed by
+  the path of a file shows its rights.
+- `Stale file handle`: the machine lost track of the file on a network share. Mount the share again, then
+  `docker compose restart`.
+
+The logs may also say `the library denied a file that is there`: the machine answered from an outdated memory of the share.
+Slicebook asked again and gave the file, so there is nothing to do.
+
+If it comes back often with NFS, add `lookupcache=positive` to the options of the mount: the machine then asks the share before it
+says that a file does not exist. With an LXC container, that is the mount of the host.
+
+**Check now**, in **Settings > Backup**, finds all the others: they are said to be unreadable, and not missing.
 
 ## Objects
 
 | What happens | What to do |
 | --- | --- |
 | This object cannot be shown here | The browser has no three-dimensional graphics (WebGL), or they are switched off. The file is intact |
+| The file of a version is not in the library any more, or the server could not give it | A comparison needs the files of both versions, when a light copy is enough to show one. See [Files](#files) |
 | A large object takes long to open | Only the first time: a light copy is then kept. Open it once from a computer |
 | A 3MF shows its colours, then turns white | Only its preview has them: the program that made it did not write them with the shape. Export it again with its colours. In SolidWorks: File > Save As, the 3MF type, Options, then "Include appearances" and "Include materials". A slicer would show it white too. **Colour** gives it a single one |
 | A G-code shows pictures and not an object | It holds movements and not a shape. Add the mesh next to it |

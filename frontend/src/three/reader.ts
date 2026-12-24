@@ -1,11 +1,16 @@
+import { Refused } from './refused';
 import type { Compared, Loaded, Question, Source } from './worker';
 
-type Reply = { id: number; result?: unknown; error?: string; share?: number };
+type Reply = {
+  id: number; result?: unknown; error?: string; share?: number;
+  /** The file that the server did not give. */
+  refused?: ConstructorParameters<typeof Refused>;
+};
 type Tell = (share: number) => void;
 
 /** Without any news for this long, in ms, the work has stopped. Phones do that without a word. */
 const SILENCE = 10_000;
-/** The first answer comes at once, unless the worker is gone. */
+/** The first answer comes at once, unless the worker is gone or has something else to finish. */
 const GONE = 3_000;
 
 /** One question to the worker, which starts the first time an object is shown. */
@@ -13,6 +18,8 @@ interface Asked {
   resolve: (value: never) => void;
   reject: (error: Error) => void;
   tell: Tell;
+  /** The worker still works, for this question or for another one. */
+  alive: () => void;
 }
 class Stopped extends Error {}
 /** Stopped on purpose: there is no reason to try again. */
@@ -24,13 +31,16 @@ const waiting = new Map<number, Asked>();
 function start(): Worker {
   const started = new Worker(new URL('./reader.worker.ts', import.meta.url), { type: 'module' });
   started.addEventListener('message', ({ data }: MessageEvent<Reply>) => {
+    // It does one thing at a time: what it says of one question is news for those that wait behind.
+    for (const { alive } of waiting.values()) alive();
     const asked = waiting.get(data.id);
     if (data.share !== undefined) {
       asked?.tell(data.share);
       return;
     }
     waiting.delete(data.id);
-    if (data.error) asked?.reject(new Error(data.error));
+    if (data.refused) asked?.reject(new Refused(...data.refused));
+    else if (data.error) asked?.reject(new Error(data.error));
     else asked?.resolve(data.result as never);
   });
   started.addEventListener('error', () => stop('the worker failed'));
@@ -48,7 +58,7 @@ function stop(reason: string, Cause: new (reason: string) => Error = Stopped): v
 
 function ask<T>(question: Question, tell: Tell = () => undefined): Promise<T> {
   // A new worker also has to download and read its own code.
-  let patience = worker ? GONE : SILENCE;
+  let patience = worker && !waiting.size ? GONE : SILENCE;
   worker ??= start();
   last += 1;
   const id = last;
@@ -61,13 +71,12 @@ function ask<T>(question: Question, tell: Tell = () => undefined): Promise<T> {
       else stop('no news from the worker');
     }, patience);
   };
-  const news = (share: number) => {
+  const alive = () => {
     patience = SILENCE;
     watch();
-    tell(share);
   };
   const answer = new Promise<T>((resolve, reject) => {
-    waiting.set(id, { resolve, reject, tell: news });
+    waiting.set(id, { resolve, reject, tell, alive });
     worker?.postMessage({ id, question });
     watch();
     document.addEventListener('visibilitychange', watch);

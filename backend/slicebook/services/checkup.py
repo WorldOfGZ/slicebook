@@ -242,7 +242,7 @@ def _look(db: Session, one: uuid.UUID, check: Check) -> Trouble | None:
         return None
     try:
         path = library.locate(*place.parts)
-        if not path.is_file():
+        if not library.is_file(path):
             trouble = Trouble.MISSING
         elif place.sha256 is None or _same(path, place, check):
             return None

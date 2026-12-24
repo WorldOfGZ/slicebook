@@ -12,10 +12,12 @@ from library import (
     CUBE,
     TALLER,
     add_version,
+    denied,
     folder,
     manifest,
     new_project,
     picture,
+    refused,
     reload,
     sha256,
     upload,
@@ -241,6 +243,30 @@ def test_a_failing_disk_deletes_nothing(admin: Browser, monkeypatch: pytest.Monk
     assert len(_kept()) == 3
     assert admin.send("POST", f"/trash/{entry}/restore").status_code == 200
     _same(before, reload(admin, before))
+
+
+def test_a_file_that_is_refused_is_not_one_that_is_gone(admin: Browser) -> None:
+    """It would stay in the project, while the trash says that it has it."""
+    before = _full(admin)
+    file = before["files"][0]
+    with refused("v002_bracket.stl"):
+        answer = admin.send("DELETE", f"/projects/{before['id']}/files/{file['id']}")
+    assert answer.json()["code"] == "library_unavailable"
+    _same(before, reload(admin, before))
+    assert _trash(admin) == []
+
+
+def test_a_file_that_is_denied_follows_the_others(admin: Browser) -> None:
+    """It would stay in the project once deleted, and on the disk once erased."""
+    before = _full(admin)
+    file = before["files"][0]
+    with denied("v002_bracket.stl"):
+        admin.send("DELETE", f"/projects/{before['id']}/files/{file['id']}")
+    assert not (folder(before) / "bracket.stl").exists()
+    assert _kept() == ["v001_bracket.stl", "v002_bracket.stl"]
+    with denied("v002_bracket.stl"):
+        assert admin.send("DELETE", "/trash").status_code == 204
+    assert _kept() == []
 
 
 def test_a_sudden_stop_is_repaired(admin: Browser, monkeypatch: pytest.MonkeyPatch) -> None:

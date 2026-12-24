@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
 import { useAction } from '@/api/action';
-import { api, connection as server, type Offer, type Photo, type Print, type Project, type ProjectFile, unwrap } from '@/api/client';
+import { api, connection as server, type ErrorCode, type Offer, type Photo, type Print, type Project, type ProjectFile, unwrap } from '@/api/client';
 import { connection } from '@/browser';
 import { plain } from '@/api/plain';
 import type { Difference, Shown } from '@/components/ObjectViewer.vue';
@@ -22,6 +22,7 @@ import { canOpen, hasSlicers } from '@/slicers';
 import { useSession } from '@/stores/session';
 import { HEAVY } from '@/three/read';
 import { prepare } from '@/three/reader';
+import { Refused } from '@/three/refused';
 
 import CompareChoice from './CompareChoice.vue';
 import { addsUp } from './complete';
@@ -180,12 +181,13 @@ const large = computed({
 
 const shown = shallowRef<Shown>();
 const difference = shallowRef<Difference>();
-const failed = ref(false);
+/** The object is not there, and why when the server said it. */
+const failed = shallowRef<{ code?: ErrorCode }>();
 watch(
   [() => file.value?.id, () => version.value?.number, plate],
   ([nextFile, nextNumber], [oldFile, oldNumber]) => {
     shown.value = difference.value = undefined;
-    failed.value = false;
+    failed.value = undefined;
     if (nextFile === oldFile && nextNumber === oldNumber) return;
     comparing.value = false;
     plate.value = picked.value = undefined;
@@ -283,7 +285,7 @@ async function onLoaded(object: Shown): Promise<void> {
 
 /** The file may be out of reach because a sign-in has ended, which only the server can tell. */
 function onFailed(problem: unknown): void {
-  failed.value = true;
+  failed.value = { code: (problem instanceof Refused && (problem.code as ErrorCode)) || undefined };
   server.onProblem?.(problem);
   void session.load();
 }
@@ -492,7 +494,7 @@ function drop(files: File[]): void {
           <UiButton v-if="source && heavy" @click="accepted = source.url">
             {{ t('viewer.show', { size: size(version?.size ?? 0) }) }}
           </UiButton>
-          <p v-else-if="failed" class="muted">{{ t('viewer.failed') }}</p>
+          <p v-else-if="failed" class="muted">{{ t(failed.code ? `errors.${failed.code}` : 'viewer.failed') }}</p>
         </template>
       </div>
 

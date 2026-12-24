@@ -25,7 +25,8 @@ export function sourceOf(project: Project, chosen: Chosen, plate?: number): Sour
   const format = formatOf(chosen.file.name);
   if (!format) return undefined;
   const light = chosen.version.light.includes(plate ?? 0) ? lightOf(project, chosen, plate) : undefined;
-  return { url: contentOf(project, chosen), format, plate, light, side: chosen.version.side };
+  const { number, side } = chosen.version;
+  return { url: contentOf(project, chosen), format, plate, light, number, side };
 }
 
 /** The picture of a version: its object, or one of its plates. */

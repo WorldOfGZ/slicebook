@@ -3,6 +3,7 @@ import { decode, encode, type Light } from './light';
 import { canLighten, Lightener } from './lighten';
 import { boundsOf, centring, measure, type Mesh, move, type Shape } from './mesh';
 import { type Format, read } from './read';
+import { refusalOf } from './refused';
 import { lightsOf, normalsOf, palettedLights, type Surface } from './surface';
 import { turnPositions } from './turn';
 
@@ -12,6 +13,8 @@ export interface Source {
   plate?: number;
   /** Where its light copy is, when there is one. */
   light?: string;
+  /** Which version it is, to name it when it cannot be compared. */
+  number?: number;
   /** The side it lies on. What is read stays in the axes of the file, except to be compared. */
   side?: number;
 }
@@ -49,7 +52,7 @@ const NETWORK = 0.8;
 
 async function fetchAll(url: string, tell?: Tell): Promise<Uint8Array<ArrayBuffer>> {
   const answer = await fetch(url);
-  if (!answer.ok) throw new Error(`answer ${answer.status}`);
+  if (!answer.ok) throw await refusalOf(url, answer);
   const size = Number(answer.headers.get('content-length'));
   // Without a size, or packed on the way, nobody knows how much is left.
   if (!size || !answer.body || answer.headers.get('content-encoding')) {
@@ -80,8 +83,9 @@ function open(url: string, tell?: Tell): Promise<Uint8Array<ArrayBuffer>> {
   return reading;
 }
 
-async function mesh({ url, format, plate }: Source): Promise<Mesh> {
-  const found = read(await open(url), format, plate);
+async function mesh({ url, format, plate }: Source, alive: () => void): Promise<Mesh> {
+  const found = read(await open(url), format, plate, { tell: alive });
+  alive();
   if (!found.positions.length) throw new Error('nothing to show');
   return found;
 }
@@ -146,14 +150,15 @@ export async function answer(
   question: Question, tell: (share: number) => void = () => undefined,
 ): Promise<Loaded | Compared> {
   if (question.kind === 'load') return load(question.source, tell);
+  const alive = () => tell(0);
   // Both on their way at once. Whole: a light copy differs a little everywhere.
   open(question.previous.url).catch(() => undefined);
-  const now = await mesh(question.source);
+  const now = await mesh(question.source, alive);
   // Each one as it lies: the new version may have been exported the right way up.
   const raw = turnPositions(now.positions, question.source.side);
   const middle = centring(boundsOf(raw));
   const positions = move(raw, middle);
-  const then = await mesh(question.previous);
+  const then = await mesh(question.previous, alive);
   const previous = turnPositions(then.positions, question.previous.side);
   const codes = [now, then].map((one) => codesOf(one.positions.length / 9, one.colors, one.color));
   const { current, gone, ...rest } = compare(positions, move(previous, middle), tell, [codes[0], codes[1]]);

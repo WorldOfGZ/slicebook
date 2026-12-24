@@ -1419,6 +1419,8 @@
     "gestures": "Glissez pour tourner, pincez ou utilisez la molette pour zoomer.",
     "label": "{name}, en trois dimensions",
     "loading": "Chargement de l'objet, {percent} %",
+    "missing": "Le fichier de la version {number} n'est plus dans la bibliothèque. Quelqu'un l'a peut-être déplacé ou supprimé à la main.",
+    "refused": "Le serveur n'a pas pu donner le fichier de la version {number}. Son journal dit pourquoi.",
     "reset": "Recentrer",
     "show": "Afficher l'objet ({size})"
   },

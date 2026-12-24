@@ -6,6 +6,7 @@ import type { Project, ProjectFile, Version } from '@/api/client';
 import { router } from '@/router';
 import { useSession } from '@/stores/session';
 import { compare, load, prepare } from '@/three/reader';
+import { Refused } from '@/three/refused';
 import { Stage } from '@/three/stage';
 import LibraryView from '@/views/LibraryView.vue';
 import ProjectView from '@/views/project/ProjectView.vue';
@@ -241,6 +242,32 @@ describe('an object', () => {
     expect(wrapper.find('canvas').exists()).toBe(true);
     await click('Try again');
     await vi.waitFor(() => expect(wrapper.text()).toContain('7.7 cm³'), PATIENCE);
+  });
+
+  it('names the version whose file the server does not give', async () => {
+    const at = (number: number) => `/api/v1/projects/p1/files/arm/versions/${number}/content`;
+    vi.mocked(compare).mockRejectedValueOnce(new Refused(at(1), 404, 'file_missing'));
+    const { wrapper } = await show([ARM]);
+    await vi.waitFor(() => expect(wrapper.find('canvas').exists()).toBe(true), PATIENCE);
+    await wrapper.get('input[value="compared"]').setValue();
+    await vi.waitFor(() => expect(wrapper.text()).toContain('The file of version 1 is not in the library any more.'), PATIENCE);
+    expect(wrapper.text()).not.toContain('on this device');
+    // The one on screen comes from its light copy, which says nothing of its file.
+    vi.mocked(compare).mockRejectedValueOnce(new Refused(at(2), 503, 'library_unavailable'));
+    await click('Try again');
+    await vi.waitFor(() => expect(wrapper.text()).toContain('could not give the file of version 2'), PATIENCE);
+    await click('Try again');
+    await vi.waitFor(() => expect(wrapper.text()).toContain('7.7 cm³'), PATIENCE);
+  });
+
+  it.each([
+    [new Refused('/arm', 404, 'file_missing'), 'This file is not in the library any more.'],
+    [new Refused('/arm', 502), 'This object cannot be shown here.'],
+    [new Error('no news'), 'This object cannot be shown here.'],
+  ])('says why it is not there: %s', async (problem, text) => {
+    vi.mocked(load).mockRejectedValue(problem);
+    const { wrapper } = await show([ARM], { 'GET /session': signedIn(), 'POST /logs': undefined });
+    await vi.waitFor(() => expect(wrapper.text()).toContain(text), PATIENCE);
   });
 
   it('gets a picture the first time, and another one with its colour', async () => {

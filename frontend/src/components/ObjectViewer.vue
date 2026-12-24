@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import UiButton from '@/components/UiButton.vue';
 import UiIcon from '@/components/UiIcon.vue';
 import { compare, load } from '@/three/reader';
+import { Refused } from '@/three/refused';
 import { type Look, type Snapshot, Stage } from '@/three/stage';
 import { turnObject } from '@/three/turn';
 import type { Compared, Loaded, Source } from '@/three/worker';
@@ -49,13 +50,21 @@ const { t } = useI18n();
 const canvas = useTemplateRef<HTMLCanvasElement>('canvas');
 const busy = ref(true);
 const loaded = shallowRef<Loaded>();
-/** How far a comparison is, from 0 to 1, and whether it could not be done. */
+/** How far a comparison is, from 0 to 1, and what stopped it. */
 const share = ref(0);
 /** The object asked for is on screen, and not the one before nor nothing. */
 const there = ref(false);
-const gaveUp = ref(false);
+const gaveUp = shallowRef<{ problem: unknown }>();
 let stage: Stage | undefined;
 let asked = 0;
+
+/** A file that the server does not give says nothing of this device: name it. */
+const reason = computed(() => {
+  const problem = gaveUp.value?.problem;
+  if (!(problem instanceof Refused)) return t('viewer.gave_up');
+  const { number = '' } = [props.source, props.previous].find((one) => one?.url === problem.url) ?? {};
+  return t(problem.code === 'file_missing' ? 'viewer.missing' : 'viewer.refused', { number });
+});
 
 const colorOf = (object?: Loaded) => props.color ?? object?.color ?? USUAL;
 
@@ -83,7 +92,7 @@ async function show(same = false): Promise<void> {
   // Someone may ask for a comparison before the object is there: no angle was chosen yet.
   const keepView = same && there.value;
   busy.value = true;
-  gaveUp.value = false;
+  gaveUp.value = undefined;
   share.value = 0;
   if (!keepView) there.value = false;
   try {
@@ -120,7 +129,7 @@ async function show(same = false): Promise<void> {
     } catch (problem) {
       if (turn !== asked) return;
       // The object itself is still worth seeing.
-      gaveUp.value = true;
+      gaveUp.value = { problem };
       emit('uncompared', problem);
     }
   } catch (problem) {
@@ -238,7 +247,7 @@ function turn(event: KeyboardEvent): void {
         {{ t(previous && there ? 'viewer.comparing' : 'viewer.loading', { percent: Math.round(share * 100) }) }}
       </p>
       <p v-else-if="gaveUp && previous" role="alert">
-        {{ t('viewer.gave_up') }}
+        {{ reason }}
         <button type="button" class="again" @click="show(true)">{{ t('common.retry') }}</button>
       </p>
       <template v-if="large">
