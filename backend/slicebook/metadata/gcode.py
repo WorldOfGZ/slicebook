@@ -5,7 +5,7 @@ import binascii
 import re
 from pathlib import Path
 
-from slicebook.metadata import profiles, settings, slicing, values
+from slicebook.metadata import pieces, profiles, settings, slicing, values
 from slicebook.metadata.details import Details, Filament, Personal, Plate
 
 # Slicers write everything that matters at the start and at the end.
@@ -36,13 +36,24 @@ def read(path: Path) -> tuple[Details, Pictures]:
     elif bambu := _BAMBU.match(content):
         details.slicer = bambu[1]
     picture = _largest(content)
-    details.plates[0].picture = picture is not None
+    (plate,) = details.plates
+    plate.picture = picture is not None
+    with path.open("rb") as file:
+        plate.pieces = pieces.read(file, grams=plate.grams, metres=metres(plate))
+    if plate.pieces:
+        details.bed = pieces.bed(settings.lines(content))
     return details, {1: picture} if picture else {}
 
 
 def options(path: Path) -> settings.Settings:
     """Every setting that it was sliced with."""
     return settings.lines(_ends(path))
+
+
+def metres(plate: Plate) -> float:
+    """The filament of a plate, all colours together. 0 when one of them says nothing."""
+    lengths = [one.metres for one in plate.filaments]
+    return sum(one or 0 for one in lengths) if all(lengths) else 0
 
 
 def _ends(path: Path) -> str:

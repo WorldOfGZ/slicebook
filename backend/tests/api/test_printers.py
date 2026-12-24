@@ -10,7 +10,7 @@ import pytest
 from conftest import Browser
 from fastapi.testclient import TestClient
 from integrations.moonraker import FakePrinter, fake_printer
-from library import CUBE, add_version, new_project, reload
+from library import CUBE, add_version, new_project, plate_of, reload
 from metadata.test_readers import _bambu
 from sqlalchemy import select, update
 
@@ -616,6 +616,58 @@ def test_what_is_loaded_goes_with_its_job(admin: Browser, u1: FakePrinter) -> No
     assert [one[4] for one in _used(newest["filament"])] == [False, False]
     assert _used(first["filament"])[0] == ("Acme", "PLA", "#202020", 10, True)
     assert first["filament"][1]["material"] == "PLA"
+
+
+HIPS = "HIPS.STL_ID_2_COPY_0"
+
+
+def test_an_object_that_was_stopped(admin: Browser, u1: FakePrinter) -> None:
+    """The printer went to the end without it: the others are good."""
+    project = new_project(admin, "Figure")
+    plate = plate_of(("chest", 60), ("legs", 60), ("hips", 40), ("arms", 40))
+    add_version(admin, project, "chest.gcode", plate)
+    _read(admin, project)
+    _add(admin, u1)
+    u1.start("chest_PLA_8h.gcode", plate)
+    _look()
+    u1.stopped = [HIPS]
+    _look()
+    _end(u1)
+    (offer,) = _offers(admin)
+    assert (offer["result"], offer["stopped"], offer["pieces"]) == ("partial", [HIPS], 4)
+
+    # The same file again. Until it starts, the printer still says it of the one before.
+    _look(3)
+    u1.start("chest_PLA_8h.gcode", plate)
+    _look()
+    _end(u1)
+    # Then one that is given up: nothing on it is good.
+    u1.start("chest_PLA_8h.gcode", plate)
+    u1.stopped = [HIPS]
+    _look()
+    _end(u1, "cancelled")
+    assert [(one["result"], one["stopped"]) for one in _offers(admin)] == [
+        ("failed", [HIPS]),
+        ("success", []),
+        ("partial", [HIPS]),
+    ]
+
+
+def test_objects_that_were_stopped_while_slicebook_was_away(
+    admin: Browser, u1: FakePrinter
+) -> None:
+    """The printer only knows it of its last job, and of a file that is not sliced nobody counts."""
+    project = new_project(admin, "Figure")
+    add_version(admin, project, "chest.stl")
+    _add(admin, u1)
+    printers._watched.clear()
+    for _ in range(2):
+        u1.start("chest_PLA_8h.gcode")
+        u1.end(at=time.time())
+    u1.stopped = [HIPS]
+    _look()
+    found = [(one["result"], one["stopped"], one["pieces"]) for one in _offers(admin)]
+    assert found == [("partial", [HIPS], None), ("success", [], None)]
 
 
 def test_who_may_read_what_a_printer_remembers(

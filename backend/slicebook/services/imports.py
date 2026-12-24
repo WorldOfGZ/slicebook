@@ -239,6 +239,11 @@ class _Cost(_Known):
         return self
 
 
+class _FailedPiece(_Known):
+    label: Annotated[str, StringConstraints(max_length=200)]
+    name: Annotated[str, StringConstraints(max_length=100)] = ""
+
+
 class _Print(_Known):
     printed_at: datetime
     result: Result
@@ -249,6 +254,8 @@ class _Print(_Known):
     printer: Annotated[str, StringConstraints(max_length=100)] = ""
     seconds: int | None = None
     grams: float | None = None
+    failed_pieces: list[_FailedPiece] = []
+    lost: _Amount | None = None
     notes: _Text = ""
     spools: list[_Spool] = []
     cost: _Cost | None = None

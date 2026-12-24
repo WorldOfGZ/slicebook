@@ -535,10 +535,29 @@ class NewPrint(BaseModel):
         max_length=32,
         description="Absent, or when no integration knows spools: they stay as they are",
     )
+    failed_pieces: list[Annotated[str, StringConstraints(max_length=200)]] = Field(
+        default=[],
+        max_length=200,
+        description="Of a partial print, the ``label`` of the objects that failed",
+    )
+    lost: float | None = Field(
+        default=None,
+        ge=0,
+        le=100_000,
+        description="Of a partial print, how much of ``grams`` gave nothing. When absent, all of "
+        "it counts as lost",
+    )
     offer: uuid.UUID | None = Field(
         default=None, description="The offer of a printer that this print answers"
     )
     notes: Description = ""
+
+
+class FailedPiece(BaseModel):
+    """An object that failed, on a plate whose others are good."""
+
+    label: str
+    name: str
 
 
 class Print(BaseModel):
@@ -556,7 +575,15 @@ class Print(BaseModel):
     seconds: int | None
     grams: float | None
     spools: list[UsedSpool]
+    failed_pieces: list[FailedPiece] = Field(
+        description="Of a partial print. Their names stay when the version is gone"
+    )
+    lost: float | None = Field(description="Of a partial print, in grams. Null when nobody said it")
     cost: Cost | None = Field(description="With the prices of the day it was written down")
+    lost_cost: float | None = Field(
+        description="What of the cost gave nothing: all of it when a print failed, or when nobody "
+        "said how much is lost"
+    )
     notes: str
     author: str | None
     photos: list[uuid.UUID]
@@ -602,6 +629,19 @@ class UndrawnFile(BaseModel):
     light: bool = Field(description="Whether there is a light copy of it")
 
 
+class Made(BaseModel):
+    """What the prints of a project gave, among those that have a cost in the same currency."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    objects: int = Field(description="How many are complete, with each of their parts")
+    each: float | None = Field(
+        description="What one came to: all that was spent for them, what failed included, without "
+        "the parts that wait for others, nor the hardware. Null while there is none"
+    )
+    currency: str
+
+
 class ProjectView(BaseModel):
     """A project with everything it contains."""
 
@@ -624,6 +664,9 @@ class ProjectView(BaseModel):
     hardware: list[Hardware]
     complete: Complete
     prints: list[Print] = Field(description="Empty when the journal is switched off")
+    made: Made | None = Field(
+        description="Null when no sliced file says what an object is made of, or without costs"
+    )
     members: list[Member]
 
 

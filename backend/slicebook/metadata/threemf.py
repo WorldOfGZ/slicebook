@@ -6,15 +6,16 @@ PrusaSlicer.
 
 import json
 import re
+import time
 import zlib
 from collections.abc import Iterator
 from contextlib import suppress
 from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
-from slicebook.metadata import planned, profiles, slicing, values
+from slicebook.metadata import pieces, planned, profiles, slicing, values
 from slicebook.metadata.details import Details, Filament, Personal, Plate
-from slicebook.metadata.gcode import Pictures
+from slicebook.metadata.gcode import Pictures, metres
 from slicebook.metadata.planned import Standing
 from slicebook.metadata.settings import LONGEST_NAME, Settings, lines, texts
 from slicebook.metadata.xml import Attributes, Broken, Enough, parse
@@ -25,6 +26,7 @@ _PARTS = "Metadata/model_settings.config"
 _PRUSA_PROJECT = "Metadata/Slic3r_PE.config"
 _PRUSA_PARTS = "Metadata/Slic3r_PE_model.config"
 _SLICED = "Metadata/slice_info.config"
+_GCODE = "Metadata/plate_{}.gcode"
 _PICTURE = re.compile(r"Metadata/plate_(\d+)\.png")
 _OTHER_PICTURES = ("Metadata/thumbnail.png", "Thumbnails/thumbnail.png")
 # Its cover, as sites and slicers cut it. The same in three sizes: the largest first.
@@ -56,7 +58,9 @@ def read(path: Path) -> tuple[Details, Pictures]:
         personal = _read_model(archive, details) if _MODEL in names else set[Personal]()
         if _PARTS in names:
             personal |= _read_parts(archive, details, settings)
-        used = _read_slices(archive, details) if _SLICED in names else set[int]()
+        used = _read_slices(archive, details, names) if _SLICED in names else set[int]()
+        if any(plate.pieces for plate in details.plates):
+            details.bed = pieces.bed(settings)
         details.slicing = slicing.describe(settings, used)
         if details.slicing:
             own = _of_objects(archive, names)
@@ -252,10 +256,11 @@ def _describe_plate(plate: Plate, key: str, value: str) -> None:
         plate.name = values.words(value) or ""
 
 
-def _read_slices(archive: ZipFile, details: Details) -> set[int]:
+def _read_slices(archive: ZipFile, details: Details, names: set[str]) -> set[int]:
     """Times and weights, once sliced. Returns the filaments that are used, from 0."""
     known = {plate.number: plate for plate in details.plates}
     used: set[int] = set()
+    labels: dict[str, str] = {}
     plate = Plate(number=0)
 
     def start(tag: str, attributes: Attributes) -> None:
@@ -273,6 +278,7 @@ def _read_slices(archive: ZipFile, details: Details) -> set[int]:
                 plate.grams = values.number(value)
         elif tag == "object" and attributes.get("skipped") != "true":
             plate.objects.append(values.words(attributes.get("name", "")) or "")
+            labels[attributes.get("identify_id", "")] = plate.objects[-1]
         elif tag == "filament":
             if (number := attributes.get("id", "")).isdecimal():
                 used.add(int(number) - 1)
@@ -287,6 +293,14 @@ def _read_slices(archive: ZipFile, details: Details) -> set[int]:
 
     parse(take(archive, _SLICED), start)
     details.plates = list(known.values())
+    # All the plates together: one of a hundred has as little time as a single one.
+    until = time.monotonic() + pieces.PATIENCE
+    for one in details.plates:
+        if (name := _GCODE.format(one.number)) in names:
+            with archive.open(name) as file:
+                one.pieces = pieces.read(
+                    file, grams=one.grams, metres=metres(one), names=labels, until=until
+                )
     return used
 
 

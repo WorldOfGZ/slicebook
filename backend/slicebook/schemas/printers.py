@@ -194,4 +194,10 @@ class OfferView(BaseModel):
     seconds: int | None
     grams: float | None
     filament: list[OfferedFilament]
+    stopped: list[str] = Field(
+        description="The ``label`` of the objects that were stopped before the end"
+    )
+    pieces: int | None = Field(
+        description="How many objects its plate has. Null when the file does not say it"
+    )
     object: ObjectPicture | None

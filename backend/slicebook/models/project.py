@@ -251,6 +251,10 @@ class Print(Base):
     printer: Mapped[str] = mapped_column(String(100), default="")
     seconds: Mapped[int | None] = mapped_column(default=None)
     grams: Mapped[float | None] = mapped_column(Float, default=None)
+    # Of a partial print (docs/adr/0038): the objects that failed, as {label, name}, and how much
+    # of ``grams`` is lost. None when nobody said it: all of it then counts as lost.
+    failed_pieces: Mapped[list[dict[str, str]]] = mapped_column(JSON, default=list)
+    lost: Mapped[float | None] = mapped_column(Float, default=None)
     # Where the filament came from (services/spools.py), and what it cost (integrations/cost).
     spools: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
     cost: Mapped[dict[str, Any] | None] = mapped_column(JSON, default=None)

@@ -17,6 +17,7 @@ from slicebook.schemas.projects import (
     Complete,
     CountedFile,
     Hardware,
+    Made,
     Member,
     NewHardware,
     NewMember,
@@ -33,7 +34,7 @@ from slicebook.schemas.projects import (
     ProjectUpdate,
     ProjectView,
 )
-from slicebook.services import archives, costs, hardware, instance, notes, projects, rights
+from slicebook.services import archives, costs, hardware, instance, made, notes, projects, rights
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 articles = APIRouter(prefix="/hardware", tags=["projects"])
@@ -47,6 +48,8 @@ def _describe(db: Db, project: Project, user: User) -> ProjectView:
     if role is None:
         raise AppError(ErrorCode.NOT_FOUND, "Unknown project", 404)
     estimate = costs.estimator(db)
+    journal = instance.read(db).print_journal
+    gave = made.of(project) if journal and costs.shown(db) else None
     # What was taken out of a note may have been for a reason: only editors are told of it.
     older = notes.counts(db, project) if rights.allows(role, ProjectRole.EDITOR) else {}
     return ProjectView(
@@ -66,7 +69,8 @@ def _describe(db: Db, project: Project, user: User) -> ProjectView:
         links=[ProjectLink.model_validate(link) for link in project.links],
         hardware=[Hardware.model_validate(one) for one in project.hardware],
         complete=_count(costs.complete(db, project, estimate)),
-        prints=describe_prints(db, project.prints) if instance.read(db).print_journal else [],
+        prints=describe_prints(db, project.prints) if journal else [],
+        made=Made.model_validate(gave) if gave else None,
         members=[
             Member(
                 user_id=member.user_id,

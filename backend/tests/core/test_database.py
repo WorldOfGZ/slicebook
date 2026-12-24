@@ -387,6 +387,26 @@ def test_notes_that_are_there_start_without_a_history() -> None:
         assert connection.scalar(text("SELECT count(*) FROM old_notes")) == 0
 
 
+def test_sliced_files_are_read_again_for_their_objects() -> None:
+    """Prints that are there say nothing of what failed on them."""
+    _start_from("0028")
+    with get_engine().connect() as connection:
+        _fill(connection)
+        connection.execute(text("UPDATE files SET name = 'arm.GCODE'"))
+        connection.execute(text("UPDATE file_versions SET analysis = 'done'"))
+        connection.commit()
+    command.upgrade(alembic_config(), "0029")
+    with get_engine().connect() as connection:
+        assert connection.scalar(text("SELECT analysis FROM file_versions")) == "pending"
+        found = connection.execute(text("SELECT failed_pieces, lost FROM prints")).one()
+        assert tuple(found) == ("[]", None)
+        assert connection.scalar(text("SELECT stopped FROM offers")) == "[]"
+    command.downgrade(alembic_config(), "0028")
+    with get_engine().connect() as connection:
+        columns = {one["name"] for one in inspect(connection).get_columns("prints")}
+        assert columns.isdisjoint({"failed_pieces", "lost"})
+
+
 def test_a_migration_that_fails_changes_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
     """The next start finds the database as it was, not half changed."""
     # The next one rebuilds a table that others refer to.

@@ -13061,6 +13061,15 @@
             "description": "A CAD file has one, with its preview and nothing else",
             "default": []
           },
+          "bed": {
+            "items": {
+              "$ref": "#/components/schemas/Point"
+            },
+            "type": "array",
+            "title": "Bed",
+            "description": "The corners of the bed, in mm, when the objects of a plate are known",
+            "default": []
+          },
           "personal": {
             "items": {
               "$ref": "#/components/schemas/Personal"
@@ -13193,6 +13202,25 @@
         ],
         "title": "ErrorCode",
         "description": "Every code the API can return."
+      },
+      "FailedPiece": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "name"
+        ],
+        "title": "FailedPiece",
+        "description": "An object that failed, on a plate whose others are good."
       },
       "FieldError": {
         "properties": {
@@ -14499,6 +14527,39 @@
         "title": "LogEntry",
         "description": "A line. In English, like the logs of the container: it is made to be shown to others."
       },
+      "Made": {
+        "properties": {
+          "objects": {
+            "type": "integer",
+            "title": "Objects",
+            "description": "How many are complete, with each of their parts"
+          },
+          "each": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Each",
+            "description": "What one came to: all that was spent for them, what failed included, without the parts that wait for others, nor the hardware. Null while there is none"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          }
+        },
+        "type": "object",
+        "required": [
+          "objects",
+          "each",
+          "currency"
+        ],
+        "title": "Made",
+        "description": "What the prints of a project gave, among those that have a cost in the same currency."
+      },
       "MaterialView": {
         "properties": {
           "name": {
@@ -14893,6 +14954,31 @@
             ],
             "title": "Spools",
             "description": "Absent, or when no integration knows spools: they stay as they are"
+          },
+          "failed_pieces": {
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Failed Pieces",
+            "description": "Of a partial print, the ``label`` of the objects that failed",
+            "default": []
+          },
+          "lost": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lost",
+            "description": "Of a partial print, how much of ``grams`` gave nothing. When absent, all of it counts as lost"
           },
           "offer": {
             "anyOf": [
@@ -15410,6 +15496,26 @@
             "type": "array",
             "title": "Filament"
           },
+          "stopped": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Stopped",
+            "description": "The ``label`` of the objects that were stopped before the end"
+          },
+          "pieces": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pieces",
+            "description": "How many objects its plate has. Null when the file does not say it"
+          },
           "object": {
             "anyOf": [
               {
@@ -15437,6 +15543,8 @@
           "seconds",
           "grams",
           "filament",
+          "stopped",
+          "pieces",
           "object"
         ],
         "title": "OfferView",
@@ -15722,6 +15830,48 @@
         "title": "Picture",
         "description": "A picture of an object on nothing, with its shadow. Always from the same angle."
       },
+      "Piece": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "What the printer knows it by"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Empty when the file does not say it"
+          },
+          "grams": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grams",
+            "description": "Its part of the weight of the plate"
+          },
+          "outline": {
+            "items": {
+              "$ref": "#/components/schemas/Point"
+            },
+            "type": "array",
+            "title": "Outline",
+            "description": "Seen from above, in mm on the bed",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "name"
+        ],
+        "title": "Piece",
+        "description": "An object that a printer can leave out, while it goes on with the others."
+      },
       "Place": {
         "properties": {
           "project_id": {
@@ -15848,6 +15998,15 @@
             "type": "boolean",
             "title": "Picture",
             "default": false
+          },
+          "pieces": {
+            "items": {
+              "$ref": "#/components/schemas/Piece"
+            },
+            "type": "array",
+            "title": "Pieces",
+            "description": "Its objects one by one. Empty when the file is not sliced, or does not tell them apart",
+            "default": []
           }
         },
         "type": "object",
@@ -15856,6 +16015,19 @@
         ],
         "title": "Plate",
         "description": "One print. The numbers are missing when the file is not sliced."
+      },
+      "Point": {
+        "prefixItems": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "number"
+          }
+        ],
+        "type": "array",
+        "maxItems": 2,
+        "minItems": 2
       },
       "Print": {
         "properties": {
@@ -15960,6 +16132,26 @@
             "type": "array",
             "title": "Spools"
           },
+          "failed_pieces": {
+            "items": {
+              "$ref": "#/components/schemas/FailedPiece"
+            },
+            "type": "array",
+            "title": "Failed Pieces",
+            "description": "Of a partial print. Their names stay when the version is gone"
+          },
+          "lost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lost",
+            "description": "Of a partial print, in grams. Null when nobody said it"
+          },
           "cost": {
             "anyOf": [
               {
@@ -15970,6 +16162,18 @@
               }
             ],
             "description": "With the prices of the day it was written down"
+          },
+          "lost_cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lost Cost",
+            "description": "What of the cost gave nothing: all of it when a print failed, or when nobody said how much is lost"
           },
           "notes": {
             "type": "string",
@@ -16009,7 +16213,10 @@
           "seconds",
           "grams",
           "spools",
+          "failed_pieces",
+          "lost",
           "cost",
+          "lost_cost",
           "notes",
           "author",
           "photos"
@@ -16881,6 +17088,17 @@
             "title": "Prints",
             "description": "Empty when the journal is switched off"
           },
+          "made": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Made"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when no sliced file says what an object is made of, or without costs"
+          },
           "members": {
             "items": {
               "$ref": "#/components/schemas/Member"
@@ -16908,6 +17126,7 @@
           "hardware",
           "complete",
           "prints",
+          "made",
           "members"
         ],
         "title": "ProjectView",

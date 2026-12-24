@@ -23,6 +23,8 @@ class FakePrinter:
         self.metadata: dict[str, dict[str, Any]] = {}
         # What its heads hold. Only a Snapmaker says it: the others answer with nothing.
         self.heads: dict[str, Any] = {}
+        # The objects of the plate that someone stopped, as Klipper says them.
+        self.stopped: Any = []
         self.asked: list[tuple[str, str]] = []
         self.keys: set[str | None] = set()
         self.address = ""
@@ -43,6 +45,7 @@ class FakePrinter:
             **about,
         }
         self.state, self.file, self.position = "printing", file, 100
+        self.stopped = []
         self.jobs.append(self._job("in_progress"))
 
     def load(self, *heads: tuple[str, str, str] | None, order: Sequence[int] = ()) -> None:
@@ -111,6 +114,7 @@ def fake_printer() -> Iterator[FakePrinter]:
                         "print_stats": stats,
                         "virtual_sdcard": card,
                         "print_task_config": heads,
+                        "exclude_object": {"excluded_objects": fake.stopped},
                     }
                 }
             if path == "/server/files/metadata":

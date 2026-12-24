@@ -9,8 +9,10 @@ from slicebook.integrations.contract import (
     IntegrationError,
     Job,
     JobFilament,
+    LeftOut,
     Loaded,
     PrinterActivity,
+    PrinterState,
     Problem,
 )
 from slicebook.integrations.moonraker.integration import Moonraker, Settings
@@ -74,6 +76,24 @@ def test_what_is_loaded_for_each_filament(printer: FakePrinter) -> None:
     assert client.state().loaded == []
 
 
+def test_objects_that_were_stopped(printer: FakePrinter) -> None:
+    """While it prints, and until the next one starts."""
+    client = _client(printer)
+    printer.start("plate.gcode")
+    assert client.state().left_out is None
+    printer.stopped = ["ARM_ID_1_COPY_0"]
+    assert client.state().left_out == LeftOut("plate.gcode", ["ARM_ID_1_COPY_0"])
+    printer.end()
+    assert client.state() == PrinterState(
+        PrinterActivity.IDLE, left_out=LeftOut("plate.gcode", ["ARM_ID_1_COPY_0"])
+    )
+    printer.start("plate.gcode")
+    assert client.state().left_out is None
+    # Another program, which means something else by it.
+    printer.stopped = {"arm": True}
+    assert client.state().left_out is None
+
+
 def test_nothing_that_tells_a_spool_from_its_twins_is_asked(
     printer: FakePrinter, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -95,6 +115,8 @@ def test_nothing_that_tells_a_spool_from_its_twins_is_asked(
         "virtual_sdcard",
         "print_task_config=filament_vendor,filament_type,filament_color_rgba,filament_exist,"
         "extruder_map_table",
+        # Neither their shape nor where they are: the file says it.
+        "exclude_object=excluded_objects",
     ]
 
 

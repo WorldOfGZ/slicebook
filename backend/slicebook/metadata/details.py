@@ -24,6 +24,18 @@ class Filament(BaseModel):
     metres: float | None = None
 
 
+type Point = tuple[float, float]
+
+
+class Piece(BaseModel):
+    """An object that a printer can leave out, while it goes on with the others."""
+
+    label: str = Field(description="What the printer knows it by")
+    name: str = Field(description="Empty when the file does not say it")
+    grams: float | None = Field(default=None, description="Its part of the weight of the plate")
+    outline: list[Point] = Field(default=[], description="Seen from above, in mm on the bed")
+
+
 class Plate(BaseModel):
     """One print. The numbers are missing when the file is not sliced."""
 
@@ -35,6 +47,11 @@ class Plate(BaseModel):
     filaments: list[Filament] = []
     objects: list[str] = Field(default=[], description="Names given by the slicer")
     picture: bool = False
+    pieces: list[Piece] = Field(
+        default=[],
+        description="Its objects one by one. Empty when the file is not sliced, or does not tell "
+        "them apart",
+    )
 
 
 class Supports(StrEnum):
@@ -138,6 +155,10 @@ class Details(BaseModel):
     layer_height: float | None = Field(default=None, description="In mm")
     plates: list[Plate] = Field(
         default=[], description="A CAD file has one, with its preview and nothing else"
+    )
+    bed: list[Point] = Field(
+        default=[],
+        description="The corners of the bed, in mm, when the objects of a plate are known",
     )
     personal: list[Personal] = Field(
         default=[],

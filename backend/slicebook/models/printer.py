@@ -51,3 +51,5 @@ class Offer(Base):
     seconds: Mapped[int | None] = mapped_column(default=None)
     grams: Mapped[float | None] = mapped_column(Float, default=None)
     filament: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
+    # The objects that were stopped before the end, as the printer calls them.
+    stopped: Mapped[list[str]] = mapped_column(JSON, default=list)

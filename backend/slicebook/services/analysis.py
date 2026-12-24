@@ -20,7 +20,7 @@ from slicebook.core.logging import get_logger
 from slicebook.metadata.__main__ import EXTENSIONS
 from slicebook.metadata.details import Details
 from slicebook.models import Analysis, FileVersion, Project, ProjectFile, WaitingFile
-from slicebook.services import changes, isolated
+from slicebook.services import changes, isolated, made
 from slicebook.storage import library, locks, names, pictures
 
 logger = get_logger(__name__)
@@ -198,6 +198,10 @@ def _read(path: Path, extension: str, version_id: uuid.UUID) -> dict[str, Any] |
     return details.model_dump(mode="json")
 
 
+def _tells_objects_apart(version: FileVersion) -> bool:
+    return any(plate.get("pieces") for plate in (version.details or {}).get("plates", []))
+
+
 def _save(
     db: Session, project_id: uuid.UUID, version_id: uuid.UUID, details: dict[str, Any] | None
 ) -> None:
@@ -206,8 +210,12 @@ def _save(
             version = db.get(FileVersion, version_id)
             if version is None:
                 return
+            file = changes.child(project.files, version.file_id)
+            known = any(map(_tells_objects_apart, file.versions))
             # What was read once stays, when a file that is read again is away.
             version.details = details or version.details
+            if not known and _tells_objects_apart(version):
+                made.settle(project, file)
             version.analysis = Analysis.DONE if version.details else Analysis.FAILED
             # Not a change that someone made: the date of the project stays.
             db.execute(

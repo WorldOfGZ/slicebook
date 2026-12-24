@@ -15,6 +15,7 @@ from slicebook.models import Print as Entry
 from slicebook.models.base import utc_now
 from slicebook.schemas.projects import (
     Cost,
+    FailedPiece,
     NewPrint,
     Print,
     PrintInProject,
@@ -22,7 +23,7 @@ from slicebook.schemas.projects import (
     Source,
     UsedSpool,
 )
-from slicebook.services import accounts, costs, prints, rights, spools
+from slicebook.services import accounts, costs, made, prints, rights, spools
 
 in_project = APIRouter(prefix="/projects/{project_id}/prints", tags=["prints"])
 router = APIRouter(tags=["prints"])
@@ -51,7 +52,10 @@ def describe_prints(db: Db, entries: Sequence[Entry]) -> list[Print]:
             seconds=entry.seconds,
             grams=entry.grams,
             spools=[_used(spool, source) for spool in entry.spools],
+            failed_pieces=[FailedPiece.model_validate(one) for one in entry.failed_pieces],
+            lost=entry.lost,
             cost=Cost.model_validate(entry.cost) if priced and entry.cost else None,
+            lost_cost=made.lost(entry) if priced else None,
             notes=entry.notes,
             author=authors.get(entry.created_by),
             photos=photos[entry.id],
@@ -93,6 +97,7 @@ def _used(spool: spools.Used, source: str | None) -> UsedSpool:
 
 
 def _written(body: NewPrint, now: datetime) -> prints.Written:
+    partial = body.result == Result.PARTIAL
     return prints.Written(
         printed_at=body.printed_at or now,
         result=body.result,
@@ -106,6 +111,8 @@ def _written(body: NewPrint, now: datetime) -> prints.Written:
         spools=None
         if body.spools is None
         else [spools.Chosen(one.id, one.grams) for one in body.spools],
+        failed_pieces=body.failed_pieces if partial else [],
+        lost=body.lost if partial else None,
         notes=body.notes,
     )
 

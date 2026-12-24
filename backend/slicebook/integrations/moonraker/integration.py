@@ -15,6 +15,7 @@ from slicebook.integrations.contract import (
     IntegrationError,
     Job,
     JobFilament,
+    LeftOut,
     Loaded,
     PrinterActivity,
     PrinterSource,
@@ -71,11 +72,17 @@ class _Heads(_Known):
     extruder_map_table: list[int] = []
 
 
+class _Objects(_Known):
+    # Klipper keeps them until the next job starts.
+    excluded_objects: list[str] = []
+
+
 class _Status(_Known):
     print_stats: _PrintStats
     virtual_sdcard: _Card
     # Klipper answers with nothing for what a printer does not have.
     print_task_config: Any = None
+    exclude_object: Any = None
 
 
 class _Metadata(_Known):
@@ -136,13 +143,17 @@ class Moonraker(PrinterSource):
         class Answer(_Known):
             status: _Status
 
-        path = f"/printer/objects/query?print_stats&virtual_sdcard&print_task_config={_HEADS}"
+        path = (
+            f"/printer/objects/query?print_stats&virtual_sdcard&print_task_config={_HEADS}"
+            "&exclude_object=excluded_objects"
+        )
         status = self._read(Answer, path).status
         activity = _ACTIVITIES.get(status.print_stats.state, PrinterActivity.IDLE)
         file = status.print_stats.filename
+        left_out = _left_out(status.exclude_object, file)
         if activity == PrinterActivity.IDLE or not file:
             self._about = None
-            return PrinterState(activity)
+            return PrinterState(activity, left_out=left_out)
         about = self._metadata(file)
         progress = _progress(status.virtual_sdcard, about)
         return PrinterState(
@@ -151,6 +162,7 @@ class Moonraker(PrinterSource):
             progress=round(progress, 4),
             left=round(about.estimated_time * (1 - progress)) if about.estimated_time else None,
             loaded=_loaded(status.print_task_config, about),
+            left_out=left_out,
         )
 
     def last_job(self) -> str:
@@ -240,6 +252,15 @@ def _weights(about: _Metadata) -> list[tuple[int, float]]:
     if not weights:
         weights = [about.filament_weight_total] if about.filament_weight_total else []
     return [(rank, grams) for rank, grams in enumerate(weights) if grams >= _CRUMBS]
+
+
+def _left_out(said: Any, file: str | None) -> LeftOut | None:
+    """What someone stopped, for the printers that can go on without it."""
+    try:
+        labels = _Objects.model_validate(said or {}).excluded_objects
+    except ValidationError:
+        return None
+    return LeftOut(file, labels) if file and labels else None
 
 
 def _loaded(said: Any, about: _Metadata) -> list[Loaded | None]:

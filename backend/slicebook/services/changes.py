@@ -193,6 +193,8 @@ def _describe(project: Project) -> dict[str, Any]:
                 "printer": entry.printer,
                 "seconds": entry.seconds,
                 "grams": entry.grams,
+                "failed_pieces": entry.failed_pieces,
+                "lost": entry.lost,
                 "spools": [
                     {name: used[name] for name in ("name", "material", "color", "grams")}
                     for used in entry.spools

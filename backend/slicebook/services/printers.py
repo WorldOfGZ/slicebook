@@ -25,6 +25,7 @@ from slicebook.integrations.contract import (
     IntegrationError,
     Job,
     JobFilament,
+    LeftOut,
     Loaded,
     Manifest,
     PrinterActivity,
@@ -84,6 +85,8 @@ class _Watched:
     unknown: int = 0
     # What was in the printer for each filament of the last job that was under way, and its file.
     loaded: tuple[str, Sequence[Loaded | None]] | None = None
+    # The objects that it stopped before the end, of the last job.
+    left_out: LeftOut | None = None
     _read: tuple[Job, str] | None = None
 
     def digest(self, job: Job) -> str:
@@ -116,6 +119,11 @@ class _Watched:
             else one
             for one, loaded in zip(done.filament, known[1], strict=True)
         ]
+
+    def stopped(self, done: Finished) -> list[str]:
+        """The objects of a job that ended which were stopped before."""
+        known, self.left_out = self.left_out, None
+        return list(known.labels) if known and known.file == done.job.file else []
 
 
 _watched: dict[uuid.UUID, _Watched] = {}
@@ -286,6 +294,9 @@ def _look(db: Session, printer: Printer) -> None:
     another = state.job != watched.job or before.state is None
     if another or before.state is None or before.state.activity != state.activity:
         watched.look_back = _LOOKS_BACK
+    if state.left_out and state.job is None:
+        # Of the job that has just ended.
+        watched.left_out = state.left_out
     if watched.look_back:
         watched.look_back -= 1
         # Before the job under way: what someone said of the one that ended goes with it.
@@ -297,6 +308,7 @@ def _look(db: Session, printer: Printer) -> None:
     watched.live = Live(state=state, match=_match(db, printer, watched, state.job, another=another))
     if state.job:
         watched.remember(state.job, state.loaded)
+        watched.left_out = state.left_out
     watched.job = state.job
 
 
@@ -337,11 +349,14 @@ def _collect(db: Session, printer: Printer, watched: _Watched) -> None:
         printer.last_job = watched.source.last_job()
         db.commit()
         return
-    for done in watched.source.finished(printer.last_job):
+    ended = watched.source.finished(printer.last_job)
+    for done in ended:
+        # The printer only knows it of the last one.
+        stopped = watched.stopped(done) if done is ended[-1] else []
         # Forgotten with the job, also when it comes from no project.
         filament = watched.used(done)
         if instance.read(db).print_journal and done.ended_at > utc_now() - OFFERED:
-            _propose(db, printer, watched, replace(done, filament=filament))
+            _propose(db, printer, watched, replace(done, filament=filament), stopped)
         # With the offer, in one step: it is never made twice.
         printer.last_job = done.id
         # A printer does one thing at a time: what someone said was about this one.
@@ -349,7 +364,9 @@ def _collect(db: Session, printer: Printer, watched: _Watched) -> None:
         db.commit()
 
 
-def _propose(db: Session, printer: Printer, watched: _Watched, done: Finished) -> None:
+def _propose(
+    db: Session, printer: Printer, watched: _Watched, done: Finished, stopped: list[str]
+) -> None:
     match = _claimed(db, printer) or recognition.recognise(
         db, done.job, lambda: watched.digest(done.job)
     )
@@ -362,12 +379,20 @@ def _propose(db: Session, printer: Printer, watched: _Watched, done: Finished) -
             **known,
             printer=printer.name,
             printed_at=done.ended_at,
-            result=Result.SUCCESS if done.worked else Result.FAILED,
+            result=_result(done, stopped),
             seconds=done.seconds,
             grams=grams(done),
             filament=[asdict(one) for one in done.filament],
+            stopped=stopped,
         )
     )
+
+
+def _result(done: Finished, stopped: list[str]) -> Result:
+    if not done.worked:
+        return Result.FAILED
+    # The printer went to the end, without some of its objects.
+    return Result.PARTIAL if stopped else Result.SUCCESS
 
 
 def grams(done: Finished) -> float | None:

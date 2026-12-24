@@ -269,10 +269,20 @@ def list_offers(db: Db, caller: CallerDep) -> list[OfferView]:
                 seconds=offer.seconds,
                 grams=offer.grams,
                 filament=[OfferedFilament.model_validate(one) for one in offer.filament],
+                stopped=offer.stopped,
+                pieces=_pieces(version, offer.plate),
                 object=_drawn(version, offer.plate),
             )
         )
     return found
+
+
+def _pieces(version: FileVersion | None, number: int | None) -> int | None:
+    plates = ((version.details if version else None) or {}).get("plates", [])
+    return (
+        sum(len(plate.get("pieces", [])) for plate in plates if number in {None, plate["number"]})
+        or None
+    )
 
 
 @router.delete("/offers/{offer_id}", operation_id="declineOffer", status_code=_DONE)

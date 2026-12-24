@@ -257,6 +257,15 @@ class Loaded:
 
 
 @dataclass(frozen=True)
+class LeftOut:
+    """The objects of a plate that were stopped, while the printer went on with the others."""
+
+    file: str
+    # What the printer knows them by, as in ``Piece.label`` (metadata/pieces.py).
+    labels: Sequence[str]
+
+
+@dataclass(frozen=True)
 class PrinterState:
     """What a printer is doing now. Shown, and never kept."""
 
@@ -269,6 +278,8 @@ class PrinterState:
     # One for each ``Finished.filament`` that the job will have, in the same order. None for a head
     # that says nothing, and empty for the printers that never do.
     loaded: Sequence[Loaded | None] = ()
+    # Of the job under way, or of the last one while the printer remembers it.
+    left_out: LeftOut | None = None
 
 
 @dataclass(frozen=True)

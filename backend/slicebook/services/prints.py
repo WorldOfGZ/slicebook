@@ -41,6 +41,9 @@ class Written:
     seconds: int | None
     grams: float | None
     notes: str
+    # Of a partial print: what the printer calls the objects that failed, and how much is lost.
+    failed_pieces: list[str]
+    lost: float | None
     # None: say nothing of the spools.
     spools: list[spools.Chosen] | None = None
 
@@ -69,6 +72,7 @@ def add(  # noqa: PLR0913, PLR0917 - a print, and where it comes from
         entry = Print(created_by=user.id, spools=[])
         _fill(entry, written, known)
         _tie(entry, project, printed)
+        _name_pieces(entry, project, written.failed_pieces)
         entry.cost = costs.of_print(db, entry, _details(project, entry), shelf)
         project.prints.append(entry)
         if offer:
@@ -88,14 +92,17 @@ def change(
         # A version that is gone cannot be chosen again: the print keeps what it knows.
         if printed is not None or _exists(project, entry.version_id):
             _tie(entry, project, printed)
+        _name_pieces(entry, project, written.failed_pieces)
         entry.cost = costs.of_print(db, entry, _details(project, entry), shelf)
     return entry
 
 
 def _fill(entry: Print, written: Written, known: spools.AtHand | None) -> None:
     for field in fields(written):
-        if field.name != "spools":
+        if field.name not in {"failed_pieces", "spools"}:
             setattr(entry, field.name, getattr(written, field.name))
+    if entry.lost is not None and entry.grams:
+        entry.lost = min(entry.lost, entry.grams)
     # Without an integration that knows the spools, those of a print stay as they are.
     if written.spools is not None and known:
         entry.spools = spools.merge(entry.spools, written.spools, known)
@@ -118,6 +125,18 @@ def _tie(entry: Print, project: Project, printed: Printed) -> None:
     if version is None:
         raise AppError(ErrorCode.NOT_FOUND, "Unknown version", 404)
     entry.version_id, entry.file_name, entry.number = version.id, file.name, number
+
+
+def _name_pieces(entry: Print, project: Project, labels: list[str]) -> None:
+    """Keep the names of what failed, with the print: its version may go."""
+    names = {piece["label"]: piece["name"] for piece in entry.failed_pieces or ()}
+    for plate in (_details(project, entry) or {}).get("plates", []):
+        names |= {piece["label"]: piece["name"] for piece in plate.get("pieces", [])}
+    if unknown := set(labels) - set(names):
+        raise AppError(ErrorCode.NOT_FOUND, f"Unknown objects: {len(unknown)}", 404)
+    entry.failed_pieces = [
+        {"label": label, "name": names[label]} for label in dict.fromkeys(labels)
+    ]
 
 
 def _exists(project: Project, version_id: uuid.UUID | None) -> bool:

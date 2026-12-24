@@ -2816,6 +2816,12 @@ export interface components {
              */
             plates: components["schemas"]["Plate"][];
             /**
+             * Bed
+             * @description The corners of the bed, in mm, when the objects of a plate are known
+             * @default []
+             */
+            bed: components["schemas"]["Point"][];
+            /**
              * Personal
              * @description What the file says about people. Removed from public downloads, for the formats that can be cleaned
              * @default []
@@ -2859,6 +2865,16 @@ export interface components {
          * @enum {string}
          */
         ErrorCode: "already_set_up" | "changed_meanwhile" | "code_required" | "confirm_password" | "copy_failed" | "csrf_failed" | "disk_full" | "file_damaged" | "file_missing" | "forbidden" | "integration_failed" | "internal" | "invalid_request" | "job_gone" | "journal_off" | "last_admin" | "last_owner" | "library_unavailable" | "link_unknown" | "method_not_allowed" | "name_taken" | "not_found" | "password_required" | "signed_out" | "too_large" | "too_many_attempts" | "unavailable" | "unknown_account" | "unreadable_photo" | "username_taken" | "wrong_code" | "wrong_content" | "wrong_credentials" | "wrong_extension" | "wrong_password" | "wrong_settings" | "wrong_setup_code";
+        /**
+         * FailedPiece
+         * @description An object that failed, on a plate whose others are good.
+         */
+        FailedPiece: {
+            /** Label */
+            label: string;
+            /** Name */
+            name: string;
+        };
         /**
          * FieldError
          * @description One invalid field. The rejected value is never repeated back.
@@ -3469,6 +3485,24 @@ export interface components {
             trace: string | null;
         };
         /**
+         * Made
+         * @description What the prints of a project gave, among those that have a cost in the same currency.
+         */
+        Made: {
+            /**
+             * Objects
+             * @description How many are complete, with each of their parts
+             */
+            objects: number;
+            /**
+             * Each
+             * @description What one came to: all that was spent for them, what failed included, without the parts that wait for others, nor the hardware. Null while there is none
+             */
+            each: number | null;
+            /** Currency */
+            currency: string;
+        };
+        /**
          * MaterialView
          * @description A material of the sliced files, and what the spools at hand say of its price.
          */
@@ -3655,6 +3689,17 @@ export interface components {
              * @description Absent, or when no integration knows spools: they stay as they are
              */
             spools?: components["schemas"]["ChosenSpool"][] | null;
+            /**
+             * Failed Pieces
+             * @description Of a partial print, the ``label`` of the objects that failed
+             * @default []
+             */
+            failed_pieces: string[];
+            /**
+             * Lost
+             * @description Of a partial print, how much of ``grams`` gave nothing. When absent, all of it counts as lost
+             */
+            lost?: number | null;
             /**
              * Offer
              * @description The offer of a printer that this print answers
@@ -3925,6 +3970,16 @@ export interface components {
             grams: number | null;
             /** Filament */
             filament: components["schemas"]["OfferedFilament"][];
+            /**
+             * Stopped
+             * @description The ``label`` of the objects that were stopped before the end
+             */
+            stopped: string[];
+            /**
+             * Pieces
+             * @description How many objects its plate has. Null when the file does not say it
+             */
+            pieces: number | null;
             object: components["schemas"]["ObjectPicture"] | null;
         };
         /**
@@ -4065,6 +4120,33 @@ export interface components {
             tag: string;
         };
         /**
+         * Piece
+         * @description An object that a printer can leave out, while it goes on with the others.
+         */
+        Piece: {
+            /**
+             * Label
+             * @description What the printer knows it by
+             */
+            label: string;
+            /**
+             * Name
+             * @description Empty when the file does not say it
+             */
+            name: string;
+            /**
+             * Grams
+             * @description Its part of the weight of the plate
+             */
+            grams?: number | null;
+            /**
+             * Outline
+             * @description Seen from above, in mm on the bed
+             * @default []
+             */
+            outline: components["schemas"]["Point"][];
+        };
+        /**
          * Place
          * @description A project, and a file of it.
          */
@@ -4129,7 +4211,17 @@ export interface components {
              * @default false
              */
             picture: boolean;
+            /**
+             * Pieces
+             * @description Its objects one by one. Empty when the file is not sliced, or does not tell them apart
+             * @default []
+             */
+            pieces: components["schemas"]["Piece"][];
         };
+        Point: [
+            number,
+            number
+        ];
         /**
          * Print
          * @description A print that someone wrote down.
@@ -4166,8 +4258,23 @@ export interface components {
             grams: number | null;
             /** Spools */
             spools: components["schemas"]["UsedSpool"][];
+            /**
+             * Failed Pieces
+             * @description Of a partial print. Their names stay when the version is gone
+             */
+            failed_pieces: components["schemas"]["FailedPiece"][];
+            /**
+             * Lost
+             * @description Of a partial print, in grams. Null when nobody said it
+             */
+            lost: number | null;
             /** @description With the prices of the day it was written down */
             cost: components["schemas"]["Cost"] | null;
+            /**
+             * Lost Cost
+             * @description What of the cost gave nothing: all of it when a print failed, or when nobody said how much is lost
+             */
+            lost_cost: number | null;
             /** Notes */
             notes: string;
             /** Author */
@@ -4570,6 +4677,8 @@ export interface components {
              * @description Empty when the journal is switched off
              */
             prints: components["schemas"]["Print"][];
+            /** @description Null when no sliced file says what an object is made of, or without costs */
+            made: components["schemas"]["Made"] | null;
             /** Members */
             members: components["schemas"]["Member"][];
         };
