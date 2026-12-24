@@ -49,9 +49,11 @@ test.describe('the owner', () => {
     await createProject(page, `Lamp ${mark}`);
     await add(page, { 'arm.gcode': gcode(mark, 30, 10), 'base.gcode': gcode(mark, 60, 25) });
     await expect(page.getByRole('dialog')).toBeHidden();
+    const list = page.getByRole('region', { name: 'Parts list' });
     // Under the cost of a file, or under its time while nothing works costs out.
     await page.getByRole('button', { name: 'See what it takes' }).click();
-    const list = page.getByRole('dialog', { name: 'One complete object' });
+    await expect(list).toBeFocused();
+    await expect(list.getByRole('heading')).toBeInViewport();
     // Two files and their total.
     await expect(list.getByRole('listitem')).toHaveCount(3);
     await checkAccessibility();
@@ -88,17 +90,12 @@ test.describe('the owner', () => {
     await page.getByRole('dialog', { name: `Delete Screw ${mark}?` }).getByRole('button', { name: 'Delete' }).click();
     await expect(list).not.toContainText(`Screw ${mark}`);
 
-    // Escape closes one window at a time, and the menu of the project leads there too.
+    // Nothing changes when someone gives up.
     await list.getByRole('button', { name: 'Change: base.gcode' }).click();
     await expect(page.getByRole('dialog', { name: 'base.gcode' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog', { name: 'base.gcode' })).toBeHidden();
-    await expect(list).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(list).toBeHidden();
-    await page.getByRole('button', { name: 'Project actions' }).click();
-    await page.getByRole('menuitem', { name: 'One complete object' }).click();
-    await expect(list).toBeVisible();
+    await expect(list.getByRole('listitem').filter({ hasText: 'base.gcode' })).toContainText('1 x');
   });
 
   test('a print that makes several objects at once', async ({ page, checkAccessibility }) => {
@@ -107,8 +104,7 @@ test.describe('the owner', () => {
     const rings = Array.from({ length: 6 }, (_, at) => ({ name: `ring ${mark} ${at}`, grams: 5, at: [30 + 30 * at, 100] as const, half: 12 }));
     await add(page, { 'rings.gcode': plateOf(rings) });
     await expect(page.getByRole('dialog')).toBeHidden();
-    await page.getByRole('button', { name: 'See what it takes' }).click({ timeout: 20_000 });
-    const list = page.getByRole('dialog', { name: 'One complete object' });
+    const list = page.getByRole('region', { name: 'Parts list' });
     await list.getByRole('button', { name: 'Change: rings.gcode' }).click();
     const rung = page.getByRole('dialog', { name: 'rings.gcode' });
     const several = rung.getByRole('radio', { name: 'One print makes several' });
@@ -132,7 +128,6 @@ test.describe('the owner', () => {
     await expect(rung).toBeHidden();
     // One sixth of an hour, and of 30 g.
     await expect(list.getByRole('listitem').filter({ hasText: 'rings.gcode' })).toContainText('10 min, 5 g. One print makes 6.');
-    await page.keyboard.press('Escape');
     await expect(page.getByText('makes 6', { exact: true })).toBeVisible();
   });
 

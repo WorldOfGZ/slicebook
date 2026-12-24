@@ -10,13 +10,13 @@ import UiConfirm from '@/components/UiConfirm.vue';
 import UiDialog from '@/components/UiDialog.vue';
 import UiField from '@/components/UiField.vue';
 import UiForm from '@/components/UiForm.vue';
+import UiSection from '@/components/UiSection.vue';
 
 import { addsUp, isSum, objectsOf, type Share, useComplete } from './complete';
 import PartField from './PartField.vue';
 
 /** What it takes to make the object with all its parts: its prints, and what is bought for it. */
 const props = defineProps<{ project: Project; editable: boolean }>();
-const open = defineModel<boolean>('open', { required: true });
 const emit = defineEmits<{ changed: [] }>();
 const { t } = useI18n();
 const { busy, error, run } = useAction();
@@ -118,7 +118,11 @@ function askToRemove(): void {
 </script>
 
 <template>
-  <UiDialog v-model:open="open" :title="t('complete.title')" roomy>
+  <!-- What leads here from the details of a file finds it by its name. -->
+  <UiSection v-if="editable || worth" id="complete" :title="t('complete.title')" tabindex="-1">
+    <template v-if="editable" #action>
+      <UiButton @click="edit()">{{ t('complete.add') }}</UiButton>
+    </template>
     <ul v-if="files.length || bought.length">
       <li v-for="{ file, about, amount } in files" :key="file.id">
         <span class="times">{{ t('complete.times', { n: file.quantity }) }}</span>
@@ -163,10 +167,7 @@ function askToRemove(): void {
       </li>
     </ul>
     <p v-if="!bought.length" class="muted">{{ t('complete.empty') }}</p>
-    <template v-if="editable" #actions>
-      <UiButton @click="edit()">{{ t('complete.add') }}</UiButton>
-    </template>
-  </UiDialog>
+  </UiSection>
 
   <UiDialog v-model:open="changing" :title="counted?.name ?? t(edited ? 'complete.edit' : 'complete.add')">
     <UiForm v-if="counted" :submit="t('common.save')" :busy="busy" :error="error" @submit="save">
@@ -223,6 +224,7 @@ ul {
   column-gap: var(--space-4);
   margin: 0;
   padding: 0;
+  border-bottom: 1px solid var(--line);
   list-style: none;
 }
 

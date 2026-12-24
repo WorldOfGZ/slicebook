@@ -25,7 +25,7 @@ Time and filament in the details of a file are always what the slicer expected. 
 them in **Details** if you want the difference: a [printer](#printers) that is linked does it for you.
 
 Once there is a print, **Prints** in the menu lists all of yours, and the home page shows the last ones: choose one
-to go to its line in the project.
+to open its project, on the file that was printed. **See the print** then goes to its line.
 
 A mistake, such as the wrong spool? **Change** corrects a print or deletes it, on the page of its project or in **Prints**.
 
@@ -46,7 +46,7 @@ This needs a G-code that names its objects. Snapmaker Orca, OrcaSlicer, PrusaSli
 **Lost filament (g)**. If you say nothing, the whole print counts as lost.
 
 Print again what is missing, from the same file or from another one. A part is known by its name, so the object is then complete. A file that
-only holds objects of a larger plate of the project counts for nothing in [a complete object](projects.md#a-complete-object), so nothing is counted
+only holds objects of a larger plate of the project counts for nothing in [a complete object](projects.md#the-parts-list), so nothing is counted
 twice.
 
 ## Print again
@@ -150,7 +150,7 @@ From two prints on, a project shows two amounts above them:
 
 - **One object comes to** is what you spent for the complete objects, divided by how many there are. What failed on the way is in it.
   Good parts that still wait for the others are not, and neither is the hardware. It follows how many times
-  [an object takes each file](projects.md#a-complete-object).
+  [an object takes each file](projects.md#the-parts-list).
 - **Spent in all** is the sum of all the prints.
 
 ![The prints of a project: what one object comes to, what was spent in all, and what was lost](images/spent.webp)

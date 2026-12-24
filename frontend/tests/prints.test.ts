@@ -139,12 +139,6 @@ describe('writing a print down', () => {
     expect(body('POST /projects/p1/prints')).toMatchObject({ result: 'failed', cause: 'clog', plate: 2, seconds: 1800 });
   });
 
-  it('starts straight from the home page', async () => {
-    await openProject({}, '/projects/p1?file=plate&print=new');
-    await vi.waitFor(() => expect(dialog().text()).toContain('Write a print down'), PATIENCE);
-    await vi.waitFor(() => expect(router.currentRoute.value.query.print).toBeUndefined(), PATIENCE);
-  });
-
   it('does not write twice when only a photo failed', async () => {
     vi.mocked(redraw).mockResolvedValue({ size: 5, slice: () => 'drawn' } as unknown as Blob);
     const { requests } = await openProject({
@@ -305,16 +299,22 @@ describe('what came of a file', () => {
     expect(look).toHaveBeenCalledOnce();
   });
 
-  it('is where the home page leads', async () => {
-    const look = vi.fn();
-    Element.prototype.scrollIntoView = look;
-    const { wrapper } = await openProject({}, '/projects/p1?file=plate&print=pr1');
-    await flushPromises();
-    expect(document.activeElement?.id).toBe('print-pr1');
-    expect(look).toHaveBeenCalledOnce();
-    expect(router.currentRoute.value.query.print).toBeUndefined();
-    expect(page.find('[role="dialog"]').exists()).toBe(false);
-    wrapper.unmount();
+  it('is shown in the journal of the project, after the notes', async () => {
+    const drawn = withPlates([{ ...plate(1, 1352, 4.89), picture: true }, { ...plate(2, 60, 1), picture: true }]);
+    const on = (id: string, more: Partial<Print>) => ({ ...GOOD, id, plate: null, ...more });
+    const { wrapper } = await show(drawn, [
+      on('a', { plate: 2 }), on('b', {}), on('c', { plate: 9 }), on('d', { version: null }), on('e', { version: { file_id: 'plate', number: 8 } }),
+    ]);
+    const titles = wrapper.findAll('.sections h2').map((one) => one.text());
+    expect(titles.indexOf('Notes')).toBeLessThan(titles.indexOf('Prints'));
+    // Its plate, or else the first one that has a picture. Nothing of a file or a version that is gone.
+    const shown = ['a', 'b', 'c', 'd', 'e'].map((id) => {
+      const picture = wrapper.get(`#print-${id}`).element.closest('li')?.querySelector('.picture img');
+      return picture?.getAttribute('src')?.split('/').at(-1);
+    });
+    expect(shown).toEqual(['picture?plate=2', 'picture?plate=1', 'picture?plate=1', undefined, undefined]);
+    // No column of empty plates when none of them has one.
+    expect((await show(withPlates([plate(1, 1352, 4.89)]), [on('a', {})])).wrapper.find('.sections .picture').exists()).toBe(false);
   });
 
   it('is told plate by plate, from the last print that went well', async () => {
@@ -448,7 +448,6 @@ describe('home', () => {
 
   it('shows where work goes on', async () => {
     serve(routes);
-    const push = vi.spyOn(router, 'push').mockResolvedValue(undefined);
     const wrapper = await open(HomeView, {}, 'used');
     expect(wrapper.text()).toContain('Lampv1, in progress');
     expect(wrapper.text()).not.toContain('Vase');
@@ -456,11 +455,12 @@ describe('home', () => {
     const files = wrapper.findAll('section').find((one) => one.get('h2').text() === 'Last files');
     expect(files?.findAll('.muted').map((one) => one.text())).toEqual(['Lamp, Dec 21, 2026, cost €0.89', 'Lamp, Dec 21, 2026']);
     expect(wrapper.text()).toContain('Last prints');
-    await click('Write down: sliced.x');
-    expect(push).toHaveBeenCalledWith({ path: '/projects/Lamp', query: { file: 'sliced', print: 'new' } });
+    // They are there to go on with, and ask for nothing.
+    expect(files?.findAll('a').map((one) => one.attributes('href'))).toEqual(['/projects/Lamp?file=sliced', '/projects/Lamp?file=mesh']);
+    expect(files?.find('button').exists()).toBe(false);
   });
 
-  it('sums each print up in one line, that leads to it', async () => {
+  it('sums each print up in one line, that leads to its file', async () => {
     const used = (name: string, color: string | null) => ({ id: name, source: 'Spoolman', name, material: 'PLA', color, grams: 5 });
     serve({
       ...routes,
@@ -471,13 +471,15 @@ describe('home', () => {
       ],
     });
     const wrapper = await open(HomeView, {}, 'used');
-    const lines = wrapper.findAll('a[href*="print="]');
+    const section = wrapper.findAll('section').find((one) => one.get('h2').text() === 'Last prints');
+    const lines = section?.findAll('li a') ?? [];
     expect(lines.map((one) => [one.get('strong').text(), one.get('.muted').text().replace(/\s+/g, ' ')])).toEqual([
       ['plate.gcode.3mf, v1', 'Failed Dec 20, 2026, Lamp, Plate 2, 2 h 36 min, 41 g'],
       ['plate.gcode.3mf, v1', 'Failed Dec 20, 2026, Lamp'],
       ['Lamp', 'Failed Dec 20, 2026, 41 g'],
     ]);
-    expect(lines[0]?.attributes('href')).toBe('/projects/Lamp?file=plate&print=pr1');
+    // At the top of its project, and not at its line in the middle of the page.
+    expect(lines.map((one) => one.attributes('href'))).toEqual(['/projects/Lamp?file=plate', '/projects/Lamp', '/projects/Lamp']);
     // What was printed, or else a photo of it, or else the empty plate.
     expect(lines.map((one) => one.find('img').exists() && one.get('img').attributes('src'))).toEqual([
       '/api/v1/projects/Lamp/files/plate/versions/1/picture?plate=2', '/api/v1/projects/Lamp/photos/ph1/preview', false,

@@ -7,7 +7,14 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 
 ### Features
 
-- None.
+- On a computer, the home page has the last prints and the last files side by side, at the same height. The printers at work have a
+  line of their own above them, which is only there while one prints.
+- A print of the home page opens its project at the top, on the file that was printed, and no longer in the middle of the page.
+- On the page of a project, the prints show what was printed, and the notes come first.
+- What one complete object takes is now the **Parts list** of its project, on the page, between the photos and the links. It was in a
+  window that was hard to find.
+- The status of a project can be changed under its title, without opening a window.
+- The last files of the home page no longer have a button to write a print down. It is on the page of the project.
 
 ### Fixes
 

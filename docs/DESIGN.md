@@ -72,15 +72,19 @@ Everything else is grey. The yellow is the application's own: it does not follow
 - The list of projects is limited and put in order by three small lists on one line under the title, two by two on a phone. The scale
   stays at the end of that line. A list with nothing to choose is not there. Chosen by the maintainer in December 2026, among three.
 - Work that takes a while is one line: what it is about, how far it is, the button that stops it, and a thin bar under them. The
-  same for files on their way, missing pictures and the check of the library.
+  same for files on their way, missing pictures, the check of the library and a printer at work.
+- The status of a project is a list under its title, without a frame, like the one that limits its files. Whoever can only look reads
+  it as a word.
+- Under the object, the notes come before the prints: what one has to know comes before what was done. Asked for by the maintainer in
+  December 2026.
 - Files without a picture are a line in the menu of the projects, under the import that often brings them, with how many there are
   at its end. Nothing when none misses. Chosen by the maintainer in December 2026, among three.
 - A file that is there already keeps its line in the window that sends it, with where the other one is. The button then says
   **Add anyway**. No question comes on top of the window. Chosen by the maintainer in December 2026, among three.
 - A complete object is a list like the one of a kit: how many, what, how much, then the total. Printed parts first, what is bought
-  after them. Quantities are in a column of their own, so that they can be read from top to bottom. It is a window, opened from the
-  cost of a sliced file, so that the page stays short. Chosen by the maintainer in December 2026, among three. The menu of the
-  project opens it too, because a project that only has meshes shows no cost.
+  after them. Quantities are in a column of their own, so that they can be read from top to bottom. It stands on the page of the
+  project, between the photos and the links. Chosen by the maintainer in December 2026, among three. It was a window at first,
+  opened from the menu of the project and from the cost of a sliced file, and nobody found it.
 - What a file is to one object is asked with four answers, one under the other, and not with a number that would have to be zero or a
   tenth. The two that need a number have it at the end of their line, already filled in, and nothing moves when the answer changes.
   Chosen by the maintainer in December 2026, among three.
@@ -130,16 +134,16 @@ Everything else is grey. The yellow is the application's own: it does not follow
 ## Home
 
 - On a computer, the projects in progress come first, six on one line that has the whole width. Many people leave everything in
-  progress: it is the part that is always there, and nothing that comes and goes pushes it down. Under it, what waits for an
-  answer is on the left, then the last prints. The printers and the last files are on the right. Chosen by the maintainer in
-  December 2026, among four, drawn with four printers, one and none.
-- With less than four projects, that line would be half empty: the right column comes up next to them. A column that holds
-  nothing leaves its room to the other.
-- The titles at the top of the two columns are on the same line, with a button next to them or without.
+  progress: it is the part that is always there, and nothing that comes and goes pushes it down.
+- Under it, the printers at work have a line of their own, which is not there when none prints. Then comes what waits for an answer,
+  and last the last prints and the last files, side by side. Asked for by the maintainer in December 2026: whatever comes and goes
+  above them, these two start and end at the same height.
+- With less than four projects and no print, the line of the projects would be half empty: the last files come up next to them.
+- The titles of two columns are on the same line, with a button next to them or without.
 - The order in the page is the order on the screen, on a phone as on a computer: a keyboard follows what is seen. What was chosen
   in a list stays when a tablet turns.
 - On a phone, printers at work come above everything, for as long as they work, then the prints that they propose to
-  write down. Those that wait, or do not answer, share one quiet line, which closes the right column of a computer. Asked for by
+  write down. Those that wait, or do not answer, share one quiet line, which closes the page on a computer. Asked for by
   the maintainer in December 2026.
 - A job that nobody recognises has one button next to it, to say which project it comes from. It asks nothing by itself, and
   only administrators read its name. Approved by the maintainer in December 2026.
@@ -153,8 +157,10 @@ Everything else is grey. The yellow is the application's own: it does not follow
 - Next to a long name, the picture, the list and the button stay on its first lines. Nothing is centred on a text of several lines.
 - On a phone, projects in progress come after that, then the last files. Prints come last. They are only there for those who
   write them down: nothing in the interface mentions them otherwise, except one button next to an object.
-- A print takes one line there, like a file: its picture, how it went, when, and the colours of its spools. On a computer they
-  stand in the left column, where there is room. The journal has the same picture, and all the rest. Chosen by the maintainer in December 2026, among three.
+- A print takes one line there, like a file: its picture, how it went, when, and the colours of its spools. The journal has the same
+  picture, and all the rest, on its page as on the one of a project. Chosen by the maintainer in December 2026, among three.
+- A line leads to the top of the project, on the file it is about, and never to the middle of a page.
+- The last files are there to go on with. They ask for nothing: a print is written down from the page of its project.
 - A file that was printed says it in a card above its details: how it went, what was measured, how far that is from what the
   slicer expected, and the way to the journal. The card only exists for those files. Chosen by the maintainer in December
   2026, among three.

@@ -356,8 +356,46 @@ describe('project', () => {
     expect(names).not.toContain('Add a version');
     expect(names).not.toContain('New note');
     expect(names).not.toContain('Actions on arm.stl');
+    expect([wrapper.get('.about > p').text(), wrapper.find('.about select').exists()]).toEqual(['in progress', false]);
     await choose('Project actions', 'People');
     expect(dialog().find('form').exists()).toBe(false);
+  });
+
+  it('changes its status where it is read', async () => {
+    let answer: unknown;
+    const { wrapper, requests } = await openProject({ 'PATCH /projects/p1': () => answer });
+    const status = wrapper.get<HTMLSelectElement>('.about select');
+    expect(wrapper.get('.about label').text()).toBe('Status');
+    expect([status.element.value, status.findAll('option').map((one) => one.text())]).toEqual(['active', ['Idea', 'In progress', 'Done', 'Archived']]);
+    answer = { ...PROJECT, status: 'done' };
+    await status.setValue('done');
+    await flushPromises();
+    expect(requests.at(-1)).toMatchObject({ route: 'PATCH /projects/p1', body: { status: 'done' } });
+    expect([status.element.value, wrapper.find('.about [role="alert"]').exists()]).toEqual(['done', false]);
+    // It never says what the server did not keep.
+    answer = fail(503, 'unavailable');
+    await status.setValue('idea');
+    await flushPromises();
+    expect(wrapper.get('.about [role="alert"]').text()).not.toBe('');
+    expect(status.element.value).toBe('done');
+  });
+
+  it('keeps the status of a project out of the next one', async () => {
+    const late = () => {
+      let answer: (value: unknown) => void = () => undefined;
+      return { promise: new Promise((done) => (answer = done)), answer: (value: unknown) => answer(value) };
+    };
+    const [saved, next] = [late(), late()];
+    const { wrapper } = await openProject({ 'PATCH /projects/p1': () => saved.promise, 'GET /projects/p2': () => next.promise });
+    await wrapper.get('.about select').setValue('done');
+    await router.push('/projects/p2');
+    await flushPromises();
+    saved.answer({ ...PROJECT, status: 'done' });
+    await flushPromises();
+    next.answer({ ...PROJECT, id: 'p2', title: 'Drawer' });
+    await flushPromises();
+    expect(wrapper.get('h1').text()).toBe('Drawer');
+    expect(wrapper.get<HTMLSelectElement>('.about select').element.value).toBe('active');
   });
 
   it('is changed and deleted from its menu', async () => {

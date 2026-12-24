@@ -26,10 +26,10 @@ const measured = ({ print }: PrintInProject) =>
     .map((one) => (one ? `, ${one.replaceAll(' ', '\u00a0')}` : ''))
     .join('');
 const colors = ({ print }: PrintInProject) => print.spools.map(({ name }) => name).join(', ');
-/** Its line in the journal of the project. */
+/** What was printed. Its line in the journal is one button away there. */
 const addressOf = ({ project_id, print }: PrintInProject) => ({
   path: `/projects/${project_id}`,
-  query: { file: print.version?.file_id, print: print.id },
+  query: { file: print.version?.file_id },
 });
 </script>
 
@@ -63,8 +63,8 @@ const addressOf = ({ project_id, print }: PrintInProject) => ({
 <style scoped>
 ul {
   display: grid;
-  /* Two columns where there is room, and never three: there are four prints. */
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(24rem, 50% - var(--space-12))), 1fr));
+  /* Two columns where a line holds what it says, and never three. */
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(30rem, 50% - var(--space-12))), 1fr));
   column-gap: var(--space-12);
   margin: 0;
   padding: 0;
@@ -73,6 +73,7 @@ ul {
 }
 
 li {
+  container-type: inline-size;
   border-top: 1px solid var(--line);
 }
 
@@ -90,7 +91,7 @@ li {
   max-width: 4.5rem;
 }
 
-@media (width < 40rem) {
+@container (width < 30rem) {
   .measured {
     display: none;
   }

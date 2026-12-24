@@ -26,7 +26,7 @@ import ProjectDialog from './project/ProjectDialog.vue';
 
 /** Where work goes on: projects in progress, then the last files. Prints only for who has some. */
 const SHOWN = 6;
-/** From how many projects on they have a line of their own on a computer. */
+/** Fewer projects than this leave room next to them on a computer. */
 const ROW = 4;
 
 const { t } = useI18n();
@@ -43,15 +43,18 @@ const active = computed(
 );
 const canCreate = computed(() => session.account?.role !== 'viewer');
 const canWrite = computed(() => session.journal !== 'off');
-/** Two columns on a computer. Their order in the page is the one on the screen: a keyboard follows it. */
+/** The order of a computer is not the one of a phone. The one in the page is the one on the screen: a keyboard follows it. */
 const wide = useScreen('(width >= 64rem)');
+const printed = computed(() => prints.value.length > 0 && canWrite.value);
+/** Without any print, the files would be alone below a line that is half empty: they come up next to it. */
+const beside = computed(() => wide.value && active.value.length < ROW && !printed.value && files.value.length > 0);
 
 const load = () => run(async () => {
   const [found, recent, last] = await Promise.all([
     unwrap(api.GET('/api/v1/projects')),
     unwrap(api.GET('/api/v1/recent-files', { params: { query: { limit: SHOWN } } })),
     session.journal === 'used'
-      ? unwrap(api.GET('/api/v1/prints', { params: { query: { limit: 4 } } }))
+      ? unwrap(api.GET('/api/v1/prints', { params: { query: { limit: SHOWN } } }))
       : [],
   ]);
   projects.value = found;
@@ -136,27 +139,22 @@ onBeforeUnmount(() => {
   <UpdateQuestion v-if="projects && session.version && !session.version.asked" />
   <EmptyLibrary v-if="projects?.length === 0" @create="creating = true" />
 
-  <div class="home" :class="{ few: active.length < ROW }">
-    <template v-if="wide">
-      <ActiveProjects v-if="projects?.length" class="active" :projects="active" />
-    </template>
-    <PrinterStrip v-else-if="printers.length" :printers="printers" :claimable="writable.length > 0" @claim="claimed = $event" />
+  <div class="home" :class="{ few: beside }">
+    <ActiveProjects v-if="wide && projects?.length" class="active" :projects="active" />
+    <LastFiles v-if="beside" :files="files" />
+    <PrinterStrip v-if="printers.length" :printers="printers" :claimable="writable.length > 0" @claim="claimed = $event" />
 
     <!-- What waits for an answer. It keeps its place when the screen turns, and what was chosen there. -->
     <div class="tasks">
       <OfferList :offers="offers" @answered="forget" @written="reload" />
       <SortSection v-if="canCreate && projects" :projects="places" @sorted="load" />
-      <LastPrints v-if="wide && prints.length && canWrite" :prints="prints" />
     </div>
 
-    <div v-if="wide" class="side">
-      <PrinterStrip v-if="printers.length" :printers="printers" :claimable="writable.length > 0" @claim="claimed = $event" />
-      <LastFiles v-if="files.length && projects" :files="files" :projects="projects" />
-    </div>
-    <div v-else-if="projects?.length" class="rest">
-      <ActiveProjects :projects="active" />
-      <LastFiles v-if="files.length" :files="files" :projects="projects" />
-      <LastPrints v-if="prints.length && canWrite" :prints="prints" />
+    <div v-if="projects?.length && !beside" class="lists">
+      <ActiveProjects v-if="!wide" :projects="active" />
+      <LastPrints v-if="wide && printed" :prints="prints" />
+      <LastFiles v-if="files.length" :files="files" />
+      <LastPrints v-if="!wide && printed" :prints="prints" />
     </div>
   </div>
 
@@ -191,48 +189,49 @@ header {
 
 .home,
 .tasks,
-.side,
-.rest {
+.lists {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  align-content: start;
+  /* None stretches: the titles of two columns would not stay on the same line. */
+  align-items: start;
   gap: var(--space-6);
 }
 
-.rest {
+.lists {
   gap: var(--space-10);
 }
 
 .tasks:empty,
-.side:empty {
+.lists:empty {
   display: none;
 }
 
-/* On a computer: the projects on one line, then what waits for an answer, and next to it the workshop. */
+/*
+ * On a computer: the projects, the printers at work, what waits for an answer, each on a line of its own.
+ * Then the last prints and the last files, side by side.
+ */
 @media (width >= 64rem) {
   .home {
-    grid-template-rows: auto 1fr;
-    grid-template-columns: minmax(0, 1.6fr) minmax(20rem, 1fr);
-    gap: var(--space-10) var(--space-12);
+    gap: var(--space-10);
   }
 
   .tasks,
-  .side {
-    gap: var(--space-8);
+  .lists {
+    column-gap: var(--space-12);
   }
 
-  .active,
-  .side {
-    grid-column: 1 / -1;
+  .tasks {
+    row-gap: var(--space-8);
+    grid-template-columns: repeat(auto-fit, minmax(min(40rem, 100%), 1fr));
   }
 
-  /* Apart: grouped with the others, it would give them its weight. */
-  .tasks:has(+ .side:empty) {
-    grid-column: 1 / -1;
+  /* A button stays in sight of the name it is about. */
+  .tasks > :only-child {
+    max-width: 90rem;
   }
 
-  .tasks:not(:empty) + .side {
-    grid-column: 2;
+  .lists {
+    grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
   }
 
   /* A full line goes up to the edge of a very wide screen. */
@@ -240,14 +239,18 @@ header {
     --tile-most: 26rem;
   }
 
-  /* Too few projects for a line: the workshop comes up next to them, where nothing would be. */
-  .few .active {
-    grid-column: 1;
+  .few {
+    grid-template-columns: minmax(0, 1.6fr) minmax(20rem, 1fr);
+    column-gap: var(--space-12);
   }
 
-  .few .active ~ .side {
-    grid-row: 1 / span 2;
-    grid-column: 2;
+  .few > * {
+    grid-column: 1 / -1;
+  }
+
+  .few > .active,
+  .few > .active + * {
+    grid-column: auto;
   }
 
   /* With a button or without, the titles of the two columns are on the same line. */

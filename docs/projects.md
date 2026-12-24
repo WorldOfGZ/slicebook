@@ -9,7 +9,9 @@ A project holds the files of an object, all their versions, your notes and your 
 **Projects** lists those that you can see. Objects are drawn at the same scale, so that a clip looks smaller than a
 lamp: **Fitted** makes them all as large as their frame.
 
-Under the title, three lists limit the projects to a status or a tag, and put them in order: the last changed first, the last created,
+A project is an idea, in progress, done or archived. Change it under its title, on its own page.
+
+Under the title of **Projects**, three lists limit the projects to a status or a tag, and put them in order: the last changed first, the last created,
 or from A to Z. The order is remembered by your browser. The tag is in the address of the page: keep it as a bookmark.
 
 The first object stands for its project. When it says little, open the menu of the project, then **Choose its picture**:
@@ -112,10 +114,10 @@ settings** opens the others: the profile, the seam, the brim, the temperatures, 
 They are read in the files of OrcaSlicer, Bambu Studio, Snapmaker Orca, PrusaSlicer and the slicers made from them. A G-code of
 Cura only gives the height of its layers. A 3MF that you save in PrusaSlicer has them too, before it is sliced.
 
-## A complete object
+## The parts list
 
-A lamp takes four times one plate, once another, and eight screws. **One complete object** adds it all up. The window opens from the
-details of a sliced file, with **See what it takes** under its cost, or from the menu of the project.
+A lamp takes four times one plate, once another, and eight screws. **Parts list**, between the photos and the links of a project, adds
+up what one complete object takes. **See what it takes**, under the cost of a sliced file, leads to it.
 
 ![A complete object: how many times each file is printed, the hardware, and what all of it costs](images/complete.webp)
 
