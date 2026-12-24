@@ -80,8 +80,13 @@ function seeAll(): void {
 const canCreate = computed(() => session.account?.role !== 'viewer');
 
 /** What one rarely needs. As on the page of a project, whose menu also leads to the trash. */
+const pictures = useTemplateRef<InstanceType<typeof MissingPictures>>('pictures');
 const menu = computed(() => [
   ...(session.isAdmin ? [{ label: t('library.import'), act: () => void router.push('/settings/import') }] : []),
+  // Most of them come from an import.
+  ...(pictures.value?.missing
+    ? [{ label: t('undrawn.draw'), note: String(pictures.value.missing), act: pictures.value.start }]
+    : []),
   ...(canCreate.value ? [{ label: t('trash.title'), act: () => void router.push('/trash') }] : []),
 ]);
 
@@ -146,7 +151,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', measure));
       <UiSegments v-model="scale" :label="t('library.scale')" :options="scales" />
     </div>
   </div>
-  <MissingPictures v-if="canCreate && projects?.length" @drawn="load" />
+  <MissingPictures v-if="canCreate && projects?.length" ref="pictures" @drawn="load" />
   <UiNotice v-if="error" kind="danger">{{ t(`errors.${error}`) }}</UiNotice>
   <EmptyLibrary v-if="projects?.length === 0" @create="creating = true" />
   <p v-else-if="shown?.length === 0" class="nothing">

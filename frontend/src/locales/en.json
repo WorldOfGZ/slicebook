@@ -175,16 +175,18 @@
   },
   "complete": {
     "add": "Add hardware",
+    "cost": "Cost of a complete object",
     "delete_text": "It goes to the trash. You can bring it back until the trash empties itself.",
     "delete_title": "Delete {name}?",
     "each": "{price} each",
     "edit": "Change the hardware",
     "empty": "Screws, inserts, magnets: what it takes besides the printed parts.",
-    "left_out": "Not counted: {names}",
     "name": "Name",
     "price": "Price of one, in {currency}",
     "price_hint": "Leave it empty if you do not know.",
     "quantity": "Quantity",
+    "row": "Complete object",
+    "see": "See what it takes",
     "times": "{n} x",
     "title": "One complete object",
     "total": "Total",
@@ -1265,11 +1267,10 @@
     "turn_on": "Turn on two-step sign-in"
   },
   "undrawn": {
-    "draw": "Draw its picture | Draw their pictures",
+    "draw": "Draw the missing pictures",
     "drawing": "Drawing {name}",
     "drawn": "One picture was drawn. | {n} pictures were drawn.",
     "lost": "This file cannot be drawn. It may be damaged. | These files cannot be drawn. They may be damaged.",
-    "missing": "One file has no picture yet. | {n} files have no picture yet.",
     "pictures": "Pictures drawn",
     "position": "{number} of {total}",
     "stop": "Stop"

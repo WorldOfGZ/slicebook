@@ -175,16 +175,18 @@
   },
   "complete": {
     "add": "Ajouter de la visserie",
+    "cost": "Coût d'un objet complet",
     "delete_text": "La ligne part à la corbeille. Vous pourrez l'y retrouver, jusqu'à ce qu'elle se vide.",
     "delete_title": "Supprimer {name} ?",
     "each": "{price} l'unité",
     "edit": "Modifier la visserie",
     "empty": "Vis, inserts, aimants : ce qu'il faut en plus des pièces imprimées.",
-    "left_out": "Ne compte pas : {names}",
     "name": "Nom",
     "price": "Prix à l'unité, en {currency}",
     "price_hint": "Laissez vide si vous ne le connaissez pas.",
     "quantity": "Quantité",
+    "row": "Objet complet",
+    "see": "Voir ce qu'il faut",
     "times": "{n} x",
     "title": "Pour un objet complet",
     "total": "Total",
@@ -1265,11 +1267,10 @@
     "turn_on": "Activer la double authentification"
   },
   "undrawn": {
-    "draw": "Dessiner son image | Dessiner leurs images",
+    "draw": "Dessiner les images manquantes",
     "drawing": "Dessin de {name}",
     "drawn": "Une image a été dessinée. | {n} images ont été dessinées.",
     "lost": "Ce fichier ne peut pas être dessiné. Il est peut-être abîmé. | Ces fichiers ne peuvent pas être dessinés. Ils sont peut-être abîmés.",
-    "missing": "Un fichier n'a pas encore d'image. | {n} fichiers n'ont pas encore d'image.",
     "pictures": "Images dessinées",
     "position": "{number} sur {total}",
     "stop": "Arrêter"

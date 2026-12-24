@@ -54,14 +54,15 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
   where Slicebook proposes the project, the version or the new project that their name leads to, and says when you already have
   them. Only you see them.
 - On Android, a file can be shared with the installed application. It waits under **To sort**.
-- **One complete object**, on the page of a project, says how many times each file is printed for one object, and adds the hardware: screws,
+- **One complete object**, under the cost of a sliced file and in the menu of a project, says how many times each file is printed for one object, and adds the hardware: screws,
   magnets, a bulb. It gives the time, the filament and, with Cost, what the object costs and sells for.
 - Slicebook copies its database every day while it runs, with its key, in `data/backups/daily`, and keeps the last 7. There is no need to stop
   it for a backup any more: take that folder and the library elsewhere. **Settings > Backup** shows the last copy and makes one at once.
   When a copy is put back, the files that were renamed or deleted since go back to their place.
 - **Check now**, in **Settings > Backup**, reads every file of the library again and names those that are missing or damaged. Two commands
   do the same for scripts: `backup` and `check-library`.
-- **Projects** says how many files have no picture yet, and **Draw their pictures** makes them all, for example after an import.
+- **Draw the missing pictures**, in the menu of **Projects**, makes those of all the files that nobody opened yet, for example after an
+  import. It says how many there are, and is not there when none misses.
 - The list of projects can be limited to a tag, and put in order: last changed, last created, or from A to Z.
 - Old versions of a note are kept. **Old versions**, in its menu, shows them, brings one back, or empties the history.
 - When a file that you add to a project is there already, or in another project of yours, the window says where before it adds it.

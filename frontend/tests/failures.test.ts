@@ -15,7 +15,7 @@ import { useSession } from '@/stores/session';
 import { canLighten } from '@/three/lighten';
 import VersionDetails from '@/views/project/VersionDetails.vue';
 
-import { fail, open } from './server';
+import { EMPTY, fail, open } from './server';
 
 const page = new DOMWrapper(document.body);
 type Lazy = () => Promise<{ default: Component }>;
@@ -172,7 +172,8 @@ describe('what a version costs', () => {
       cost: { total: 2.59, currency: 'EUR', parts: PARTS, basis: BASIS, sale: null, ...cost },
     } as unknown as Version;
     const file = { id: 'f1', name: 'arm.gcode', role: 'sliced', versions: [version] } as unknown as ProjectFile;
-    const project = { id: 'p1', files: [file], members: [] } as unknown as Project;
+    // Only looked at: what is under the cost is told elsewhere.
+    const project = { id: 'p1', role: 'viewer', files: [file], hardware: [], complete: EMPTY, members: [] } as unknown as Project;
     const wrapper = mount(VersionDetails, { props: { project, chosen: { file, version } }, attachTo: document.body });
     onTestFinished(() => wrapper.unmount());
     const button = wrapper.findAll('button').find((one) => one.text() === 'See the details');

@@ -64,7 +64,7 @@ docker compose up -d
 ```
 
 Accounts, links and settings are as they were. Pictures are not in the copy: those of sliced files come back by themselves, and
-**Projects** proposes to [draw the others](projects.md#draw-the-missing-pictures).
+the menu of **Projects** [draws the others](projects.md#draw-the-missing-pictures).
 
 Try it once before you need it: another folder, another port and another `container_name` are enough.
 

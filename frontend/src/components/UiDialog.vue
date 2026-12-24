@@ -20,6 +20,8 @@ const props = withDefaults(
     text?: string;
     /** For something to read or to write at length. */
     wide?: boolean;
+    /** For a list with several columns, and a button at the end of each line. */
+    roomy?: boolean;
     /** Whether a click next to the window leaves it open. Without a word, a form does. */
     kept?: boolean;
   }>(),
@@ -47,7 +49,7 @@ function onOutside(event: Event): void {
   <DialogRoot v-model:open="open">
     <DialogPortal>
       <DialogOverlay class="overlay" />
-      <DialogContent class="dialog" :class="{ wide }" @interact-outside="onOutside">
+      <DialogContent class="dialog" :class="{ wide, roomy }" @interact-outside="onOutside">
         <header ref="top">
           <DialogTitle as="h2">{{ title }}</DialogTitle>
           <DialogClose as-child><UiClose /></DialogClose>
@@ -145,6 +147,10 @@ footer {
     padding: var(--space-6);
     border-radius: var(--radius-md);
     transform: translate(-50%, -50%);
+  }
+
+  .dialog.roomy {
+    width: min(44rem, 100vw - 2 * var(--space-4));
   }
 
   .dialog.wide {

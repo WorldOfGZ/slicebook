@@ -14,7 +14,8 @@ import type { Source } from '@/three/worker';
 
 /**
  * The files that nobody looked at have no picture. This page draws them all, out of sight and one
- * at a time: the server does not read geometry (docs/adr/0016). Nothing is shown when none misses.
+ * at a time: the server does not read geometry (docs/adr/0016). The menu of the page starts it, and
+ * nothing is shown before.
  */
 const emit = defineEmits<{ drawn: [] }>();
 const { t } = useI18n();
@@ -37,9 +38,14 @@ const left = ref<UndrawnFile[]>([]);
 const list = async () => {
   left.value = (await unwrap(api.GET('/api/v1/undrawn-files'))).filter(possible);
 };
-/** Without this, there is nothing to offer. */
 const able = () => !!document.createElement('canvas').getContext('webgl2');
-void list().catch(() => undefined);
+void list().then(
+  () => {
+    // A browser that cannot draw has nothing to offer.
+    if (left.value.length && !able()) left.value = [];
+  },
+  () => undefined,
+);
 
 const running = ref(false);
 const drawn = ref(0);
@@ -49,6 +55,10 @@ const total = computed(() => drawn.value + lost.value.length + left.value.length
 const file = shallowRef<UndrawnFile>();
 const source = shallowRef<Source>();
 const pathOf = ({ project_id, file_id, number }: UndrawnFile) => ({ project_id, file_id, number });
+
+/** How many the menu can offer to draw. */
+const missing = computed(() => (running.value ? 0 : left.value.length));
+defineExpose({ missing, start });
 
 function start(): void {
   drawn.value = 0;
@@ -156,10 +166,6 @@ onBeforeUnmount(() => (file.value = undefined));
       />
     </div>
   </div>
-  <div v-else-if="left.length && able()" class="offer">
-    <p>{{ t('undrawn.missing', left.length) }}</p>
-    <UiButton @click="start">{{ t('undrawn.draw', left.length) }}</UiButton>
-  </div>
 
   <UiNotice v-if="error" kind="danger" role="alert">{{ t(`errors.${error}`) }}</UiNotice>
   <p v-if="!running && drawn" role="status">{{ t('undrawn.drawn', drawn) }}</p>
@@ -174,7 +180,6 @@ onBeforeUnmount(() => (file.value = undefined));
 </template>
 
 <style scoped>
-.offer,
 .drawing {
   position: relative;
   display: grid;

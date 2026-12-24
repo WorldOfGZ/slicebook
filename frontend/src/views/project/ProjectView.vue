@@ -24,7 +24,8 @@ import { HEAVY } from '@/three/read';
 import { prepare } from '@/three/reader';
 
 import CompareChoice from './CompareChoice.vue';
-import CompleteSection from './CompleteSection.vue';
+import { addsUp } from './complete';
+import CompleteDialog from './CompleteDialog.vue';
 import CoverDialog from './CoverDialog.vue';
 import { printable } from './again';
 import FileList from './FileList.vue';
@@ -358,6 +359,7 @@ const editing = ref(false);
 const sharing = ref(false);
 const deleting = ref(false);
 const covering = ref(false);
+const completing = ref(false);
 /** The only object of a project stands for it by itself. A photo inside a 3MF never does. */
 const hasChoice = computed(
   () => !!project.value && (standIns(project.value).length > 1 || project.value.files.some((file) => photosIn(file).length)),
@@ -366,6 +368,10 @@ const menu = computed(() => [
   ...(canEdit.value ? [{ label: t('project.edit'), act: () => (editing.value = true) }] : []),
   ...(canEdit.value && hasChoice.value
     ? [{ label: t('project.cover'), act: () => (covering.value = true) }]
+    : []),
+  // Also under the cost of a sliced file, which not every project has.
+  ...(project.value && (canEdit.value || addsUp(project.value))
+    ? [{ label: t('complete.title'), act: () => (completing.value = true) }]
     : []),
   // Nobody to give access to, on most instances.
   ...(session.alone && (project.value?.members.length ?? 0) < 2 ? [] : [{ label: t('members.title'), act: () => (sharing.value = true) }]),
@@ -506,6 +512,7 @@ function drop(files: File[]): void {
         @select="select"
         @plate="plate = $event"
         @print="see"
+        @complete="completing = true"
       >
         <template #compare>
           <CompareChoice
@@ -578,7 +585,6 @@ function drop(files: File[]): void {
           :editable="canWrite"
           @changed="load"
         />
-        <CompleteSection :project="project" :editable="canEdit" @changed="load" @count="act($event, 'file')" />
         <NotesSection :project="project" :editable="canEdit" @changed="load" />
       </div>
       <div>
@@ -601,6 +607,7 @@ function drop(files: File[]): void {
       @write="writeAgain"
     />
     <MembersDialog v-model:open="sharing" :project="project" @changed="project = $event" />
+    <CompleteDialog v-model:open="completing" :project="project" :editable="canEdit" @changed="load" />
     <CoverDialog v-model:open="covering" :project="project" @chosen="covered" />
     <PhotoDialog v-model="framing" :project-id="project.id" editable @changed="load" />
     <UploadDialog

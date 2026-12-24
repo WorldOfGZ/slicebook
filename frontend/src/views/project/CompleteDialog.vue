@@ -10,30 +10,27 @@ import UiConfirm from '@/components/UiConfirm.vue';
 import UiDialog from '@/components/UiDialog.vue';
 import UiField from '@/components/UiField.vue';
 import UiForm from '@/components/UiForm.vue';
-import UiSection from '@/components/UiSection.vue';
-import { useMeasures } from '@/i18n/format';
+
+import { addsUp, useComplete } from './complete';
 
 /** What it takes to make the object with all its parts: its prints, and what is bought for it. */
 const props = defineProps<{ project: Project; editable: boolean }>();
-const emit = defineEmits<{ changed: []; count: [file: ProjectFile] }>();
+const open = defineModel<boolean>('open', { required: true });
+const emit = defineEmits<{ changed: [] }>();
 const { t } = useI18n();
-const { duration, weight, money } = useMeasures();
 const { busy, error, run } = useAction();
+const { complete, price, taking, all } = useComplete(() => props.project);
 
-const complete = computed(() => props.project.complete);
-const price = (value?: number | null) => {
-  const { currency } = complete.value;
-  return currency && value !== null && value !== undefined ? money(value, currency) : undefined;
-};
-const taking = (seconds: number, grams: number) =>
-  [seconds && duration(seconds), grams && weight(grams)].filter(Boolean).join(', ');
-
-const files = computed(() =>
-  complete.value.files.flatMap((one) => {
+/** What someone took out comes last, so that it can be put back from here. */
+const files = computed(() => [
+  ...complete.value.files.flatMap((one) => {
     const file = props.project.files.find(({ id }) => id === one.file_id);
-    return file ? [{ file, times: file.quantity, about: taking(one.seconds, one.grams), amount: price(one.total) }] : [];
+    return file ? [{ file, about: taking(one.seconds, one.grams), amount: price(one.total) }] : [];
   }),
-);
+  ...props.project.files
+    .filter(({ role, quantity }) => role === 'sliced' && !quantity)
+    .map((file) => ({ file, about: t('files.no_part'), amount: undefined })),
+]);
 const bought = computed(() =>
   props.project.hardware.map((one) => ({
     one,
@@ -41,22 +38,15 @@ const bought = computed(() =>
     amount: one.price == null ? undefined : price(one.price * one.quantity),
   })),
 );
-/** A single print says all of it already. */
-const worth = computed(() => bought.value.length > 0 || files.value.length > 1 || files.value.some(({ times }) => times > 1));
-const all = computed(() => {
-  const sum = (of: 'seconds' | 'grams') => complete.value.files.reduce((total, one) => total + one[of], 0);
-  return taking(sum('seconds'), sum('grams'));
-});
-/** What is sliced, and that someone took out. */
-const leftOut = computed(() =>
-  props.project.files.filter(({ role, quantity }) => role === 'sliced' && !quantity).map(({ name }) => name).join(', '),
-);
+const worth = computed(() => addsUp(props.project));
 
 const HARDWARE = '/api/v1/projects/{project_id}/hardware';
 const ONE = `${HARDWARE}/{hardware_id}` as const;
 
-const open = ref(false);
+/** Over the list: how many times a file counts, or an article. */
+const changing = ref(false);
 const removing = ref(false);
+const counted = ref<ProjectFile>();
 const edited = ref<Hardware>();
 const name = ref('');
 const quantity = ref('1');
@@ -65,13 +55,21 @@ const each = ref('');
 const articles = ref<Article[]>([]);
 const listId = useId();
 
+function count(file: ProjectFile): void {
+  counted.value = file;
+  quantity.value = String(file.quantity);
+  error.value = undefined;
+  changing.value = true;
+}
+
 function edit(one?: Hardware): void {
+  counted.value = undefined;
   edited.value = one;
   name.value = one?.name ?? '';
   quantity.value = String(one?.quantity ?? 1);
   each.value = one?.price?.toString() ?? '';
   error.value = undefined;
-  open.value = true;
+  changing.value = true;
   // The list is a help: without it, one types.
   void unwrap(api.GET('/api/v1/hardware')).then((found) => (articles.value = found), () => undefined);
 }
@@ -85,13 +83,18 @@ function choose(typed: string): void {
 
 async function change(work: () => Promise<unknown>): Promise<void> {
   if (!(await run(work))) return;
-  removing.value = open.value = false;
+  removing.value = changing.value = false;
   emit('changed');
 }
 const pathOf = (one: Hardware) => ({ path: { project_id: props.project.id, hardware_id: one.id } });
 
 function save(): Promise<void> {
-  const one = edited.value;
+  const [file, one] = [counted.value, edited.value];
+  if (file) {
+    const params = { path: { project_id: props.project.id, file_id: file.id } };
+    const body = { quantity: Number(quantity.value) };
+    return change(() => unwrap(api.PATCH('/api/v1/projects/{project_id}/files/{file_id}', { params, body })));
+  }
   // A field that is empty gives an empty text, and a number once something is typed in it.
   const body = {
     name: name.value,
@@ -112,14 +115,10 @@ function askToRemove(): void {
 </script>
 
 <template>
-  <UiSection v-if="worth || editable" :title="t('complete.title')">
-    <template v-if="editable" #action>
-      <UiButton @click="edit()">{{ t('complete.add') }}</UiButton>
-    </template>
-    <p v-if="!worth" class="muted">{{ t('complete.empty') }}</p>
-    <ul v-else>
-      <li v-for="{ file, times, about, amount } in files" :key="file.id">
-        <span class="times">{{ t('complete.times', { n: times }) }}</span>
+  <UiDialog v-model:open="open" :title="t('complete.title')" roomy>
+    <ul v-if="files.length || bought.length">
+      <li v-for="{ file, about, amount } in files" :key="file.id">
+        <span class="times">{{ t('complete.times', { n: file.quantity }) }}</span>
         <span class="text">
           <FileName :name="file.name" />
           <span class="muted">{{ about }}</span>
@@ -128,7 +127,7 @@ function askToRemove(): void {
         <UiButton
           v-if="editable"
           :aria-label="t('common.action_on', { action: t('common.change'), subject: file.name })"
-          @click="emit('count', file)"
+          @click="count(file)"
         >
           {{ t('common.change') }}
         </UiButton>
@@ -148,23 +147,38 @@ function askToRemove(): void {
           {{ t('common.change') }}
         </UiButton>
       </li>
-      <li v-if="all || price(complete.total)" class="total">
+      <li v-if="worth && (all || price(complete.total))" class="total">
         <span class="text">
           <strong>{{ t('complete.total') }}</strong>
           <span v-if="all" class="muted">{{ all }}</span>
         </span>
         <strong class="amount">{{ price(complete.total) }}</strong>
       </li>
-      <li v-if="price(complete.price)" class="total sale">
+      <li v-if="worth && price(complete.price)" class="total sale">
         <span class="text">{{ t('files.price') }}</span>
         <strong class="amount">{{ price(complete.price) }}</strong>
       </li>
     </ul>
-    <p v-if="worth && leftOut" class="muted">{{ t('complete.left_out', { names: leftOut }) }}</p>
-  </UiSection>
+    <p v-if="!bought.length" class="muted">{{ t('complete.empty') }}</p>
+    <template v-if="editable" #actions>
+      <UiButton @click="edit()">{{ t('complete.add') }}</UiButton>
+    </template>
+  </UiDialog>
 
-  <UiDialog v-model:open="open" :title="t(edited ? 'complete.edit' : 'complete.add')">
-    <UiForm :submit="t('common.save')" :busy="busy" :error="error" @submit="save">
+  <UiDialog v-model:open="changing" :title="counted?.name ?? t(edited ? 'complete.edit' : 'complete.add')">
+    <UiForm v-if="counted" :submit="t('common.save')" :busy="busy" :error="error" @submit="save">
+      <UiField
+        v-model="quantity"
+        :label="t('files.quantity')"
+        :hint="t('files.quantity_hint')"
+        type="number"
+        inputmode="numeric"
+        min="0"
+        max="999"
+        required
+      />
+    </UiForm>
+    <UiForm v-else :submit="t('common.save')" :busy="busy" :error="error" @submit="save">
       <UiField
         :model-value="name"
         :label="t('complete.name')"

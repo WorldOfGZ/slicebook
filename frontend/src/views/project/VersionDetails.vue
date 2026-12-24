@@ -7,6 +7,7 @@ import HelpTip from '@/components/HelpTip.vue';
 import type { Difference, Shown } from '@/components/ObjectViewer.vue';
 import { useDates, useMeasures, useSizes } from '@/i18n/format';
 
+import { addsUp, useComplete } from './complete';
 import CostDialog from './CostDialog.vue';
 import { type Chosen, madeFrom, totals } from './files';
 import SlicingCard from './SlicingCard.vue';
@@ -21,6 +22,8 @@ const props = defineProps<{
   /** Measured on the object on screen, before the server knows it. */
   shape?: Shown['shape'];
 }>();
+/** Asks for what the whole object takes. */
+const emit = defineEmits<{ complete: [] }>();
 const { t } = useI18n();
 const { moment } = useDates();
 const size = useSizes();
@@ -39,8 +42,8 @@ interface Row {
   value: string;
   /** Before the change. */
   old?: string;
-  /** Leads to how the cost is worked out. */
-  explained?: boolean;
+  /** Leads to where it comes from. */
+  link?: { text: string; act: () => void };
 }
 const row = (name: string, value: Text): Row[] =>
   value ? [{ name: t(`files.${name}`), value }] : [];
@@ -60,7 +63,17 @@ const priced = computed<Row[]>(() => {
     ...row('price', cost.sale && money(cost.sale.price, cost.currency)),
   ];
   const explained = Object.keys(cost.parts).length > 0;
-  return rows.map((one, at) => ({ ...one, explained: explained && at === rows.length - 1 }));
+  const link = { text: t('cost.see'), act: () => void (pricing.value = true) };
+  return rows.map((one, at) => (explained && at === rows.length - 1 ? { ...one, link } : one));
+});
+/** What the object takes with all its parts, under what this file does. */
+const { complete, price, all } = useComplete(() => props.project);
+const whole = computed<Row[]>(() => {
+  const worth = addsUp(props.project);
+  if (props.chosen.file.role !== 'sliced' || !(worth || props.project.role !== 'viewer')) return [];
+  const cost = worth && price(complete.value.total);
+  const name = t(cost ? 'complete.cost' : 'complete.row');
+  return [{ name, value: cost || (worth ? all.value : ''), link: { text: t('complete.see'), act: () => emit('complete') } }];
 });
 const title = computed(() => t('files.name_version', { name: props.chosen.file.name, number: version.value.number }));
 /** What matters of the print, then the rest. */
@@ -74,6 +87,7 @@ const print = computed<Row[]>(() => {
     ...row('time', !!seconds && duration(seconds)),
     ...row('weight', !!weight && grams(weight)),
     ...priced.value,
+    ...whole.value,
     ...row('printer', details?.printer),
   ];
 });
@@ -162,11 +176,11 @@ const personal = computed(() =>
             <dd>{{ volume(difference.removed) }}</dd>
           </div>
         </template>
-        <div v-for="{ name, value, old, explained } in rows" :key="name">
+        <div v-for="{ name, value, old, link } in rows" :key="name">
           <dt>{{ name }}</dt>
           <dd>
             <template v-if="old"><span class="old">{{ old }}</span>{{ ' ' }}<span aria-hidden="true">{{ t('files.arrow') }}</span>{{ ' ' }}</template>{{ value }}
-            <button v-if="explained" type="button" @click="pricing = true">{{ t('cost.see') }}</button>
+            <button v-if="link" type="button" @click="link.act">{{ link.text }}</button>
           </dd>
         </div>
         <template v-if="!since && at === lists.length - 1">

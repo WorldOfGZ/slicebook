@@ -19,7 +19,7 @@ costs was worked out by hand, on a paper that nobody found again when the price 
 - **There is no stock.** A name typed in a project is proposed in the others, with its last price. Changing one changes no other
   project, and nothing is counted down.
 - **The total adds what is known, and says what is not.** An article without a price says so on its line, and a file that someone left
-  out is named under the list. Nothing passes for free without a word.
+  out keeps its own. Nothing passes for free without a word.
 - The cost and the sale follow the rules of a print, for all of it at once: the integration gets the work and what the hardware
   costs (`Work.hardware`), and answers with one selling price.
 - Quantities and hardware are written in `_slicebook.json`, so an export brings them back. A public link shows neither.

@@ -45,6 +45,7 @@ const emit = defineEmits<{
   select: [file?: ProjectFile, number?: number];
   plate: [number: number];
   print: [print: Print];
+  complete: [];
 }>();
 const { t } = useI18n();
 const { busy, error, run } = useAction();
@@ -216,6 +217,7 @@ const remove = () =>
       :since="since"
       :difference="difference"
       :shape="shown?.shape"
+      @complete="emit('complete')"
     >
       <div v-if="shown && !shown.colored">
         <dt>{{ t('color.title') }}</dt>

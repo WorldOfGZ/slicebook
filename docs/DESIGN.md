@@ -70,16 +70,19 @@ Everything else is grey. The yellow is the application's own: it does not follow
 - What is not done often is behind three dots, next to what it is about. Deleting asks, and says
   that the trash keeps it.
 - The list of projects is limited and put in order by three small lists on one line under the title, two by two on a phone. The scale
-  stays at the end of that line. A list with nothing to choose is not there.
+  stays at the end of that line. A list with nothing to choose is not there. Chosen by the maintainer in December 2026, among three.
 - Work that takes a while is one line: what it is about, how far it is, the button that stops it, and a thin bar under them. The
   same for files on their way, missing pictures and the check of the library.
-- Files without a picture are one sentence and one button above the projects, and nothing when none misses.
+- Files without a picture are a line in the menu of the projects, under the import that often brings them, with how many there are
+  at its end. Nothing when none misses. Chosen by the maintainer in December 2026, among three.
 - A file that is there already keeps its line in the window that sends it, with where the other one is. The button then says
-  **Add anyway**. No question comes on top of the window.
+  **Add anyway**. No question comes on top of the window. Chosen by the maintainer in December 2026, among three.
 - A complete object is a list like the one of a kit: how many, what, how much, then the total. Printed parts first, what is bought
-  after them. Quantities are in a column of their own, so that they can be read from top to bottom.
+  after them. Quantities are in a column of their own, so that they can be read from top to bottom. It is a window, opened from the
+  cost of a sliced file, so that the page stays short. Chosen by the maintainer in December 2026, among three. The menu of the
+  project opens it too, because a project that only has meshes shows no cost.
 - The old versions of a note are dates on the left and the text on the right, one above the other on a phone. The text is shown as
-  it reads, and not as it was typed.
+  it reads, and not as it was typed. Chosen by the maintainer in December 2026, among three.
 - What is erased for good, or takes an access away, asks too, and says what goes and who can bring it back. The question
   names the thing, comes over the window it was asked from, and that window keeps what was typed. Its red button repeats the
   action, never "Yes" or "OK".
@@ -241,6 +244,8 @@ Everything else is grey. The yellow is the application's own: it does not follow
 - Fields side by side share their lines (`UiFieldGroups`): label, field and hint start at the same height in every column, however long
   a label or a hint is. Asked for by the maintainer in December 2026.
 - What costs and what sells are two groups, side by side when there is room, with an example that follows what is typed.
+- The copy of the database and the check of the library share a page of their own: what it is, its button at the end of the title,
+  and how the last one went. Chosen by the maintainer in December 2026, among three.
 - An integration that does not work says why on its line, and in its window, which stays open. It is never
   switched off by itself.
 

@@ -46,34 +46,51 @@ test.describe('the owner', () => {
     await createProject(page, `Lamp ${mark}`);
     await add(page, { 'arm.gcode': gcode(mark, 30, 10), 'base.gcode': gcode(mark, 60, 25) });
     await expect(page.getByRole('dialog')).toBeHidden();
-    const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'One complete object' }) });
+    // Under the cost of a file, or under its time while nothing works costs out.
+    await page.getByRole('button', { name: 'See what it takes' }).click();
+    const list = page.getByRole('dialog', { name: 'One complete object' });
     // Two files and their total.
-    await expect(section.getByRole('listitem')).toHaveCount(3);
+    await expect(list.getByRole('listitem')).toHaveCount(3);
+    await checkAccessibility();
 
     // Four arms for one lamp.
-    await section.getByRole('button', { name: 'Change: arm.gcode' }).click();
-    const quantity = page.getByRole('dialog').getByLabel('For one complete object');
-    await expect(quantity).toHaveValue('1');
-    await quantity.fill('4');
+    await list.getByRole('button', { name: 'Change: arm.gcode' }).click();
+    const arm = page.getByRole('dialog', { name: 'arm.gcode' });
+    await expect(arm.getByLabel('For one complete object')).toHaveValue('1');
+    await arm.getByLabel('For one complete object').fill('4');
     await checkAccessibility();
-    await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
-    await expect(section.getByRole('listitem').filter({ hasText: 'arm.gcode' })).toContainText('4 x');
-    await expect(section).toContainText('3 h 00');
-    await expect(section).toContainText('65 g');
+    await arm.getByRole('button', { name: 'Save' }).click();
+    await expect(arm).toBeHidden();
+    await expect(list.getByRole('listitem').filter({ hasText: 'arm.gcode' })).toContainText('4 x');
+    await expect(list).toContainText('3 h 00');
+    await expect(list).toContainText('65 g');
 
-    await section.getByRole('button', { name: 'Add hardware' }).click();
-    await page.getByRole('dialog').getByLabel('Name').fill(`Screw ${mark}`);
-    await page.getByRole('dialog').getByLabel('Quantity').fill('8');
+    await list.getByRole('button', { name: 'Add hardware' }).click();
+    const article = page.getByRole('dialog', { name: 'Add hardware' });
+    await article.getByLabel('Name').fill(`Screw ${mark}`);
+    await article.getByLabel('Quantity').fill('8');
     await checkAccessibility();
-    await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
-    await expect(section.getByRole('listitem').filter({ hasText: `Screw ${mark}` })).toContainText('8 x');
+    await article.getByRole('button', { name: 'Save' }).click();
+    await expect(list.getByRole('listitem').filter({ hasText: `Screw ${mark}` })).toContainText('8 x');
     await checkAccessibility();
     await fits(page);
 
-    await section.getByRole('button', { name: `Change: Screw ${mark}` }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+    await list.getByRole('button', { name: `Change: Screw ${mark}` }).click();
+    await page.getByRole('dialog', { name: 'Change the hardware' }).getByRole('button', { name: 'Delete' }).click();
     await page.getByRole('dialog', { name: `Delete Screw ${mark}?` }).getByRole('button', { name: 'Delete' }).click();
-    await expect(section).not.toContainText(`Screw ${mark}`);
+    await expect(list).not.toContainText(`Screw ${mark}`);
+
+    // Escape closes one window at a time, and the menu of the project leads there too.
+    await list.getByRole('button', { name: 'Change: base.gcode' }).click();
+    await expect(page.getByRole('dialog', { name: 'base.gcode' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: 'base.gcode' })).toBeHidden();
+    await expect(list).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(list).toBeHidden();
+    await page.getByRole('button', { name: 'Project actions' }).click();
+    await page.getByRole('menuitem', { name: 'One complete object' }).click();
+    await expect(list).toBeVisible();
   });
 
   test('a note remembers what it said', async ({ page, checkAccessibility }) => {
@@ -145,18 +162,22 @@ test('missing pictures are drawn all at once', async ({ page, browser, checkAcce
   await expect(page.getByRole('dialog')).toBeHidden();
   // One of them opens at once, which draws it.
   await page.goto('/projects');
-  const draw = page.getByRole('button', { name: /^Draw/ });
+  const menu = page.getByRole('button', { name: 'Actions on projects' });
+  const draw = page.getByRole('menuitem', { name: 'Draw the missing pictures' });
+  await menu.click();
   await expect(draw).toBeVisible();
-  await checkAccessibility();
+  // An open menu is outside of the landmarks of the page.
+  await checkAccessibility('region');
   await draw.click();
   await expect(page.getByText(/picture was drawn|pictures were drawn/)).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('link', { name: 'cut.stl' })).toBeVisible();
-  await expect(draw).toHaveCount(0);
   await checkAccessibility();
   await fits(page);
   // What cannot be drawn is not offered again.
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Projects', level: 1 })).toBeVisible();
   await page.waitForLoadState('networkidle');
+  await menu.click();
+  await expect(page.getByRole('menuitem', { name: 'Trash' })).toBeVisible();
   await expect(draw).toHaveCount(0);
 });

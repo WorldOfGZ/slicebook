@@ -220,10 +220,10 @@ test('the pictures of the documentation', async ({ browser }) => {
     await api.call('POST', `/projects/${camera.id}/hardware`, { name, quantity, price });
   }
   await page.goto(mount);
-  const complete = page.locator('section').filter({ has: page.getByRole('heading', { name: 'One complete object' }) });
-  await expect(complete.getByText('Ball head')).toBeVisible();
-  await complete.evaluate((section) => section.scrollIntoView({ block: 'center' }));
-  await album.take(page, 'complete', await around(complete, 24));
+  await button(page, 'Project actions').click();
+  await page.getByRole('menuitem', { name: 'One complete object' }).click();
+  await expect(dialog(page).getByText('Ball head')).toBeVisible();
+  await album.take(page, 'complete', await around(dialog(page)));
 
   // Settings.
   await api.call('POST', '/library/check');

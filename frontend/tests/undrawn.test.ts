@@ -53,6 +53,24 @@ async function click(text: string): Promise<void> {
   await found.trigger('click');
   await flushPromises();
 }
+/** What the menu of the page holds. A number stands at the end of its line. */
+async function menu(): Promise<string[]> {
+  await openMenu();
+  const items = page.findAll('[role="menuitem"]').map((one) => one.text());
+  await page.get('[role="menu"]').trigger('keydown', { key: 'Escape' });
+  await flushPromises();
+  return items;
+}
+async function openMenu(): Promise<void> {
+  // A test may open the page twice.
+  await page.findAll('[aria-label="Actions on projects"]').at(-1)?.trigger('keydown', { key: 'Enter' });
+  await flushPromises();
+}
+async function draw(): Promise<void> {
+  await openMenu();
+  await page.findAll('[role="menuitem"]').find((one) => one.text().startsWith('Draw'))?.trigger('click');
+  await flushPromises();
+}
 
 beforeEach(() => {
   localStorage.clear();
@@ -71,13 +89,14 @@ beforeEach(() => {
 
 describe('the pictures that are missing', () => {
   it('are not talked about when there are none, nor to those who cannot send one', async () => {
-    const { wrapper } = await start([]);
-    expect(wrapper.text()).not.toContain('picture');
+    await start([]);
+    expect(await menu()).toEqual(['Import folders', 'Trash']);
     await start([undrawn('arm')], {}, { role: 'viewer' });
     expect(sent('GET /undrawn-files')).toBe(0);
     vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue(null);
     // A browser without three dimensions has nothing to offer.
-    expect((await start([undrawn('arm')])).wrapper.text()).not.toContain('no picture yet');
+    await start([undrawn('arm')]);
+    expect(await menu()).toEqual(['Import folders', 'Trash']);
   });
 
   it('are all drawn after a click, one at a time', async () => {
@@ -85,9 +104,9 @@ describe('the pictures that are missing', () => {
       undrawn('arm', { side: 2, color: '#ff0000' }),
       undrawn('plates', { name: 'plates.3mf', plate: 1, light: true }),
     ]);
-    expect(wrapper.text()).toContain('2 files have no picture yet.');
+    expect(await menu()).toEqual(['Import folders', 'Draw the missing pictures2', 'Trash']);
     expect(load).not.toHaveBeenCalled();
-    await click('Draw their pictures');
+    await draw();
     await vi.waitFor(() => expect(wrapper.text()).toContain('2 pictures were drawn.'), PATIENCE);
     const base = '/api/v1/projects/p1/files';
     expect(vi.mocked(load).mock.calls.map(([source]) => source)).toEqual([
@@ -101,14 +120,13 @@ describe('the pictures that are missing', () => {
     // The projects around have them too, and nothing is left on the page.
     expect(sent('GET /projects')).toBeGreaterThan(1);
     expect(wrapper.find('.easel').exists()).toBe(false);
-    expect(button('Draw their pictures')).toBeUndefined();
+    expect(await menu()).toEqual(['Import folders', 'Trash']);
   });
 
   it('come with the light copy of a large object', async () => {
     vi.mocked(load).mockResolvedValue({ ...OBJECT, light: new Uint8Array(8) });
     const { wrapper } = await start([undrawn('arm')], { [pathOf('arm', 'light')]: {} });
-    expect(wrapper.text()).toContain('One file has no picture yet.');
-    await click('Draw its picture');
+    await draw();
     await vi.waitFor(() => expect(wrapper.text()).toContain('One picture was drawn.'), PATIENCE);
     expect(sent(pathOf('arm', 'light'))).toBe(1);
   });
@@ -119,7 +137,7 @@ describe('the pictures that are missing', () => {
       .mockResolvedValueOnce(OBJECT)
       .mockImplementationOnce(() => new Promise((resolve) => (read = () => resolve(OBJECT))));
     const { wrapper } = await start([undrawn('arm'), undrawn('base'), undrawn('cover')]);
-    await click('Draw their pictures');
+    await draw();
     await vi.waitFor(() => expect(wrapper.text()).toContain('Drawing base.stl'), PATIENCE);
     expect(wrapper.text()).toContain('2 of 3');
     expect(wrapper.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('33');
@@ -127,7 +145,7 @@ describe('the pictures that are missing', () => {
     read();
     await flushPromises();
     expect(wrapper.text()).toContain('One picture was drawn.');
-    expect(wrapper.text()).toContain('2 files have no picture yet.');
+    expect(await menu()).toContain('Draw the missing pictures2');
     expect(sent(pathOf('base', 'picture'))).toBe(0);
   });
 
@@ -135,7 +153,7 @@ describe('the pictures that are missing', () => {
     let failed: (problem: Error) => void = () => undefined;
     snapshot.mockImplementationOnce(() => new Promise((_resolve, reject) => (failed = reject)));
     const { wrapper } = await start([undrawn('arm')]);
-    await click('Draw its picture');
+    await draw();
     await vi.waitFor(() => expect(snapshot).toHaveBeenCalled(), PATIENCE);
     await click('Stop');
     failed(new Error('nothing to draw on'));
@@ -147,15 +165,17 @@ describe('the pictures that are missing', () => {
   it('say which files are damaged, once', async () => {
     vi.mocked(load).mockRejectedValueOnce(new Error('nothing to show'));
     const { wrapper } = await start([undrawn('arm'), undrawn('base')]);
-    await click('Draw their pictures');
+    await draw();
     await vi.waitFor(() => expect(wrapper.text()).toContain('One picture was drawn.'), PATIENCE);
     expect(wrapper.text()).toContain('This file cannot be drawn.');
     const link = wrapper.findAll('a').find((one) => one.text() === 'arm.stl');
     expect(link?.attributes('href')).toBe('/projects/p1?file=arm');
     // The next visit does not offer it again.
-    expect((await start([undrawn('arm')])).wrapper.text()).not.toContain('no picture yet');
+    await start([undrawn('arm')]);
+    expect(await menu()).toEqual(['Import folders', 'Trash']);
     // A new version may be better.
-    expect((await start([undrawn('arm', { number: 2 })])).wrapper.text()).toContain('One file has no picture yet.');
+    await start([undrawn('arm', { number: 2 })]);
+    expect(await menu()).toContain('Draw the missing pictures1');
   });
 
   it('stop when the server cannot be reached, and accuse no file', async () => {
@@ -164,7 +184,7 @@ describe('the pictures that are missing', () => {
     const { wrapper } = await start([undrawn('arm'), undrawn('base')], {
       'GET /undrawn-files': () => ((calls += 1) > 1 ? fail(401, 'signed_out') : [undrawn('arm'), undrawn('base')]),
     });
-    await click('Draw their pictures');
+    await draw();
     await vi.waitFor(() => expect(wrapper.find('[role="alert"]').exists()).toBe(true), PATIENCE);
     expect(load).toHaveBeenCalledTimes(1);
     expect(wrapper.text()).not.toContain('cannot be drawn');
@@ -176,7 +196,7 @@ describe('the pictures that are missing', () => {
       [pathOf('arm', 'picture')]: fail(404, 'not_found'),
       [pathOf('base', 'picture')]: fail(507, 'disk_full'),
     });
-    await click('Draw their pictures');
+    await draw();
     await vi.waitFor(() => expect(wrapper.find('[role="alert"]').exists()).toBe(true), PATIENCE);
     expect(sent(pathOf('base', 'picture'))).toBe(1);
     expect(sent(pathOf('cover', 'picture'))).toBe(0);
@@ -187,9 +207,9 @@ describe('the pictures that are missing', () => {
     vi.spyOn(window, 'matchMedia').mockImplementation(
       (query) => ({ matches: query === '(pointer: coarse)', addEventListener: vi.fn(), removeEventListener: vi.fn() }) as never,
     );
-    const { wrapper } = await start([
+    await start([
       undrawn('huge', { size: 200_000_000 }), undrawn('known', { size: 200_000_000, light: true }), undrawn('arm'),
     ]);
-    expect(wrapper.text()).toContain('2 files have no picture yet.');
+    expect(await menu()).toContain('Draw the missing pictures2');
   });
 });

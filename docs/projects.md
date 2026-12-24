@@ -18,8 +18,9 @@ public links. An object that nobody opened yet has no picture: it is drawn once 
 
 ### Draw the missing pictures
 
-After an import, many files have no picture yet, because nobody opened them. **Projects** then says how many, and **Draw their
-pictures** makes them all, one after the other. Stay on the page while it works. **Stop** keeps those that are done.
+After an import, many files have no picture yet, because nobody opened them. **Draw the missing pictures**, in the menu next to the
+title of **Projects**, says how many and makes them all, one after the other. It is only there when some are missing. Stay on the
+page while it works. **Stop** keeps those that are done.
 
 - A file that cannot be drawn is named, with a link to its project. It may be damaged. Your browser does not try it again by
   itself.
@@ -113,14 +114,14 @@ Cura only gives the height of its layers. A 3MF that you save in PrusaSlicer has
 
 ## A complete object
 
-A lamp takes four times one plate, once another, and eight screws. **One complete object**, on the page of the project, adds it
-all up.
+A lamp takes four times one plate, once another, and eight screws. **One complete object** adds it all up. The window opens from the
+details of a sliced file, with **See what it takes** under its cost, or from the menu of the project.
 
 ![A complete object: how many times each file is printed, the hardware, and what all of it costs](images/complete.webp)
 
-- In the menu of a file, **Change the file**, then **For one complete object** says how many times it takes it. It is once unless you say
-  otherwise. A plate that already holds the four pieces counts once.
-- Zero leaves a file out: a test, a jig, or the same plate sliced for another printer.
+- **Change**, on the line of a file, then **For one complete object** says how many times it takes it. It is once unless you say
+  otherwise. A plate that already holds the four pieces counts once. **Change the file**, in the menu of a file, sets it too.
+- Zero leaves a file out: a test, a jig, or the same plate sliced for another printer. Its line stays, so that you can count it again.
 - **Add hardware** writes down what is not printed: screws, magnets, a bulb. Give it a quantity and, if you know it, the price of one.
   A name that you typed in another project is proposed, with its price. There is no stock to keep.
 - With [Cost](integrations.md#cost) switched on, the total says what an object costs and what it sells for. An article without a price says so on
