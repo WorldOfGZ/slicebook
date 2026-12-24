@@ -85,6 +85,12 @@ def _distance(one: str | None, other: str | None) -> float:
     return colors.difference(one, other)
 
 
+def alike(one: Filament, other: Filament) -> bool:
+    """Whether they look like the same filament."""
+    same = material_name(one.material or "") == material_name(other.material or "")
+    return same and _distance(one.color, other.color) <= _NEAR
+
+
 def shelf(db: Session) -> Shelf:
     """The spools at hand, as they were a moment ago: their prices hardly move."""
     found = integrations.switched_on(db, FilamentSource)
@@ -138,15 +144,9 @@ def not_given(entry: Print, grams: float, details: dict[str, Any] | None) -> lis
     plates = [plate for plate in sliced(details) if entry.plate in {None, plate.get("number")}]
     announced = of_plates(plates)
     taken = [Filament(used["grams"], used["material"], used["color"]) for used in entry.spools]
-
-    def given(one: Filament) -> bool:
-        return any(
-            material_name(one.material or "") == material_name(other.material or "")
-            and _distance(one.color, other.color) <= _NEAR
-            for other in taken
-        )
-
-    others = [one for one in announced if not given(one)] or announced
+    others = [
+        one for one in announced if not any(alike(one, other) for other in taken)
+    ] or announced
     return share(grams, others) if others else [Filament(grams)]
 
 

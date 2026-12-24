@@ -156,6 +156,7 @@ def _describe(project: Project) -> dict[str, Any]:
                 "color": file.color,
                 "good": file.chosen.number if file.chosen else None,
                 "quantity": file.quantity,
+                "yields": file.yields,
                 "versions": [
                     {
                         "number": version.number,

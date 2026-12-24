@@ -229,7 +229,7 @@ def _of_files(
 
 @dataclass(frozen=True)
 class Counted:
-    """A sliced file, as many times as an object takes it."""
+    """A sliced file, as many times as an object takes it, or its part of a print."""
 
     file: ProjectFile
     version: FileVersion
@@ -256,21 +256,22 @@ class Complete:
 def complete(db: Session, project: Project, estimate: Estimate) -> Complete:
     """All the sliced files that an object is made of, each with its good version, and the rest."""
     files: list[Counted] = []
-    costs: list[tuple[Cost, int]] = []
+    costs: list[tuple[Cost, float]] = []
     for file in project.files:
         plates = materials.sliced(file.shown.details)
         if not plates or not file.quantity:
             continue
+        times = file.quantity / file.yields
         cost = estimate(file.shown)
         if cost:
-            costs.append((cost, file.quantity))
+            costs.append((cost, times))
         files.append(
             Counted(
                 file,
                 file.shown,
-                seconds=file.quantity * sum(plate["seconds"] or 0 for plate in plates),
-                grams=round(file.quantity * sum(map(materials.weight, plates)), 2),
-                total=round(cost["total"] * file.quantity, 2) if cost else None,
+                seconds=round(times * sum(plate["seconds"] or 0 for plate in plates)),
+                grams=round(times * sum(map(materials.weight, plates)), 2),
+                total=round(cost["total"] * times, 2) if cost else None,
             )
         )
     prices = [one.price * one.quantity for one in project.hardware if one.price is not None]

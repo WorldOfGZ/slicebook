@@ -163,6 +163,7 @@ class Sources(BaseModel):
 
 
 type Quantity = Annotated[int, Field(ge=0, le=999)]
+type Yields = Annotated[int, Field(ge=1, le=999)]
 
 
 class File(BaseModel):
@@ -179,6 +180,10 @@ class File(BaseModel):
     quantity: int = Field(
         description="How many of it make one complete object. 0: it is not a part of it"
     )
+    yields: int = Field(
+        description="How many complete objects one print of it makes. More than 1 only when "
+        "the quantity is 1"
+    )
     versions: list[Version]
 
 
@@ -188,6 +193,15 @@ class FileUpdate(BaseModel):
     name: FileName | None = None
     role: FileRole | None = None
     quantity: Quantity | None = None
+    yields: Yields | None = Field(
+        default=None, description="More than 1 puts the quantity back to 1, and the reverse"
+    )
+
+    @model_validator(mode="after")
+    def _one_way(self) -> Self:
+        if (self.yields or 1) > 1 and self.quantity not in {None, 1}:
+            raise ValueError("an object takes several of a file, or a file makes several objects")
+        return self
 
 
 class FileColor(BaseModel):

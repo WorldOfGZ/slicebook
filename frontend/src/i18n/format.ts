@@ -15,6 +15,9 @@ export function useSizes() {
   };
 }
 
+/** A line never ends between a number and its unit, nor in the middle of a duration. */
+const whole = (text: string) => text.replaceAll(' ', '\u00a0');
+
 /** Lengths, volumes, weights and durations. */
 export function useMeasures() {
   const { locale, t } = useI18n();
@@ -26,14 +29,14 @@ export function useMeasures() {
   return {
     /** "72 x 44 x 64 mm" */
     size: ({ x, y, z }: { x: number; y: number; z: number }) =>
-      t('units.mm', { value: [x, y, z].map((side) => write(side)).join(' x ') }),
-    millimetres: (value: number) => t('units.mm', { value: write(value, 2) }),
+      [write(x), write(y), whole(t('units.mm', { value: write(z) }))].join(' x '),
+    millimetres: (value: number) => whole(t('units.mm', { value: write(value, 2) })),
     /** From mm3, as people count. */
-    volume: (mm3: number) => t('units.cm3', { value: write(mm3 / 1000, 1, 1) }),
-    grams: (value: number) => t('units.g', { value: write(value, value < 10 ? 1 : 0) }),
+    volume: (mm3: number) => whole(t('units.cm3', { value: write(mm3 / 1000, 1, 1) })),
+    grams: (value: number) => whole(t('units.g', { value: write(value, value < 10 ? 1 : 0) })),
     /** Of filament at hand: "345 g", "1.2 kg". */
     weight: (value: number) =>
-      Math.round(value) < 1000 ? t('units.g', { value: write(value, 0) }) : t('units.kg', { value: write(value / 1000) }),
+      whole(Math.round(value) < 1000 ? t('units.g', { value: write(value, 0) }) : t('units.kg', { value: write(value / 1000) })),
     money: (value: number, currency: string) =>
       new Intl.NumberFormat(locale.value, { style: 'currency', currency }).format(value),
     /** The same, while nobody knows the currency yet. */
@@ -46,19 +49,19 @@ export function useMeasures() {
       new Intl.NumberFormat(locale.value, { style: 'currency', currency, trailingZeroDisplay: 'stripIfInteger' }).format(value),
     /** "12 min and 0.9 g" */
     together: (values: string[]) => new Intl.ListFormat(locale.value, { type: 'conjunction' }).format(values),
-    hours: (value: number) => t('units.h', { value: write(value, 0) }),
-    celsius: (value: number) => t('units.celsius', { value: write(value, 0) }),
+    hours: (value: number) => whole(t('units.h', { value: write(value, 0) })),
+    celsius: (value: number) => whole(t('units.celsius', { value: write(value, 0) })),
     /** Of an angle. */
     degrees: (value: number) => t('units.degrees', { value: write(value, 0) }),
-    speed: (value: number) => t('units.mm_s', { value: write(value) }),
+    speed: (value: number) => whole(t('units.mm_s', { value: write(value) })),
     /** From 0 to 100. */
     percent: (value: number) =>
       new Intl.NumberFormat(locale.value, { style: 'percent', maximumFractionDigits: 1 }).format(value / 100),
     duration: (seconds: number) => {
       const minutes = Math.max(1, Math.round(seconds / 60));
       const hours = Math.floor(minutes / 60);
-      if (!hours) return t('units.minutes', { minutes });
-      return t('units.hours', { hours, minutes: String(minutes % 60).padStart(2, '0') });
+      if (!hours) return whole(t('units.minutes', { minutes }));
+      return whole(t('units.hours', { hours, minutes: String(minutes % 60).padStart(2, '0') }));
     },
   };
 }

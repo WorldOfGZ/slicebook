@@ -13659,6 +13659,11 @@
             "title": "Quantity",
             "description": "How many of it make one complete object. 0: it is not a part of it"
           },
+          "yields": {
+            "type": "integer",
+            "title": "Yields",
+            "description": "How many complete objects one print of it makes. More than 1 only when the quantity is 1"
+          },
           "versions": {
             "items": {
               "$ref": "#/components/schemas/Version"
@@ -13676,6 +13681,7 @@
           "cleaned",
           "good",
           "quantity",
+          "yields",
           "versions"
         ],
         "title": "File",
@@ -13748,6 +13754,17 @@
                 "type": "null"
               }
             ]
+          },
+          "yields": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Yields"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "More than 1 puts the quantity back to 1, and the reverse"
           }
         },
         "type": "object",
@@ -20182,6 +20199,11 @@
         ],
         "title": "WaitingFileView",
         "description": "A file that has no project yet. Only who sent it sees it."
+      },
+      "Yields": {
+        "type": "integer",
+        "maximum": 999.0,
+        "minimum": 1.0
       }
     },
     "securitySchemes": {

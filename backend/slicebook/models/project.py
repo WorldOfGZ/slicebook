@@ -141,6 +141,9 @@ class ProjectFile(Base):
     good: Mapped[int | None] = mapped_column(default=None)
     # How many of it make one complete object (docs/adr/0035). 0: it is not a part of it.
     quantity: Mapped[int] = mapped_column(default=1)
+    # The other way round (docs/adr/0039): how many complete objects one print of it makes. More
+    # than 1 only goes with a quantity of 1.
+    yields: Mapped[int] = mapped_column(default=1)
 
     versions: Mapped[list[FileVersion]] = relationship(
         cascade="all, delete-orphan", order_by="FileVersion.number"

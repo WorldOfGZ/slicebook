@@ -167,6 +167,7 @@ class _File(_Known):
     color: str | None = None
     good: int | None = None
     quantity: Annotated[int, Field(ge=0, le=999)] = 1
+    yields: Annotated[int, Field(ge=1, le=999)] = 1
     versions: list[_Version] = []
 
 
@@ -569,6 +570,7 @@ def _bring_history(
             good = _version(found, file.name, described.good)
             file.good = good.number if good else None
             file.quantity = described.quantity
+            file.yields = described.yields if described.quantity == 1 else 1
             for version in described.versions:
                 _trace(found, file, version)
             if about.cover and about.cover.file == described.name:

@@ -221,7 +221,7 @@
     "price_of_material": "votre prix",
     "price_of_spools": "comme vos autres bobines",
     "price_of_usual": "prix habituel",
-    "rate_of": "tarif de {printer}",
+    "rate_of": "tarif : {printer}",
     "sale": "Vente",
     "see": "Voir le calcul",
     "short": "coût {price}",

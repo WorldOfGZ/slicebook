@@ -200,6 +200,7 @@ def change(  # noqa: PLR0913 - the fields of a file
     name: str | None = None,
     role: FileRole | None = None,
     quantity: int | None = None,
+    yields: int | None = None,
 ) -> ProjectFile:
     """Rename a file, correct its role, or say how many of it an object takes.
 
@@ -211,8 +212,13 @@ def change(  # noqa: PLR0913 - the fields of a file
             _rename(db, project, file, names.clean(name, _FALLBACK))
         if role is not None:
             file.role = role
+        # One or the other: four prints for an object, or ten objects from a print.
         if quantity is not None:
             file.quantity = quantity
+            file.yields = file.yields if quantity == 1 else 1
+        if yields is not None:
+            file.yields = yields
+            file.quantity = file.quantity if yields == 1 else 1
     return file
 
 

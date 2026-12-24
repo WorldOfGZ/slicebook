@@ -3065,6 +3065,11 @@ export interface components {
              * @description How many of it make one complete object. 0: it is not a part of it
              */
             quantity: number;
+            /**
+             * Yields
+             * @description How many complete objects one print of it makes. More than 1 only when the quantity is 1
+             */
+            yields: number;
             /** Versions */
             versions: components["schemas"]["Version"][];
         };
@@ -3091,6 +3096,8 @@ export interface components {
             name?: string | null;
             role?: components["schemas"]["FileRole"] | null;
             quantity?: components["schemas"]["Quantity"] | null;
+            /** @description More than 1 puts the quantity back to 1, and the reverse */
+            yields?: components["schemas"]["Yields"] | null;
         };
         /**
          * FittingFile
@@ -6053,6 +6060,7 @@ export interface components {
              */
             title: string;
         };
+        Yields: number;
     };
     responses: never;
     parameters: never;

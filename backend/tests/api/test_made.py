@@ -272,6 +272,77 @@ def test_when_a_file_only_prints_again_what_is_there(admin: Browser) -> None:
     assert _quantities(admin, project)["wheel.gcode"] == 3
 
 
+def test_a_plate_that_makes_several_objects(admin: Browser) -> None:
+    """Ten times the same figure: each one that is good is an object."""
+    project = new_project(admin)
+    ten = _sliced(admin, project, "ten.gcode", plate_of(*[("figure", 10)] * 10))
+    _write(admin, project, ten, 100)
+    # Unless someone says otherwise, the plate is the object.
+    assert _made(admin, project) == (1, 10)
+    path = f"/projects/{project['id']}/files/{ten['id']}"
+    assert admin.send("PATCH", path, {"yields": 10}).status_code == 200
+    assert _made(admin, project) == (10, 1)
+    failed = [f"FIGURE.STL_ID_{at}_COPY_0" for at in (2, 7)]
+    _write(admin, project, ten, 100, "partial", failed_pieces=failed, lost=20)
+    # 20 for both plates, and 18 good figures: the two that failed are paid by the others.
+    assert _made(admin, project) == (18, 1.11)
+    # One that is printed alone makes one more, and is not another part.
+    alone = _sliced(admin, project, "figure.gcode", plate_of(("figure", 12)))
+    assert _quantities(admin, project) == {"ten.gcode": 1, "figure.gcode": 0}
+    _write(admin, project, alone, 12)
+    assert _made(admin, project) == (19, 1.12)
+    _write(admin, project, ten, 100, "failed")
+    assert _made(admin, project) == (19, 1.64)
+
+
+def test_several_objects_whose_names_differ(admin: Browser) -> None:
+    """They came from as many files: any of them makes an object."""
+    project = new_project(admin)
+    names = [f"moon {at}" for at in range(6)]
+    plate = _sliced(
+        admin, project, "moons.gcode", plate_of(*[(name, 10) for name in names]), yields=6
+    )
+    failed = ["MOON_1.STL_ID_1_COPY_0", "MOON_4.STL_ID_4_COPY_0"]
+    _write(admin, project, plate, 60, "partial", failed_pieces=failed, lost=20)
+    assert _made(admin, project) == (4, 1.5)
+    # The same one twice is still two of them.
+    again = _sliced(admin, project, "moon.gcode", plate_of(("moon 1", 10)))
+    assert _quantities(admin, project)["moon.gcode"] == 0
+    for _ in range(2):
+        _write(admin, project, again, 10)
+    assert _made(admin, project) == (6, 1.33)
+
+    # Three pairs: two halves that are missing may be of the same pair, or not. Nobody says more.
+    path = f"/projects/{project['id']}/files/{plate['id']}"
+    admin.send("PATCH", path, {"yields": 3})
+    assert _made(admin, project) == (3, 2.67)
+    # Two and a half: the third one waits for its other half.
+    _write(admin, project, again, 10)
+    assert _made(admin, project) == (3, 2.67)
+
+
+def test_several_objects_that_take_other_parts(admin: Browser) -> None:
+    """Ten bases on a plate, and a body each. The names of the bases are not known."""
+    project = new_project(admin)
+    bases = _sliced(admin, project, "bases.gcode.3mf", _bambu(), yields=10)
+    body = _sliced(admin, project, "body.gcode", plate_of(("body", 100)))
+    _write(admin, project, bases, 40)
+    assert _made(admin, project) == (0, None)
+    for _ in range(3):
+        _write(admin, project, body, 100)
+    # 10 for a body, 0.4 for its base. The seven other bases wait.
+    assert _made(admin, project) == (3, 10.4)
+
+
+def test_hundreds_of_objects(admin: Browser) -> None:
+    """The most that a plate can say."""
+    project = new_project(admin)
+    beads = _sliced(admin, project, "beads.gcode.3mf", _bambu(), yields=999)
+    for _ in range(3):
+        _write(admin, project, beads, 999)
+    assert _made(admin, project) == (2997, 0.1)
+
+
 def test_an_export_keeps_what_failed(admin: Browser) -> None:
     """And the trash too."""
     project = new_project(admin)

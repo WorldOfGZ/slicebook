@@ -1,6 +1,9 @@
+import { mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
+import { defineComponent } from 'vue';
 
 import { type LocaleFiles, localeName, pickLocale, setupI18n } from '@/i18n';
+import { useMeasures } from '@/i18n/format';
 
 const files: LocaleFiles = {
   './locales/en.json': async () => ({ default: { a: { hello: 'Hello', only_en: 'Only' } } }),
@@ -23,6 +26,22 @@ describe('localeName', () => {
   it('names each language in that language', () => {
     expect(localeName('en')).toBe('English');
     expect(localeName('fr')).toBe('Français');
+  });
+});
+
+describe('numbers', () => {
+  it('stay on the line of their unit', () => {
+    let said: string[] = [];
+    mount(defineComponent(() => {
+      const { duration, grams, weight, hours, size, speed, volume } = useMeasures();
+      said = [duration(9600), duration(300), grams(60), weight(1200), hours(5000), speed(200), volume(4300), size({ x: 72, y: 44, z: 64 })];
+      return () => null;
+    }));
+    expect(said).toEqual([
+      '2\u00a0h\u00a040\u00a0min', '5\u00a0min', '60\u00a0g', '1.2\u00a0kg', '5,000\u00a0h', '200\u00a0mm/s', '4.3\u00a0cm³',
+      // Between two sides, a line may end.
+      '72 x 44 x 64\u00a0mm',
+    ]);
   });
 });
 

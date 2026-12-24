@@ -6,7 +6,7 @@ neither what it was used for, nor what came of it.
 
 import uuid
 from bisect import bisect_right
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from itertools import pairwise
@@ -144,11 +144,36 @@ def add_up(db: Session, user: User, between: Sequence[datetime], spool: str | No
                 by_material.setdefault(material, OfMaterial(material=filament.material)),
             ):
                 amount.add(filament.grams, share)
-    found.filaments = sorted(by_filament.values(), key=lambda one: -one.grams)
+    found.filaments = _gathered(by_filament.values())
     found.materials = sorted(by_material.values(), key=lambda one: -one.grams)
     if spool is None and costs.shown(db):
         found.paid = _paid(counted)
     return found
+
+
+def _gathered(found: Iterable[OfFilament]) -> list[OfFilament]:
+    """The most used ones first.
+
+    Without a spool, only a file says the colour, and a slicer writes the white of one day a little
+    darker the next: those that look the same are one filament.
+    """
+    kept: list[OfFilament] = []
+    for one in sorted(found, key=lambda one: -one.grams):
+        if same := next((other for other in kept if _alike(one, other)), None):
+            same.grams += one.grams
+            same.lost += one.lost
+        else:
+            kept.append(one)
+    return sorted(kept, key=lambda one: -one.grams)
+
+
+def _alike(one: OfFilament, other: OfFilament) -> bool:
+    if one.name is not None or other.name is not None:
+        return False
+    return materials.alike(
+        Filament(one.grams, one.material, one.color),
+        Filament(other.grams, other.material, other.color),
+    )
 
 
 def _is(used: spools.Used | None, spool: str, source: str | None) -> bool:

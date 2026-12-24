@@ -87,6 +87,7 @@ def describe_files(
             cleaned=shares.cleaned(file.name),
             good=file.chosen.number if file.chosen else None,
             quantity=file.quantity,
+            yields=file.yields,
             versions=[
                 Version(
                     number=version.number,
@@ -223,6 +224,7 @@ def update_file(db: Db, access: EditorDep, file_id: uuid.UUID, body: FileUpdate)
         name=body.name,
         role=body.role,
         quantity=body.quantity,
+        yields=body.yields,
     )
     return describe_files(db, [file])[0]
 

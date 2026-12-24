@@ -208,7 +208,7 @@ describe('integrations', () => {
         'TPU In 1 of your files. Its spool has no price in Spoolman. Empty: the usual price.',
         // It has a price, and no file uses it any more.
         'WOOD In none of your files.',
-      ].map((text) => expect.stringMatching(text.replace(/[.+]/g, '\\$&').replace(/ /g, ' ?'))));
+      ].map((text) => expect.stringMatching(text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&').replace(/ /g, ' ?'))));
       expect(field('PETG').element.value).toBe('22');
       await field('TPU').setValue('27,5');
       expect(texts()[2]).not.toContain('Empty');

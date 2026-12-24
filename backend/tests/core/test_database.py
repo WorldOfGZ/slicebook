@@ -376,6 +376,17 @@ def test_a_step_back_leaves_no_hardware_in_the_trash() -> None:
         assert connection.scalars(text("SELECT id FROM trash")).all() == [ONE]
 
 
+def test_files_that_are_there_make_one_object() -> None:
+    """As before: nobody said anything else of them."""
+    _start_from("0029")
+    with get_engine().connect() as connection:
+        _fill(connection)
+    command.upgrade(alembic_config(), "0030")
+    with get_engine().connect() as connection:
+        assert connection.scalar(text("SELECT yields FROM files")) == 1
+    command.downgrade(alembic_config(), "0029")
+
+
 def test_notes_that_are_there_start_without_a_history() -> None:
     """Nobody knows what they said before."""
     _start_from("0027")

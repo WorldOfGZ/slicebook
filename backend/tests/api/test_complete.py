@@ -191,11 +191,45 @@ def test_a_search_finds_what_needs_a_screw(admin: Browser) -> None:
     )
 
 
+def test_a_print_that_makes_several_objects(admin: Browser) -> None:
+    """Each one takes its share of the plate. It is that, or several prints for one object."""
+    project = new_project(admin)
+    file = _sliced(admin, project, "arm.gcode.3mf")
+    assert file["yields"] == 1
+    _costs(admin, margin=50)
+    whole = _complete(admin, project)
+    path = f"/projects/{project['id']}/files/{file['id']}"
+
+    def change(**fields: object) -> tuple[int, int]:
+        answer = admin.send("PATCH", path, fields)
+        assert answer.status_code == 200, answer.text
+        return answer.json()["quantity"], answer.json()["yields"]
+
+    assert change(quantity=4) == (4, 1)
+    assert change(yields=10) == (1, 10)
+    found = _complete(admin, project)
+    for key, near in (("seconds", 0.5), ("grams", 0.01), ("total", 0.01)):
+        assert found["files"][0][key] == pytest.approx(whole["files"][0][key] / 10, abs=near)
+    assert found["total"] == pytest.approx(whole["total"] / 10, abs=0.01)
+    assert found["price"] == pytest.approx(whole["price"] / 10, abs=0.01)
+    assert change(name="arms.gcode.3mf") == (1, 10)
+    assert change(quantity=1) == (1, 10)
+    assert change(quantity=1, yields=5) == (1, 5)
+    assert change(quantity=0) == (0, 1)
+    assert change(yields=1) == (0, 1)
+    assert change(quantity=3, yields=1) == (3, 1)
+    for wrong in ({"yields": 0}, {"yields": 1000}, {"quantity": 2, "yields": 2}):
+        assert admin.send("PATCH", path, wrong).status_code == 422
+
+
 def test_an_export_keeps_what_a_complete_object_takes(admin: Browser) -> None:
     """Prices included: they are only for who has the archive."""
     project = new_project(admin)
     file = add_version(admin, project, "arm.stl", CUBE).json()
     _count(admin, project, file, 4)
+    ten = add_version(admin, project, "ten.stl", CUBE).json()
+    path = f"/projects/{project['id']}/files/{ten['id']}"
+    assert admin.send("PATCH", path, {"yields": 10}).status_code == 200
     _add(admin, project, price=0.05)
     content = admin.send_raw(f"/projects/{project['id']}/export").content
     waiting = get_settings().library_dir / "_import"
@@ -211,7 +245,8 @@ def test_an_export_keeps_what_a_complete_object_takes(admin: Browser) -> None:
             break
         time.sleep(0.05)
     copy = reload(admin, {"id": job["project_id"]})
-    assert copy["files"][0]["quantity"] == 4
+    counted = {one["name"]: (one["quantity"], one["yields"]) for one in copy["files"]}
+    assert counted == {"arm.stl": (4, 1), "ten.stl": (1, 10)}
     assert [(one["name"], one["quantity"], one["price"]) for one in copy["hardware"]] == [
         ("M3 screw", 8, 0.05)
     ]
