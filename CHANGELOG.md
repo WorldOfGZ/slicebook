@@ -61,8 +61,9 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
   where Slicebook proposes the project, the version or the new project that their name leads to, and says when you already have
   them. Only you see them.
 - On Android, a file can be shared with the installed application. It waits under **To sort**.
-- **One complete object**, under the cost of a sliced file and in the menu of a project, says how many times each file is printed for one object, and adds the hardware: screws,
-  magnets, a bulb. It gives the time, the filament and, with Cost, what the object costs and sells for.
+- **One complete object**, under the cost of a sliced file and in the menu of a project, says how many times each file is printed
+  for one object, and adds the hardware: screws, magnets, a bulb. It gives the time, the filament and, with Cost, what the object
+  costs and sells for.
 - When one print makes several objects, such as ten figures on a plate, say so on its file: **One print makes several**. Each object
   takes its share of the time, the filament and the cost, and a figure that failed leaves nine.
 - Slicebook copies its database every day while it runs, with its key, in `data/backups/daily`, and keeps the last 7. There is no need to stop
