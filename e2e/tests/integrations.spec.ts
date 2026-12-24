@@ -219,9 +219,9 @@ test('Spoolman and costs are switched on without a restart', async ({ page, chec
   const statistics = page.getByRole('main');
   await expect(statistics.locator('.figures')).toContainText(/Filament used\s*[\d.,]+ k?g/);
   await expect(statistics.getByRole('listitem').filter({ hasText: 'Orange' })).toContainText('40 g lost');
-  // A finger gets the numbers of a column, and they stay on the screen.
-  const last = statistics.locator('ol').getByRole('button').last();
-  await last.focus();
+  // The keyboard gets the numbers of a column, and they stay on the screen.
+  await statistics.locator('ol').getByRole('button').nth(-2).focus();
+  await page.keyboard.press('Tab');
   const words = statistics.locator('ol .tip').last();
   for (const width of [2560, 1024, 390, 320]) {
     await page.setViewportSize({ width, height: 800 });
