@@ -203,11 +203,15 @@ describe('prints of a project', () => {
 
 describe('what a project cost', () => {
   const spent = (total: number, currency = 'EUR') => ({ total, currency, parts: { filament: total }, basis: {}, sale: null, filaments: [] });
+  let costs = false;
+  beforeEach(() => void (costs = false));
   /** As the server says it: all of a print that failed is lost, and so is a partial one that says no more. */
   const told = (id: string, result: Print['result'], cost: Print['cost'], more: Partial<Print> = {}): Print =>
     ({ ...PRINT, id, result, cause: null, cost, lost_cost: cost && (result === 'success' ? 0 : cost.total), seconds: 3600, grams: 20, photos: [], ...more });
-  const show = async (prints: Print[], more: Partial<Project> = {}) => {
-    const { wrapper } = await openProject({ 'GET /projects/p1': { ...PROJECT, ...more, prints } });
+  const show = async (prints: Print[], more: Partial<Project> = {}, routes = {}) => {
+    const { wrapper } = await openProject({ 'GET /projects/p1': { ...PROJECT, ...more, prints }, ...routes });
+    if (costs) useSession().features = ['cost_provider'];
+    await flushPromises();
     const card = wrapper.find('.spent');
     return { wrapper, card, lines: card.exists() ? card.findAll('.head, li, .spent > .muted').map((one) => one.text()) : [] };
   };
@@ -220,7 +224,7 @@ describe('what a project cost', () => {
       'Spent in all€12.404 prints, 4 h 00 min, 80 g', '€9.13for objects that came out well', '€3.271 partial print, 1 failed print',
     ]);
     expect(card.findAll('.bar span').map((one) => [one.classes('lost'), one.attributes('style')])).toEqual([
-      [false, expect.stringContaining('9.13')], [true, expect.stringContaining('3.27')],
+      [false, expect.stringContaining('73.6')], [true, expect.stringContaining('26.3')],
     ]);
   });
 
@@ -238,7 +242,7 @@ describe('what a project cost', () => {
     const prints = [
       told('a', 'success', spent(1.81)), told('b', 'partial', spent(5.98), { failed_pieces: pieces, lost: 5, lost_cost: 0.77 }), told('c', 'success', spent(6.44)),
     ];
-    const made = { objects: 2, each: 7.12, currency: 'EUR' };
+    const made = { objects: 2, each: 7.12, currency: 'EUR', missing: [] };
     const first = await show(prints, { made });
     expect(first.lines).toEqual([
       'One object comes to€7.122 complete objects', 'Spent in all€14.233 prints, 3 h 00 min, 60 g',
@@ -247,9 +251,59 @@ describe('what a project cost', () => {
     first.wrapper.unmount();
     const bought = await show(prints, { made: { ...made, objects: 1 }, complete: { ...EMPTY, hardware: 2 } });
     expect(bought.lines[0]).toBe('One object comes to€7.121 complete object, without the hardware');
-    bought.wrapper.unmount();
-    const none = await show(prints, { made: { objects: 0, each: null, currency: 'EUR' } });
-    expect(none.lines[0]).toBe('Complete objectNoneso far');
+  });
+
+  it('says what the first object waits for, and leads to what it takes', async () => {
+    const prints = [told('a', 'success', spent(1)), told('b', 'success', spent(2))];
+    const part = (name: string | null, more = {}) => ({ name, file: 'chest.gcode', plate: null, ...more });
+    const waits = async (...missing: ReturnType<typeof part>[]) => {
+      const { wrapper, lines } = await show(prints, { made: { objects: 0, each: null, currency: 'EUR', missing } });
+      return { wrapper, line: lines[0] };
+    };
+    const { wrapper, line } = await waits(part('hips'), part('hips'), part(null), part(null, { file: 'box.gcode.3mf', plate: 2 }));
+    expect(line).toBe('Complete objectNoneMissing: hips, chest.gcode, and box.gcode.3mf (plate 2)See what it takes');
+    const there = vi.fn();
+    page.get('#complete').element.scrollIntoView = there;
+    await click('See what it takes');
+    expect(there).toHaveBeenCalledWith({ block: 'start' });
+    expect(document.activeElement?.id).toBe('complete');
+    wrapper.unmount();
+    const many = await waits(...['a', 'b', 'c', 'd', 'e', 'f'].map((name) => part(name)));
+    expect(many.line).toContain('Missing: a, b, c, d and 2 others');
+  });
+
+  it('counts the objects whose cost nobody knows', async () => {
+    const { lines } = await show([told('a', 'success', spent(1)), told('b', 'success', null)], {
+      made: { objects: 1, each: null, currency: 'EUR', missing: [] },
+    });
+    expect(lines[0]).toBe('Complete object1cost unknown');
+  });
+
+  it('works out what a print came to that was written down without a cost', async () => {
+    costs = true;
+    const prints = [told('a', 'success', null), told('b', 'success', spent(2)), told('c', 'failed', null, { seconds: null, grams: null })];
+    let refused = true;
+    const { wrapper, card, lines } = await show(prints, {}, {
+      'GET /projects/p1': () => ({ ...PROJECT, prints: refused ? prints : prints.with(0, told('a', 'success', spent(1))) }),
+      'POST /projects/p1/prints/costs': () => (refused ? fail(409, 'journal_off') : undefined),
+    });
+    expect(lines.at(-1)).toBe('2 prints have no cost in EUR, and are not in these amounts. Work out the cost with the prices of today');
+    await click('Work out the cost with the prices of today');
+    expect(card.get('[role="alert"]').text()).toContain('The print journal is switched off');
+    refused = false;
+    await click('Work out the cost with the prices of today');
+    expect(card.text()).toContain('€3.00');
+    // The last one says neither how long nor how much: nothing can work it out.
+    expect(card.get('.spent > .muted').text()).toBe('1 print has no cost in EUR, and is not in these amounts.');
+    expect(document.activeElement).toBe(card.element);
+    wrapper.unmount();
+
+    // None of them has one: costs were switched on afterwards.
+    const none = await show([told('a', 'success', null), told('b', 'failed', null)]);
+    expect(none.lines).toEqual(['2 prints have no cost. Work out the cost with the prices of today']);
+    none.wrapper.unmount();
+    // Whoever only reads can do nothing about it.
+    expect((await show([told('a', 'success', null), told('b', 'failed', null)], { role: 'viewer' })).card.exists()).toBe(false);
   });
 
   it('says what it could not count, and never adds two currencies up', async () => {
@@ -258,7 +312,7 @@ describe('what a project cost', () => {
     ]);
     // Without the weight of one of them, a total would be wrong.
     expect(lines[0]).toBe('Spent in all€3.002 prints, 2 h 00 min');
-    expect(lines.at(-1)).toBe('2 prints are not counted: they have no cost in EUR.');
+    expect(lines.at(-1)).toBe('2 prints have no cost in EUR, and are not in these amounts.');
   });
 
   it.each([
@@ -267,6 +321,41 @@ describe('what a project cost', () => {
     ['prints that cost nothing', [told('a', 'success', spent(0)), told('b', 'failed', spent(0))]],
   ])('says nothing of %s', async (_, prints) => {
     expect((await show(prints)).card.exists()).toBe(false);
+  });
+});
+
+describe('a long journal', () => {
+  const many = (count: number) => Array.from({ length: count }, (_, at) => ({ ...PRINT, id: `n${at}`, photos: [] }));
+  const lines = () => page.findAll('[id^="print-"]').map((one) => one.element.id);
+
+  it('shows the last prints, then all of them', async () => {
+    const { wrapper } = await openProject({ 'GET /projects/p1': { ...PROJECT, prints: many(10) } });
+    expect(lines()).toEqual(['print-n9', 'print-n8', 'print-n7', 'print-n6']);
+    await click('Show all 10 prints');
+    expect(lines()).toHaveLength(10);
+    expect(wrapper.text()).not.toContain('Show all 10 prints');
+  });
+
+  it('does not hide a single one', async () => {
+    const { wrapper } = await openProject({ 'GET /projects/p1': { ...PROJECT, prints: many(5) } });
+    expect(lines()).toHaveLength(5);
+    expect(wrapper.text()).not.toContain('Show all');
+  });
+
+  it('unfolds for the print of a file, and folds again in another project', async () => {
+    const [first, ...others] = many(8).map((one) => ({ ...one, version: null }));
+    const prints = [{ ...first, version: PRINT.version }, ...others];
+    await openProject({
+      'GET /projects/p1': { ...PROJECT, prints },
+      'GET /projects/p2': { ...PROJECT, id: 'p2', prints },
+    });
+    expect(lines()).toHaveLength(4);
+    await click('See the print');
+    expect(lines()).toHaveLength(8);
+    expect(document.activeElement?.id).toBe('print-n0');
+    await router.push('/projects/p2');
+    await flushPromises();
+    expect(lines()).toHaveLength(4);
   });
 });
 

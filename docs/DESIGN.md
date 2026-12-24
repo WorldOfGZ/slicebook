@@ -48,6 +48,8 @@ Everything else is grey. The yellow is the application's own: it does not follow
   right, its versions side by side below. A yellow bar marks the file, the plate and the version
   shown. The object takes all the width that is left.
 - A list next to the object keeps its height whatever it holds, and scrolls. On a phone it unfolds.
+- The journal of a project shows its last four prints, then a button with their number shows all of them. Four fill two columns
+  as well as one.
 - The files can be limited to one role, by a small list without outline next to their number. It only comes with a
   second role. Asked for by the maintainer in December 2026.
 - The role of a file is an icon before its name, and a filled square label under it: always the word as well. Both are
@@ -208,6 +210,8 @@ Everything else is grey. The yellow is the application's own: it does not follow
 - What a project cost stands in a card above its prints: the total, then a bar shared between what came out well, in black, and
   what did not, in the colour of a danger, each with its amount and its words. Without anything lost, there is no bar. What
   could not be counted is said. Chosen by the maintainer in December 2026, among three.
+- A number that says "none" says why under it, and what to do about it is a link right there: the parts that are missing, the prints
+  without a cost.
 - What a printer costs is with the printer, in the settings: a window for each one, what links it on one column and its prices
   on two, with what an hour comes to while one types. Chosen by the maintainer in December 2026, among three.
 - The filament has one line for each colour, with its own price and a small square of the colour. Where a price comes from is

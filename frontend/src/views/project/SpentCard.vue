@@ -1,29 +1,30 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import type { Print, Project } from '@/api/client';
+import { useAction } from '@/api/action';
+import { api, type Print, type Project, unwrap } from '@/api/client';
 import { useMeasures } from '@/i18n/format';
+import { useSession } from '@/stores/session';
 
 /** What one object came to, what the prints of a project cost together, and the part that gave nothing. */
-const props = defineProps<{
-  /** The last one first. */
-  prints: Print[];
-  /** How many objects they made. Nothing when no file says what an object is made of. */
-  made: Project['made'];
-  /** Whether something else is bought for each object: its price is not in here. */
-  hardware?: boolean;
-}>();
+const props = defineProps<{ project: Project; editable: boolean }>();
+const emit = defineEmits<{ changed: []; complete: [] }>();
 const { t } = useI18n();
-const { duration, money, weight } = useMeasures();
+const { duration, money, together, weight } = useMeasures();
+const { busy, error, run } = useAction();
+const session = useSession();
+
+/** The last one first. */
+const prints = computed(() => [...props.project.prints].reverse());
 
 const sum = (all: readonly Print[], of: (print: Print) => number | null | undefined) =>
   all.reduce((total, one) => total + (of(one) ?? 0), 0);
 const spent = (all: readonly Print[]) => sum(all, ({ cost }) => cost?.total);
 
 /** The one of today: amounts of two currencies do not add up. */
-const currency = computed(() => props.prints.find(({ cost }) => cost)?.cost?.currency);
-const counted = computed(() => props.prints.filter(({ cost }) => cost && cost.currency === currency.value));
+const currency = computed(() => prints.value.find(({ cost }) => cost)?.cost?.currency);
+const counted = computed(() => prints.value.filter(({ cost }) => cost && cost.currency === currency.value));
 const total = computed(() => spent(counted.value));
 const price = (value: number) => (currency.value ? money(value, currency.value) : '');
 
@@ -56,24 +57,49 @@ const shares = computed(() => {
 });
 /** When everything came out well, there is nothing to compare. */
 const lost = computed(() => shares.value.some((one) => one.lost));
+
+/** More names would push the prints away. */
+const NAMED = 4;
+/** What the first object waits for. Someone who thinks that it is complete can then see why it is not. */
+const missing = computed(() => {
+  const parts = props.project.made?.missing.map(({ name, file, plate }) => name ?? (plate ? t('prints.missing_plate', { file, plate }) : file));
+  const names = [...new Set(parts)];
+  const more = names.length - NAMED;
+  return more > 1 ? t('files.objects_more', { names: names.slice(0, NAMED).join(', '), n: more }) : together(names);
+});
 const object = computed(() => {
-  const { made, hardware } = props;
+  const { made, complete } = props.project;
   if (!made) return undefined;
-  if (made.each === null) return { is: t('prints.complete_object'), worth: t('prints.none_yet'), about: t('prints.so_far') };
-  const about = [t('prints.objects_made', made.objects), hardware && t('prints.no_hardware')].filter(Boolean).join(', ');
+  if (!made.objects) return { is: t('prints.complete_object', 1), worth: t('prints.none_yet'), about: t('prints.missing', { list: missing.value }) };
+  if (made.each === null) return { is: t('prints.complete_object', made.objects), worth: String(made.objects), about: t('prints.unknown_cost') };
+  const about = [t('prints.objects_made', made.objects), complete.hardware && t('prints.no_hardware')].filter(Boolean).join(', ');
   return { is: t('prints.each_object'), worth: money(made.each, made.currency), about };
 });
-const left = computed(() => props.prints.length - counted.value.length);
+
+const left = computed(() => prints.value.length - counted.value.length);
+/** Those that were written down before anything worked costs out. Without a time nor a weight, nothing will. */
+const unpriced = computed(() =>
+  session.features.includes('cost_provider') ? prints.value.filter((one) => !one.cost && (one.seconds || one.grams)).length : 0,
+);
+const card = useTemplateRef<HTMLElement>('card');
+async function priceThem(): Promise<void> {
+  const params = { path: { project_id: props.project.id } };
+  if (!(await run(() => unwrap(api.POST('/api/v1/projects/{project_id}/prints/costs', { params }))))) return;
+  // The button goes away: who used a keyboard stays here.
+  card.value?.focus({ preventScroll: true });
+  emit('changed');
+}
 </script>
 
 <template>
   <!-- With a single print, its line already says it. -->
-  <div v-if="prints.length > 1 && total" class="spent">
-    <div class="two">
+  <div v-if="prints.length > 1 && (total || (editable && unpriced))" ref="card" class="spent" tabindex="-1">
+    <div v-if="total" class="two">
       <p v-if="object" class="head">
         <span class="muted">{{ object.is }}</span>
         <strong>{{ object.worth }}</strong>
         <span class="muted">{{ object.about }}</span>
+        <button v-if="editable && !project.made?.objects" type="button" @click="emit('complete')">{{ t('complete.see') }}</button>
       </p>
       <p class="head">
         <span class="muted">{{ t('prints.spent') }}</span>
@@ -83,7 +109,7 @@ const left = computed(() => props.prints.length - counted.value.length);
     </div>
     <template v-if="lost">
       <div class="bar" aria-hidden="true">
-        <span v-for="one in shares" :key="one.said" :class="{ lost: one.lost }" :style="{ flexGrow: one.cost }" />
+        <span v-for="one in shares" :key="one.said" :class="{ lost: one.lost }" :style="{ flexGrow: (100 * one.cost) / total }" />
       </div>
       <ul class="two">
         <li v-for="one in shares" :key="one.said" :class="{ lost: one.lost }">
@@ -92,7 +118,11 @@ const left = computed(() => props.prints.length - counted.value.length);
         </li>
       </ul>
     </template>
-    <p v-if="left" class="muted">{{ t('prints.spent_without', { n: left, currency }, left) }}</p>
+    <p v-if="left" class="muted">
+      {{ total ? t('prints.spent_without', { n: left, currency }, left) : t('prints.without_cost', left) }}
+      <button v-if="editable && unpriced" type="button" :disabled="busy" @click="priceThem">{{ t('prints.price_them') }}</button>
+    </p>
+    <p v-if="error" class="error" role="alert">{{ t(`errors.${error}`) }}</p>
   </div>
 </template>
 
@@ -186,6 +216,32 @@ li.lost {
 
 .muted {
   color: var(--text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+button {
+  justify-self: start;
+  min-height: 1.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+button:disabled {
+  text-decoration: none;
+  cursor: default;
+}
+
+.error {
+  color: var(--danger);
   font-size: var(--text-sm);
 }
 </style>

@@ -15,6 +15,9 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
   window that was hard to find.
 - The status of a project can be changed under its title, without opening a window.
 - The last files of the home page no longer have a button to write a print down. It is on the page of the project.
+- A project with many prints shows the last four, and all of them on demand.
+- When no object is complete yet, the project names the parts that are missing.
+- Prints that were written down before **Cost** was switched on can get a cost, with the prices of today.
 
 ### Fixes
 
@@ -31,6 +34,9 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - An update reads the sliced files again. One that the disk refused at that moment kept what the older version had found, for good.
   Slicebook now says so, asks for it again by itself, and reads those that were left aside.
 - Objects of more than a million triangles can be compared: the page gave up before the end of the work.
+- A project with all its parts could say that no object was complete. Prints without a cost now count, and so does a part that failed
+  and was printed again from the project of the slicer.
+- The bar of what a project cost is complete, even under one euro.
 
 ### Breaking changes
 

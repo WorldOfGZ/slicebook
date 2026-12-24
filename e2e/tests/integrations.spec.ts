@@ -1,10 +1,14 @@
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 
 import type { Locator } from '@playwright/test';
 
+import { labelOf, plateOf } from '../plate';
 import { createProject, expect, OWNER_STATE, test } from './fixtures';
 
 test.use({ storageState: OWNER_STATE });
+// One after the other: each one switches costs on and off, for everybody.
+test.describe.configure({ mode: 'default' });
 
 /** A pretend Spoolman, inside of the container of the tests: what the application can reach. */
 const SPOOLMAN = `
@@ -298,4 +302,77 @@ test('Spoolman and costs are switched on without a restart', async ({ page, chec
   await prices.getByRole('button', { name: 'Save' }).click();
   await expect(prices).toBeHidden();
   await off('Cost');
+});
+
+const FEET = [
+  { name: 'foot_left', grams: 20, at: [80, 110], half: 10 },
+  { name: 'foot_right', grams: 20, at: [140, 110], half: 10 },
+] as const;
+
+/** A foot came loose. It was printed again from the project of the slicer, whose plate holds both. */
+test('a project says what is missing, and what its prints without a cost came to', async ({ page, checkAccessibility }) => {
+  await createProject(page, `Table ${Date.now()}`);
+  const id = page.url().split('/').at(-1) ?? '';
+  await page.getByRole('button', { name: 'Add files' }).first().click();
+  await page.getByRole('dialog').getByLabel('Choose').first().setInputFiles([
+    { name: 'feet_PLA_1h.gcode', mimeType: 'text/plain', buffer: plateOf(FEET) },
+    { name: 'table.3mf', mimeType: 'model/3mf', buffer: readFileSync(new URL('../../backend/tests/fixtures/snapmaker-orca-2.4.2.3mf', import.meta.url)) },
+  ]);
+  await page.getByRole('dialog').getByRole('button', { name: 'Send' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  const call = (method: string, path: string, body: object) =>
+    page.evaluate(async ([method, path, body]) => {
+      const { csrf_token } = await (await fetch('/api/v1/session')).json();
+      const headers = { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf_token };
+      const answer = await fetch(`/api/v1${path}`, { method, headers, body: JSON.stringify(body) });
+      if (!answer.ok) throw new Error(`${path}: ${answer.status}`);
+    }, [method, path, body] as const);
+  type Files = { files: { id: string; name: string; versions: { analysis: string }[] }[] };
+  let files: Files['files'] = [];
+  await expect(async () => {
+    ({ files } = (await (await page.request.get(`/api/v1/projects/${id}`)).json()) as Files);
+    expect(files.map(({ versions }) => versions[0]?.analysis)).toEqual(['done', 'done']);
+  }).toPass({ timeout: 20_000 });
+  const write = (name: string, day: number, more: object) => {
+    const version = { file_id: files.find((one) => one.name === name)?.id, number: 1 };
+    return call('POST', `/projects/${id}/prints`, { result: 'success', version, printed_at: `2026-12-${day}T10:00:00Z`, seconds: 3600, ...more });
+  };
+  // Written down before costs were switched on, all but one.
+  await call('PUT', '/integrations/cost', { enabled: false });
+  for (const day of [10, 11, 12, 13]) await write('feet_PLA_1h.gcode', day, { result: 'failed', cause: 'adhesion', grams: 5 });
+  await write('feet_PLA_1h.gcode', 14, { result: 'partial', cause: 'adhesion', grams: 30, lost: 10, failed_pieces: [labelOf(FEET, 'foot_right')] });
+  await call('PUT', '/integrations/cost', { enabled: true });
+  await write('feet_PLA_1h.gcode', 15, { result: 'failed', cause: 'adhesion', grams: 5 });
+  await page.reload();
+
+  const prints = page.getByRole('region', { name: 'Prints' });
+  const card = prints.locator('.spent');
+  await expect(card).toContainText('Missing: foot_right');
+  await expect(card).toContainText('5 prints have no cost in EUR, and are not in these amounts.');
+  // Even under one euro, the bar takes the whole width.
+  const [bar, lost] = await Promise.all([card.locator('.bar').boundingBox(), card.locator('.bar .lost').boundingBox()]);
+  expect(Math.round(lost?.width ?? 0)).toBe(Math.round(bar?.width ?? 1));
+  await checkAccessibility();
+  // An object can be told to take less, in the list where this leads.
+  await card.getByRole('button', { name: 'See what it takes' }).click();
+  await expect(page.getByRole('region', { name: 'Parts list' })).toBeFocused();
+
+  await write('table.3mf', 16, { plate: 4, grams: 24, notes: 'Only the right one' });
+  await page.reload();
+  await expect(card).toContainText(/Complete object\s*1\s*cost unknown/);
+  await card.getByRole('button', { name: 'Work out the cost with the prices of today' }).click();
+  await expect(card).toContainText(/One object comes to\s*€\d+\.\d\d\s*1 complete object/);
+  await expect(card.getByRole('button')).toHaveCount(0);
+  await expect(card).toBeFocused();
+  await expect(prints.getByRole('button', { name: /^Change: / })).toHaveCount(4);
+  await checkAccessibility();
+  for (const width of [320, 390, 1024, 2560]) {
+    await page.setViewportSize({ width, height: 800 });
+    const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(extra, `${width} px`).toBe(0);
+  }
+  await prints.getByRole('button', { name: 'Show all 7 prints' }).click();
+  await expect(prints.getByRole('button', { name: /^Change: / })).toHaveCount(7);
+  // Left as it was for the tests that come next.
+  await call('PUT', '/integrations/cost', { enabled: false });
 });

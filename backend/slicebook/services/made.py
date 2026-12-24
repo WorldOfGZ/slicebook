@@ -211,7 +211,8 @@ def _again(
             left[piece.kind] -= 1
             wanted.append(piece)
     least, most = (sum(piece.grams for piece in some) for some in (wanted, whole))
-    if len(whole) == 1 or not (entry.grams and most):
+    if entry.result != Result.SUCCESS or len(whole) == 1 or not (entry.grams and most):
+        # The weight of a print that stopped says nothing.
         return wanted or whole
     # Settings change a weight, but not by half of what was left out.
     return whole if entry.grams > (least + most) / 2 else wanted
@@ -250,12 +251,12 @@ def _missing(
     project: Project, takes: Mapping[Part, Fraction], lots: defaultdict[Part, _Lot]
 ) -> Iterator[Missing]:
     """What a first object still needs, in the order of the files."""
-    files = {file.id: file for file in project.files}
+    files: dict[uuid.UUID | None, ProjectFile] = {file.id: file for file in project.files}
     spare = {kind: Fraction(lot.count) for (file_id, kind), lot in lots.items() if file_id is None}
     for part, count in takes.items():
         file_id, kind = part
         lacks = count - lots[part].count
-        if file_id is None or lacks <= 0:
+        if lacks <= 0:
             continue
         spare[kind] = spare.get(kind, Fraction(0)) - lacks
         if spare[kind] >= 0:

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import type { ObjectPicture, Offer, Print, Project } from '@/api/client';
@@ -24,7 +24,7 @@ const props = defineProps<{
 }>();
 /** Writing a new print down: the button is next to the object. */
 const adding = defineModel<boolean>('adding', { required: true });
-const emit = defineEmits<{ changed: [] }>();
+const emit = defineEmits<{ changed: []; complete: [] }>();
 const { t } = useI18n();
 
 const edited = ref<Print>();
@@ -40,6 +40,21 @@ const prints = computed(() =>
 );
 /** Files that were sliced without pictures would only give one empty plate under the other. */
 const pictured = computed(() => prints.value.some(({ object }) => object));
+
+/** The last ones, on one column or on two. The others are for those who look for them. */
+const FIRST = 4;
+const unfolded = ref(false);
+watch(
+  () => props.project.id,
+  () => (unfolded.value = false),
+);
+const folded = computed(() => !unfolded.value && prints.value.length > FIRST + 1);
+const shown = computed(() => (folded.value ? prints.value.slice(0, FIRST) : prints.value));
+/** Someone wants to see this one. */
+function unfold(id: string): void {
+  if (!shown.value.some(({ print }) => print.id === id)) unfolded.value = true;
+}
+defineExpose({ unfold });
 </script>
 
 <template>
@@ -47,8 +62,9 @@ const pictured = computed(() => prints.value.some(({ object }) => object));
     <template v-if="editable" #action>
       <UiButton @click="adding = true">{{ t('prints.add') }}</UiButton>
     </template>
-    <SpentCard :prints="prints.map(({ print }) => print)" :made="project.made" :hardware="!!project.complete.hardware" />
-    <PrintList :prints="prints" :pictures="pictured" empty="" :editable="editable" @edit="edited = $event" />
+    <SpentCard :project="project" :editable="editable" @changed="emit('changed')" @complete="emit('complete')" />
+    <PrintList :prints="shown" :pictures="pictured" empty="" :editable="editable" @edit="edited = $event" />
+    <UiButton v-if="folded" class="unfold" @click="unfolded = true">{{ t('prints.show_all', { n: prints.length }) }}</UiButton>
   </UiSection>
 
   <template v-if="editable">
@@ -56,3 +72,9 @@ const pictured = computed(() => prints.value.some(({ object }) => object));
     <PrintEditor v-if="edited" :key="edited.id" :project="project" :print="edited" @close="edited = undefined" @changed="emit('changed')" />
   </template>
 </template>
+
+<style scoped>
+.unfold {
+  justify-self: start;
+}
+</style>

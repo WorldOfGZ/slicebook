@@ -241,8 +241,22 @@ def test_a_plate_that_is_not_sliced_and_not_expected(admin: Browser) -> None:
     _write(admin, project, source, 50)
     assert _made(admin, project) == (0, None)
     assert [name for name, _file, _plate in _missing(admin, project)] == [name for name, _ in BODY]
+    # What another file made in its place is not missing any more.
+    hips = _sliced(admin, project, "hips.gcode", plate_of(("hips", 50)))
+    _write(admin, project, hips, 50)
+    assert [name for name, _file, _plate in _missing(admin, project)] == ["chest", "legs", "arms"]
     _write(admin, project, source, 170)
-    assert _made(admin, project) == (1, 17)
+    assert reload(admin, project)["made"]["objects"] == 1
+
+
+def test_a_plate_that_is_not_sliced_and_failed(admin: Browser) -> None:
+    """It stopped after a few grams, and what it cost is a part of what the object came to."""
+    project = new_project(admin)
+    chest = _sliced(admin, project, "chest.gcode", plate_of(*BODY))
+    source = _sliced(admin, project, "man.3mf", _project(tuple(name for name, _grams in BODY)))
+    _write(admin, project, source, 5, "failed")
+    _write(admin, project, chest, 200)
+    assert _made(admin, project) == (1, 20.5)
 
 
 def test_what_failed_on_a_plate_without_names(admin: Browser) -> None:
@@ -298,6 +312,7 @@ def test_two_plates_that_each_miss_something(admin: Browser) -> None:
     chest = _sliced(admin, project, "chest.gcode", plate_of(*BODY))
     _write(admin, project, chest, 200, "partial", failed_pieces=[HIPS], lost=40)
     assert _made(admin, project) == (0, None)
+    assert _missing(admin, project) == [("hips", "chest.gcode", None)]
     _write(admin, project, chest, 200, "partial", failed_pieces=[ARMS], lost=40)
     # 40 in all, of which a chest and its legs wait.
     assert _made(admin, project) == (1, 28)

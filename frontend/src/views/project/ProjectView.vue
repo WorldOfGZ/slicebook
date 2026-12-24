@@ -154,6 +154,13 @@ function see(id: string, block: 'center' | 'start' = 'center'): void {
   there?.scrollIntoView({ block });
 }
 
+const journal = useTemplateRef<InstanceType<typeof PrintsSection>>('journal');
+async function seePrint(id: string): Promise<void> {
+  journal.value?.unfold(id);
+  await nextTick();
+  see(`print-${id}`);
+}
+
 /** What the list asks for a file, done where the file is shown: one sees what one deletes. */
 const panel = useTemplateRef<InstanceType<typeof FilePanel>>('panel');
 async function act(file: ProjectFile, task: 'file' | 'delete_file'): Promise<void> {
@@ -536,7 +543,7 @@ function drop(files: File[]): void {
         @replaced="replace"
         @select="select"
         @plate="plate = $event"
-        @print="see(`print-${$event.id}`)"
+        @print="seePrint($event.id)"
         @complete="see('complete', 'start')"
       >
         <template #compare>
@@ -598,6 +605,7 @@ function drop(files: File[]): void {
         <NotesSection :project="project" :editable="canEdit" @changed="load" />
         <PrintsSection
           v-if="session.journal !== 'off'"
+          ref="journal"
           v-model:adding="printing"
           :project="project"
           :chosen="toWrite.chosen"
@@ -605,6 +613,7 @@ function drop(files: File[]): void {
           :offer="offer"
           :editable="canWrite"
           @changed="load"
+          @complete="see('complete', 'start')"
         />
       </div>
       <div>

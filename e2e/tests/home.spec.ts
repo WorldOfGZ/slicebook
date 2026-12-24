@@ -22,10 +22,13 @@ const measure = (page: Page) =>
     return { tiles: tiles.length, rows: new Set(tiles.map(({ top }) => Math.round(top))).size, extra: scrollWidth - clientWidth };
   });
 
+/** Its width is what these tests are about. A phone would draw each pixel nine times, which is slow on a screen this wide. */
+const COMPUTER = { locale: 'fr-FR', deviceScaleFactor: 1, isMobile: false, hasTouch: false };
+
 test('the projects in progress have one line, on every computer', async ({ page, browser, baseURL }) => {
   await join(browser, page, 'five calm badgers');
   // The longest words of the two languages are the French ones.
-  const context = await browser.newContext({ baseURL, locale: 'fr-FR', storageState: await page.context().storageState() });
+  const context = await browser.newContext({ ...COMPUTER, baseURL, storageState: await page.context().storageState() });
   const french = await context.newPage();
   await french.goto('/');
   await create(french, ['Lampe', 'Vase', 'Support de camera']);
@@ -63,7 +66,7 @@ const PRINTER = { id: 'u1', name: 'Snapmaker U1', activity: 'printing', progress
 /** The home page of someone who has files, prints and these printers at work, in French. */
 async function busy(browser: Browser, page: Page, baseURL: string | undefined, printers: () => object[]): Promise<Page> {
   await join(browser, page, 'five calm badgers');
-  const context = await browser.newContext({ baseURL, locale: 'fr-FR', storageState: await page.context().storageState() });
+  const context = await browser.newContext({ ...COMPUTER, baseURL, storageState: await page.context().storageState() });
   const home = await context.newPage();
   await home.goto('/');
   await create(home, ['Lampe']);
