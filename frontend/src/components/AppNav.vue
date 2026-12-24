@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { useSession } from '@/stores/session';
-import { useNews } from '@/updates';
+import { followNews } from '@/updates';
 
 import SearchBox from './SearchBox.vue';
 import UiButton from './UiButton.vue';
@@ -16,7 +16,7 @@ import UpdateLabel from './UpdateLabel.vue';
  */
 const { t } = useI18n();
 const session = useSession();
-const news = useNews();
+const news = followNews();
 const pages = computed(() => [
   { to: '/', name: 'home', icon: 'home' as const },
   { to: '/projects', name: 'projects', icon: 'projects' as const },

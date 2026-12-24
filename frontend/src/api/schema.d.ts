@@ -1394,6 +1394,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/prints/costs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Price Prints
+         * @description Work out what the prints without a cost came to, with the prices of today.
+         */
+        post: operations["pricePrints"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/prints/{print_id}": {
         parameters: {
             query?: never;
@@ -1852,6 +1872,26 @@ export interface paths {
          */
         put: operations["chooseUpdates"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/updates/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark Updates Read
+         * @description Say that the caller read what this version changed, whichever device they use next.
+         */
+        post: operations["markUpdatesRead"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2449,6 +2489,11 @@ export interface components {
          */
         AccountExport: {
             account: components["schemas"]["Account"];
+            /**
+             * News Read
+             * @description The last version of Slicebook whose changes were read
+             */
+            news_read: string | null;
             /** Sessions */
             sessions: components["schemas"]["SignedInBrowser"][];
             /** Tokens */
@@ -3582,7 +3627,7 @@ export interface components {
         };
         /**
          * Made
-         * @description What the prints of a project gave, among those that have a cost in the same currency.
+         * @description What the prints of a project gave.
          */
         Made: {
             /**
@@ -3592,11 +3637,16 @@ export interface components {
             objects: number;
             /**
              * Each
-             * @description What one came to: all that was spent for them, what failed included, without the parts that wait for others, nor the hardware. Null while there is none
+             * @description What one came to, among the prints that have a cost in this currency: all that was spent for them, what failed included, without the parts that wait for others, nor the hardware. Null while those prints do not make a complete one
              */
             each: number | null;
             /** Currency */
             currency: string;
+            /**
+             * Missing
+             * @description What the first object still needs. Empty once there is one
+             */
+            missing: components["schemas"]["MissingPart"][];
         };
         /**
          * MaterialView
@@ -3657,6 +3707,27 @@ export interface components {
              * Format: date-time
              */
             since: string;
+        };
+        /**
+         * MissingPart
+         * @description A part of an object that no print made yet.
+         */
+        MissingPart: {
+            /**
+             * Name
+             * @description Null when the objects of its plate are not told apart
+             */
+            name: string | null;
+            /**
+             * File
+             * @description The name of the file that makes it
+             */
+            file: string;
+            /**
+             * Plate
+             * @description For a part without a name, when its file has several
+             */
+            plate: number | null;
         };
         /**
          * NamedPrinter
@@ -5981,6 +6052,14 @@ export interface components {
             sources: components["schemas"]["Source"][];
         };
         /**
+         * VersionRead
+         * @description A version whose changes were shown.
+         */
+        VersionRead: {
+            /** Version */
+            version: string;
+        };
+        /**
          * VersionSide
          * @description Lay the object of a version on another side.
          */
@@ -6008,6 +6087,11 @@ export interface components {
              * @description Whether someone said if GitHub may be asked
              */
             asked: boolean;
+            /**
+             * Read
+             * @description The last one whose changes this account read, on any device
+             */
+            read: string | null;
         };
         /**
          * VersionUpdate
@@ -11052,6 +11136,62 @@ export interface operations {
             };
         };
     };
+    pricePrints: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     updatePrint: {
         parameters: {
             query?: never;
@@ -12747,6 +12887,64 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["UpdatesView"];
                 };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    markUpdatesRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionRead"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Unauthorized */
             401: {

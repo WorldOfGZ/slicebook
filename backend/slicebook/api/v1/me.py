@@ -126,6 +126,7 @@ def export_me(db: Db, caller: BrowserDep) -> AccountExport:
     """Everything the instance knows about the caller."""
     return AccountExport(
         account=Account.of(caller.user),
+        news_read=caller.user.news_read,
         sessions=_own_sessions(db, caller),
         tokens=[Token.model_validate(token) for token in tokens.list_own(db, caller.user)],
         projects=[

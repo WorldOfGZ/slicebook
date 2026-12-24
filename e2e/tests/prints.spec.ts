@@ -39,7 +39,8 @@ test('a print is written down from the home page in seconds, with a photo', asyn
   await expect(page.getByRole('heading', { name: 'In progress' })).toBeVisible();
   await checkAccessibility();
   const start = Date.now();
-  await page.getByRole('button', { name: `Write down: ${name}` }).click();
+  await page.getByRole('region', { name: 'Last files' }).getByRole('link', { name: `${name}, v1` }).click();
+  await page.getByRole('button', { name: 'Write a print down' }).click();
   const dialog = page.getByRole('dialog', { name: 'Write a print down' });
   await expect(dialog.getByText('Snapmaker U1, 2 h 36 min, 41 g')).toBeVisible();
   await checkAccessibility();
@@ -51,7 +52,7 @@ test('a print is written down from the home page in seconds, with a photo', asyn
   await expect(page.getByRole('img', { name: `Photo of ${name}, v1` })).toBeVisible();
   expect(Date.now() - start).toBeLessThan(15_000);
 
-  // The home page says it in one line, that leads to the journal of the project.
+  // The home page says it in one line, that leads to the top of the project, on what was printed.
   await page.route('**/api/v1/prints?*', async (route) => {
     const response = await route.fetch({ url: route.request().url().replace(/limit=\d+/, 'limit=200') });
     const prints = (await response.json()) as { project: string }[];
@@ -62,8 +63,9 @@ test('a print is written down from the home page in seconds, with a photo', asyn
   await expect(last.getByRole('listitem')).toHaveCount(1);
   await checkAccessibility();
   await last.getByRole('link', { name: `${name}, v1` }).click();
-  await expect(page.locator('[id^="print-"]')).toBeFocused();
-  await expect(page.locator('[id^="print-"]')).toBeInViewport();
+  await expect(page.getByRole('heading', { name: title })).toBeInViewport();
+  await expect(page.getByRole('button', { name: 'See the print' })).toBeVisible();
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
 
   await page.getByRole('link', { name: 'Prints' }).click();
   await expect(page.getByRole('link', { name: title })).toBeVisible();

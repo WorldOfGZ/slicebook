@@ -289,14 +289,13 @@ test('the pictures of the documentation', async ({ browser }) => {
     await api.call('POST', `/projects/${camera.id}/hardware`, { name, quantity, price });
   }
   await page.goto(mount);
-  await button(page, 'Project actions').click();
-  await page.getByRole('menuitem', { name: 'One complete object' }).click();
-  await expect(dialog(page).getByText('Ball head')).toBeVisible();
-  await album.take(page, 'complete', await around(dialog(page)));
-  await button(dialog(page), 'Change: arm.gcode').click();
-  await expect(dialog(page).last().getByLabel('Number of prints')).toHaveValue('2');
-  // With the window that it came from, which is larger.
-  await album.take(page, 'complete-part', await around(page.getByRole('dialog', { includeHidden: true }).first()));
+  const parts = page.getByRole('region', { name: 'Parts list' });
+  await expect(parts.getByText('Ball head')).toBeVisible();
+  await parts.scrollIntoViewIfNeeded();
+  await album.take(page, 'complete', await around(parts, 24));
+  await button(parts, 'Change: arm.gcode').click();
+  await expect(dialog(page).getByLabel('Number of prints')).toHaveValue('2');
+  await album.take(page, 'complete-part', await around(dialog(page)));
 
   // Settings.
   await api.call('POST', '/library/check');

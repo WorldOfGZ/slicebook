@@ -9,7 +9,6 @@ import UiProgress from '@/components/UiProgress.vue';
 import UiStatus from '@/components/UiStatus.vue';
 import { useMeasures } from '@/i18n/format';
 
-
 /** Printers at work, then a quiet line for the others: it says that they are followed. */
 const props = defineProps<{
   printers: Printer[];
@@ -23,7 +22,6 @@ const { duration } = useMeasures();
 const waits = ({ activity }: Printer) => activity === 'idle' || activity === 'away';
 const atWork = computed(() => props.printers.filter((one) => !waits(one)));
 const waiting = computed(() => props.printers.filter(waits));
-
 
 const addressOf = ({ job }: Printer) =>
   job && { path: `/projects/${job.project_id}`, query: { file: job.version.file_id } };
@@ -48,8 +46,8 @@ const progressOf = ({ progress, left }: Printer) =>
             <strong>{{ printer.job ? t('printers.prints', { name: printer.name, project: printer.job.project }) : t('printers.busy', { name: printer.name }) }}</strong>
             <span v-if="printer.job || printer.file" class="muted">{{ describe(printer) ?? printer.file }}</span>
             <UiStatus v-if="printer.activity !== 'printing'" kind="warning">{{ t(`printers.${printer.activity}`) }}</UiStatus>
-            <span class="muted">{{ progressOf(printer) }}</span>
           </span>
+          <span class="muted far">{{ progressOf(printer) }}</span>
         </component>
         <UiButton
           v-if="printer.unknown && claimable"
@@ -82,8 +80,7 @@ li {
   grid-template-columns: minmax(0, 1fr);
   align-content: end;
   gap: var(--space-2);
-  /* A bar as long as a very wide screen says nothing more. */
-  max-width: 60rem;
+  container-type: inline-size;
 }
 
 /* The button goes under the text where there is no room next to it. */
@@ -101,12 +98,50 @@ li {
   flex: 1 1 14rem;
   grid-template-columns: 6rem minmax(0, 1fr);
   align-items: center;
-  gap: var(--space-3);
+  column-gap: var(--space-3);
   text-decoration: none;
+}
+
+/* How far it is comes under the text, or at the end of the line where there is room. */
+.line > :first-child:not(.text) {
+  grid-row: 1 / span 2;
+}
+
+.text {
+  align-self: end;
+}
+
+.far {
+  grid-column: 2;
+  align-self: start;
 }
 
 .line.alone {
   grid-template-columns: minmax(0, 1fr);
+}
+
+.alone .far {
+  grid-column: 1;
+}
+
+@container (width >= 44rem) {
+  .line {
+    grid-template-columns: 6rem minmax(0, 1fr) auto;
+  }
+
+  .line.alone {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .line > * {
+    grid-row: 1;
+    align-self: center;
+  }
+
+  .far,
+  .alone .far {
+    grid-column: -2;
+  }
 }
 
 a.line:hover strong {
@@ -134,10 +169,22 @@ strong {
   margin: 0;
 }
 
-/* On a computer it closes its column: the lists of the two columns start on the same line. */
+/* On a computer it closes the page: only the printers at work have a line above the lists. */
 @media (width >= 64rem) {
+  /* Like the two lists below. */
+  ul {
+    column-gap: var(--space-12);
+  }
+
   .waiting {
     order: 1;
+  }
+}
+
+/* Four of them need more room than that: two on each line, and not one that is left alone. */
+@media (64rem <= width < 94rem) {
+  ul:has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 </style>

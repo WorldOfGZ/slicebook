@@ -7,7 +7,6 @@ export type Theme = (typeof THEMES)[number];
 const THEME_KEY = 'slicebook.theme';
 const LOCALE_KEY = 'slicebook.locale';
 const SLICERS_KEY = 'slicebook.slicers';
-const NEWS_KEY = 'slicebook.news';
 
 // Storage can be blocked by the browser: preferences then last until the page is closed.
 function read(key: string): string | null {
@@ -64,12 +63,5 @@ export const usePreferences = defineStore('preferences', () => {
   }
   const preferSlicer = (id: string) => keepSlicers([id, ...slicers.value.filter((one) => one !== id)]);
 
-  /** The last version of Slicebook whose changes were read here. */
-  const news = ref(read(NEWS_KEY));
-  function setNews(version: string): void {
-    news.value = version;
-    write(NEWS_KEY, version);
-  }
-
-  return { theme, locale, slicers, news, setTheme, setLocale, setSlicer, preferSlicer, setNews };
+  return { theme, locale, slicers, setTheme, setLocale, setSlicer, preferSlicer };
 });

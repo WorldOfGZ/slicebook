@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
 import { useAction } from '@/api/action';
-import { api, connection as server, type ErrorCode, type Offer, type Photo, type Print, type Project, type ProjectFile, unwrap } from '@/api/client';
+import { api, connection as server, type ErrorCode, type Offer, type Photo, type Project, PROJECT_STATUSES, type ProjectFile, type ProjectStatus, unwrap } from '@/api/client';
 import { connection } from '@/browser';
 import { plain } from '@/api/plain';
 import type { Difference, Shown } from '@/components/ObjectViewer.vue';
@@ -17,6 +17,7 @@ import UiEmpty from '@/components/UiEmpty.vue';
 import UiIcon from '@/components/UiIcon.vue';
 import UiMenu from '@/components/UiMenu.vue';
 import UiNotice from '@/components/UiNotice.vue';
+import UiSelect from '@/components/UiSelect.vue';
 import { isCut } from '@/framing';
 import { useSizes } from '@/i18n/format';
 import { canOpen, hasSlicers } from '@/slicers';
@@ -26,8 +27,7 @@ import { prepare } from '@/three/reader';
 import { Refused } from '@/three/refused';
 
 import CompareChoice from './CompareChoice.vue';
-import { addsUp } from './complete';
-import CompleteDialog from './CompleteDialog.vue';
+import CompleteSection from './CompleteSection.vue';
 import CoverDialog from './CoverDialog.vue';
 import { printable } from './again';
 import { downloadProject } from './download';
@@ -85,6 +85,25 @@ watch(
 const canEdit = computed(() => !!project.value && project.value.role !== 'viewer');
 const isOwner = computed(() => project.value?.role === 'owner');
 
+/** What changes most often about a project, so it changes where it is read. */
+const marking = useAction();
+const statuses = computed(() => PROJECT_STATUSES.map((value) => ({ value, label: t(`library.filter_${value}`) })));
+async function mark(status: ProjectStatus): Promise<void> {
+  const before = project.value;
+  if (!before) return;
+  project.value = { ...before, status };
+  const done = await marking.run(async () => {
+    const saved = await unwrap(api.PATCH('/api/v1/projects/{project_id}', { params: { path: { project_id: before.id } }, body: { status } }));
+    // Someone may have gone to another project, whose answer is on its way.
+    if (id.value !== before.id) return;
+    // What was asked before this still says the old one.
+    asked += 1;
+    project.value = saved;
+  });
+  if (!done && project.value?.id === before.id) project.value = { ...project.value, status: before.status };
+}
+watch(id, () => (marking.error.value = undefined));
+
 /** The file and the version shown: the one that stands for the project, or the first, until one is chosen. */
 const fileId = ref<string | undefined>(route.query.file?.toString());
 const number = ref<number>();
@@ -128,11 +147,18 @@ function look(next: ProjectFile): void {
   if (bottom < (bottom - top) / 2) object.value?.scrollIntoView({ block: 'center' });
 }
 
-/** From the file to its line in the journal, further down. */
-function see({ id }: Pick<Print, 'id'>): void {
-  const line = document.getElementById(`print-${id}`);
-  line?.focus({ preventScroll: true });
-  line?.scrollIntoView({ block: 'center' });
+/** From the file to its line in the journal, or to what an object takes, further down. */
+function see(id: string, block: 'center' | 'start' = 'center'): void {
+  const there = document.getElementById(id);
+  there?.focus({ preventScroll: true });
+  there?.scrollIntoView({ block });
+}
+
+const journal = useTemplateRef<InstanceType<typeof PrintsSection>>('journal');
+async function seePrint(id: string): Promise<void> {
+  journal.value?.unfold(id);
+  await nextTick();
+  see(`print-${id}`);
 }
 
 /** What the list asks for a file, done where the file is shown: one sees what one deletes. */
@@ -304,21 +330,11 @@ watch(project, (now) => {
 });
 onBeforeUnmount(() => clearTimeout(next));
 
-/** The home page leads to a print, or to a new one, which may be what a printer proposes. */
+/** The home page leads to what a printer proposes to write down. */
 const offer = ref<Offer>();
 const session = useSession();
 const canWrite = computed(() => canEdit.value && session.journal !== 'off');
 const printing = ref(false);
-watch(
-  () => [route.query.print, !!project.value],
-  ([asked, ready]) => {
-    if (!asked || !ready) return;
-    if (asked === 'new') printing.value = canWrite.value;
-    else void nextTick(() => see({ id: asked.toString() }));
-    void router.replace({ query: { ...route.query, print: undefined } });
-  },
-  { immediate: true },
-);
 watch(
   () => [route.query.offer, !!project.value],
   async ([asked, ready]) => {
@@ -364,7 +380,6 @@ const editing = ref(false);
 const sharing = ref(false);
 const deleting = ref(false);
 const covering = ref(false);
-const completing = ref(false);
 /** The only object of a project stands for it by itself. A photo inside a 3MF never does. */
 const hasChoice = computed(
   () => !!project.value && (standIns(project.value).length > 1 || project.value.files.some((file) => photosIn(file).length)),
@@ -373,10 +388,6 @@ const menu = computed(() => [
   ...(canEdit.value ? [{ label: t('project.edit'), act: () => (editing.value = true) }] : []),
   ...(canEdit.value && hasChoice.value
     ? [{ label: t('project.cover'), act: () => (covering.value = true) }]
-    : []),
-  // Also under the cost of a sliced file, which not every project has.
-  ...(project.value && (canEdit.value || addsUp(project.value))
-    ? [{ label: t('complete.title'), act: () => (completing.value = true) }]
     : []),
   // Nobody to give access to, on most instances.
   ...(session.alone && (project.value?.members.length ?? 0) < 2 ? [] : [{ label: t('members.title'), act: () => (sharing.value = true) }]),
@@ -460,7 +471,19 @@ function drop(files: File[]): void {
         </UiNotice>
       </header>
       <div class="about">
-        <p class="muted">{{ t(`status.${project.status}`) }}</p>
+        <UiSelect
+          v-if="canEdit"
+          class="status"
+          :model-value="project.status"
+          :label="t('project.status')"
+          :options="statuses"
+          inline
+          @update:model-value="mark"
+        />
+        <p v-else class="muted">{{ t(`status.${project.status}`) }}</p>
+        <UiNotice v-if="marking.error.value" kind="danger">
+          <span role="alert">{{ t(`errors.${marking.error.value}`) }}</span>
+        </UiNotice>
         <p v-if="project.description" class="description">{{ project.description }}</p>
         <TagList v-if="project.tags.length" :tags="project.tags" />
       </div>
@@ -520,8 +543,8 @@ function drop(files: File[]): void {
         @replaced="replace"
         @select="select"
         @plate="plate = $event"
-        @print="see"
-        @complete="completing = true"
+        @print="seePrint($event.id)"
+        @complete="see('complete', 'start')"
       >
         <template #compare>
           <CompareChoice
@@ -579,8 +602,10 @@ function drop(files: File[]): void {
 
     <div class="sections">
       <div>
+        <NotesSection :project="project" :editable="canEdit" @changed="load" />
         <PrintsSection
           v-if="session.journal !== 'off'"
+          ref="journal"
           v-model:adding="printing"
           :project="project"
           :chosen="toWrite.chosen"
@@ -588,11 +613,12 @@ function drop(files: File[]): void {
           :offer="offer"
           :editable="canWrite"
           @changed="load"
+          @complete="see('complete', 'start')"
         />
-        <NotesSection :project="project" :editable="canEdit" @changed="load" />
       </div>
       <div>
         <PhotosSection :project="project" :editable="canEdit" @changed="load" />
+        <CompleteSection :project="project" :editable="canEdit" @changed="load" />
         <LinksSection :project="project" :editable="canEdit" @changed="load" />
       </div>
     </div>
@@ -611,7 +637,6 @@ function drop(files: File[]): void {
       @write="writeAgain"
     />
     <MembersDialog v-model:open="sharing" :project="project" @changed="project = $event" />
-    <CompleteDialog v-model:open="completing" :project="project" :editable="canEdit" @changed="load" />
     <CoverDialog v-model:open="covering" :project="project" @chosen="covered" />
     <PhotoDialog v-model="framing" :project-id="project.id" editable @changed="load" />
     <UploadDialog
@@ -675,6 +700,14 @@ h1 {
   gap: var(--space-2);
   min-height: var(--touch);
   text-decoration: none;
+}
+
+/* As easy to touch as any other, and no higher than the text that it stands for. Its first letter is
+   above the one of the description: browsers add a space of their own before it. */
+.status {
+  justify-self: start;
+  margin-block: calc((var(--touch) - 1lh) / -2);
+  margin-left: calc(var(--space-1) * -2);
 }
 
 .description {

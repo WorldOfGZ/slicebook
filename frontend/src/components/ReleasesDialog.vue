@@ -5,8 +5,7 @@ import { useI18n } from 'vue-i18n';
 import { useAction } from '@/api/action';
 import { api, type Release, type Updates, unwrap } from '@/api/client';
 import { useDates } from '@/i18n/format';
-import { usePreferences } from '@/stores/preferences';
-import { isDevelopment } from '@/updates';
+import { isDevelopment, markRead } from '@/updates';
 
 import MarkdownText from './MarkdownText.vue';
 import UiBand from './UiBand.vue';
@@ -22,7 +21,6 @@ import UiSecret from './UiSecret.vue';
 const open = defineModel<boolean>('open', { required: true });
 const { t } = useI18n();
 const { day } = useDates();
-const preferences = usePreferences();
 const { error, run } = useAction();
 
 const COMMAND = 'docker compose pull && docker compose up -d';
@@ -36,7 +34,7 @@ watch(
     picked.value = undefined;
     await run(async () => {
       known.value = await unwrap(api.GET('/api/v1/updates'));
-      preferences.setNews(known.value.available ?? known.value.installed);
+      markRead(known.value.available ?? known.value.installed);
     });
   },
   { immediate: true },

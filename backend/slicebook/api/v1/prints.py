@@ -136,6 +136,12 @@ def add_print(db: Db, access: EditorDep, body: NewPrint) -> Print:
     return describe_prints(db, [entry])[0]
 
 
+@in_project.post("/costs", operation_id="pricePrints", status_code=status.HTTP_204_NO_CONTENT)
+def price_prints(db: Db, access: EditorDep) -> None:
+    """Work out what the prints without a cost came to, with the prices of today."""
+    prints.price(db, access.project.id)
+
+
 @in_project.put("/{print_id}", operation_id="updatePrint")
 def update_print(db: Db, access: EditorDep, print_id: uuid.UUID, body: NewPrint) -> Print:
     """Correct a print."""

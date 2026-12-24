@@ -16,6 +16,7 @@ All of it is in `/data`, in the database unless stated otherwise. Files, notes a
 | --- | --- | --- |
 | Username | Sign in, and tell people apart. No e-mail address and no real name are asked for. | Until the account is deleted |
 | Password | Sign in. Only an Argon2id hash is stored. Its strength is worked out in the browser, and neither sent nor stored. | Until it is changed |
+| The last version of Slicebook whose changes an administrator read | Tell them once, whichever device they use | Until the account is deleted |
 | Two-step secret and recovery codes | Check the second step. The secret is encrypted, the codes are stored as fingerprints. | Until two-step sign-in is turned off |
 | Sessions: fingerprints, whether to stay signed in, the dates of opening, of last use, and when the password was last typed | Recognise a signed-in browser, and a copy of its key. Neither its address nor its name is stored. | Until signed out. At most 30 days after the last use and 90 days in all, or 1 hour after the last use without **Stay signed in** |
 | API tokens: a fingerprint, a name, the rights, the dates of creation, expiry and last use (to the day) | Let a script in, and show which ones still serve | Until revoked, or the account is deleted |
@@ -120,7 +121,6 @@ Comparing two versions reads all their settings, in both files, when someone ask
 | Files that this browser could not draw | `slicebook.undrawable` | Not offer them at every visit. Identifiers without names, 200 at most, never sent to the server. | Until the browser data is cleared |
 | Language | `slicebook.locale` | Remember the choice. Never sent to the server. | Until the browser data is cleared |
 | Slicers of this computer | `slicebook.slicers` | Open files in them. Never sent to the server. | Until none is chosen |
-| Last version whose changes were read, for administrators | `slicebook.news` | Tell them once. Never sent to the server. | Until the browser data is cleared |
 
 Over HTTPS, the browser also keeps the page that says **Offline**: its scripts, its styles, its fonts and its texts, about half a
 megabyte. **No project, no picture and no name is in it**, and nothing of the library is ever kept to be shown later. It goes away

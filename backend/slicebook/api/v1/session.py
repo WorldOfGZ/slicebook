@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Request, Response, status
 
 from slicebook import __version__
 from slicebook.api.access import COOKIE, CallerDep, Cookie, Db, limit_guesses, set_cookie
-from slicebook.models import Role, WebSession
+from slicebook.models import Role, User, WebSession
 from slicebook.schemas.accounts import (
     Account,
     Join,
@@ -53,16 +53,17 @@ def _signed_in(
         journal=journal,
         features=integrations.features(db),
         public_address=settings.public_address,
-        version=_version(settings) if user.role == Role.ADMIN else None,
+        version=_version(settings, user) if user.role == Role.ADMIN else None,
     )
 
 
-def _version(settings: InstanceSettings) -> VersionState:
+def _version(settings: InstanceSettings, user: User) -> VersionState:
     found = updates.available()
     return VersionState(
         installed=__version__,
         available=found.version if found else None,
         asked=settings.check_updates is not None,
+        read=user.news_read,
     )
 
 

@@ -209,6 +209,34 @@ def test_only_administrators_are_told(
     assert len(github.asked) == 2
 
 
+def test_what_was_read_is_read_on_every_device(
+    admin: Browser, browser: Callable[..., Browser], invite: Callable[..., Browser]
+) -> None:
+    """It follows the account, and a device that is late takes nothing back."""
+
+    def read(who: Browser, version: str) -> int:
+        return who.send("POST", "/updates/read", {"version": version}).status_code
+
+    def known(who: Browser) -> str | None:
+        return who.send("GET", "/session").json()["version"]["read"]
+
+    phone = browser()
+    assert phone.sign_in("owner").status_code == 200
+    assert known(phone) is None
+    assert read(admin, "1.2.0") == 204
+    assert known(phone) == "1.2.0"
+    assert read(phone, "1.10.0-dev") == 204
+    assert read(admin, "1.9.0") == 204
+    assert (known(admin), known(phone)) == ("1.10.0-dev", "1.10.0-dev")
+    # It is a thing that the instance knows about someone.
+    assert admin.send("GET", "/me/export").json()["news_read"] == "1.10.0-dev"
+    for wrong in ("", "latest", "1.2.0" + "0" * 40):
+        assert read(admin, wrong) == 422
+    # Another administrator reads for themselves, and the others have nothing to read.
+    assert known(invite("carol", role="admin")) is None
+    assert read(invite("bob"), "1.2.0") == 403
+
+
 def test_the_version_in_use_brings_its_notes(
     admin: Browser, github: FakeGitHub, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

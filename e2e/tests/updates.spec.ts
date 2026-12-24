@@ -20,11 +20,22 @@ const LATE = {
   notes: [{ version: '1.0.0', date: null, features: change('Everything'), fixes: [], breaking: [] }],
 };
 
+interface Version {
+  installed: string;
+  available: string | null;
+  asked: boolean;
+  read: string | null;
+}
+
 /** What the server would say. It asks nobody here: the tests of the server cover it. */
-async function pretend(page: Page, version: object): Promise<void> {
+async function pretend(page: Page, version: Version): Promise<void> {
   await page.route('**/api/v1/session', async (route) => {
     const response = await route.fetch();
     await route.fulfill({ response, json: { ...((await response.json()) as object), version } });
+  });
+  await page.route('**/api/v1/updates/read', async (route) => {
+    version.read = (route.request().postDataJSON() as { version: string }).version;
+    await route.fulfill({ status: 204 });
   });
 }
 
@@ -45,11 +56,18 @@ test('a page that was open during an update goes on with the new version', async
 });
 
 test('a new version is told, then read', async ({ page, checkAccessibility }) => {
-  await pretend(page, { installed: '1.0.0', available: '1.3.0', asked: true });
+  const version = { installed: '1.0.0', available: '1.3.0', asked: true, read: '1.0.0' };
+  await pretend(page, version);
   await page.route('**/api/v1/updates', (route) => route.fulfill({ json: LATE }));
   await page.goto('/settings');
   const label = page.getByRole('button', { name: '1.3.0 available' });
   await expect(label).toBeVisible();
+  // Another tab, or another device: what is read here is read there.
+  const other = await page.context().newPage();
+  await pretend(other, version);
+  await other.goto('/settings');
+  const same = other.getByRole('button', { name: '1.3.0 available' });
+  await expect(same).toBeVisible();
   for (const width of [320, 1024, 2560]) {
     await page.setViewportSize({ width, height: 800 });
     await expect(label).toBeVisible();
@@ -77,14 +95,16 @@ test('a new version is told, then read', async ({ page, checkAccessibility }) =>
   await page.goto('/projects');
   await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
   await expect(label).toHaveCount(0);
+  await other.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(same).toHaveCount(0);
 });
 
 test('GitHub is only asked after a yes', async ({ page, checkAccessibility }) => {
   const answers: unknown[] = [];
-  await pretend(page, { installed: '1.0.0', available: null, asked: false });
+  await pretend(page, { installed: '1.0.0', available: null, asked: false, read: '1.0.0' });
   await page.route('**/api/v1/updates', async (route) => {
     answers.push(route.request().postDataJSON());
-    await pretend(page, { installed: '1.0.0', available: null, asked: true });
+    await pretend(page, { installed: '1.0.0', available: null, asked: true, read: '1.0.0' });
     await route.fulfill({ json: { ...LATE, enabled: false, available: null, releases: [] } });
   });
   await page.goto('/');
@@ -105,4 +125,7 @@ test('the image brings what it changed', async ({ page, checkAccessibility }) =>
   await dialog.getByRole('button', { name: /0\.1\.0/ }).click();
   await expect(dialog).toContainText('Foundations: container image');
   await checkAccessibility();
+  // The account keeps that it was read, whatever the browser.
+  const { version } = (await (await page.request.get('/api/v1/session')).json()) as { version: Version };
+  expect(version.read).toBe(version.installed);
 });

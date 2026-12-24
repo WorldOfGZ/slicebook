@@ -60,6 +60,8 @@ class User(Base):
     totp_last_step: Mapped[int | None] = mapped_column(default=None)
     # Fingerprints of the unused recovery codes.
     recovery_codes: Mapped[list[str]] = mapped_column(JSON, default=list)
+    # The last version of Slicebook whose changes an administrator read, on any device.
+    news_read: Mapped[str | None] = mapped_column(String(40), default=None)
 
 
 class WebSession(Base):

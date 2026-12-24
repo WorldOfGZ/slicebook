@@ -187,8 +187,9 @@ def test_the_journal_can_be_switched_off(admin: Browser) -> None:
     _switch(admin, on=False)
     assert admin.send("GET", "/session").json()["journal"] == "off"
     assert (reload(admin, project)["prints"], _journal(admin)) == ([], [])
-    refused = _write(admin, project)
-    assert (refused.status_code, refused.json()["code"]) == (409, "journal_off")
+    costs = f"/projects/{project['id']}/prints/costs"
+    for refused in (_write(admin, project), admin.send("POST", costs)):
+        assert (refused.status_code, refused.json()["code"]) == (409, "journal_off")
     _switch(admin, on=True)
     assert reload(admin, project)["prints"] == [written]
 

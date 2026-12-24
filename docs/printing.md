@@ -17,7 +17,7 @@ When several prints of the same file wait on the home page, **Write all down** t
 
 ![The window that writes a print down: the result, a photo, remarks, and the spool with its weight already filled in](images/print.webp)
 
-Prints appear on the page of their project. A file that was printed says so next to its details: how it went, the time and
+Prints appear on the page of their project. Only the last four at first: a button under them shows all of them. A file that was printed says so next to its details: how it went, the time and
 the filament that it really took, and how far that is from what the slicer expected. With several prints, the numbers are
 those of the last good one. Each plate that came out well has its date, which shows what is left to print.
 
@@ -25,7 +25,7 @@ Time and filament in the details of a file are always what the slicer expected. 
 them in **Details** if you want the difference: a [printer](#printers) that is linked does it for you.
 
 Once there is a print, **Prints** in the menu lists all of yours, and the home page shows the last ones: choose one
-to go to its line in the project.
+to open its project, on the file that was printed. **See the print** then goes to its line.
 
 A mistake, such as the wrong spool? **Change** corrects a print or deletes it, on the page of its project or in **Prints**.
 
@@ -46,8 +46,11 @@ This needs a G-code that names its objects. Snapmaker Orca, OrcaSlicer, PrusaSli
 **Lost filament (g)**. If you say nothing, the whole print counts as lost.
 
 Print again what is missing, from the same file or from another one. A part is known by its name, so the object is then complete. A file that
-only holds objects of a larger plate of the project counts for nothing in [a complete object](projects.md#a-complete-object), so nothing is counted
+only holds objects of a larger plate of the project counts for nothing in [a complete object](projects.md#the-parts-list), so nothing is counted
 twice.
+
+It also works from the project of your slicer, the `.3mf`: leave the rest of the plate out, slice, print, then write the print down on that file and that
+plate. Slicebook takes it for the part that failed, unless the weight says that the whole plate was printed.
 
 ## Print again
 
@@ -150,13 +153,20 @@ From two prints on, a project shows two amounts above them:
 
 - **One object comes to** is what you spent for the complete objects, divided by how many there are. What failed on the way is in it.
   Good parts that still wait for the others are not, and neither is the hardware. It follows how many times
-  [an object takes each file](projects.md#a-complete-object).
+  [an object takes each file](projects.md#the-parts-list).
 - **Spent in all** is the sum of all the prints.
+
+While no object is complete, the page names the parts that are missing. **See what it takes** leads to the [parts list](projects.md#the-parts-list):
+a file that is not a part of the object, such as a test, can be taken out there.
 
 ![The prints of a project: what one object comes to, what was spent in all, and what was lost](images/spent.webp)
 
 The bar then tells what went into objects that came out well from what was lost: prints that failed, and the objects that failed on the
-others. A print that was written down without a cost, or in another currency, is not counted, and the page says so.
+others. A print without a cost, or in another currency, is not in these amounts, and the page says so. Its parts still count for the
+complete objects.
+
+Prints that were written down before you switched costs on have none. **Work out the cost with the prices of today** gives them one, from their
+time and their weight. Those that already have a cost keep it.
 
 A print keeps the cost of its day when prices change. It does not hold a share for failed prints: those that you wrote down
 already have their own cost.

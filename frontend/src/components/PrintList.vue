@@ -21,7 +21,7 @@ const props = defineProps<{
     print: Print;
   }[];
   empty: string;
-  /** With what was printed next to each one, where they come from several projects. */
+  /** With what was printed next to each one. */
   pictures?: boolean;
   /** They can be corrected here, except those that say otherwise. */
   editable?: boolean;

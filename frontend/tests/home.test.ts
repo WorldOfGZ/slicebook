@@ -86,18 +86,32 @@ describe('the layout of the home page', () => {
     expect(parts(await start())).toEqual(['Printers', 'To write down?', 'To sort', 'In progress', 'Last files', 'Last prints']);
   });
 
-  it('starts with the projects on a computer, and has the workshop next to what waits', async () => {
+  it('starts with the projects on a computer, and ends with the last prints next to the last files', async () => {
     screen(true);
     const wrapper = await start();
-    expect(parts(wrapper)).toEqual(['In progress', 'To write down?', 'To sort', 'Last prints', 'Printers', 'Last files']);
-    expect(parts(wrapper, '.tasks')).toEqual(['To write down?', 'To sort', 'Last prints']);
-    expect(parts(wrapper, '.side')).toEqual(['Printers', 'Last files']);
+    expect(parts(wrapper)).toEqual(['In progress', 'Printers', 'To write down?', 'To sort', 'Last prints', 'Last files']);
+    // The printers have a line of their own, and nothing above the lists is in one of the two columns.
+    expect(wrapper.get('ul[aria-label="Printers at work"]').element.parentElement?.className).toBe('home');
+    expect(parts(wrapper, '.lists')).toEqual(['Last prints', 'Last files']);
     expect(wrapper.find('.few').exists()).toBe(false);
   });
 
-  it.each([[3, true], [4, false]])('with %i projects in progress, brings the workshop up: %s', async (count, few) => {
+  it('has no line for printers when none prints', async () => {
     screen(true);
-    const wrapper = await start({ 'GET /projects': [...SIX.slice(0, count), summary('Old', 'done')] });
+    const idle = { ...PRINTER, activity: 'idle', progress: null, left: null };
+    const wrapper = await start({ 'GET /printers': [idle] });
+    expect(parts(wrapper)).toEqual(['In progress', 'To write down?', 'To sort', 'Last prints', 'Last files']);
+    expect(wrapper.get('.waiting').text()).toBe('U1 at rest');
+  });
+
+  it.each([
+    [3, [], ['In progress', 'Last files', 'Printers', 'To write down?', 'To sort'], true],
+    [4, [], ['In progress', 'Printers', 'To write down?', 'To sort', 'Last files'], false],
+    [3, [PRINT], ['In progress', 'Printers', 'To write down?', 'To sort', 'Last prints', 'Last files'], false],
+  ])('with %i projects in progress and prints %j, shows %j', async (count, prints, expected, few) => {
+    screen(true);
+    const wrapper = await start({ 'GET /projects': [...SIX.slice(0, count), summary('Old', 'done')], 'GET /prints': prints });
+    expect(parts(wrapper)).toEqual(expected);
     expect(wrapper.find('.few').exists()).toBe(few);
   });
 
@@ -107,16 +121,15 @@ describe('the layout of the home page', () => {
       'GET /prints': [], 'GET /printers': [], 'GET /offers': [], 'GET /waiting': [], 'GET /recent-files': [],
     });
     expect(parts(wrapper)).toEqual(['In progress']);
-    // The style sheet hides them, and gives their room to the other column.
+    // The style sheet hides them.
     expect(wrapper.get('.tasks').element.matches(':empty')).toBe(true);
-    expect(wrapper.get('.side').element.matches(':empty')).toBe(true);
+    expect(wrapper.get('.lists').element.matches(':empty')).toBe(true);
   });
 
   it('says so when nothing is in progress', async () => {
     screen(true);
     const wrapper = await start({ 'GET /projects': [summary('Old', 'done')] });
     expect(wrapper.get('.active').text()).toContain('No project in progress.');
-    expect(wrapper.find('.few').exists()).toBe(true);
   });
 
   it('keeps what was chosen when a tablet turns', async () => {

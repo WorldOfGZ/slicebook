@@ -1,12 +1,13 @@
 """What changed in Slicebook, and new versions, for administrators (docs/adr/0023)."""
 
 from datetime import date, datetime
+from typing import Annotated
 
-from fastapi import APIRouter
-from pydantic import BaseModel, ConfigDict, Field
+from fastapi import APIRouter, status
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from slicebook import __version__
-from slicebook.api.access import AdminDep, Db
+from slicebook.api.access import AdminBrowserDep, AdminDep, Db
 from slicebook.integrations.contract import Problem
 from slicebook.services import instance, updates
 
@@ -44,6 +45,12 @@ class UpdatesChoice(BaseModel):
     enabled: bool
 
 
+class VersionRead(BaseModel):
+    """A version whose changes were shown."""
+
+    version: Annotated[str, StringConstraints(pattern=r"^\d+\.\d+\.\d+", max_length=40)]
+
+
 @router.get("", operation_id="getUpdates")
 def get_updates(db: Db, _caller: AdminDep) -> UpdatesView:
     """What is known. Asks nothing to anyone."""
@@ -65,3 +72,9 @@ def choose_updates(db: Db, caller: AdminDep, body: UpdatesChoice) -> UpdatesView
     """Ask GitHub now and then once a day, or never."""
     updates.choose(db, caller.user, enabled=body.enabled)
     return get_updates(db, caller)
+
+
+@router.post("/read", operation_id="markUpdatesRead", status_code=status.HTTP_204_NO_CONTENT)
+def mark_updates_read(db: Db, caller: AdminBrowserDep, body: VersionRead) -> None:
+    """Say that the caller read what this version changed, whichever device they use next."""
+    updates.mark_read(db, caller.user, body.version)

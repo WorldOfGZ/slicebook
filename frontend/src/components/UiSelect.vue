@@ -9,13 +9,15 @@ interface Option {
   /** Those that follow each other with the same one are under its name. */
   group?: string;
 }
-/** With an icon, or bare next to a visible name, the label is only read aloud. */
+/** With an icon, inline, or bare next to a visible name, the label is only read aloud. */
 const props = defineProps<{
   label: string;
   options: readonly Option[];
   hint?: string;
   icon?: IconName;
   bare?: boolean;
+  /** Among words that are read, with nothing around it. An icon does it too. */
+  inline?: boolean;
   /** The first option, without a value, is no answer. */
   required?: boolean;
 }>();
@@ -25,9 +27,9 @@ const groups = computed(() => [...Map.groupBy(props.options, ({ group }) => grou
 </script>
 
 <template>
-  <div class="field select" :class="{ inline: icon }">
+  <div class="field select" :class="{ inline: icon || inline }">
     <UiIcon v-if="icon" :name="icon" />
-    <div class="label" :class="{ 'visually-hidden': icon || bare }">
+    <div class="label" :class="{ 'visually-hidden': icon || inline || bare }">
       <label :for="id">{{ label }}</label>
       <slot name="help" />
     </div>

@@ -95,6 +95,13 @@ def choose(db: Session, actor: User, *, enabled: bool) -> None:
             forget()
 
 
+def mark_read(db: Session, user: User, version: str) -> None:
+    """Say no more of what a version changed. A device that is late takes nothing back."""
+    if user.news_read is None or releases.number(version) > releases.number(user.news_read):
+        user.news_read = version
+        db.commit()
+
+
 def due() -> bool:
     """Whether it is time to ask again."""
     last = _memory.state
