@@ -235,7 +235,8 @@ Everything else is grey. The yellow is the application's own: it does not follow
 ## New versions
 
 - A label at the top of the pages, in the settings on a phone, tells administrators that a version can be
-  installed, or what the last update brought. It goes away once it was read, and no window opens by itself.
+  installed, or what the last update brought. It goes away once it was read, on every device of that person, and no window
+  opens by itself.
 - The window has the band of versions of a project, with the same yellow bar. Chosen by the maintainer in
   December 2026, among three.
 - What has to be done before the update comes first, in the colour of a danger and in words, whichever

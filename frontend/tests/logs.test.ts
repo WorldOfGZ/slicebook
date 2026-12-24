@@ -117,7 +117,7 @@ describe('logs', () => {
       names.push(this.download);
     });
     await open(LogsPage);
-    useSession().version = { installed: '0.2.0', available: null, asked: true };
+    useSession().version = { installed: '0.2.0', available: null, asked: true, read: null };
     await click('Export');
     expect(dialog().get('textarea').element.value).toBe(text);
     const link = dialog().get('a');

@@ -21,8 +21,9 @@ outgoing call, though, and [ADR 0011](0011-privacy-by-design.md) allows none by 
   shown as text, without HTML.
 - **What has to be done before the update comes first**, for every version that was skipped, whichever one
   it comes from.
-- **Only administrators are told**, by a label that goes away once it was read. After an update, the same
-  label says what is new, except to those who read it before. No window opens by itself.
+- **Only administrators are told**, by a label that goes away once it was read, whatever the device.
+  After an update, the same label says what is new, except to those who read it before. No window opens by
+  itself.
 - Nothing updates by itself: the window gives the command.
 
 ## Consequences

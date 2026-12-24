@@ -10070,6 +10070,79 @@
         ]
       }
     },
+    "/api/v1/updates/read": {
+      "post": {
+        "tags": [
+          "instance"
+        ],
+        "summary": "Mark Updates Read",
+        "description": "Say that the caller read what this version changed, whichever device they use next.",
+        "operationId": "markUpdatesRead",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersionRead"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      }
+    },
     "/api/v1/integrations": {
       "get": {
         "tags": [
@@ -12453,6 +12526,18 @@
           "account": {
             "$ref": "#/components/schemas/Account"
           },
+          "news_read": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "News Read",
+            "description": "The last version of Slicebook whose changes were read"
+          },
           "sessions": {
             "items": {
               "$ref": "#/components/schemas/SignedInBrowser"
@@ -12499,6 +12584,7 @@
         "type": "object",
         "required": [
           "account",
+          "news_read",
           "sessions",
           "tokens",
           "projects",
@@ -20185,6 +20271,22 @@
         "title": "Version",
         "description": "A version of a file. Its content never changes."
       },
+      "VersionRead": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "maxLength": 40,
+            "pattern": "^\\d+\\.\\d+\\.\\d+",
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version"
+        ],
+        "title": "VersionRead",
+        "description": "A version whose changes were shown."
+      },
       "VersionSide": {
         "properties": {
           "side": {
@@ -20224,13 +20326,26 @@
             "type": "boolean",
             "title": "Asked",
             "description": "Whether someone said if GitHub may be asked"
+          },
+          "read": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read",
+            "description": "The last one whose changes this account read, on any device"
           }
         },
         "type": "object",
         "required": [
           "installed",
           "available",
-          "asked"
+          "asked",
+          "read"
         ],
         "title": "VersionState",
         "description": "The version in use, and what an administrator may want to know of the next ones."

@@ -37,6 +37,7 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - A project with all its parts could say that no object was complete. Prints without a cost now count, and so does a part that failed
   and was printed again from the project of the slicer.
 - The bar of what a project cost is complete, even under one euro.
+- The label of a new version goes away everywhere once it was read. Each browser, and each tab that was open, asked for it again.
 
 ### Breaking changes
 

@@ -38,16 +38,18 @@ const LATE: Updates = {
 };
 
 /** The top of every page, as an administrator sees it. */
-async function top(version: VersionState | undefined, answer: Updates) {
+async function top(version: VersionState | undefined, answer: Updates, routes = {}) {
   const pinia = createPinia();
   setActivePinia(pinia);
   useSession().apply({ ...signedIn(), version });
-  const requests = serve({ 'GET /updates': answer });
+  const requests = serve({ 'GET /updates': answer, 'POST /updates/read': undefined, ...routes });
   const wrapper = mount(AppNav, { global: { plugins: [pinia, router] }, attachTo: document.body });
   await flushPromises();
   return { wrapper, requests };
 }
-const known = (installed: string, available: string | null = null): VersionState => ({ installed, available, asked: true });
+const known = (installed: string, available: string | null = null, read: string | null = null): VersionState =>
+  ({ installed, available, asked: true, read });
+const told = (requests: { route: string; body: unknown }[]) => requests.filter(({ route }) => route === 'POST /updates/read').map(({ body }) => body);
 
 describe('versions', () => {
   it('are compared by their numbers', () => {
@@ -59,14 +61,14 @@ describe('versions', () => {
 
   it('are told until they are read', () => {
     // Someone who has just arrived did not miss anything.
-    expect(unread(known('1.0.0'), null)).toBeUndefined();
-    expect(unread(known('1.0.0', '1.2.0'), null)).toEqual({ kind: 'available', version: '1.2.0' });
-    expect(unread(known('1.0.0', '1.2.0'), '1.2.0')).toBeUndefined();
+    expect(unread(known('1.0.0'))).toBeUndefined();
+    expect(unread(known('1.0.0', '1.2.0'))).toEqual({ kind: 'available', version: '1.2.0' });
+    expect(unread(known('1.0.0', '1.2.0', '1.2.0'))).toBeUndefined();
     // Read before the update: nothing to say again after it.
-    expect(unread(known('1.2.0'), '1.2.0')).toBeUndefined();
-    expect(unread(known('1.2.0'), '1.0.0')).toEqual({ kind: 'news', version: '1.2.0' });
+    expect(unread(known('1.2.0', null, '1.2.0'))).toBeUndefined();
+    expect(unread(known('1.2.0', null, '1.0.0'))).toEqual({ kind: 'news', version: '1.2.0' });
     // GitHub is not asked any more: the one in use is older than the one that was read.
-    expect(unread(known('1.0.0'), '1.2.0')).toBeUndefined();
+    expect(unread(known('1.0.0', null, '1.2.0'))).toBeUndefined();
   });
 });
 
@@ -78,17 +80,60 @@ describe('the label at the top of the pages', () => {
     await click('1.2.0 available');
     expect(dialog().get('h2').text()).toBe('Slicebook 1.2.0 is available');
     expect(wrapper.text()).not.toContain('1.2.0 available');
-    expect(localStorage.getItem('slicebook.news')).toBe('1.2.0');
+    expect(told(requests)).toEqual([{ version: '1.2.0' }]);
+  });
+
+  it('goes away here too once it was read somewhere else', async () => {
+    let read: string | null = '1.0.0';
+    const { wrapper, requests } = await top(known('1.0.0', '1.2.0', read), LATE, {
+      'GET /session': () => ({ ...signedIn(), version: known('1.0.0', '1.2.0', read) }),
+    });
+    const comeBack = async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+      await flushPromises();
+    };
+    await comeBack();
+    expect(wrapper.text()).toContain('1.2.0 available');
+    read = '1.2.0';
+    await comeBack();
+    expect(wrapper.text()).not.toContain('1.2.0 available');
+    // Nothing is left to look for.
+    const sent = requests.length;
+    await comeBack();
+    expect(requests).toHaveLength(sent);
+    wrapper.unmount();
+  });
+
+  it('stays when nobody could be told, and only until the next page', async () => {
+    const { wrapper } = await top(known('1.0.0', '1.2.0'), LATE, { 'POST /updates/read': fail(503, 'unavailable'), 'GET /session': fail(503, 'unavailable') });
+    document.dispatchEvent(new Event('visibilitychange'));
+    await flushPromises();
+    expect(wrapper.text()).toContain('1.2.0 available');
+    await click('1.2.0 available');
+    expect(wrapper.text()).not.toContain('1.2.0 available');
+  });
+
+  it('takes over what a browser remembered by itself', async () => {
+    localStorage.setItem('slicebook.news', '1.2.0');
+    const { wrapper, requests } = await top(known('1.0.0', '1.2.0'), LATE);
+    expect(wrapper.text()).not.toContain('1.2.0 available');
+    expect(told(requests)).toEqual([{ version: '1.2.0' }]);
+    expect(localStorage.getItem('slicebook.news')).toBeNull();
+    wrapper.unmount();
+    // Another one, which knew less than the account.
+    localStorage.setItem('slicebook.news', '1.0.0');
+    const late = await top(known('1.2.0', null, '1.2.0'), NOTHING);
+    expect(told(late.requests)).toEqual([]);
+    expect(localStorage.getItem('slicebook.news')).toBeNull();
   });
 
   it('says nothing to those who are not told', async () => {
-    const { wrapper } = await top(undefined, NOTHING);
+    const { wrapper, requests } = await top(undefined, NOTHING);
     expect(wrapper.text()).not.toContain('available');
-    expect(localStorage.getItem('slicebook.news')).toBeNull();
+    expect(told(requests)).toEqual([]);
     wrapper.unmount();
-    await top(known('1.0.0'), NOTHING);
     // What comes after this version will be news.
-    expect(localStorage.getItem('slicebook.news')).toBe('1.0.0');
+    expect(told((await top(known('1.0.0'), NOTHING)).requests)).toEqual([{ version: '1.0.0' }]);
   });
 });
 
@@ -148,7 +193,7 @@ describe('what changed', () => {
 
 describe('asking GitHub', () => {
   const SETTINGS = { trusted_proxies: [], audit_days: 90, trash_days: 30, print_journal: true, public_address: null, max_upload_mb: 500, check_updates: null };
-  const session = (asked: boolean) => ({ ...signedIn(), journal: 'off', version: { installed: '1.0.0', available: null, asked } });
+  const session = (asked: boolean) => ({ ...signedIn(), journal: 'off', version: { installed: '1.0.0', available: null, asked, read: '1.0.0' } });
 
   it('is a question, once', async () => {
     let asked = false;

@@ -56,6 +56,9 @@ class VersionState(BaseModel):
     installed: str
     available: str | None = Field(description="A newer one, when GitHub is asked")
     asked: bool = Field(description="Whether someone said if GitHub may be asked")
+    read: str | None = Field(
+        description="The last one whose changes this account read, on any device"
+    )
 
 
 class SessionState(BaseModel):
@@ -285,6 +288,9 @@ class AccountExport(BaseModel):
     """Everything the instance knows about an account."""
 
     account: Account
+    news_read: str | None = Field(
+        description="The last version of Slicebook whose changes were read"
+    )
     sessions: list[SignedInBrowser]
     tokens: list[Token]
     projects: list[Membership]

@@ -1878,6 +1878,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/updates/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark Updates Read
+         * @description Say that the caller read what this version changed, whichever device they use next.
+         */
+        post: operations["markUpdatesRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/integrations": {
         parameters: {
             query?: never;
@@ -2469,6 +2489,11 @@ export interface components {
          */
         AccountExport: {
             account: components["schemas"]["Account"];
+            /**
+             * News Read
+             * @description The last version of Slicebook whose changes were read
+             */
+            news_read: string | null;
             /** Sessions */
             sessions: components["schemas"]["SignedInBrowser"][];
             /** Tokens */
@@ -6027,6 +6052,14 @@ export interface components {
             sources: components["schemas"]["Source"][];
         };
         /**
+         * VersionRead
+         * @description A version whose changes were shown.
+         */
+        VersionRead: {
+            /** Version */
+            version: string;
+        };
+        /**
          * VersionSide
          * @description Lay the object of a version on another side.
          */
@@ -6054,6 +6087,11 @@ export interface components {
              * @description Whether someone said if GitHub may be asked
              */
             asked: boolean;
+            /**
+             * Read
+             * @description The last one whose changes this account read, on any device
+             */
+            read: string | null;
         };
         /**
          * VersionUpdate
@@ -12849,6 +12887,64 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["UpdatesView"];
                 };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    markUpdatesRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionRead"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Unauthorized */
             401: {
