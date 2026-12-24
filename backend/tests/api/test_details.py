@@ -1,6 +1,7 @@
 """Details, pictures, colours and origins of files."""
 
 import gzip
+import shutil
 import time
 import uuid
 from collections.abc import Callable
@@ -23,14 +24,17 @@ from library import (
     upload,
 )
 from metadata.test_cad import part
-from metadata.test_readers import _bambu
+from metadata.test_readers import MODEL_PHOTO, _bambu
 
 from slicebook.core.config import get_settings
 from slicebook.core.database import open_database
+from slicebook.metadata.details import Details
 from slicebook.models import Analysis, FileVersion
 from slicebook.services import analysis
 
-FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "snapmaker-orca-2.4.3.gcode"
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
+FIXTURE = FIXTURES / "snapmaker-orca-2.4.3.gcode"
+BROKEN = archive(**{"Metadata/project_settings.config": b"{"})
 SHAPE = {"x": 72, "y": 44, "z": 64, "volume": 39900}
 
 
@@ -89,6 +93,62 @@ def test_the_plates_of_a_project_have_a_picture(admin: Browser) -> None:
     assert shown == {"file_id": file["id"], "number": 1, "plate": 1, "picture": None}
 
 
+def test_a_photo_that_came_with_a_model_joins_those_of_the_project(admin: Browser) -> None:
+    """Once, however many times it is chosen. It can then stand for the project."""
+    project = new_project(admin)
+    photos = {f"{MODEL_PHOTO}.webp": picture((60, 80), "WEBP"), f"{MODEL_PHOTO}.jpg": picture()}
+    file = add_version(admin, project, "Gingerbread man.3mf", _bambu(**photos)).json()
+    assert _read(admin, project)["details"]["photos"] == 2
+    version = f"/projects/{project['id']}/files/{file['id']}/versions/1"
+    shown = admin.send_raw(f"{version}/picture?photo=1")
+    assert (shown.headers["Content-Type"], shown.content[:2]) == ("image/jpeg", b"\xff\xd8")
+    assert admin.send("GET", f"{version}/picture?photo=3").status_code == 404
+    assert admin.send("POST", f"{version}/photos/3").status_code == 404
+    assert reload(admin, project)["photos"] == []
+
+    answer = admin.send("POST", f"{version}/photos/1")
+    assert answer.status_code == 201, answer.text
+    photo = answer.json()
+    assert (photo["caption"], photo["width"], photo["height"]) == ("Gingerbread man", 60, 80)
+    assert admin.send("POST", f"{version}/photos/1").json()["id"] == photo["id"]
+    other = admin.send("POST", f"{version}/photos/2").json()
+    kept = [one["id"] for one in reload(admin, project)["photos"]]
+    assert sorted(kept) == sorted([photo["id"], other["id"]])
+
+    admin.send("PUT", f"/projects/{project['id']}/cover", {"item_id": photo["id"]})
+    assert admin.send("GET", "/projects").json()[0]["cover"] == photo["id"]
+    # A photo like the others: it stays when its file goes, and the library has it.
+    admin.send("DELETE", f"/projects/{project['id']}/files/{file['id']}")
+    assert (folder(project) / "_attachments" / "photo.jpg").is_file()
+    assert manifest(project)["cover"] == {"photo": "photo.jpg"}
+
+
+def test_someone_who_only_looks_takes_no_photo(
+    admin: Browser, invite: Callable[..., Browser]
+) -> None:
+    """They see those of the file."""
+    project = new_project(admin)
+    content = _bambu(**{f"{MODEL_PHOTO}.jpg": picture()})
+    file = add_version(admin, project, "man.3mf", content).json()
+    _read(admin, project)
+    guest, seen = invite("guest"), {"username": "guest", "role": "viewer"}
+    admin.send("PUT", f"/projects/{project['id']}/members", seen)
+    version = f"/projects/{project['id']}/files/{file['id']}/versions/1"
+    assert guest.send_raw(f"{version}/picture?photo=1").status_code == 200
+    assert guest.send("POST", f"{version}/photos/1").status_code == 403
+
+
+def test_photos_that_the_reader_did_not_leave_are_not_announced(
+    admin: Browser, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The file may have taken the process that reads it."""
+    lie = Details(photos=2).model_dump_json()
+    monkeypatch.setattr("slicebook.services.isolated.run", lambda *_all, **_named: lie)
+    project = new_project(admin)
+    add_version(admin, project, "man.3mf", _bambu())
+    assert _read(admin, project)["details"]["photos"] == 0
+
+
 def test_a_file_that_cannot_be_read_is_still_kept(admin: Browser) -> None:
     """It only has no details. A mesh is not read at all."""
     project = new_project(admin)
@@ -110,7 +170,7 @@ def test_files_sent_before_are_read_too(admin: Browser) -> None:
     _read(admin, project, 1)
     (folder(project) / "lost.gcode" / "v001_lost.gcode").unlink()
     with open_database() as db:
-        db.query(FileVersion).update({"analysis": Analysis.PENDING})
+        db.query(FileVersion).update({"analysis": Analysis.PENDING, "details": None})
         db.commit()
         while analysis.read_next(db):
             pass
@@ -194,6 +254,102 @@ def test_the_browser_gives_the_picture_of_an_object(
     assert _draw(guest, project, file).status_code == 403
     for wrong in ({"x": 0}, {"color": "red"}, {"scale": -1}):
         assert _draw(admin, project, file, **wrong).status_code == 422
+
+
+def test_the_files_that_nobody_looked_at(admin: Browser, invite: Callable[..., Browser]) -> None:
+    """A browser draws them: only those that it can read, in the projects one may change."""
+
+    def undrawn(browser: Browser = admin) -> list[tuple[str, int]]:
+        answer = browser.send("GET", "/undrawn-files")
+        assert answer.status_code == 200, answer.text
+        return [(one["name"], one["number"]) for one in answer.json()]
+
+    project = new_project(admin)
+    arm = add_version(admin, project, "Arm.STL").json()
+    add_version(admin, project, "readme.txt", b"PLA")
+    add_version(admin, project, "body.step", b"ISO-10303-21;")
+    # Its slicer gave a picture of the first plate. The same project without any has to be drawn.
+    add_version(admin, project, "plates.3mf", _bambu())
+    add_version(admin, project, "plate.gcode.3mf", _bambu(**{"Metadata/plate_1.png": None}))
+    bare = _bambu(**{"Metadata/plate_1.png": None})
+    add_version(admin, project, "bare.3mf", bare)
+    for position in (3, 4, 5):
+        assert _read(admin, project, position)["analysis"] == "done"
+    assert undrawn() == [("Arm.STL", 1), ("bare.3mf", 1)]
+    first, second = admin.send("GET", "/undrawn-files").json()
+    assert first == {
+        "project_id": project["id"],
+        "project": "Desk lamp",
+        "file_id": arm["id"],
+        "name": "Arm.STL",
+        "number": 1,
+        "size": len(CUBE),
+        "color": None,
+        "side": 0,
+        "plate": None,
+        "light": False,
+    }
+    # The first of its two plates stands for it, and may have a light copy.
+    assert (second["plate"], second["light"]) == (1, False)
+    path = f"/projects/{project['id']}/files/{second['file_id']}/versions/1/light?plate=1"
+    assert _put(admin, path, light()).status_code == 200
+    assert admin.send("GET", "/undrawn-files").json()[1]["light"] is True
+
+    # The picture of an older version does not show the one that stands for the file.
+    assert _draw(admin, project, arm).status_code == 200
+    assert undrawn() == [("bare.3mf", 1)]
+    add_version(admin, project, "Arm.STL", CUBE + b" ")
+    assert undrawn() == [("Arm.STL", 2), ("bare.3mf", 1)]
+    admin.send("PUT", f"/projects/{project['id']}/files/{arm['id']}/good", {"number": 1})
+    assert undrawn() == [("bare.3mf", 1)]
+
+    # Those who cannot send a picture have nothing to draw.
+    member, viewer = invite("member"), invite("viewer", "viewer")
+    assert undrawn(member) == []
+    for role, expected in (("viewer", 0), ("editor", 1)):
+        for username in ("member", "viewer"):
+            body = {"username": username, "role": role}
+            admin.send("PUT", f"/projects/{project['id']}/members", body)
+        assert len(undrawn(member)) == expected
+        assert undrawn(viewer) == []
+
+
+def test_pictures_that_are_gone_are_made_again(
+    admin: Browser, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A copy of the database that was put back says that they exist, and does not hold them."""
+    project = new_project(admin)
+    arm = add_version(admin, project, "arm.stl").json()
+    add_version(admin, project, "plate.gcode.3mf", _bambu())
+    kept = add_version(admin, project, "kept.stl").json()
+    _read(admin, project, 1)
+    assert _draw(admin, project, arm).status_code == 200
+    assert _draw(admin, project, kept).status_code == 200
+    versions = [one["versions"][0] for one in reload(admin, project)["files"]]
+    root = get_settings().pictures_dir
+    with open_database() as db:
+        for file in reload(admin, project)["files"][:2]:
+            found = db.query(FileVersion).filter_by(file_id=uuid.UUID(file["id"])).one()
+            shutil.rmtree(root / found.id.hex)
+        (root / "not a version").mkdir()
+        with monkeypatch.context() as patch:
+            # Nobody knows: nothing is forgotten.
+            patch.setattr(Path, "iterdir", _refuse)
+            analysis.catch_up(db)
+        assert reload(admin, project)["files"][0]["versions"] == [versions[0]]
+        analysis.catch_up(db)
+    analysis.wake()
+    _read(admin, project, 1)
+    now = [one["versions"][0] for one in reload(admin, project)["files"]]
+    # A browser draws the first one, the server read the second one, and the third one was there.
+    assert now == [{**versions[0], "picture": None}, versions[1], versions[2]]
+    assert [one["name"] for one in admin.send("GET", "/undrawn-files").json()] == ["arm.stl"]
+    path = f"/projects/{project['id']}/files/{reload(admin, project)['files'][1]['id']}"
+    assert admin.send_raw(f"{path}/versions/1/picture?plate=1").status_code == 200
+
+
+def _refuse(_path: Path) -> None:
+    raise PermissionError
 
 
 def test_the_file_of_a_cad_program_shows_its_preview(admin: Browser) -> None:
@@ -367,6 +523,66 @@ def test_a_plate_says_which_versions_it_comes_from(admin: Browser) -> None:
 def _origins(browser: Browser, project: dict[str, Any]) -> list[dict[str, Any]]:
     files = reload(browser, project)["files"]
     return next(file for file in files if file["name"] == "plate.gcode")["versions"][0]["sources"]
+
+
+def _two_plates(
+    browser: Browser, now: bytes, before: bytes, name: str
+) -> tuple[dict[str, Any], str]:
+    """A project with two versions of a file, and where to ask what changed."""
+    project = new_project(browser)
+    for content in (before, now):
+        file = add_version(browser, project, name, content).json()
+    return project, f"/projects/{project['id']}/files/{file['id']}/versions/2/settings"
+
+
+def test_what_changes_between_two_versions_is_read_when_asked(
+    admin: Browser, invite: Callable[..., Browser]
+) -> None:
+    """All the settings, for whoever sees the project, and for nobody else."""
+    before, now = (
+        (FIXTURES / f"bambu-studio-2.9.2{end}.gcode.3mf").read_bytes() for end in ("", "-changed")
+    )
+    project, path = _two_plates(admin, now, before, "plate.gcode.3mf")
+    viewer, stranger = invite("viewer", "viewer"), invite("stranger")
+    member = {"username": "viewer", "role": "viewer"}
+    assert admin.send("PUT", f"/projects/{project['id']}/members", member).status_code == 200
+    answer = viewer.send("GET", f"{path}?since=1")
+    assert answer.status_code == 200, answer.text
+    found = answer.json()
+    assert (found["comparable"], found["more"]) == (True, 0)
+    assert [(one["subject"], one["before"], one["after"]) for one in found["changes"]] == [
+        ("supports", "0", "1"),
+        ("nozzle", "220", "213"),
+        ("infill", "15%", "37%"),
+        ("walls", "2", "4"),
+    ]
+    assert "Jane" not in answer.text
+    assert stranger.send("GET", f"{path}?since=1").status_code == 404
+    assert admin.send("GET", f"{path}?since=3").status_code == 404
+    assert admin.send("GET", f"{path}?since=0").status_code == 422
+    version = _read(admin, project)
+    assert version["details"]["slicing"]["changed"] == ["infill", "nozzle", "supports", "walls"]
+    # The library is written just after the database.
+    kept: dict[str, Any] | None = None
+    for _ in range(100):
+        if kept := manifest(project)["files"][0]["versions"][1]["details"]:
+            break
+        time.sleep(0.05)
+    assert kept
+    assert kept["slicing"] == version["details"]["slicing"]
+
+
+@pytest.mark.parametrize(
+    ("name", "content"),
+    [("arm.stl", CUBE), ("plate.gcode.3mf", BROKEN), ("cura.gcode", b";Layer height: 0.1\n")],
+)
+def test_files_without_known_settings_are_not_compared(
+    admin: Browser, name: str, content: bytes
+) -> None:
+    """Nothing is said to be the same when nobody could look."""
+    _, path = _two_plates(admin, content, content + b"\n", name)
+    answer = admin.send("GET", f"{path}?since=1")
+    assert answer.json() == {"comparable": False, "changes": [], "more": 0}
 
 
 @pytest.mark.parametrize("content", [b"", b"not a picture", picture((1700, 10), "PNG")])

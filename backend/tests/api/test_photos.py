@@ -55,7 +55,8 @@ def test_a_photo_taken_at_home_does_not_say_where(admin: Browser) -> None:
     assert not stored.getexif()
     assert not {"exif", "xmp", "comment", "icc_profile"} & stored.info.keys()
     assert not list(get_settings().uploads_dir.iterdir())
-    assert manifest(project)["photos"] == [{"caption": "On the shelf", "file": "photo.jpg"}]
+    kept_as = {"caption": "On the shelf", "file": "photo.jpg", "framing": 50}
+    assert manifest(project)["photos"] == [kept_as]
 
 
 def test_colours_survive_without_their_profile(admin: Browser) -> None:
@@ -124,6 +125,49 @@ def test_a_photo_and_its_preview(admin: Browser) -> None:
     other = new_project(admin, "Vase")
     elsewhere = f"/projects/{other['id']}/photos/{photo['id']}/preview"
     assert admin.send("GET", elsewhere).status_code == 404
+
+
+def test_what_small_pictures_show_of_a_photo(admin: Browser) -> None:
+    """The middle until someone moves it. Lists and the search follow, for the photo they show."""
+    project = new_project(admin)
+    first = _add(admin, project, picture((60, 80)), caption="Front").json()
+    second = _add(admin, project, picture((80, 20))).json()
+    assert (first["framing"], second["framing"]) == (50, 50)
+    path = f"/projects/{project['id']}/photos"
+
+    def shown() -> tuple[str, int]:
+        (listed,) = admin.send("GET", "/projects").json()
+        (found,) = admin.send("GET", "/search?q=desk").json()
+        assert (found["cover"], found["cover_framing"]) == (
+            listed["cover"],
+            listed["cover_framing"],
+        )
+        return listed["cover"], listed["cover_framing"]
+
+    changed = admin.send("PATCH", f"{path}/{first['id']}", {"framing": 0}).json()
+    assert (changed["framing"], changed["caption"]) == (0, "Front"), "nothing else changes"
+    admin.send("PATCH", f"{path}/{second['id']}", {"framing": 100})
+    assert shown() == (first["id"], 0)
+    admin.send("PUT", f"/projects/{project['id']}/cover", {"item_id": second["id"]})
+    assert shown() == (second["id"], 100)
+    named = admin.send("PATCH", f"{path}/{second['id']}", {"caption": "Side"}).json()
+    assert (named["framing"], named["caption"]) == (100, "Side")
+    for wrong in (-1, 101, 1.5, "top"):
+        assert admin.send("PATCH", f"{path}/{first['id']}", {"framing": wrong}).status_code == 422
+
+    # The trash gives it back as it was.
+    admin.send("DELETE", f"{path}/{second['id']}")
+    assert shown() == (first["id"], 0)
+    (entry,) = admin.send("GET", "/trash").json()
+    admin.send("POST", f"/trash/{entry['id']}/restore")
+    assert shown() == (second["id"], 100)
+
+
+def test_a_project_without_a_photo_has_nothing_to_frame(admin: Browser) -> None:
+    """The middle, which changes nothing."""
+    new_project(admin)
+    (listed,) = admin.send("GET", "/projects").json()
+    assert (listed["cover"], listed["cover_framing"]) == (None, 50)
 
 
 def test_a_deleted_photo_is_gone(admin: Browser) -> None:

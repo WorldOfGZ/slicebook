@@ -5,7 +5,7 @@ The application may sit behind any proxy, or none: nothing here relies on one.
 
 import re
 import time
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from contextvars import ContextVar
 from http import HTTPStatus
 from ipaddress import IPv4Address, IPv4Network, IPv6Address, IPv6Network, ip_address
@@ -173,6 +173,29 @@ class SecurityHeadersMiddleware:
             await send(message)
 
         await self.app(scope, receive, send_with_headers)
+
+
+class BuildMiddleware:
+    """Say with each answer which build of its page the server has.
+
+    A page that was open during an update is still the old one, and the rest of it is gone.
+    """
+
+    def __init__(self, app: ASGIApp, builds: Mapping[str, str]) -> None:
+        self.app = app
+        # By the start of the addresses that a page asks for its data.
+        self.builds = builds
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        found = (one for start, one in self.builds.items() if scope["path"].startswith(start))
+        build = next(found, None) if scope["type"] == "http" else None
+
+        async def send_with_build(message: Message) -> None:
+            if build and message["type"] == "http.response.start":
+                MutableHeaders(scope=message)["X-Slicebook-Build"] = build
+            await send(message)
+
+        await self.app(scope, receive, send_with_build)
 
 
 class RequestLogMiddleware:

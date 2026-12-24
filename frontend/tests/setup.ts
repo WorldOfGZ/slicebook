@@ -1,4 +1,4 @@
-import { config, enableAutoUnmount } from '@vue/test-utils';
+import { config, DOMWrapper, enableAutoUnmount, VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { createI18n } from 'vue-i18n';
 
@@ -14,6 +14,14 @@ const i18n = createI18n({
   },
 });
 
+// A space that holds a number and its unit together reads as any other, as in the tests of e2e/.
+for (const { prototype } of [DOMWrapper, VueWrapper]) {
+  const { text } = prototype;
+  prototype.text = function (this: DOMWrapper<Element>) {
+    return text.call(this).replaceAll('\u00a0', ' ');
+  };
+}
+
 // The pretend browser does not scroll.
 window.scrollTo = vi.fn();
 Element.prototype.scrollIntoView = vi.fn();
@@ -27,6 +35,13 @@ window.ResizeObserver ??= class {
   observe() {}
   unobserve() {}
   disconnect() {}
+};
+// Nor does it have windows of its own.
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+  this.open = true;
+};
+HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+  this.open = false;
 };
 
 beforeEach(() => {

@@ -9,7 +9,7 @@ import { drawnColor, shareOf } from '@/spools';
  * every object (scripts/draw-spools.mjs): the spool, and the light on its filament, which the colour
  * goes through.
  */
-const props = defineProps<{ spool: Spool }>();
+const props = defineProps<{ spool: Pick<Spool, 'color' | 'left' | 'full'> }>();
 
 const LEVELS = 10;
 const PICTURES = import.meta.glob<string>('@/assets/spools/*.webp', { eager: true, import: 'default', query: '?url' });

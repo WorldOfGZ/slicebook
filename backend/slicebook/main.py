@@ -20,18 +20,19 @@ from slicebook.core.http import (
     SecurityHeadersMiddleware,
 )
 from slicebook.core.logging import configure_logging, get_logger
-from slicebook.services import instance, setup, updates, upkeep
+from slicebook.services import backups, checkup, instance, setup, spools, updates, upkeep
 from slicebook.services.analysis import Reader
 from slicebook.services.printers import Watcher
 from slicebook.storage import library
 
 logger = get_logger(__name__)
 
-_HOUR = 60 * 60
+_MINUTE = 60
+_HOUR = 60 * _MINUTE
 _DAY = 24 * _HOUR
 
 
-async def _to_the_end(work: Callable[[], None]) -> None:
+async def _to_the_end[T](work: Callable[[], T]) -> T:
     """Run it in a thread. A stop waits for it: the database must not close while it reads."""
     running = asyncio.create_task(asyncio.to_thread(work))
     try:
@@ -40,7 +41,7 @@ async def _to_the_end(work: Callable[[], None]) -> None:
         with suppress(Exception):
             await running
         raise
-    await running
+    return await running
 
 
 def _clean_up() -> None:
@@ -75,6 +76,39 @@ async def _look_for_updates_daily() -> None:
         await asyncio.sleep(_HOUR)
 
 
+def _copy() -> None:
+    with open_database() as db:
+        backups.make_daily(db)
+
+
+async def _copy_daily() -> None:
+    while True:
+        try:
+            await _to_the_end(_copy)
+        except Exception as exc:
+            logger.error("no copy of the database", error=type(exc).__name__, exc_info=exc)
+        # Once a day, and every hour while it fails: a server may sleep at night.
+        await asyncio.sleep(_HOUR)
+
+
+def _settle_spools() -> bool:
+    with open_database() as db:
+        return spools.settle(db)
+
+
+async def _settle_spools_daily() -> None:
+    pause = _MINUTE
+    while True:
+        answered = False
+        try:
+            answered = await _to_the_end(_settle_spools)
+        except Exception as exc:
+            logger.error("spools of older prints", error=type(exc).__name__, exc_info=exc)
+        # What knows them may start after this application: soon at first, then less and less often.
+        await asyncio.sleep(_DAY if answered else pause)
+        pause = _MINUTE if answered else min(2 * pause, _HOUR)
+
+
 @contextmanager
 def _said_if_it_fails() -> Iterator[None]:
     """The log then holds the reason, which people read after the next start."""
@@ -98,6 +132,8 @@ async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
     daily = [
         asyncio.create_task(_clean_up_daily()),
         asyncio.create_task(_look_for_updates_daily()),
+        asyncio.create_task(_copy_daily()),
+        asyncio.create_task(_settle_spools_daily()),
     ]
     reader = Reader()
     watcher = Watcher()
@@ -109,6 +145,7 @@ async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
             await task
     await asyncio.to_thread(reader.stop)
     await asyncio.to_thread(watcher.stop)
+    await asyncio.to_thread(checkup.stop)
     get_engine().dispose()
     logger.info("stopped")
 

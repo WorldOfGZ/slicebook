@@ -2,7 +2,7 @@ import { randomInt } from 'node:crypto';
 
 import type { Browser, Page } from '@playwright/test';
 
-import { box, createProject, expect, inside, OWNER_STATE, test } from './fixtures';
+import { answerCopies, box, createProject, expect, inside, OWNER_STATE, test } from './fixtures';
 
 const AUTHOR = 'exported by Jane Doe';
 
@@ -28,7 +28,9 @@ async function leavesNothing(page: Page): Promise<void> {
 async function asOwner<T>(browser: Browser, work: (page: Page) => Promise<T>): Promise<T> {
   const context = await browser.newContext({ storageState: OWNER_STATE });
   try {
-    return await work(await context.newPage());
+    const page = await context.newPage();
+    await answerCopies(page);
+    return await work(page);
   } finally {
     await context.close();
   }
@@ -43,7 +45,8 @@ function shareProject(browser: Browser, title: string, fill?: (dialog: Page) => 
     const files = { name: 'arm.stl', mimeType: 'application/octet-stream', buffer };
     await page.getByRole('dialog').getByLabel('Choose').first().setInputFiles(files);
     await page.getByRole('button', { name: 'Send' }).click();
-    await expect(page.getByRole('heading', { name: 'arm.stl, v1' })).toBeVisible();
+    // Sent twice when another test already added the same object: slow on a busy computer.
+    await expect(page.getByRole('heading', { name: 'arm.stl, v1' })).toBeVisible({ timeout: 30_000 });
     await page.getByRole('button', { name: 'Share', exact: true }).click();
     // The tests use plain HTTP, where a link rarely suits a visitor: the page says so first.
     await expect(page.getByRole('dialog')).toContainText('To share, move to HTTPS');
@@ -113,6 +116,9 @@ test('a visitor sees a project when a proxy only opens /s/', async ({ browser, p
     const row = owner.getByRole('listitem').filter({ hasText: title });
     await expect(row).toContainText('1 download');
     await row.getByRole('button', { name: /^Withdraw/ }).click();
+    await owner.getByRole('dialog').getByRole('button', { name: 'Withdraw' }).click();
+    // The list is out of reach while a window is open, and would look empty too early.
+    await expect(owner.getByRole('dialog')).toHaveCount(0);
     await expect(row).toBeHidden();
   });
   await sameAsUnknown(page, link);

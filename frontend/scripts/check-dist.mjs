@@ -1,9 +1,10 @@
 // Check the two production builds, after `npm run build`:
 //  - nothing is loaded from another site, and no page contains an inline script or style, which
-//    the content security policy would block;
+//    the content security policy would block,
+//  - the icons of the installed application are there,
 //  - the public share page only refers to addresses under /s/ (docs/adr/0008).
 
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -42,6 +43,11 @@ for (const build of ['app', 'share']) {
 }
 for (const file of filesOf('share', '.js')) {
   if (/["'`]\/(?:assets|api)\//.test(readFileSync(file, 'utf-8'))) report(file, 'leaves /s/');
+}
+
+const manifest = path.join(DIST, 'app/manifest.webmanifest');
+for (const { src } of JSON.parse(readFileSync(manifest, 'utf-8')).icons) {
+  if (!existsSync(path.join(DIST, 'app', src))) report(manifest, `no such icon: ${src}`);
 }
 
 if (problems.length > 0) {

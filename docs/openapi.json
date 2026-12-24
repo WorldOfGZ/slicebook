@@ -2392,7 +2392,7 @@
           "projects"
         ],
         "summary": "Update Note",
-        "description": "Replace a note, unless it changed since it was read.",
+        "description": "Replace a note, unless it changed since it was read. What it said joins its history.",
         "operationId": "updateNote",
         "security": [
           {
@@ -2527,6 +2527,287 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/notes/{note_id}/history": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Get Note History",
+        "description": "What a note said before each change, the last one first.",
+        "operationId": "getNoteHistory",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "note_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Note Id"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OldNote"
+                  },
+                  "title": "Response Getnotehistory"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Clear Note History",
+        "description": "Erase for good what a note said before. What it says now stays.",
+        "operationId": "clearNoteHistory",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "note_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Note Id"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/notes/{note_id}/history/{old_id}/restore": {
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Restore Old Note",
+        "description": "Make a note say again what it said. What it says now joins its history.",
+        "operationId": "restoreOldNote",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "note_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Note Id"
+            }
+          },
+          {
+            "name": "old_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Old Id"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Note"
+                }
+              }
+            }
           },
           "401": {
             "content": {
@@ -2846,6 +3127,347 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/projects/{project_id}/hardware": {
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Add Hardware",
+        "description": "Add something bought ready made, such as screws.",
+        "operationId": "addHardware",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewHardware"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Hardware"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/hardware/{hardware_id}": {
+      "put": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Update Hardware",
+        "description": "Correct it.",
+        "operationId": "updateHardware",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "hardware_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Hardware Id"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewHardware"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Hardware"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Delete Hardware",
+        "description": "Move it to the trash.",
+        "operationId": "deleteHardware",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "hardware_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Hardware Id"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hardware": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "List Articles",
+        "description": "The hardware of the projects that the caller can see, each name once with its last price.",
+        "operationId": "listArticles",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Article"
+                  },
+                  "type": "array",
+                  "title": "Response Listarticles"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
       }
     },
     "/api/v1/projects/{project_id}/uploads": {
@@ -3229,6 +3851,106 @@
         }
       }
     },
+    "/api/v1/projects/{project_id}/uploads/{upload_id}/copy": {
+      "get": {
+        "tags": [
+          "files"
+        ],
+        "summary": "Find Copy",
+        "description": "Where the content of a complete upload is already, in a project that the caller can see.\n\nNull when it is new. This only informs: the upload can be added all the same.",
+        "operationId": "findCopy",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "upload_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Upload Id"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Place"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Findcopy"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/projects/{project_id}/files": {
       "post": {
         "tags": [
@@ -3327,7 +4049,7 @@
           "files"
         ],
         "summary": "Update File",
-        "description": "Rename a file, or correct its role.",
+        "description": "Rename a file, correct its role, or say how many of it an object takes.",
         "operationId": "updateFile",
         "security": [
           {
@@ -3556,6 +4278,117 @@
         "responses": {
           "200": {
             "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/files/{file_id}/versions/{number}/settings": {
+      "get": {
+        "tags": [
+          "files"
+        ],
+        "summary": "Compare Settings",
+        "description": "What changes in all the settings of a sliced file, since another version of it.",
+        "operationId": "compareSettings",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "File Id"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Number"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "Since"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Comparison"
+                }
+              }
+            }
           },
           "401": {
             "content": {
@@ -4107,6 +4940,108 @@
         }
       }
     },
+    "/api/v1/projects/{project_id}/files/{file_id}/good": {
+      "put": {
+        "tags": [
+          "files"
+        ],
+        "summary": "Choose Version",
+        "description": "Choose the good version of a file: links give it, and the project shows it.\n\nIt stays when newer versions are sent. In the trash, it leaves its place to the last one.",
+        "operationId": "chooseVersion",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "File Id"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoodVersion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/File"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/projects/{project_id}/files/{file_id}/versions/{number}/side": {
       "put": {
         "tags": [
@@ -4529,7 +5464,7 @@
           "files"
         ],
         "summary": "Get Version Picture",
-        "description": "The picture of an object, or of a plate.",
+        "description": "The picture of an object or of a plate, or a photo that came with it.",
         "operationId": "getVersionPicture",
         "security": [
           {
@@ -4586,11 +5521,139 @@
               "title": "Plate"
             },
             "description": "A plate of a sliced file"
+          },
+          {
+            "name": "photo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A photo that came with a 3MF",
+              "title": "Photo"
+            },
+            "description": "A photo that came with a 3MF"
           }
         ],
         "responses": {
           "200": {
             "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/files/{file_id}/versions/{number}/photos/{photo}": {
+      "post": {
+        "tags": [
+          "files"
+        ],
+        "summary": "Take Photo",
+        "description": "Add a photo that came with a 3MF to those of the project. It is never there twice.",
+        "operationId": "takePhoto",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "File Id"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Number"
+            }
+          },
+          {
+            "name": "photo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Photo"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Photo"
+                }
+              }
+            }
           },
           "401": {
             "content": {
@@ -4817,6 +5880,1061 @@
               "title": "Plate"
             },
             "description": "A plate, or 0 for the whole object"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/undrawn-files": {
+      "get": {
+        "tags": [
+          "files"
+        ],
+        "summary": "List Undrawn Files",
+        "description": "The files without a picture, in the projects that the caller may change.\n\nAn import or a program brings files that nobody looked at. The interface draws them one after\nthe other, and sends their pictures.",
+        "operationId": "listUndrawnFiles",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/UndrawnFile"
+                  },
+                  "type": "array",
+                  "title": "Response Listundrawnfiles"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/waiting": {
+      "get": {
+        "tags": [
+          "waiting"
+        ],
+        "summary": "List Waiting Files",
+        "description": "The files that the caller sent without a project, the last one first.",
+        "operationId": "listWaitingFiles",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WaitingFileView"
+                  },
+                  "type": "array",
+                  "title": "Response Listwaitingfiles"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "waiting"
+        ],
+        "summary": "Add Waiting File",
+        "description": "Keep a complete upload until it gets a project. Asking twice adds it once.\n\nThe same file sent again takes the place of the one that waits.",
+        "operationId": "addWaitingFile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewWaitingFile"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitingFileView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/waiting/uploads": {
+      "post": {
+        "tags": [
+          "waiting"
+        ],
+        "summary": "Start Upload",
+        "description": "Announce a file that has no project yet. It is then sent like any other.",
+        "operationId": "startWaitingUpload",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewUpload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadState"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/waiting/uploads/{upload_id}": {
+      "get": {
+        "tags": [
+          "waiting"
+        ],
+        "summary": "Get Upload",
+        "description": "How far an upload is, to go on after a lost connection.",
+        "operationId": "getWaitingUpload",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "upload_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Upload Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadState"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "waiting"
+        ],
+        "summary": "Send Piece",
+        "description": "Send the next piece, up to 16 MiB. A piece that does not start where the last one ended is ignored: go on from `received`. If something in between answers 413, send smaller pieces.",
+        "operationId": "sendWaitingPiece",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "upload_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Upload Id"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Where this piece starts in the file",
+              "title": "Offset"
+            },
+            "description": "Where this piece starts in the file"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "contentMediaType": "application/octet-stream",
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadState"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "waiting"
+        ],
+        "summary": "Cancel Upload",
+        "description": "Give up on an upload. Otherwise it is forgotten after a day.",
+        "operationId": "cancelWaitingUpload",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "upload_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Upload Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/waiting/{waiting_id}/sort": {
+      "post": {
+        "tags": [
+          "waiting"
+        ],
+        "summary": "Sort Waiting File",
+        "description": "Give a file its project, where it becomes a version. Returns where it went.\n\nAsking twice does it once.",
+        "operationId": "sortWaitingFile",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "waiting_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Waiting Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Sorting"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Place"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/waiting/{waiting_id}": {
+      "delete": {
+        "tags": [
+          "waiting"
+        ],
+        "summary": "Remove Waiting File",
+        "description": "Delete a file for good. It was in no project, so the trash does not get it.",
+        "operationId": "removeWaitingFile",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "waiting_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Waiting Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/waiting/{waiting_id}/content": {
+      "get": {
+        "tags": [
+          "waiting"
+        ],
+        "summary": "Download Waiting File",
+        "description": "The file itself, as it was sent.",
+        "operationId": "downloadWaitingFile",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "waiting_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Waiting Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/waiting/{waiting_id}/picture": {
+      "put": {
+        "tags": [
+          "waiting"
+        ],
+        "summary": "Draw Waiting File",
+        "description": "Keep the picture of an object, as WebP or PNG, and its size. The version gets them later.",
+        "operationId": "drawWaitingFile",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "waiting_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Waiting Id"
+            }
+          },
+          {
+            "name": "x",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 100000,
+              "exclusiveMinimum": 0,
+              "description": "In mm, like the others",
+              "title": "X"
+            },
+            "description": "In mm, like the others"
+          },
+          {
+            "name": "y",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 100000,
+              "exclusiveMinimum": 0,
+              "title": "Y"
+            }
+          },
+          {
+            "name": "z",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 100000,
+              "exclusiveMinimum": 0,
+              "title": "Z"
+            }
+          },
+          {
+            "name": "volume",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 1000000000000.0,
+              "minimum": 0,
+              "description": "In mm3",
+              "title": "Volume"
+            },
+            "description": "In mm3"
+          },
+          {
+            "name": "scale",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 1000,
+              "exclusiveMinimum": 0,
+              "description": "Size of a pixel, in mm",
+              "title": "Scale"
+            },
+            "description": "Size of a pixel, in mm"
+          },
+          {
+            "name": "color",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^#[0-9a-f]{6}$",
+              "title": "Color"
+            }
+          },
+          {
+            "name": "side",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 5,
+              "minimum": 0,
+              "default": 0,
+              "title": "Side"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "contentMediaType": "application/octet-stream",
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitingFileView"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "waiting"
+        ],
+        "summary": "Get Waiting Picture",
+        "description": "The picture of an object or of a plate.",
+        "operationId": "getWaitingPicture",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "waiting_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Waiting Id"
+            }
+          },
+          {
+            "name": "plate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A plate of a sliced file",
+              "title": "Plate"
+            },
+            "description": "A plate of a sliced file"
           }
         ],
         "responses": {
@@ -5134,7 +7252,7 @@
           "photos"
         ],
         "summary": "Update Photo",
-        "description": "Change the caption of a photo.",
+        "description": "Change the caption of a photo, or what small pictures show of it.",
         "operationId": "updatePhoto",
         "security": [
           {
@@ -5687,6 +7805,114 @@
                     "$ref": "#/components/schemas/PrintInProject"
                   },
                   "title": "Response Listprints"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/prints/filament": {
+      "get": {
+        "tags": [
+          "prints"
+        ],
+        "summary": "Add Up Filament",
+        "description": "The filament that the prints the caller can see used, and what of it gave nothing.",
+        "operationId": "addUpFilament",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "between",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "minItems": 2,
+              "maxItems": 121,
+              "description": "Moments, such as the first of each month where the reader lives. What was used is added up from each one to the next",
+              "title": "Between"
+            },
+            "description": "Moments, such as the first of each month where the reader lives. What was used is added up from each one to the next"
+          },
+          {
+            "name": "spool",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only from this spool",
+              "title": "Spool"
+            },
+            "description": "Only from this spool"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilamentUse"
                 }
               }
             }
@@ -7337,6 +9563,300 @@
         ]
       }
     },
+    "/api/v1/backups": {
+      "get": {
+        "tags": [
+          "instance"
+        ],
+        "summary": "List Backups",
+        "description": "The copies of the database that Slicebook makes. They do not hold the files.",
+        "operationId": "listBackups",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Backups"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "instance"
+        ],
+        "summary": "Make Backup",
+        "description": "Copy the database and its key now, in `data/backups/daily`.",
+        "operationId": "makeBackup",
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Backups"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/library/check": {
+      "get": {
+        "tags": [
+          "instance"
+        ],
+        "summary": "Get Library Check",
+        "description": "How far the check of the library is, and what the last one found.",
+        "operationId": "getLibraryCheck",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryCheck"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "instance"
+        ],
+        "summary": "Check Library",
+        "description": "Read every file again and compare it with what was sent. It goes on in the background.",
+        "operationId": "checkLibrary",
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryCheck"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "instance"
+        ],
+        "summary": "Stop Library Check",
+        "description": "Give up a check. The result of the one before stays.",
+        "operationId": "stopLibraryCheck",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryCheck"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      }
+    },
     "/api/v1/updates": {
       "get": {
         "tags": [
@@ -7636,7 +10156,7 @@
           "integrations"
         ],
         "summary": "Check Integration",
-        "description": "Try an integration again, and finish what was waiting for it.",
+        "description": "Try an integration again.",
         "operationId": "checkIntegration",
         "security": [
           {
@@ -7810,6 +10330,70 @@
         }
       }
     },
+    "/api/v1/materials": {
+      "get": {
+        "tags": [
+          "integrations"
+        ],
+        "summary": "List Materials",
+        "description": "The materials of the sliced files, the most used first, to give them a price.",
+        "operationId": "listMaterials",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MaterialView"
+                  },
+                  "type": "array",
+                  "title": "Response Listmaterials"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      }
+    },
     "/api/v1/spools": {
       "get": {
         "tags": [
@@ -7880,7 +10464,7 @@
           "printers"
         ],
         "summary": "List Printers",
-        "description": "What the printers are doing, as they said it a moment ago.\n\nA job that comes from no project of the caller is not named. Accounts that only view see no\nprinter.",
+        "description": "What the printers are doing, as they said it a moment ago.\n\nA job that comes from no project of the caller is not named, except to administrators when\nnobody knows it. Accounts that only view see no printer.",
         "operationId": "listPrinters",
         "responses": {
           "200": {
@@ -8014,6 +10598,259 @@
             "APIKeyCookie": []
           }
         ]
+      }
+    },
+    "/api/v1/printers/{printer_id}/fits": {
+      "get": {
+        "tags": [
+          "printers"
+        ],
+        "summary": "List Fitting Files",
+        "description": "What the name of a job that nobody recognises fits, in the projects of the caller.",
+        "operationId": "listFittingFiles",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "printer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Printer Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FittingFile"
+                  },
+                  "title": "Response Listfittingfiles"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/printers/{printer_id}/job": {
+      "put": {
+        "tags": [
+          "printers"
+        ],
+        "summary": "Claim Printer Job",
+        "description": "Say where the job under way comes from. Nothing changes for the printer.",
+        "operationId": "claimPrinterJob",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "printer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Printer Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobClaim"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/printer-jobs": {
+      "get": {
+        "tags": [
+          "printers"
+        ],
+        "summary": "List Printer Jobs",
+        "description": "The last jobs of the printers that nobody wrote down, to fill in a print of a project.",
+        "operationId": "listPrinterJobs",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrinterMemory"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/printers/setup": {
@@ -9557,6 +12394,13 @@
             "type": "array",
             "title": "Shares"
           },
+          "waiting": {
+            "items": {
+              "$ref": "#/components/schemas/LeftFile"
+            },
+            "type": "array",
+            "title": "Waiting"
+          },
           "activity": {
             "items": {
               "$ref": "#/components/schemas/Activity"
@@ -9572,6 +12416,7 @@
           "tokens",
           "projects",
           "shares",
+          "waiting",
           "activity"
         ],
         "title": "AccountExport",
@@ -9679,6 +12524,26 @@
         "title": "Activity",
         "description": "An entry of the audit log."
       },
+      "Amount": {
+        "properties": {
+          "grams": {
+            "type": "number",
+            "title": "Grams"
+          },
+          "lost": {
+            "type": "number",
+            "title": "Lost",
+            "description": "Of these grams, as in the prints"
+          }
+        },
+        "type": "object",
+        "required": [
+          "grams",
+          "lost"
+        ],
+        "title": "Amount",
+        "description": "Filament, and how much of it gave nothing."
+      },
       "Analysis": {
         "type": "string",
         "enum": [
@@ -9717,6 +12582,33 @@
         "title": "ApiError",
         "description": "Body of every error response."
       },
+      "Article": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price",
+            "description": "The last one that it got"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "price"
+        ],
+        "title": "Article",
+        "description": "Hardware of another project, to type it again in one go."
+      },
       "AuditAction": {
         "type": "string",
         "enum": [
@@ -9752,6 +12644,67 @@
         ],
         "title": "AuditAction",
         "description": "Every recorded action. The interface translates it: ``activity.actions.<action>``."
+      },
+      "BackupCopy": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "made_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Made At"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "made_at",
+          "size"
+        ],
+        "title": "BackupCopy",
+        "description": "A copy of the database and of its key."
+      },
+      "Backups": {
+        "properties": {
+          "daily": {
+            "type": "boolean",
+            "title": "Daily",
+            "description": "Whether one is made every day (`daily_copy` in the settings)"
+          },
+          "copies": {
+            "items": {
+              "$ref": "#/components/schemas/BackupCopy"
+            },
+            "type": "array",
+            "title": "Copies",
+            "description": "The last one first. 7 are kept"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorCode"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the last one could not be made"
+          }
+        },
+        "type": "object",
+        "required": [
+          "daily",
+          "copies",
+          "problem"
+        ],
+        "title": "Backups",
+        "description": "The copies that are on the server."
       },
       "BrowserProblem": {
         "properties": {
@@ -9822,6 +12775,71 @@
         "title": "Cause",
         "description": "Why a print failed, as far as one can tell."
       },
+      "CheckProgress": {
+        "properties": {
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "files": {
+            "type": "integer",
+            "title": "Files"
+          },
+          "total_files": {
+            "type": "integer",
+            "title": "Total Files"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size",
+            "description": "Bytes that were read"
+          },
+          "total_size": {
+            "type": "integer",
+            "title": "Total Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "started_at",
+          "files",
+          "total_files",
+          "size",
+          "total_size"
+        ],
+        "title": "CheckProgress",
+        "description": "How far a check is."
+      },
+      "CheckResult": {
+        "properties": {
+          "ended_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ended At"
+          },
+          "files": {
+            "type": "integer",
+            "title": "Files"
+          },
+          "damaged": {
+            "items": {
+              "$ref": "#/components/schemas/DamagedFile"
+            },
+            "type": "array",
+            "title": "Damaged",
+            "description": "Without what was deleted since"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ended_at",
+          "files",
+          "damaged"
+        ],
+        "title": "CheckResult",
+        "description": "The last check that went to its end."
+      },
       "ChosenSpool": {
         "properties": {
           "id": {
@@ -9844,6 +12862,104 @@
         ],
         "title": "ChosenSpool",
         "description": "A spool that a print used."
+      },
+      "Comparison": {
+        "properties": {
+          "comparable": {
+            "type": "boolean",
+            "title": "Comparable",
+            "description": "False when two slicers have their own words"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/SettingChange"
+            },
+            "type": "array",
+            "title": "Changes",
+            "default": []
+          },
+          "more": {
+            "type": "integer",
+            "title": "More",
+            "description": "How many changes are left out of the list",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "comparable"
+        ],
+        "title": "Comparison",
+        "description": "What changes between the settings of two files."
+      },
+      "Complete": {
+        "properties": {
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/CountedFile"
+            },
+            "type": "array",
+            "title": "Files"
+          },
+          "hardware": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hardware",
+            "description": "What the hardware costs. Null when nothing has a price"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total",
+            "description": "What all of it costs. Null while no integration works costs out"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price",
+            "description": "What it would sell for, tax included. Null when neither a margin nor a tax is set"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency",
+            "description": "Null while no integration works costs out: nobody asks for a price then"
+          }
+        },
+        "type": "object",
+        "required": [
+          "files",
+          "hardware",
+          "total",
+          "price",
+          "currency"
+        ],
+        "title": "Complete",
+        "description": "What it takes to make an object with all its parts."
       },
       "Cost": {
         "properties": {
@@ -9883,6 +12999,15 @@
             ],
             "description": "Null when neither a margin nor a tax is set"
           },
+          "filaments": {
+            "items": {
+              "$ref": "#/components/schemas/FilamentCost"
+            },
+            "type": "array",
+            "title": "Filaments",
+            "description": "Adds up to the filament of ``parts``. Empty when it was not told apart, as for the prints written down before v0.3",
+            "default": []
+          },
           "printer": {
             "anyOf": [
               {
@@ -9906,6 +13031,106 @@
         ],
         "title": "Cost",
         "description": "What a print costs, and why."
+      },
+      "CountedFile": {
+        "properties": {
+          "file_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "File Id"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number",
+            "description": "The version that counts: the good one, or the last"
+          },
+          "seconds": {
+            "type": "integer",
+            "title": "Seconds"
+          },
+          "grams": {
+            "type": "number",
+            "title": "Grams"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total",
+            "description": "What it costs. Null when nobody can say"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file_id",
+          "number",
+          "seconds",
+          "grams",
+          "total"
+        ],
+        "title": "CountedFile",
+        "description": "A sliced file, as many times as an object takes it."
+      },
+      "DamagedFile": {
+        "properties": {
+          "trouble": {
+            "$ref": "#/components/schemas/Trouble"
+          },
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Project Id"
+          },
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path",
+            "description": "In the folder of the library"
+          },
+          "file_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Id",
+            "description": "Nothing for a photo"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          }
+        },
+        "type": "object",
+        "required": [
+          "trouble",
+          "project_id",
+          "project",
+          "path",
+          "file_id",
+          "number"
+        ],
+        "title": "DamagedFile",
+        "description": "A file of the library that is not as it was."
       },
       "Details": {
         "properties": {
@@ -9964,6 +13189,15 @@
             "description": "A CAD file has one, with its preview and nothing else",
             "default": []
           },
+          "bed": {
+            "items": {
+              "$ref": "#/components/schemas/Point"
+            },
+            "type": "array",
+            "title": "Bed",
+            "description": "The corners of the bed, in mm, when the objects of a plate are known",
+            "default": []
+          },
           "personal": {
             "items": {
               "$ref": "#/components/schemas/Personal"
@@ -10020,6 +13254,14 @@
             "title": "Variant",
             "description": "The one that was saved last"
           },
+          "photos": {
+            "type": "integer",
+            "maximum": 24.0,
+            "minimum": 0.0,
+            "title": "Photos",
+            "description": "Photos of the object that a 3MF brings along, its cover first",
+            "default": 0
+          },
           "variants": {
             "items": {
               "type": "string"
@@ -10028,6 +13270,17 @@
             "title": "Variants",
             "description": "When the file holds several of an object",
             "default": []
+          },
+          "slicing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Slicing"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Missing when the slicer is not known, or says too little"
           }
         },
         "type": "object",
@@ -10041,6 +13294,7 @@
           "changed_meanwhile",
           "code_required",
           "confirm_password",
+          "copy_failed",
           "csrf_failed",
           "disk_full",
           "file_damaged",
@@ -10049,6 +13303,7 @@
           "integration_failed",
           "internal",
           "invalid_request",
+          "job_gone",
           "journal_off",
           "last_admin",
           "last_owner",
@@ -10075,6 +13330,25 @@
         ],
         "title": "ErrorCode",
         "description": "Every code the API can return."
+      },
+      "FailedPiece": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "name"
+        ],
+        "title": "FailedPiece",
+        "description": "An object that failed, on a plate whose others are good."
       },
       "FieldError": {
         "properties": {
@@ -10149,6 +13423,194 @@
         "title": "Filament",
         "description": "What one filament does on a plate."
       },
+      "FilamentCost": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Of its spool. Null when none is known for it"
+          },
+          "material": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material"
+          },
+          "color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color",
+            "description": "As #rrggbb"
+          },
+          "grams": {
+            "type": "number",
+            "title": "Grams"
+          },
+          "price_per_kg": {
+            "type": "number",
+            "title": "Price Per Kg"
+          },
+          "price": {
+            "type": "number",
+            "title": "Price"
+          },
+          "price_of": {
+            "type": "string",
+            "enum": [
+              "spool",
+              "spools",
+              "material",
+              "usual"
+            ],
+            "title": "Price Of",
+            "description": "Whose price it is: its spool, the other spools of its material, what the settings say of its material, or of all the others"
+          },
+          "zero_price": {
+            "type": "boolean",
+            "title": "Zero Price",
+            "description": "Whether its spool is given as worth nothing: the price is then the one of the filament that it is a spool of"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "material",
+          "color",
+          "grams",
+          "price_per_kg",
+          "price",
+          "price_of",
+          "zero_price"
+        ],
+        "title": "FilamentCost",
+        "description": "What one filament of a print costs."
+      },
+      "FilamentPaid": {
+        "properties": {
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "description": "The last one: others are left out"
+          },
+          "grams": {
+            "type": "number",
+            "title": "Grams",
+            "description": "What it is the price of"
+          },
+          "price": {
+            "type": "number",
+            "title": "Price"
+          },
+          "lost": {
+            "type": "number",
+            "title": "Lost",
+            "description": "Of this price, what gave nothing"
+          }
+        },
+        "type": "object",
+        "required": [
+          "currency",
+          "grams",
+          "price",
+          "lost"
+        ],
+        "title": "FilamentPaid",
+        "description": "What the filament of the prints whose cost is known cost."
+      },
+      "FilamentUse": {
+        "properties": {
+          "first": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First",
+            "description": "The first print that says what it used, whatever the time asked about"
+          },
+          "prints": {
+            "type": "integer",
+            "title": "Prints"
+          },
+          "silent": {
+            "type": "integer",
+            "title": "Silent",
+            "description": "The prints that do not say what they used: not counted"
+          },
+          "total": {
+            "$ref": "#/components/schemas/Amount"
+          },
+          "paid": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FilamentPaid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when no cost is known, or for a single spool"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/UseStep"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
+          "filaments": {
+            "items": {
+              "$ref": "#/components/schemas/UseOfFilament"
+            },
+            "type": "array",
+            "title": "Filaments",
+            "description": "The most used first"
+          },
+          "materials": {
+            "items": {
+              "$ref": "#/components/schemas/UseOfMaterial"
+            },
+            "type": "array",
+            "title": "Materials",
+            "description": "The most used first"
+          }
+        },
+        "type": "object",
+        "required": [
+          "first",
+          "prints",
+          "silent",
+          "total",
+          "paid",
+          "steps",
+          "filaments",
+          "materials"
+        ],
+        "title": "FilamentUse",
+        "description": "The filament that prints used."
+      },
       "File": {
         "properties": {
           "id": {
@@ -10180,6 +13642,28 @@
             "title": "Cleaned",
             "description": "Whether public links give it without personal data"
           },
+          "good": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Good",
+            "description": "The version that someone chose to share and to print. Null: the last one"
+          },
+          "quantity": {
+            "type": "integer",
+            "title": "Quantity",
+            "description": "How many of it make one complete object. 0: it is not a part of it"
+          },
+          "yields": {
+            "type": "integer",
+            "title": "Yields",
+            "description": "How many complete objects one print of it makes. More than 1 only when the quantity is 1"
+          },
           "versions": {
             "items": {
               "$ref": "#/components/schemas/Version"
@@ -10195,10 +13679,13 @@
           "role",
           "color",
           "cleaned",
+          "good",
+          "quantity",
+          "yields",
           "versions"
         ],
         "title": "File",
-        "description": "A file and its versions, the current one last."
+        "description": "A file and its versions, the oldest first."
       },
       "FileColor": {
         "properties": {
@@ -10257,11 +13744,91 @@
                 "type": "null"
               }
             ]
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Quantity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "yields": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Yields"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "More than 1 puts the quantity back to 1, and the reverse"
           }
         },
         "type": "object",
         "title": "FileUpdate",
-        "description": "Rename a file, or correct its role."
+        "description": "Rename a file, correct its role, or say how many of it an object takes."
+      },
+      "FittingFile": {
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Project Id"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "plate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "project_id",
+          "version",
+          "plate"
+        ],
+        "title": "FittingFile",
+        "description": "A file whose name fits what a printer works on."
+      },
+      "Framing": {
+        "type": "integer",
+        "maximum": 100.0,
+        "minimum": 0.0,
+        "description": "What small pictures show of a photo that they cut: from its top or its left (0) to its other end (100)"
+      },
+      "GoodVersion": {
+        "properties": {
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number",
+            "description": "Null to go back to the last one"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number"
+        ],
+        "title": "GoodVersion",
+        "description": "Choose the version to share and to print."
       },
       "HTTPValidationError": {
         "properties": {
@@ -10296,6 +13863,49 @@
         ],
         "title": "Handover",
         "description": "Where a slicer can fetch a version."
+      },
+      "Hardware": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "quantity": {
+            "type": "integer",
+            "maximum": 9999.0,
+            "minimum": 1.0,
+            "title": "Quantity"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price",
+            "description": "Of one, in the currency of the costs"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "quantity",
+          "id"
+        ],
+        "title": "Hardware",
+        "description": "One line of the hardware of an object."
       },
       "Health": {
         "properties": {
@@ -10367,6 +13977,10 @@
             ],
             "title": "Cover",
             "description": "First photo of the project"
+          },
+          "cover_framing": {
+            "$ref": "#/components/schemas/Framing",
+            "description": "The framing of that photo"
           }
         },
         "type": "object",
@@ -10378,7 +13992,8 @@
           "excerpt",
           "file_id",
           "object",
-          "cover"
+          "cover",
+          "cover_framing"
         ],
         "title": "Hit",
         "description": "Something that was found."
@@ -10615,6 +14230,12 @@
             "title": "Check Updates",
             "description": "Whether GitHub is asked once a day for a new version. Null until someone says"
           },
+          "daily_copy": {
+            "type": "boolean",
+            "title": "Daily Copy",
+            "description": "Whether the database is copied every day, with its key",
+            "default": true
+          },
           "log_level": {
             "$ref": "#/components/schemas/Level",
             "description": "How much the logs say",
@@ -10660,22 +14281,12 @@
           },
           "settings": {
             "additionalProperties": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "null"
-                }
-              ]
+              "$ref": "#/components/schemas/SettingValue"
             },
             "type": "object",
             "maxProperties": 50,
             "title": "Settings",
-            "description": "What is absent stays. A secret stays too, unless the address changes",
+            "description": "What is absent stays, and so does each material. A secret stays too, unless the address changes",
             "default": {}
           }
         },
@@ -10763,6 +14374,37 @@
         "title": "IntegrationView",
         "description": "An integration, switched on or not."
       },
+      "JobClaim": {
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Project Id"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "plate": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "project_id",
+          "version"
+        ],
+        "title": "JobClaim",
+        "description": "Where a job comes from, as someone says."
+      },
       "Join": {
         "properties": {
           "secret": {
@@ -10814,10 +14456,37 @@
           "text",
           "url",
           "secret",
-          "number"
+          "number",
+          "materials"
         ],
         "title": "Kind",
         "description": "What to type in a field."
+      },
+      "LeftFile": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size",
+            "description": "In bytes"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "size",
+          "created_at"
+        ],
+        "title": "LeftFile",
+        "description": "A file that an account sent, and that has no project yet."
       },
       "Level": {
         "type": "string",
@@ -10829,6 +14498,49 @@
         ],
         "title": "Level",
         "description": "How much is written: what a level says, and what the ones before it say."
+      },
+      "LibraryCheck": {
+        "properties": {
+          "running": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckProgress"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorCode"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What stopped one before its end"
+          }
+        },
+        "type": "object",
+        "required": [
+          "running",
+          "last",
+          "problem"
+        ],
+        "title": "LibraryCheck",
+        "description": "The check of the library."
       },
       "Link": {
         "properties": {
@@ -10959,6 +14671,59 @@
         "title": "LinkSecret",
         "description": "The part of a link that comes after the #."
       },
+      "Loaded": {
+        "properties": {
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile"
+          },
+          "nozzle": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nozzle",
+            "description": "In degrees Celsius"
+          },
+          "bed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bed",
+            "description": "In degrees Celsius"
+          }
+        },
+        "type": "object",
+        "title": "Loaded",
+        "description": "A filament, as its profile prints it. Those that have the same settings are one."
+      },
       "LogEntry": {
         "properties": {
           "id": {
@@ -11014,6 +14779,104 @@
         ],
         "title": "LogEntry",
         "description": "A line. In English, like the logs of the container: it is made to be shown to others."
+      },
+      "Made": {
+        "properties": {
+          "objects": {
+            "type": "integer",
+            "title": "Objects",
+            "description": "How many are complete, with each of their parts"
+          },
+          "each": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Each",
+            "description": "What one came to: all that was spent for them, what failed included, without the parts that wait for others, nor the hardware. Null while there is none"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          }
+        },
+        "type": "object",
+        "required": [
+          "objects",
+          "each",
+          "currency"
+        ],
+        "title": "Made",
+        "description": "What the prints of a project gave, among those that have a cost in the same currency."
+      },
+      "MaterialView": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "In capitals"
+          },
+          "files": {
+            "type": "integer",
+            "title": "Files"
+          },
+          "spools": {
+            "type": "integer",
+            "title": "Spools"
+          },
+          "unpriced": {
+            "type": "integer",
+            "title": "Unpriced",
+            "description": "The spools whose price is not known"
+          },
+          "lowest": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lowest",
+            "description": "Of a kilogram. Null when no spool has a price: the settings then say it"
+          },
+          "highest": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Highest"
+          },
+          "zero": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Zero",
+            "description": "The names of the spools that are given as worth nothing, and count at the price of their filament"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "files",
+          "spools",
+          "unpriced",
+          "lowest",
+          "highest",
+          "zero"
+        ],
+        "title": "MaterialView",
+        "description": "A material of the sliced files, and what the spools at hand say of its price."
       },
       "Member": {
         "properties": {
@@ -11081,6 +14944,43 @@
         ],
         "title": "NamedPrinter",
         "description": "A printer that sliced files are made for, and that was not described yet."
+      },
+      "NewHardware": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "quantity": {
+            "type": "integer",
+            "maximum": 9999.0,
+            "minimum": 1.0,
+            "title": "Quantity"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price",
+            "description": "Of one, in the currency of the costs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "quantity"
+        ],
+        "title": "NewHardware",
+        "description": "Something bought ready made for the object, such as its screws."
       },
       "NewImport": {
         "properties": {
@@ -11307,6 +15207,31 @@
             ],
             "title": "Spools",
             "description": "Absent, or when no integration knows spools: they stay as they are"
+          },
+          "failed_pieces": {
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Failed Pieces",
+            "description": "Of a partial print, the ``label`` of the objects that failed",
+            "default": []
+          },
+          "lost": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lost",
+            "description": "Of a partial print, how much of ``grams`` gave nothing. When absent, all of it counts as lost"
           },
           "offer": {
             "anyOf": [
@@ -11562,6 +15487,29 @@
         "title": "NewVersion",
         "description": "Turn a complete upload into a version."
       },
+      "NewWaitingFile": {
+        "properties": {
+          "upload_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Upload Id"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Characters that some systems refuse are replaced"
+          }
+        },
+        "type": "object",
+        "required": [
+          "upload_id",
+          "name"
+        ],
+        "title": "NewWaitingFile",
+        "description": "Keep a complete upload until it gets a project."
+      },
       "Note": {
         "properties": {
           "id": {
@@ -11585,6 +15533,12 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "older": {
+            "type": "integer",
+            "title": "Older",
+            "description": "How many older texts are kept",
+            "default": 0
           }
         },
         "type": "object",
@@ -11670,6 +15624,39 @@
         "title": "ObjectPicture",
         "description": "Where the picture of an object is. A plate has no known scale."
       },
+      "ObjectSettings": {
+        "properties": {
+          "names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Names"
+          },
+          "settings": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Settings",
+            "description": "As the slicer writes them. Without a value, it is too long to be read"
+          }
+        },
+        "type": "object",
+        "required": [
+          "names",
+          "settings"
+        ],
+        "title": "ObjectSettings",
+        "description": "What some objects of a project have for themselves, whatever the settings of the others."
+      },
       "OfferView": {
         "properties": {
           "id": {
@@ -11719,7 +15706,7 @@
           "sure": {
             "type": "boolean",
             "title": "Sure",
-            "description": "The same content. Otherwise, only a name that fits"
+            "description": "The same content, or someone said so. Otherwise, only a name that fits"
           },
           "printer": {
             "type": "string",
@@ -11762,6 +15749,31 @@
             "type": "array",
             "title": "Filament"
           },
+          "stopped": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Stopped",
+            "description": "The ``label`` of the objects that were stopped before the end"
+          },
+          "plates": {
+            "type": "integer",
+            "title": "Plates",
+            "description": "How many its file has. With several and no ``plate``, someone has to say which"
+          },
+          "pieces": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pieces",
+            "description": "How many objects its plate has. Null when the file does not say it"
+          },
           "object": {
             "anyOf": [
               {
@@ -11789,6 +15801,9 @@
           "seconds",
           "grams",
           "filament",
+          "stopped",
+          "plates",
+          "pieces",
           "object"
         ],
         "title": "OfferView",
@@ -11821,6 +15836,24 @@
           "grams": {
             "type": "number",
             "title": "Grams"
+          },
+          "brand": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand",
+            "description": "Only of what was in the printer"
+          },
+          "loaded": {
+            "type": "boolean",
+            "title": "Loaded",
+            "description": "This was in the printer. Otherwise, it is only what the file asks for",
+            "default": false
           }
         },
         "type": "object",
@@ -11831,6 +15864,37 @@
         ],
         "title": "OfferedFilament",
         "description": "A filament that a print used, as the printer says."
+      },
+      "OldNote": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          },
+          "written_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Written At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "content",
+          "written_at"
+        ],
+        "title": "OldNote",
+        "description": "What a note said before a change."
       },
       "PasswordChange": {
         "properties": {
@@ -11900,7 +15964,8 @@
           "account",
           "author",
           "dates",
-          "paths"
+          "paths",
+          "profiles"
         ],
         "title": "Personal",
         "description": "Something about a person that a program wrote in a file."
@@ -11924,6 +15989,9 @@
             "type": "integer",
             "title": "Height"
           },
+          "framing": {
+            "$ref": "#/components/schemas/Framing"
+          },
           "print_id": {
             "anyOf": [
               {
@@ -11944,6 +16012,7 @@
           "caption",
           "width",
           "height",
+          "framing",
           "print_id"
         ],
         "title": "Photo",
@@ -11952,17 +16021,31 @@
       "PhotoUpdate": {
         "properties": {
           "caption": {
-            "type": "string",
-            "maxLength": 200,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Caption"
+          },
+          "framing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Framing"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
-        "required": [
-          "caption"
-        ],
         "title": "PhotoUpdate",
-        "description": "Change the caption of a photo."
+        "description": "Change the caption of a photo, or its framing. What is left out stays as it is."
       },
       "Picture": {
         "properties": {
@@ -12005,6 +16088,109 @@
         ],
         "title": "Picture",
         "description": "A picture of an object on nothing, with its shadow. Always from the same angle."
+      },
+      "Piece": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "What the printer knows it by"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Empty when the file does not say it"
+          },
+          "grams": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grams",
+            "description": "Its part of the weight of the plate"
+          },
+          "outline": {
+            "items": {
+              "$ref": "#/components/schemas/Point"
+            },
+            "type": "array",
+            "title": "Outline",
+            "description": "Seen from above, in mm on the bed",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "name"
+        ],
+        "title": "Piece",
+        "description": "An object that a printer can leave out, while it goes on with the others."
+      },
+      "Place": {
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Project Id"
+          },
+          "project": {
+            "type": "string",
+            "title": "Project",
+            "description": "Its title"
+          },
+          "file_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Id",
+            "description": "Null for a file that would be a new one"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File",
+            "description": "The name of that file"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number",
+            "description": "The version, or the one that it would become"
+          }
+        },
+        "type": "object",
+        "required": [
+          "project_id",
+          "project",
+          "file_id",
+          "file",
+          "number"
+        ],
+        "title": "Place",
+        "description": "A project, and a file of it."
       },
       "Plate": {
         "properties": {
@@ -12071,6 +16257,15 @@
             "type": "boolean",
             "title": "Picture",
             "default": false
+          },
+          "pieces": {
+            "items": {
+              "$ref": "#/components/schemas/Piece"
+            },
+            "type": "array",
+            "title": "Pieces",
+            "description": "Its objects one by one. Empty when the file is not sliced, or does not tell them apart",
+            "default": []
           }
         },
         "type": "object",
@@ -12079,6 +16274,14 @@
         ],
         "title": "Plate",
         "description": "One print. The numbers are missing when the file is not sliced."
+      },
+      "Point": {
+        "items": {
+          "type": "number"
+        },
+        "type": "array",
+        "maxItems": 2,
+        "minItems": 2
       },
       "Print": {
         "properties": {
@@ -12183,6 +16386,26 @@
             "type": "array",
             "title": "Spools"
           },
+          "failed_pieces": {
+            "items": {
+              "$ref": "#/components/schemas/FailedPiece"
+            },
+            "type": "array",
+            "title": "Failed Pieces",
+            "description": "Of a partial print. Their names stay when the version is gone"
+          },
+          "lost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lost",
+            "description": "Of a partial print, in grams. Null when nobody said it"
+          },
           "cost": {
             "anyOf": [
               {
@@ -12193,6 +16416,18 @@
               }
             ],
             "description": "With the prices of the day it was written down"
+          },
+          "lost_cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lost Cost",
+            "description": "What of the cost gave nothing: all of it when a print failed, or when nobody said how much is lost"
           },
           "notes": {
             "type": "string",
@@ -12232,7 +16467,10 @@
           "seconds",
           "grams",
           "spools",
+          "failed_pieces",
+          "lost",
           "cost",
+          "lost_cost",
           "notes",
           "author",
           "photos"
@@ -12251,6 +16489,22 @@
             "type": "string",
             "title": "Project"
           },
+          "editable": {
+            "type": "boolean",
+            "title": "Editable",
+            "description": "Whether the caller may correct it"
+          },
+          "object": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ObjectPicture"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What was printed, while it is there"
+          },
           "print": {
             "$ref": "#/components/schemas/Print"
           }
@@ -12259,6 +16513,8 @@
         "required": [
           "project_id",
           "project",
+          "editable",
+          "object",
           "print"
         ],
         "title": "PrintInProject",
@@ -12342,7 +16598,7 @@
           "sure": {
             "type": "boolean",
             "title": "Sure",
-            "description": "The same content. Otherwise, only a name that fits"
+            "description": "The same content, or someone said so. Otherwise, only a name that fits"
           },
           "object": {
             "anyOf": [
@@ -12401,6 +16657,33 @@
         ],
         "title": "PrinterKind",
         "description": "A kind of printer that can be added."
+      },
+      "PrinterMemory": {
+        "properties": {
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/RememberedJob"
+            },
+            "type": "array",
+            "title": "Jobs",
+            "description": "The last ones first, without those that were written down"
+          },
+          "away": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Away",
+            "description": "The printers that do not answer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "jobs",
+          "away"
+        ],
+        "title": "PrinterMemory",
+        "description": "What the printers remember, read when it is asked. Slicebook keeps nothing of it."
       },
       "PrinterSettings": {
         "properties": {
@@ -12684,7 +16967,24 @@
                 "type": "null"
               }
             ],
-            "description": "Null for anything else: its name is not given"
+            "description": "Null for what comes from no project of the caller"
+          },
+          "unknown": {
+            "type": "boolean",
+            "title": "Unknown",
+            "description": "True when it fits no project, or several: someone may say which one"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File",
+            "description": "The name of a job that is unknown. Only for administrators, and never kept"
           }
         },
         "type": "object",
@@ -12694,7 +16994,9 @@
           "activity",
           "progress",
           "left",
-          "job"
+          "job",
+          "unknown",
+          "file"
         ],
         "title": "PrinterView",
         "description": "What a printer is doing. Never kept."
@@ -12806,6 +17108,11 @@
             "type": "array",
             "title": "Tags"
           },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
           "updated_at": {
             "type": "string",
             "format": "date-time",
@@ -12825,7 +17132,7 @@
               }
             ],
             "title": "Version",
-            "description": "Current version, when the project has a single file"
+            "description": "The good version, or the last one, when the project has a single file"
           },
           "cover": {
             "anyOf": [
@@ -12839,6 +17146,10 @@
             ],
             "title": "Cover",
             "description": "A photo that stands for it, without an object"
+          },
+          "cover_framing": {
+            "$ref": "#/components/schemas/Framing",
+            "description": "The framing of that photo"
           },
           "object": {
             "anyOf": [
@@ -12859,10 +17170,12 @@
           "status",
           "role",
           "tags",
+          "created_at",
           "updated_at",
           "files",
           "version",
           "cover",
+          "cover_framing",
           "object"
         ],
         "title": "ProjectSummary",
@@ -13011,6 +17324,16 @@
             "type": "array",
             "title": "Links"
           },
+          "hardware": {
+            "items": {
+              "$ref": "#/components/schemas/Hardware"
+            },
+            "type": "array",
+            "title": "Hardware"
+          },
+          "complete": {
+            "$ref": "#/components/schemas/Complete"
+          },
           "prints": {
             "items": {
               "$ref": "#/components/schemas/Print"
@@ -13018,6 +17341,17 @@
             "type": "array",
             "title": "Prints",
             "description": "Empty when the journal is switched off"
+          },
+          "made": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Made"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when no sliced file says what an object is made of, or without costs"
           },
           "members": {
             "items": {
@@ -13043,7 +17377,10 @@
           "notes",
           "photos",
           "links",
+          "hardware",
+          "complete",
           "prints",
+          "made",
           "members"
         ],
         "title": "ProjectView",
@@ -13190,6 +17527,11 @@
           "height": {
             "type": "integer",
             "title": "Height"
+          },
+          "framing": {
+            "type": "integer",
+            "title": "Framing",
+            "description": "What a small picture shows of it, from 0 to 100"
           }
         },
         "type": "object",
@@ -13197,7 +17539,8 @@
           "id",
           "caption",
           "width",
-          "height"
+          "height",
+          "framing"
         ],
         "title": "PublicPhoto",
         "description": "A photo of the project."
@@ -13321,6 +17664,11 @@
         ],
         "title": "PublicView",
         "description": "What a public page shows: no account, no print, no date."
+      },
+      "Quantity": {
+        "type": "integer",
+        "maximum": 999.0,
+        "minimum": 0.0
       },
       "RecentFile": {
         "properties": {
@@ -13464,6 +17812,113 @@
         ],
         "title": "ReleaseView",
         "description": "What a version changed. Each entry is a line of Markdown, in English."
+      },
+      "RememberedJob": {
+        "properties": {
+          "printer": {
+            "type": "string",
+            "title": "Printer"
+          },
+          "printed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Printed At"
+          },
+          "result": {
+            "$ref": "#/components/schemas/Result"
+          },
+          "seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds"
+          },
+          "grams": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grams"
+          },
+          "filament": {
+            "items": {
+              "$ref": "#/components/schemas/OfferedFilament"
+            },
+            "type": "array",
+            "title": "Filament"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File",
+            "description": "Only for administrators"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Source"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The one of this project that its name fits"
+          },
+          "plate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate"
+          },
+          "offer": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offer",
+            "description": "What was proposed of it, to answer with the print"
+          }
+        },
+        "type": "object",
+        "required": [
+          "printer",
+          "printed_at",
+          "result",
+          "seconds",
+          "grams",
+          "filament",
+          "file",
+          "version",
+          "plate",
+          "offer"
+        ],
+        "title": "RememberedJob",
+        "description": "A job that a printer remembers, to fill in a print."
       },
       "Restored": {
         "properties": {
@@ -13637,6 +18092,68 @@
         "title": "SessionState",
         "description": "What the interface needs to know when it opens."
       },
+      "SettingChange": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "As the slicer writes it"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject",
+            "description": "What it is about, in the words of Slicing.changed"
+          },
+          "object": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Object",
+            "description": "The only object that it applies to"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before",
+            "description": "Missing when it is too long to be read"
+          },
+          "after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "SettingChange",
+        "description": "A setting that is not the same in two files."
+      },
       "SettingField": {
         "properties": {
           "name": {
@@ -13659,11 +18176,17 @@
                 "type": "number"
               },
               {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
                 "type": "null"
               }
             ],
             "title": "Value",
-            "description": "Never given for a secret"
+            "description": "Never given for a secret. For ``materials``, a price for each of them"
           },
           "known": {
             "type": "boolean",
@@ -13712,6 +18235,32 @@
         ],
         "title": "SettingField",
         "description": "A setting to type. Its texts are ``<name>`` and ``<name>_hint`` in the integration's."
+      },
+      "SettingValue": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "SettingsView": {
         "properties": {
@@ -14039,6 +18588,317 @@
         "title": "SignedInBrowser",
         "description": "A browser where someone is signed in. Only dates are known about it."
       },
+      "Slicing": {
+        "properties": {
+          "profile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile"
+          },
+          "based_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Based On",
+            "description": "The official profile that a personal one comes from"
+          },
+          "first_layer": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Layer",
+            "description": "In mm"
+          },
+          "seam": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seam"
+          },
+          "walls": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Walls"
+          },
+          "top_layers": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Top Layers"
+          },
+          "bottom_layers": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bottom Layers"
+          },
+          "infill": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Infill",
+            "description": "From 0 to 100"
+          },
+          "pattern": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pattern",
+            "description": "As the slicer writes it"
+          },
+          "supports": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Supports"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "supports_manual": {
+            "type": "boolean",
+            "title": "Supports Manual",
+            "description": "Only where someone asked for them in the slicer",
+            "default": false
+          },
+          "supports_angle": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supports Angle",
+            "description": "In degrees"
+          },
+          "supports_on_plate": {
+            "type": "boolean",
+            "title": "Supports On Plate",
+            "default": false
+          },
+          "brim": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brim"
+          },
+          "brim_width": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brim Width",
+            "description": "In mm"
+          },
+          "raft": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raft",
+            "description": "In layers"
+          },
+          "extras": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Extras",
+            "description": "ironing, fuzzy_skin or spiral, when they are on",
+            "default": []
+          },
+          "bed": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bed",
+            "description": "The surface of the build plate"
+          },
+          "outer_wall_speed": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outer Wall Speed",
+            "description": "In mm/s"
+          },
+          "infill_speed": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Infill Speed",
+            "description": "In mm/s"
+          },
+          "filaments": {
+            "items": {
+              "$ref": "#/components/schemas/Loaded"
+            },
+            "type": "array",
+            "title": "Filaments",
+            "default": []
+          },
+          "changed": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Changed",
+            "description": "What departs from the official profile, among the above and layer_height. Not every slicer says it",
+            "default": []
+          },
+          "others": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Others",
+            "description": "The same for the settings that are not above, as the slicer writes them",
+            "default": {}
+          },
+          "objects": {
+            "items": {
+              "$ref": "#/components/schemas/ObjectSettings"
+            },
+            "type": "array",
+            "title": "Objects",
+            "default": []
+          }
+        },
+        "type": "object",
+        "title": "Slicing",
+        "description": "How a file is sliced, in the same words whichever slicer wrote it."
+      },
+      "Sorting": {
+        "properties": {
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id",
+            "description": "Null for a new project, which gets ``title``"
+          },
+          "file_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Id",
+            "description": "File that gets it as a version. Without it, the one with the same name, or a new file"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "Of the new project. Without it, the name of the file gives one"
+          }
+        },
+        "type": "object",
+        "title": "Sorting",
+        "description": "Say where a waiting file goes: in a project that is there, or in a new one."
+      },
       "Source": {
         "properties": {
           "file_id": {
@@ -14081,7 +18941,13 @@
         "properties": {
           "id": {
             "type": "string",
-            "title": "Id"
+            "title": "Id",
+            "description": "Never the one of another spool, even once this one is gone"
+          },
+          "number": {
+            "type": "string",
+            "title": "Number",
+            "description": "What it is called where it is managed"
           },
           "name": {
             "type": "string",
@@ -14204,11 +19070,17 @@
             ],
             "title": "Source",
             "description": "The name of its manager"
+          },
+          "zero_price": {
+            "type": "boolean",
+            "title": "Zero Price",
+            "description": "Whether its manager says that it is worth nothing. Its filament then gives the price"
           }
         },
         "type": "object",
         "required": [
           "id",
+          "number",
           "name",
           "material",
           "color",
@@ -14219,7 +19091,8 @@
           "brand",
           "used_at",
           "page",
-          "source"
+          "source",
+          "zero_price"
         ],
         "title": "SpoolView",
         "description": "A spool at hand."
@@ -14261,6 +19134,16 @@
         ],
         "title": "Suggestion",
         "description": "What the application knows that can help to choose a setting. Shown, never typed alone."
+      },
+      "Supports": {
+        "type": "string",
+        "enum": [
+          "none",
+          "normal",
+          "tree"
+        ],
+        "title": "Supports",
+        "description": "What holds up what hangs in the air."
       },
       "Token": {
         "properties": {
@@ -14473,7 +19356,8 @@
           "note",
           "photo",
           "link",
-          "print"
+          "print",
+          "hardware"
         ],
         "title": "TrashKind",
         "description": "What an entry was."
@@ -14507,17 +19391,7 @@
         "properties": {
           "settings": {
             "additionalProperties": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "null"
-                }
-              ]
+              "$ref": "#/components/schemas/SettingValue"
             },
             "type": "object",
             "maxProperties": 50,
@@ -14528,6 +19402,16 @@
         "type": "object",
         "title": "TriedSettings",
         "description": "Settings to try without saving them. What is absent is as it was saved."
+      },
+      "Trouble": {
+        "type": "string",
+        "enum": [
+          "missing",
+          "changed",
+          "unreadable"
+        ],
+        "title": "Trouble",
+        "description": "What can happen to a file."
       },
       "TwoStepActivation": {
         "properties": {
@@ -14577,6 +19461,84 @@
         ],
         "title": "TwoStepSecret",
         "description": "A secret to add to an authenticator application. Nothing is saved yet."
+      },
+      "UndrawnFile": {
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Project Id"
+          },
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "file_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "File Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number",
+            "description": "The version that stands for the file"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          },
+          "color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color"
+          },
+          "side": {
+            "type": "integer",
+            "title": "Side"
+          },
+          "plate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate",
+            "description": "The first plate, when the file has several"
+          },
+          "light": {
+            "type": "boolean",
+            "title": "Light",
+            "description": "Whether there is a light copy of it"
+          }
+        },
+        "type": "object",
+        "required": [
+          "project_id",
+          "project",
+          "file_id",
+          "name",
+          "number",
+          "size",
+          "color",
+          "side",
+          "plate",
+          "light"
+        ],
+        "title": "UndrawnFile",
+        "description": "A file that has a shape and no picture: what a browser needs to draw it."
       },
       "Unlock": {
         "properties": {
@@ -14730,6 +19692,122 @@
         "title": "UploadState",
         "description": "How far an upload is."
       },
+      "UseOfFilament": {
+        "properties": {
+          "grams": {
+            "type": "number",
+            "title": "Grams"
+          },
+          "lost": {
+            "type": "number",
+            "title": "Lost",
+            "description": "Of these grams, as in the prints"
+          },
+          "material": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Of its spools. Null when no spool was chosen"
+          },
+          "color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color",
+            "description": "As #rrggbb"
+          }
+        },
+        "type": "object",
+        "required": [
+          "grams",
+          "lost",
+          "material",
+          "name",
+          "color"
+        ],
+        "title": "UseOfFilament",
+        "description": "What was used of a filament, from one spool or from several that are the same."
+      },
+      "UseOfMaterial": {
+        "properties": {
+          "grams": {
+            "type": "number",
+            "title": "Grams"
+          },
+          "lost": {
+            "type": "number",
+            "title": "Lost",
+            "description": "Of these grams, as in the prints"
+          },
+          "material": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material"
+          }
+        },
+        "type": "object",
+        "required": [
+          "grams",
+          "lost",
+          "material"
+        ],
+        "title": "UseOfMaterial",
+        "description": "What was used of a material."
+      },
+      "UseStep": {
+        "properties": {
+          "grams": {
+            "type": "number",
+            "title": "Grams"
+          },
+          "lost": {
+            "type": "number",
+            "title": "Lost",
+            "description": "Of these grams, as in the prints"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start"
+          }
+        },
+        "type": "object",
+        "required": [
+          "grams",
+          "lost",
+          "start"
+        ],
+        "title": "UseStep",
+        "description": "What was used from a moment to the next step."
+      },
       "UsedSpool": {
         "properties": {
           "id": {
@@ -14778,16 +19856,6 @@
           "grams": {
             "type": "number",
             "title": "Grams"
-          },
-          "told": {
-            "type": "string",
-            "enum": [
-              "yes",
-              "later",
-              "unsure"
-            ],
-            "title": "Told",
-            "description": "Whether the integration that knows the spool was told. Unsure: check there"
           }
         },
         "type": "object",
@@ -14797,8 +19865,7 @@
           "name",
           "material",
           "color",
-          "grams",
-          "told"
+          "grams"
         ],
         "title": "UsedSpool",
         "description": "A spool that a print used, with what was known of it."
@@ -15044,6 +20111,99 @@
         ],
         "title": "VersionUpdate",
         "description": "Say what a version is about."
+      },
+      "WaitingFileView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size",
+            "description": "In bytes"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "analysis": {
+            "$ref": "#/components/schemas/Analysis"
+          },
+          "picture": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Picture"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null until a browser drew the object"
+          },
+          "plate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate",
+            "description": "For a sliced file, the first plate with a picture"
+          },
+          "known": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Place"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the same content is already"
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/Place"
+            },
+            "type": "array",
+            "title": "Places",
+            "description": "Where its name leads. With several, none is more likely than the others"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "For a new project that would start with it"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "size",
+          "created_at",
+          "analysis",
+          "picture",
+          "plate",
+          "known",
+          "places",
+          "title"
+        ],
+        "title": "WaitingFileView",
+        "description": "A file that has no project yet. Only who sent it sees it."
+      },
+      "Yields": {
+        "type": "integer",
+        "maximum": 999.0,
+        "minimum": 1.0
       }
     },
     "securitySchemes": {

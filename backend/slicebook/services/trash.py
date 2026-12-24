@@ -17,7 +17,9 @@ from slicebook.models import (
     AuditAction,
     Base,
     FileVersion,
+    Hardware,
     Note,
+    OldNote,
     Photo,
     Print,
     Project,
@@ -41,13 +43,14 @@ type Paths = tuple[tuple[str, ...], tuple[str, ...]]
 # What an entry holds
 
 
-def content_of(
+def content_of(  # noqa: PLR0913 - what a project holds
     *,
     files: Sequence[tuple[ProjectFile, Sequence[FileVersion]]] = (),
     notes: Sequence[Note] = (),
     photos: Sequence[Photo] = (),
     links: Sequence[ProjectLink] = (),
     prints: Sequence[Print] = (),
+    hardware: Sequence[Hardware] = (),
 ) -> Content:
     """Describe rows that are about to go."""
     return {
@@ -55,10 +58,13 @@ def content_of(
             {**_dump(file), "versions": [_dump(version) for version in versions]}
             for file, versions in files
         ],
-        "notes": [_dump(note) for note in notes],
+        "notes": [
+            {**_dump(note), "history": [_dump(old) for old in note.history]} for note in notes
+        ],
         "photos": [_dump(photo) for photo in photos],
         "links": [_dump(link) for link in links],
         "prints": [_dump(entry) for entry in prints],
+        "hardware": [_dump(one) for one in hardware],
     }
 
 
@@ -106,6 +112,19 @@ def _folder(entry: TrashEntry) -> tuple[str, str]:
     return library.TRASH, entry.id.hex
 
 
+def versions_of(entry: TrashEntry) -> Iterator[tuple[tuple[str, ...], Content]]:
+    """The versions of an entry, each with its path in the library."""
+    for file in entry.content["files"]:
+        for version in file["versions"]:
+            yield (*_folder(entry), file["name"], version["filename"]), version
+
+
+def photos_of(entry: TrashEntry) -> Iterator[tuple[tuple[str, ...], Content]]:
+    """The photos of an entry, each with its path in the library."""
+    for photo in entry.content["photos"]:
+        yield (*_folder(entry), library.PHOTOS, photo["filename"]), photo
+
+
 # Into the trash
 
 
@@ -145,6 +164,7 @@ def put_project(db: Session, project: Project, actor: User) -> None:
         photos=project.photos,
         links=project.links,
         prints=project.prints,
+        hardware=project.hardware,
     )
     content["project"] = _dump(project)
     content["members"] = [_dump(member) for member in project.members]
@@ -205,6 +225,8 @@ def _detach(project: Project, content: Content) -> None:
         project.links.remove(changes.child(project.links, uuid.UUID(link["id"])))
     for entry in content["prints"]:
         project.prints.remove(changes.child(project.prints, uuid.UUID(entry["id"])))
+    for one in content["hardware"]:
+        project.hardware.remove(changes.child(project.hardware, uuid.UUID(one["id"])))
 
 
 def _move_in(entry: TrashEntry, folder: str) -> None:
@@ -333,16 +355,19 @@ def _merge(db: Session, project: Project, content: Content) -> None:
     used = {names.key(note.filename) for note in project.notes}
     for note in content["notes"]:
         filename = names.free(note["filename"], lambda name: names.key(name) in used)
-        project.notes.append(_load(Note, note, filename=filename))
+        # Entries written before v0.3 have no history.
+        history = [_load(OldNote, old) for old in note.get("history", [])]
+        project.notes.append(_load(Note, note, filename=filename, history=history))
     for photo in content["photos"]:
         filename = photo.get("place", photo["filename"])
         project.photos.append(_load(Photo, photo, filename=filename))
     project.links.extend(_load(ProjectLink, link) for link in content["links"])
-    # Entries written before the journal existed have none.
+    # Entries written before the journal existed have none, nor those before the hardware.
     project.prints.extend(_load(Print, entry) for entry in content.get("prints", []))
+    project.hardware.extend(_load(Hardware, one) for one in content.get("hardware", []))
     db.flush()
     # Read again in the right order: an old version comes back before the recent ones.
-    db.expire(project, ["files", "notes", "photos", "links", "prints"])
+    db.expire(project, ["files", "notes", "photos", "links", "prints", "hardware"])
     for file in files.values():
         db.expire(file, ["versions"])
 

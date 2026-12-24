@@ -21,6 +21,10 @@ export function pickLocale(wanted: readonly string[], available: readonly string
   return REFERENCE_LOCALE;
 }
 
+/** French has a space before these signs, and a line must not start with one of them. */
+const keepTogether = <T>(text: T) =>
+  (typeof text === 'string' ? text.replace(/ (?=[:!?%])/g, '\u00a0') : text) as T;
+
 /** The name of a language in that language: "English", "Français". */
 export function localeName(code: string): string {
   const name = new Intl.DisplayNames([code], { type: 'language' }).of(code) ?? code;
@@ -34,6 +38,7 @@ export async function setupI18n(files: LocaleFiles, wanted: readonly string[]) {
     legacy: false,
     locale: REFERENCE_LOCALE,
     fallbackLocale: REFERENCE_LOCALE,
+    postTranslation: keepTogether,
     messages: {} as Record<string, Messages>,
   });
 

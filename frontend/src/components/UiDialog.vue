@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useTemplateRef } from 'vue';
+import { useTemplateRef, watch } from 'vue';
 
 import {
   DialogClose,
@@ -20,6 +20,8 @@ const props = withDefaults(
     text?: string;
     /** For something to read or to write at length. */
     wide?: boolean;
+    /** For a list with several columns, and a button at the end of each line. */
+    roomy?: boolean;
     /** Whether a click next to the window leaves it open. Without a word, a form does. */
     kept?: boolean;
   }>(),
@@ -28,9 +30,18 @@ const props = withDefaults(
 const open = defineModel<boolean>('open', { default: false });
 const top = useTemplateRef<HTMLElement>('top');
 
-/** A finger slips, and what was typed or sent would be lost. The cross and Escape are meant. */
+/** In milliseconds, as --double-tap. */
+const DOUBLE_TAP = 500;
+let opened = 0;
+watch(open, (now) => now && (opened = performance.now()), { immediate: true });
+
+/**
+ * A finger slips, and what was typed or sent would be lost. The cross and Escape are meant. Nor does
+ * the second click of a double one close what the first one has just opened.
+ */
 function onOutside(event: Event): void {
-  if (props.kept ?? !!top.value?.parentElement?.querySelector('form')) event.preventDefault();
+  const form = !!top.value?.parentElement?.querySelector('form');
+  if ((props.kept ?? form) || performance.now() - opened < DOUBLE_TAP) event.preventDefault();
 }
 </script>
 
@@ -38,7 +49,7 @@ function onOutside(event: Event): void {
   <DialogRoot v-model:open="open">
     <DialogPortal>
       <DialogOverlay class="overlay" />
-      <DialogContent class="dialog" :class="{ wide }" @interact-outside="onOutside">
+      <DialogContent class="dialog" :class="{ wide, roomy }" @interact-outside="onOutside">
         <header ref="top">
           <DialogTitle as="h2">{{ title }}</DialogTitle>
           <DialogClose as-child><UiClose /></DialogClose>
@@ -109,9 +120,24 @@ header {
   gap: var(--space-4);
 }
 
+/* On a phone, a question opens with its red button right under the finger. The second tap of a
+   double one is not an answer: for a moment, the buttons let it through to the window. Those of a
+   form too, when a window takes the place of another. */
+footer,
+.dialog :deep(form > .actions) {
+  animation: out-of-reach var(--double-tap);
+}
+
 footer {
   display: grid;
   gap: var(--space-2);
+}
+
+@keyframes out-of-reach {
+  from,
+  to {
+    pointer-events: none;
+  }
 }
 
 @media (width >= 40rem) {
@@ -121,6 +147,10 @@ footer {
     padding: var(--space-6);
     border-radius: var(--radius-md);
     transform: translate(-50%, -50%);
+  }
+
+  .dialog.roomy {
+    width: min(44rem, 100vw - 2 * var(--space-4));
   }
 
   .dialog.wide {

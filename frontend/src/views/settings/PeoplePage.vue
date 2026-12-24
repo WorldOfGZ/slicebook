@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n';
 import { useAction } from '@/api/action';
 import { type Account, api, type Link, type Role, unwrap } from '@/api/client';
 import UiButton from '@/components/UiButton.vue';
+import UiConfirm from '@/components/UiConfirm.vue';
 import UiDialog from '@/components/UiDialog.vue';
 import UiForm from '@/components/UiForm.vue';
 import UiNotice from '@/components/UiNotice.vue';
@@ -66,23 +67,37 @@ async function invite(): Promise<void> {
   await load();
 }
 
-async function withdraw(link: Link): Promise<void> {
-  const params = { path: { link_id: link.id } };
-  await list.run(() => unwrap(api.DELETE('/api/v1/links/{link_id}', { params })));
-  if (!list.error.value) await load();
+const nameOf = ({ username, role: given }: Link) =>
+  username ? t('people.password_for', { name: username }) : t('people.invitation_for', { role: t(`roles.${given ?? 'viewer'}`) });
+
+/** The link that is about to be revoked. */
+const condemned = ref<Link>();
+const removal = useAction();
+function ask(link?: Link): void {
+  removal.error.value = undefined;
+  condemned.value = link;
+}
+async function withdraw(): Promise<void> {
+  const params = { path: { link_id: condemned.value?.id ?? '' } };
+  if (!(await removal.run(() => unwrap(api.DELETE('/api/v1/links/{link_id}', { params }))))) return;
+  ask();
+  await load();
 }
 
-/** The account whose window is open, and what was asked about it. */
+/** The account whose window is open, and what was asked about it. The rest waits for an answer. */
 const managed = ref<Account>();
 const newRole = ref<Role>('member');
 const passwordLink = ref('');
-const deleting = ref(false);
+const asked = ref<'delete' | 'disable' | 'two_step'>();
 
 function manage(account?: Account): void {
   managed.value = account;
   newRole.value = account?.role ?? 'member';
   passwordLink.value = '';
-  deleting.value = false;
+  consider();
+}
+function consider(what?: typeof asked.value): void {
+  asked.value = what;
   change.error.value = undefined;
 }
 
@@ -99,6 +114,13 @@ const turnTwoStepOff = () =>
   apply((params) => unwrap(api.DELETE('/api/v1/users/{user_id}/two-step', { params })));
 const remove = () =>
   apply((params) => unwrap(api.DELETE('/api/v1/users/{user_id}', { params })));
+/** Each with its text, its button, and what it does. */
+const questions = {
+  delete: { text: 'people.delete_text', action: 'people.delete', act: remove },
+  disable: { text: 'people.disable_text', action: 'people.disable', act: () => update({ active: false }) },
+  two_step: { text: 'people.two_step_text', action: 'two_step.turn_off', act: turnTwoStepOff },
+};
+const question = computed(() => asked.value && questions[asked.value]);
 const makePasswordLink = () =>
   apply(async ({ path }) => {
     passwordLink.value = await createLink({ user_id: path.user_id });
@@ -153,12 +175,11 @@ const makePasswordLink = () =>
   <UiSection v-if="links.length" :title="t('people.pending')" :text="t('people.pending_text')">
     <UiRows :rows="links" empty="">
       <template #default="{ row }">
-        <strong v-if="row.username">{{ t('people.password_for', { name: row.username }) }}</strong>
-        <strong v-else>{{ t('people.invitation_for', { role: t(`roles.${row.role ?? 'viewer'}`) }) }}</strong>
+        <strong>{{ nameOf(row) }}</strong>
         <span class="muted">{{ t('people.until', { date: moment(row.expires_at) }) }}</span>
       </template>
       <template #actions="{ row }">
-        <UiButton @click="withdraw(row)">{{ t('common.revoke') }}</UiButton>
+        <UiButton @click="ask(row)">{{ t('common.revoke') }}</UiButton>
       </template>
     </UiRows>
   </UiSection>
@@ -166,10 +187,10 @@ const makePasswordLink = () =>
   <UiDialog
     :open="!!managed"
     :title="managed?.username ?? ''"
-    :text="deleting ? t('people.delete_text') : undefined"
+    :text="question && t(question.text)"
     @update:open="manage()"
   >
-    <template v-if="managed && !deleting">
+    <template v-if="managed && !question">
       <UiForm
         :submit="t('people.change_role')"
         variant="secondary"
@@ -183,21 +204,32 @@ const makePasswordLink = () =>
       <UiSecret v-if="passwordLink" :label="t('people.password_link')" :value="passwordLink" />
       <div class="more">
         <UiButton v-if="!passwordLink" @click="makePasswordLink">{{ t('people.new_password') }}</UiButton>
-        <UiButton v-if="managed.two_step" @click="turnTwoStepOff">{{ t('two_step.turn_off') }}</UiButton>
-        <UiButton @click="update({ active: !managed.active })">
+        <UiButton v-if="managed.two_step" @click="consider('two_step')">{{ t('two_step.turn_off') }}</UiButton>
+        <UiButton @click="managed.active ? consider('disable') : update({ active: true })">
           {{ t(managed.active ? 'people.disable' : 'people.enable') }}
         </UiButton>
-        <UiButton variant="danger" @click="deleting = true">{{ t('people.delete') }}</UiButton>
+        <UiButton variant="danger" @click="consider('delete')">{{ t('people.delete') }}</UiButton>
       </div>
     </template>
-    <UiNotice v-if="deleting && change.error.value" kind="danger">
+    <UiNotice v-if="question && change.error.value" kind="danger">
       {{ t(`errors.${change.error.value}`) }}
     </UiNotice>
-    <template v-if="deleting" #actions>
-      <UiButton @click="deleting = false">{{ t('common.cancel') }}</UiButton>
-      <UiButton variant="danger" :busy="change.busy.value" @click="remove">{{ t('people.delete') }}</UiButton>
+    <template v-if="question" #actions>
+      <UiButton @click="consider()">{{ t('common.cancel') }}</UiButton>
+      <UiButton variant="danger" :busy="change.busy.value" @click="question.act">{{ t(question.action) }}</UiButton>
     </template>
   </UiDialog>
+
+  <UiConfirm
+    :open="!!condemned"
+    :title="t('people.revoke_title')"
+    :text="[condemned && `${nameOf(condemned)}.`, t('people.revoke_text')].filter(Boolean).join(' ')"
+    :action="t('common.revoke')"
+    :busy="removal.busy.value"
+    :error="removal.error.value"
+    @update:open="ask()"
+    @confirm="withdraw"
+  />
 </template>
 
 <style scoped>

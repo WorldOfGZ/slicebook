@@ -16,6 +16,7 @@ from library import (
     folder,
     manifest,
     new_project,
+    picture,
     reload,
     send_piece,
     sha256,
@@ -70,6 +71,50 @@ def test_the_same_name_adds_a_version(admin: Browser) -> None:
     assert [version["number"] for version in again["versions"]] == [1, 2]
     names = sorted(path.name for path in (folder(project) / "bracket.stl").iterdir())
     assert names == ["v001_bracket.stl", "v002_bracket.stl"]
+
+
+def test_a_content_that_is_there_already_is_told_before_it_is_added(
+    admin: Browser, invite: Callable[..., Browser]
+) -> None:
+    """Only told: nobody is kept from having it twice, nor learns what they cannot see."""
+
+    def copy(browser: Browser, project: dict[str, Any], content: bytes) -> dict[str, Any] | None:
+        base = f"/projects/{project['id']}/uploads"
+        answer = browser.send("GET", f"{base}/{upload(browser, project, content)}/copy")
+        assert answer.status_code == 200, answer.text
+        return answer.json()
+
+    lamp, hook = new_project(admin), new_project(admin, "Wall hook")
+    assert copy(admin, lamp, CUBE) is None
+    first = add_version(admin, hook, "hook.stl").json()
+    assert copy(admin, lamp, CUBE) == {
+        "project_id": hook["id"],
+        "project": "Wall hook",
+        "file_id": first["id"],
+        "file": "hook.stl",
+        "number": 1,
+    }
+    # As long, and still something else.
+    assert copy(admin, lamp, CUBE.replace(b"cube", b"tube")) is None
+    # The one of the same project says more.
+    assert add_version(admin, lamp).status_code == 201
+    for project, title in ((lamp, "Desk lamp"), (hook, "Wall hook")):
+        found = copy(admin, project, CUBE)
+        assert found is not None
+        assert found["project"] == title
+
+    guest = invite("guest")
+    assert copy(guest, new_project(guest, "Mine"), CUBE) is None
+    half = guest.send("GET", f"/projects/{lamp['id']}/uploads/{uuid.uuid7()}/copy")
+    assert half.status_code == 404
+
+
+def test_a_copy_is_only_looked_for_once_all_of_it_is_here(admin: Browser) -> None:
+    """Half a file is no copy of anything."""
+    project = new_project(admin)
+    base = f"/projects/{project['id']}/uploads"
+    begun = admin.send("POST", base, {"size": len(CUBE)}).json()
+    assert admin.send("GET", f"{base}/{begun['id']}/copy").status_code == 422
 
 
 def test_a_version_of_a_chosen_file_may_have_another_name(admin: Browser) -> None:
@@ -224,6 +269,46 @@ def test_restoring_adds_a_version(admin: Browser) -> None:
     (folder(project) / "bracket.stl" / "v002_bracket.stl").write_bytes(b"damaged")
     answer = admin.send("POST", _path(project, file, "/versions/2/restore"))
     assert (answer.status_code, answer.json()["code"]) == (409, "file_damaged")
+
+
+def test_the_good_version_is_not_always_the_last(admin: Browser) -> None:
+    """A newer one may be a trial. The good one is chosen, and stays when others are sent."""
+    project = new_project(admin)
+    file = add_version(admin, project).json()
+    add_version(admin, project, content=TALLER)
+    for number in (1, 2):
+        drawn = admin.http.put(
+            f"/api/v1{_path(project, file, f'/versions/{number}/picture')}",
+            params={"x": 1, "y": 1, "z": 1, "volume": 1, "scale": 1, "color": "#f0b010"},
+            content=picture((640, 480), "PNG"),
+            headers={"Content-Type": "application/octet-stream"},
+        )
+        assert drawn.json()["good"] is None
+
+    def shown() -> tuple[int, int, int | None]:
+        """What the list of projects shows, by its number and by its picture, and the library."""
+        (card,) = admin.send("GET", "/projects").json()
+        return card["version"], card["object"]["number"], manifest(project)["files"][0]["good"]
+
+    assert shown() == (2, 2, None)
+    good = _path(project, file, "/good")
+    assert admin.send("PUT", good, {"number": 1}).json()["good"] == 1
+    assert shown() == (1, 1, 1)
+    assert add_version(admin, project).json()["good"] == 1
+    assert shown() == (1, 1, 1)
+
+    # In the trash, it leaves its place to the last one, and takes it again if it comes back.
+    assert admin.send("DELETE", _path(project, file, "/versions/1")).status_code == 204
+    assert reload(admin, project)["files"][0]["good"] is None
+    assert shown() == (3, 2, None)
+    (entry,) = admin.send("GET", "/trash").json()
+    assert admin.send("POST", f"/trash/{entry['id']}/restore").is_success
+    assert reload(admin, project)["files"][0]["good"] == 1
+
+    unknown = admin.send("PUT", good, {"number": 9})
+    assert (unknown.status_code, unknown.json()["code"]) == (404, "not_found")
+    assert admin.send("PUT", good, {"number": None}).json()["good"] is None
+    assert shown() == (3, 2, None)
 
 
 def test_a_comment_can_be_written_later(admin: Browser) -> None:

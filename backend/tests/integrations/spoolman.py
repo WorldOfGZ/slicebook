@@ -1,11 +1,16 @@
 """A pretend Spoolman, which answers like version 0.27 does."""
 
+import gzip
 import json
 from collections.abc import Iterator
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from typing import Any
+
+# How Slicebook names the two that are not archived: their number, and when they were added.
+ORANGE, GALAXY = "1-1764583200", "2-1764583200"
+_ADDED = "2025-12-01T10:00:00Z"
 
 
 class FakeSpoolman:
@@ -14,7 +19,8 @@ class FakeSpoolman:
     def __init__(self) -> None:
         self.asked: list[tuple[str, str, Any]] = []
         self.logins: list[str | None] = []
-        # None: answer. A number: this status. "cut": do it, then hang up. "html": another server.
+        # None: answer. A number: this status. "cut": hang up. "html": another server.
+        # "gzip" and "half": behind a proxy that compresses, and that may lose the end.
         self.mood: int | str | None = None
         self.page = "<html>Hello</html>"
         orange = {
@@ -35,6 +41,7 @@ class FakeSpoolman:
         self.spools: dict[int, dict[str, Any]] = {
             1: {
                 "id": 1,
+                "registered": _ADDED,
                 "filament": orange,
                 "remaining_weight": 120.0,
                 "location": "Shelf 1",
@@ -43,23 +50,20 @@ class FakeSpoolman:
             },
             2: {
                 "id": 2,
+                "registered": _ADDED,
                 "filament": galaxy,
                 "price": 9.5,
                 "initial_weight": 500,
                 "archived": False,
             },
-            3: {"id": 3, "filament": galaxy, "archived": True},
+            3: {"id": 3, "registered": _ADDED, "filament": galaxy, "archived": True},
         }
         self.address = ""
 
     @property
-    def used(self) -> list[tuple[str, float]]:
-        """What was taken from each spool."""
-        return [
-            (path.split("/")[-2], body["use_weight"])
-            for method, path, body in self.asked
-            if method == "PUT"
-        ]
+    def written(self) -> list[tuple[str, str, Any]]:
+        """What someone tried to change. Nothing should ever be there."""
+        return [one for one in self.asked if one[0] != "GET"]
 
 
 @contextmanager
@@ -87,16 +91,21 @@ def fake_spoolman() -> Iterator[FakeSpoolman]:
             elif path == "/api/v1/spool":
                 self._send(200, list(fake.spools.values()))
             else:
-                self._send(200, fake.spools[int(path.split("/")[-2])])
+                self._send(404, {"message": "Not Found"})
 
         def _send(self, status: int, body: object) -> None:
             content = (body if isinstance(body, str) else json.dumps(body)).encode()
             self.send_response(status)
+            if fake.mood in {"gzip", "half"}:
+                content = gzip.compress(content)
+                self.send_header("content-encoding", "gzip")
+            if fake.mood == "half":
+                content = content[: len(content) // 2]
             self.send_header("content-length", str(len(content)))
             self.end_headers()
             self.wfile.write(content)
 
-        do_GET = do_PUT = _answer
+        do_GET = do_PUT = do_POST = do_PATCH = do_DELETE = _answer
 
         def log_message(self, format: str, *args: object) -> None:
             """Say nothing."""

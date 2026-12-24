@@ -7,30 +7,26 @@ import { api, type Photo, type Project, unwrap } from '@/api/client';
 import { patiently, sendFile } from '@/api/upload';
 import HelpTip from '@/components/HelpTip.vue';
 import UiButton from '@/components/UiButton.vue';
-import UiDialog from '@/components/UiDialog.vue';
-import UiField from '@/components/UiField.vue';
-import UiForm from '@/components/UiForm.vue';
 import UiNotice from '@/components/UiNotice.vue';
 import UiProgress from '@/components/UiProgress.vue';
 import UiSection from '@/components/UiSection.vue';
+import { framed } from '@/framing';
 import { useLeaving } from '@/leaving';
 import { redraw } from '@/photo';
 
-const PHOTO = '/api/v1/projects/{project_id}/photos/{photo_id}';
+import PhotoDialog from './PhotoDialog.vue';
 
 const props = defineProps<{ project: Project; editable: boolean }>();
 const emit = defineEmits<{ changed: [] }>();
 const { t } = useI18n();
 const sending = useAction();
-const change = useAction();
 const progress = ref(0);
 useLeaving(sending.busy);
 /** Those of a print are shown with it. */
 const photos = computed(() => props.project.photos.filter(({ print_id }) => !print_id));
 const picker = useTemplateRef<HTMLInputElement>('picker');
 
-const address = (photo: Photo, kind: 'preview' | 'content') =>
-  `/api/v1/projects/${props.project.id}/photos/${photo.id}/${kind}`;
+const address = (photo: Photo) => `/api/v1/projects/${props.project.id}/photos/${photo.id}/preview`;
 
 async function send(event: Event): Promise<void> {
   const input = event.target as HTMLInputElement;
@@ -55,28 +51,6 @@ async function send(event: Event): Promise<void> {
 }
 
 const shown = ref<Photo>();
-const caption = ref('');
-
-function show(photo?: Photo): void {
-  shown.value = photo;
-  caption.value = photo?.caption ?? '';
-  change.error.value = undefined;
-}
-
-type Path = { project_id: string; photo_id: string };
-
-async function act(work: (path: Path) => Promise<unknown>): Promise<void> {
-  const photo = shown.value;
-  if (!photo) return;
-  const path = { project_id: props.project.id, photo_id: photo.id };
-  if (!(await change.run(() => work(path)))) return;
-  show();
-  emit('changed');
-}
-
-const save = () =>
-  act((path) => unwrap(api.PATCH(PHOTO, { params: { path }, body: { caption: caption.value } })));
-const remove = () => act((path) => unwrap(api.DELETE(PHOTO, { params: { path } })));
 </script>
 
 <template>
@@ -102,37 +76,20 @@ const remove = () => act((path) => unwrap(api.DELETE(PHOTO, { params: { path } }
     <p v-if="!photos.length" class="muted">{{ t('photos.empty') }}</p>
     <ul v-else>
       <li v-for="photo in photos" :key="photo.id">
-        <button type="button" @click="show(photo)">
-          <img :src="address(photo, 'preview')" :alt="photo.caption || t('photos.untitled')" loading="lazy" />
+        <button type="button" @click="shown = photo">
+          <img
+            :src="address(photo)"
+            :alt="photo.caption || t('photos.untitled')"
+            :style="framed(photo.framing)"
+            loading="lazy"
+          />
         </button>
         <span v-if="photo.caption" class="muted">{{ photo.caption }}</span>
       </li>
     </ul>
   </UiSection>
 
-  <UiDialog
-    :open="!!shown"
-    :title="shown?.caption || t('photos.untitled')"
-    :kept="caption !== (shown?.caption ?? '')"
-    @update:open="show()"
-  >
-    <img v-if="shown" class="large" :src="address(shown, 'content')" :alt="shown.caption" />
-    <UiForm
-      v-if="editable"
-      :submit="t('common.save')"
-      variant="secondary"
-      :busy="change.busy.value"
-      :error="change.error.value"
-      @submit="save"
-    >
-      <UiField v-model="caption" :label="t('photos.caption')" maxlength="200" autocomplete="off" />
-      <template #actions>
-        <UiButton variant="danger-quiet" :busy="change.busy.value" @click="remove">
-          {{ t('photos.delete') }}
-        </UiButton>
-      </template>
-    </UiForm>
-  </UiDialog>
+  <PhotoDialog v-model="shown" :project-id="project.id" :editable="editable" @changed="emit('changed')" />
 </template>
 
 <style scoped>
@@ -172,11 +129,5 @@ li img {
   border-radius: var(--radius-md);
   aspect-ratio: 4 / 3;
   object-fit: cover;
-}
-
-.large {
-  max-height: 50dvh;
-  margin-inline: auto;
-  border-radius: var(--radius-sm);
 }
 </style>

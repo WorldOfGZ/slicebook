@@ -1,13 +1,16 @@
 """Switching integrations on, and asking them things (docs/adr/0020).
 
 One that fails never takes the rest with it: its state is kept, and shown in the settings. Nothing
-is kept in memory but that state, so a change applies at once, without a restart.
+else is kept in memory but the last answer to what every page asks (``lately``). Both are forgotten
+when the settings change, which applies at once, without a restart.
 """
 
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
+from threading import Lock
+from typing import Any, Final
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -49,7 +52,27 @@ class Overview:
     state: State | None
 
 
+@dataclass(frozen=True)
+class _Answer:
+    """What an integration said, and until when nobody asks it again."""
+
+    given: Any
+    until: float
+
+
+# In seconds. Longer when it does not answer: people would wait for nothing at each page.
+_FRESH: Final = 60
+_AWAY: Final = 300
+
 _states: dict[str, State] = {}
+_answers: dict[str, _Answer] = {}
+_asking = Lock()
+
+
+def forget() -> None:
+    """Forget everything that is kept in memory."""
+    _states.clear()
+    _answers.clear()
 
 
 def overview(db: Session) -> list[Overview]:
@@ -92,6 +115,7 @@ def configure(db: Session, actor: User, name: str, *, enabled: bool, values: Val
     row.enabled = enabled
     db.add(row)
     _states.pop(name, None)
+    _answers.pop(name, None)
     detail = f"{name}: {'on' if enabled else 'off'}"
     audit.record(db, AuditAction.INTEGRATION_CHANGED, actor, detail=detail)
     db.commit()
@@ -102,6 +126,7 @@ def check(db: Session, name: str) -> None:
     row = _rows(db).get(name)
     if row is None or not row.enabled:
         return
+    _answers.pop(name, None)
     try:
         _asked(name, lambda: integration_settings.start(name, row.settings).check())
     except IntegrationError:
@@ -142,6 +167,33 @@ def ask[T: Integration, R](found: tuple[str, T], question: Callable[[T], R]) -> 
     return _asked(name, lambda: question(integration))
 
 
+def lately[T: Integration, R](found: tuple[str, T], question: Callable[[T], R], unknown: R) -> R:
+    """The same, for the one question of an integration that every page asks. Never raises.
+
+    The answer may be a minute old, or older while the other side is away. ``unknown`` is for one
+    that never answered.
+    """
+    name, _integration = found
+
+    def recent() -> _Answer | None:
+        known = _answers.get(name)
+        return known if known and time.monotonic() < known.until else None
+
+    if known := recent():
+        return known.given
+    # One at a time: those who wait take the answer that the first one gets.
+    with _asking:
+        if known := recent():
+            return known.given
+        try:
+            answer = _Answer(ask(found, question), time.monotonic() + _FRESH)
+        except IntegrationError:
+            last = _answers.get(name)
+            answer = _Answer(last.given if last else unknown, time.monotonic() + _AWAY)
+        _answers[name] = answer
+    return answer.given
+
+
 def _asked[R](name: str, question: Callable[[], R]) -> R:
     started = time.monotonic()
     try:
@@ -156,7 +208,7 @@ def _asked[R](name: str, question: Callable[[], R]) -> R:
         logger.error(
             "an integration failed", integration=name, error=type(exc).__name__, exc_info=exc
         )
-        raise IntegrationError(Problem.INTERNAL, done=None) from exc
+        raise IntegrationError(Problem.INTERNAL) from exc
     _states[name] = State(None, utc_now())
     seconds = round(time.monotonic() - started, 2)
     logger.debug("an integration answered", integration=name, seconds=seconds)

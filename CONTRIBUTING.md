@@ -40,7 +40,7 @@ docker run --rm -d --name slicebook-e2e -p 8021:8020 slicebook:e2e
 docker stop slicebook-e2e
 ```
 
-The first test installs the instance and creates its administrator; the others use it. They can run
+The first test installs the instance and creates its administrator. The others use it. They can run
 again on the same container.
 
 ## Rules
@@ -49,7 +49,8 @@ again on the same container.
   `chore/` branch. Conventional commits.
 - A feature or a fix comes with its tests and a line in `CHANGELOG.md`. The application shows this file to
   administrators: an entry under `### Breaking changes` says what to do before the update.
-- Code, comments and documentation are in English, with plain ASCII punctuation.
+- Code, comments and documentation are in English, with plain ASCII punctuation: no long dash, curly quote nor ellipsis.
+  `python scripts/check_docs.py` names the lines that have one.
 - What people see or do differently changes the page that explains it, in [docs/](docs/README.md). There, a button or a
   title of the interface is in bold and written the same way, and examples of code work: tests check both
   (`python scripts/check_docs.py`, `backend/tests/test_docs.py`).

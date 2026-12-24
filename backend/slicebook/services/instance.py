@@ -35,6 +35,9 @@ class InstanceSettings(BaseModel):
         default=None,
         description="Whether GitHub is asked once a day for a new version. Null until someone says",
     )
+    daily_copy: bool = Field(
+        default=True, description="Whether the database is copied every day, with its key"
+    )
     log_level: Level = Field(default=Level.INFO, description="How much the logs say")
 
 

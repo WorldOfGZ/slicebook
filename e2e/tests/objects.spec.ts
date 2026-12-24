@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 
 import type { Page } from '@playwright/test';
 
@@ -23,16 +24,19 @@ G1 X1
 ; CONFIG_BLOCK_END
 `;
 
-/** The 3MF that the tests of the server use, written as Bambu Studio does. */
+/** The 3MF that the tests of the server use, written as Bambu Studio does, with a photo of the model. */
 function bambu(): Buffer {
   const slices = `<config><plate><metadata key="index" value="1"/><metadata key="prediction" value="9360"/>
     <metadata key="weight" value="41.20"/><object identify_id="93" name="arm.stl" skipped="false" />
     <filament id="1" type="PETG" color="#F0B010" used_m="13.80" used_g="41.20" /></plate></config>`;
   const script = `
 import base64, io, sys, zipfile
-content = io.BytesIO()
+from PIL import Image
+content, photo = io.BytesIO(), io.BytesIO()
+Image.new("RGB", (60, 80), "orange").save(photo, "WEBP")
 with zipfile.ZipFile(content, "w") as archive:
     archive.writestr("Metadata/slice_info.config", sys.stdin.read())
+    archive.writestr("Auxiliaries/Model Pictures/1.webp", photo.getvalue())
 print(base64.b64encode(content.getvalue()).decode())`;
   const container = process.env.CONTAINER ?? 'slicebook-e2e';
   const command = ['exec', '-i', container, 'python', '-c', script];
@@ -98,7 +102,9 @@ test('a slip next to the window stops nothing, and someone chooses what stands f
   await page.getByRole('button', { name: 'Add files' }).first().click();
   const dialog = page.getByRole('dialog', { name: 'Add files' });
   const stl = (name: string, buffer: Buffer) => ({ name, mimeType: 'model/stl', buffer });
-  await dialog.getByLabel('Choose').first().setInputFiles([stl('base.stl', box(40, 30, 10)), stl('lid.stl', box(40, 30, 3))]);
+  // Unlike those of the other tests: a file that is there already would come after the rest.
+  const mark = Date.now().toString(36);
+  await dialog.getByLabel('Choose').first().setInputFiles([stl('base.stl', box(40, 30, 10, mark)), stl('lid.stl', box(40, 30, 3, mark))]);
   // The form takes the whole window.
   const [form, frame] = [await dialog.locator('form').boundingBox(), await dialog.boundingBox()];
   if (!form || !frame) throw new Error('no window');
@@ -170,9 +176,74 @@ test('an object is shown, kept as a picture, and compared', async ({ page, check
   await page.goBack();
   await expect(large).toBeHidden();
 
+  // With a third one, the others are behind the arrow, also when the object has the whole screen.
+  const arrow = 'Choose the version to compare with';
+  await expect(page.getByRole('button', { name: arrow })).toHaveCount(0);
+  await send(page, 'Add a version', 'box.stl', box(40, 30, 20));
+  await page.getByRole('button', { name: arrow }).click();
+  const older = page.getByRole('menuitemradio');
+  await expect(older).toHaveText([/^Version 2/, /^Version 1/]);
+  await expect(older.first()).toBeChecked();
+  await checkAccessibility();
+  await older.last().click();
+  await expect(page.getByRole('radio', { name: 'Compared with v1' })).toBeChecked();
+  await expect(page.getByText('12.0 cm³ → 24.0 cm³')).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Enlarge' }).click();
+  const whole = page.getByRole('dialog', { name: 'box.stl, v3' });
+  await whole.getByRole('button', { name: arrow }).click();
+  await expect(older.first()).toBeInViewport({ ratio: 1 });
+  await checkAccessibility();
+  await page.keyboard.press('Escape');
+  await expect(older).toHaveCount(0);
+  await expect(whole).toBeVisible();
+  await whole.getByRole('button', { name: arrow }).click();
+  await older.first().click();
+  await expect(whole.getByRole('radio', { name: 'Compared with v2' })).toBeChecked();
+  await page.goBack();
+  await expect(whole).toBeHidden();
+  await expect(page.getByText('16.8 cm³ → 24.0 cm³')).toBeVisible({ timeout: 30_000 });
+
   await page.getByRole('link', { name: 'Projects' }).first().click();
   await expect(page.locator('li img').first()).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Same scale' })).toBeChecked();
+});
+
+/** Real files of Bambu Studio: the same two boxes, with a few settings changed in the second one. */
+const real = (name: string) => readFileSync(new URL(`../../backend/tests/fixtures/${name}`, import.meta.url));
+
+test('the settings of a print are read, and compared with the version before', async ({ page, checkAccessibility }) => {
+  await send(page, 'Add files', 'boxes.gcode.3mf', real('bambu-studio-2.9.2.gcode.3mf'));
+  const settings = page.getByRole('region', { name: 'Print settings' });
+  await expect(settings).toContainText('15% grid');
+  await send(page, 'Add a version', 'boxes.gcode.3mf', real('bambu-studio-2.9.2-changed.gcode.3mf'));
+  await expect(settings).toContainText('37% grid');
+  await expect(settings).toContainText('Yes tree');
+  await expect(page.getByText('the names of your profiles')).toBeVisible();
+
+  await settings.getByRole('button', { name: 'See all the settings' }).click();
+  const all = page.getByRole('dialog', { name: 'Print settings' });
+  await expect(all).toContainText('Jane Doe fast');
+  await expect(all).toContainText('From 0.20mm Standard @BBL A1M');
+  await expect(all.getByRole('region', { name: 'Strength' })).toContainText('changed 4');
+  const before = page.viewportSize();
+  for (const [width, height] of [[320, 640], [390, 844], [844, 390], [1280, 800]] as const) {
+    await page.setViewportSize({ width, height });
+    expect(await all.evaluate(({ scrollWidth, clientWidth }) => scrollWidth - clientWidth), `${width}`).toBe(0);
+  }
+  if (before) await page.setViewportSize(before);
+  for (const colorScheme of ['dark', 'light'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await checkAccessibility();
+  }
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('radio', { name: 'Compared with v1' }).check();
+  const changes = page.getByRole('region', { name: 'Settings that change' });
+  await expect(changes).toContainText('All the others are the same.');
+  await expect(changes.getByRole('term')).toHaveText(['Profile', 'Walls', 'Infill', 'Supports', 'Nozzle', 'Filament']);
+  await expect(changes).toContainText('15% → 37%');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await checkAccessibility();
 });
 
 test('sliced files say their time and their weight', async ({ page, checkAccessibility }) => {
@@ -187,4 +258,26 @@ test('sliced files say their time and their weight', async ({ page, checkAccessi
   await expect(page.getByText('41 g').first()).toBeVisible();
   await expect(page.getByRole('button', { name: /Plate 1.*PETG/ })).toBeVisible();
   await checkAccessibility();
+
+  // Its author put a photo in it, which can stand for the project.
+  await page.getByRole('button', { name: 'Project actions' }).click();
+  await page.getByRole('menuitem', { name: 'Choose its picture' }).click();
+  const covers = page.getByRole('dialog', { name: 'Picture of the project' });
+  const brought = covers.getByRole('group', { name: 'Photos in arms.gcode.3mf' });
+  await brought.locator('label').click();
+  await expect(brought.getByRole('radio', { name: 'Photo 1' })).toBeChecked();
+  const photo = brought.locator('img');
+  expect(await photo.evaluate((image: HTMLImageElement) => image.decode().then(() => image.naturalHeight))).toBe(80);
+  await checkAccessibility();
+  await covers.getByRole('button', { name: 'Save' }).click();
+  await expect(covers).toBeHidden();
+  // It stands upright: which part of it lists show is asked at once.
+  const chosen = page.getByRole('dialog', { name: 'arms' });
+  await expect(chosen.getByRole('slider', { name: 'What small pictures show' })).toBeVisible();
+  await chosen.getByRole('button', { name: 'Save' }).click();
+  await expect(chosen).toBeHidden();
+  await expect(page.getByRole('button', { name: 'arms', exact: true }).locator('img')).toBeVisible();
+  const path = new URL(page.url()).pathname;
+  await page.goto('/projects');
+  await expect(page.locator(`li:has(a[href="${path}"]) img`).first()).toHaveAttribute('src', /photos\/[^/]+\/preview/);
 });

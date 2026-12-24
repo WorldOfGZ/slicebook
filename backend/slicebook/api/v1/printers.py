@@ -1,30 +1,35 @@
-"""Printers, which are only ever read, and the prints that they propose (docs/adr/0021)."""
+"""Printers, which are only ever read, and the prints that they propose (docs/adr/0021, 0029)."""
 
 import uuid
+from typing import Any
 
 from fastapi import APIRouter, status
 
-from slicebook.api.access import AdminDep, CallerDep, Db
-from slicebook.api.v1.files import describe_picture, picture_of
+from slicebook.api.access import AdminDep, CallerDep, Db, EditorDep, runs_instance
+from slicebook.api.v1.files import picture_of_plate
 from slicebook.core.errors import AppError, ErrorCode
 from slicebook.integrations import catalogue
-from slicebook.models import FileVersion, Printer, Project, Role, User
+from slicebook.models import FileVersion, Printer, Project, Result, Role, User
 from slicebook.schemas.integrations import SettingField
 from slicebook.schemas.printers import (
+    FittingFile,
+    JobClaim,
     NamedPrinter,
     OfferedFilament,
     OfferView,
     PrinterCosts,
     PrinterJob,
     PrinterKind,
+    PrinterMemory,
     PrinterSettings,
     PrinterSetup,
     PrinterUpdate,
     PrinterView,
+    RememberedJob,
     TriedPrices,
 )
 from slicebook.schemas.projects import Cost, ObjectPicture, Source
-from slicebook.services import costs, integration_settings, printers, rights
+from slicebook.services import costs, integration_settings, printers, prints, rights
 from slicebook.services.integration_settings import Values
 from slicebook.services.recognition import Match
 
@@ -33,13 +38,7 @@ _DONE = status.HTTP_204_NO_CONTENT
 
 
 def _drawn(version: FileVersion | None, plate: int | None) -> ObjectPicture | None:
-    """The picture of the plate, or else of the object."""
-    if version is None:
-        return None
-    for one in (version.details or {}).get("plates", []):
-        if one["number"] == plate and one["picture"]:
-            return describe_picture(version, plate)
-    return picture_of(version)
+    return picture_of_plate(version, plate) if version else None
 
 
 def _job(db: Db, user: User, match: Match | None) -> PrinterJob | None:
@@ -61,15 +60,17 @@ def _job(db: Db, user: User, match: Match | None) -> PrinterJob | None:
 def list_printers(db: Db, caller: CallerDep) -> list[PrinterView]:
     """What the printers are doing, as they said it a moment ago.
 
-    A job that comes from no project of the caller is not named. Accounts that only view see no
-    printer.
+    A job that comes from no project of the caller is not named, except to administrators when
+    nobody knows it. Accounts that only view see no printer.
     """
     if caller.user.role == Role.VIEWER:
         return []
+    names = runs_instance(caller)
     found = []
     for printer in printers.linked(db):
         live = printers.live(printer)
         state = live.state if live else None
+        unknown = state.job if live and state and not live.match else None
         found.append(
             PrinterView(
                 id=printer.id,
@@ -78,9 +79,68 @@ def list_printers(db: Db, caller: CallerDep) -> list[PrinterView]:
                 progress=state.progress if state else None,
                 left=state.left if state else None,
                 job=_job(db, caller.user, live.match if live else None),
+                unknown=unknown is not None,
+                file=_name(unknown.file) if unknown and names else None,
             )
         )
     return found
+
+
+def _name(path: str) -> str:
+    """Without the folders of the printer."""
+    return path.rpartition("/")[2]
+
+
+@router.get("/printers/{printer_id}/fits", operation_id="listFittingFiles")
+def list_fitting_files(db: Db, caller: CallerDep, printer_id: uuid.UUID) -> list[FittingFile]:
+    """What the name of a job that nobody recognises fits, in the projects of the caller."""
+    return [
+        FittingFile(
+            project_id=match.project_id,
+            version=Source(file_id=match.file_id, number=match.number),
+            plate=match.plate,
+        )
+        for match in printers.fits(db, caller.user, printer_id)
+    ]
+
+
+@router.put("/printers/{printer_id}/job", operation_id="claimPrinterJob", status_code=_DONE)
+def claim_printer_job(db: Db, caller: CallerDep, printer_id: uuid.UUID, body: JobClaim) -> None:
+    """Say where the job under way comes from. Nothing changes for the printer."""
+    said = printers.Claim(body.project_id, body.version.file_id, body.version.number, body.plate)
+    printers.claim(db, caller.user, printer_id, said)
+
+
+@router.get("/projects/{project_id}/printer-jobs", operation_id="listPrinterJobs")
+def list_printer_jobs(db: Db, access: EditorDep, caller: CallerDep) -> PrinterMemory:
+    """The last jobs of the printers that nobody wrote down, to fill in a print of a project."""
+    prints.check_on(db)
+    names = runs_instance(caller)
+    found, away = printers.remembered(db, access.user, access.project.id)
+    return PrinterMemory(
+        jobs=[
+            RememberedJob(
+                printer=one.printer,
+                printed_at=one.done.ended_at,
+                result=Result.SUCCESS if one.done.worked else Result.FAILED,
+                seconds=one.done.seconds,
+                grams=printers.grams(one.done),
+                # The offer knows what was in the printer. The printer itself forgot it.
+                filament=[
+                    OfferedFilament.model_validate(used)
+                    for used in (one.offer.filament if one.offer else one.done.filament)
+                ],
+                file=_name(one.done.job.file) if names else None,
+                version=Source(file_id=one.match.file_id, number=one.match.number)
+                if one.match
+                else None,
+                plate=one.match.plate if one.match else None,
+                offer=one.offer.id if one.offer else None,
+            )
+            for one in found
+        ],
+        away=away,
+    )
 
 
 def _prices(asked: costs.Asked | None, values: Values) -> PrinterCosts | None:
@@ -210,10 +270,25 @@ def list_offers(db: Db, caller: CallerDep) -> list[OfferView]:
                 seconds=offer.seconds,
                 grams=offer.grams,
                 filament=[OfferedFilament.model_validate(one) for one in offer.filament],
+                stopped=offer.stopped,
+                plates=len(_plates(version)),
+                pieces=_pieces(version, offer.plate),
                 object=_drawn(version, offer.plate),
             )
         )
     return found
+
+
+def _plates(version: FileVersion | None) -> list[dict[str, Any]]:
+    return ((version.details if version else None) or {}).get("plates", [])
+
+
+def _pieces(version: FileVersion | None, number: int | None) -> int | None:
+    plates = _plates(version)
+    if number is None and len(plates) > 1:
+        return None
+    found = [plate for plate in plates if number in {None, plate["number"]}]
+    return sum(len(plate.get("pieces", [])) for plate in found) or None
 
 
 @router.delete("/offers/{offer_id}", operation_id="declineOffer", status_code=_DONE)

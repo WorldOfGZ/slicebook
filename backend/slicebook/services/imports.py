@@ -16,7 +16,7 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
 from threading import Lock, Thread
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 
 from pydantic import (
     BaseModel,
@@ -32,9 +32,11 @@ from slicebook.core.database import open_database
 from slicebook.core.errors import AppError, ErrorCode
 from slicebook.core.logging import get_logger
 from slicebook.models import (
+    CENTRED,
     Cause,
     FileRole,
     FileVersion,
+    Hardware,
     ProjectFile,
     ProjectStatus,
     Result,
@@ -96,7 +98,7 @@ class _Copy:
 class _Plan:
     files: dict[str, list[_Copy]] = field(default_factory=dict)
     notes: list[tuple[str, Path]] = field(default_factory=list)
-    photos: list[tuple[str, Path]] = field(default_factory=list)
+    photos: list[tuple[str, Path, int]] = field(default_factory=list)
     # What an export names, and that is not in the folder.
     missing: list[str] = field(default_factory=list)
     manifest: _Manifest | None = None
@@ -107,7 +109,7 @@ class _Plan:
         for copies in self.files.values():
             yield from (copy.path for copy in copies)
         yield from (path for _title, path in self.notes)
-        yield from (path for _caption, path in self.photos)
+        yield from (path for _caption, path, _framing in self.photos)
 
 
 @dataclass(frozen=True)
@@ -163,12 +165,16 @@ class _File(_Known):
     name: _Name
     role: FileRole | None = None
     color: str | None = None
+    good: int | None = None
+    quantity: Annotated[int, Field(ge=0, le=999)] = 1
+    yields: Annotated[int, Field(ge=1, le=999)] = 1
     versions: list[_Version] = []
 
 
 class _Document(_Known):
     title: Annotated[str, StringConstraints(max_length=120)] = ""
     caption: Annotated[str, StringConstraints(max_length=200)] = ""
+    framing: Annotated[int, Field(ge=0, le=100)] = CENTRED
     file: _Name
 
 
@@ -177,10 +183,19 @@ class _Link(_Known):
     url: Annotated[str, StringConstraints(max_length=2000, pattern=r"^https?://\S+$")]
 
 
+class _Hardware(_Known):
+    name: Annotated[str, StringConstraints(min_length=1, max_length=120)]
+    quantity: Annotated[int, Field(ge=1, le=9999)] = 1
+    price: Annotated[float, Field(ge=0, le=100_000)] | None = None
+
+
+type _Color = Annotated[str, StringConstraints(pattern=r"^#[0-9a-f]{6}$")]
+
+
 class _Spool(_Known):
     name: Annotated[str, StringConstraints(max_length=200)]
     material: Annotated[str, StringConstraints(max_length=100)] | None = None
-    color: Annotated[str, StringConstraints(pattern=r"^#[0-9a-f]{6}$")] | None = None
+    color: _Color | None = None
     grams: Annotated[float, Field(gt=0, le=100_000)]
 
 
@@ -194,12 +209,24 @@ class _Sale(_Known):
     tax: _Amount
 
 
+class _FilamentCost(_Known):
+    name: Annotated[str, StringConstraints(max_length=200)] | None = None
+    material: Annotated[str, StringConstraints(max_length=100)] | None = None
+    color: _Color | None = None
+    grams: _Amount
+    price_per_kg: _Amount
+    price: _Amount
+    price_of: Literal["spool", "spools", "material", "usual"]
+    zero_price: bool = False
+
+
 class _Cost(_Known):
     total: _Amount
     currency: Annotated[str, StringConstraints(pattern=r"^[A-Z]{3}$")]
     parts: dict[_Name, _Amount] = {}
     basis: dict[_Name, _Amount] = {}
     sale: _Sale | None = None
+    filaments: list[_FilamentCost] = []
     printer: Annotated[str, StringConstraints(max_length=100)] | None = None
 
     @model_validator(mode="after")
@@ -213,6 +240,11 @@ class _Cost(_Known):
         return self
 
 
+class _FailedPiece(_Known):
+    label: Annotated[str, StringConstraints(max_length=200)]
+    name: Annotated[str, StringConstraints(max_length=100)] = ""
+
+
 class _Print(_Known):
     printed_at: datetime
     result: Result
@@ -223,6 +255,8 @@ class _Print(_Known):
     printer: Annotated[str, StringConstraints(max_length=100)] = ""
     seconds: int | None = None
     grams: float | None = None
+    failed_pieces: list[_FailedPiece] = []
+    lost: _Amount | None = None
     notes: _Text = ""
     spools: list[_Spool] = []
     cost: _Cost | None = None
@@ -245,6 +279,7 @@ class _Manifest(_Known):
     notes: list[_Document] = []
     photos: list[_Document] = []
     links: list[_Link] = []
+    hardware: list[_Hardware] = []
     prints: list[_Print] = []
 
 
@@ -346,7 +381,7 @@ def _exported(folder: Path, manifest: _Manifest) -> _Plan:
             plan.notes.append((note.title or path.stem, path))
     for photo in manifest.photos:
         if path := inside(library.PHOTOS, photo.file):
-            plan.photos.append((photo.caption, path))
+            plan.photos.append((photo.caption, path, photo.framing))
     return plan
 
 
@@ -374,7 +409,7 @@ def _guessed(folder: Path) -> _Plan:
         if kind in _NOTES and path.stat().st_size <= _LONGEST_NOTE:
             plan.notes.append((stem[:120], path))
         elif kind in _PHOTOS:
-            plan.photos.append(("", path))
+            plan.photos.append(("", path, CENTRED))
         else:
             number, base = 0, stem
             if ours := _OURS.match(path.name):
@@ -502,10 +537,10 @@ def _import(  # noqa: PLR0913 - what was asked
             lambda t=note_title, x=text: notes.add(db, project.id, user, t.strip() or "Note", x),
         )
     kept: dict[str, uuid.UUID] = {}
-    for caption, path in plan.photos:
+    for caption, path, framing in plan.photos:
 
-        def keep(at: Path = path, words: str = caption) -> None:
-            kept[at.name] = photos.adopt(db, project.id, user, at, words).id
+        def keep(at: Path = path, words: str = caption, part: int = framing) -> None:
+            kept[at.name] = photos.adopt(db, project.id, user, at, words, framing=part).id
 
         attempt(path, keep)
     if about:
@@ -532,12 +567,19 @@ def _bring_history(
             file.role = described.role or file.role
             if described.color and re.fullmatch("#[0-9a-f]{6}", described.color):
                 file.color = described.color
+            good = _version(found, file.name, described.good)
+            file.good = good.number if good else None
+            file.quantity = described.quantity
+            file.yields = described.yields if described.quantity == 1 else 1
             for version in described.versions:
                 _trace(found, file, version)
             if about.cover and about.cover.file == described.name:
                 project.cover = file.id
         if about.cover and about.cover.photo:
             project.cover = kept.get(about.cover.photo)
+        project.hardware = [
+            Hardware(**one.model_dump(), created_by=user.id) for one in about.hardware
+        ]
         for one in about.prints:
             printed = _version(found, one.file, one.number)
             entry = prints.restore(

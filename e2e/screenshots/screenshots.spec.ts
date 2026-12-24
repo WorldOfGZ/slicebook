@@ -1,26 +1,39 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { type BrowserContext, expect, type Locator, type Page, test } from '@playwright/test';
 
+import { labelOf, type Placed, plateOf } from '../plate';
 import { takeBanners } from './banner';
-import { Api, HERE, inside, OWNER, pretend, sql } from './instance';
+import { Api, HERE, inside, OWNER, pretend, ROOT, sql } from './instance';
 import { Album } from './picture';
 
 /** What is in the address bar of a visitor. The answers come from the container. */
 const ADDRESS = 'https://prints.example.com';
 const NOW = new Date('2026-12-22T14:30:00Z');
 
+/** What the server did at an hour of its own, at the hour of the pictures. */
+type Answer = Record<string, unknown>;
+const AT_THAT_TIME: Record<string, (answer: never) => unknown> = {
+  // The printer ended a moment ago.
+  '/api/v1/offers': (offers: Answer[]) => offers.map((one) => ({ ...one, printed_at: '2026-12-22T14:10:00Z' })),
+  // Slicebook has been there for a while.
+  '/api/v1/backups': (known: Answer) => ({
+    ...known,
+    copies: Array.from({ length: 7 }, (_, day) => ({ name: `${day}`, made_at: `2026-12-${22 - day}T03:12:00Z`, size: 1_240_000 })),
+  }),
+  '/api/v1/library/check': ({ last, ...rest }: { last: Answer }) => ({ ...rest, last: { ...last, ended_at: '2026-12-20T09:41:00Z' } }),
+};
+
 /** Open the instance at a public address, as if a proxy was in front of it. */
 async function publish(context: BrowserContext): Promise<void> {
   await context.route(`${ADDRESS}/**`, async (route) => {
     const { pathname, search } = new URL(route.request().url());
     const headers = { ...(await route.request().allHeaders()), 'x-forwarded-proto': 'https' };
-    // The printer ended at the hour of the pictures, and not of today.
-    if (pathname === '/api/v1/offers') {
-      const offers = (await (await route.fetch({ url: `${HERE}${pathname}`, headers, maxRetries: 3 })).json()) as object[];
-      await route.fulfill({ json: offers.map((one) => ({ ...one, printed_at: '2026-12-22T14:10:00Z' })) });
-      return;
-    }
     const response = await route.fetch({ url: `${HERE}${pathname}${search}`, headers, maxRedirects: 0, maxRetries: 3 });
-    await route.fulfill({ response });
+    const moved = AT_THAT_TIME[pathname];
+    if (moved) await route.fulfill({ json: moved((await response.json()) as never) });
+    else await route.fulfill({ response });
   });
 }
 
@@ -59,6 +72,7 @@ async function furnish(api: Api, projects: Map<string, Project>): Promise<void> 
   const cost = {
     currency: 'EUR', filament_price: 22, power: 110, electricity_price: 0.25, machine_price: 0.1,
     preparation: 5, hourly_price: 15, failures: 8, margin: 40, tax: 20,
+    materials: { ASA: 28 },
   };
   await api.call('PUT', '/integrations/cost', { enabled: true, settings: cost });
   await expect
@@ -84,6 +98,74 @@ interface Project {
   id: string;
   title: string;
   files: { id: string; name: string; versions: { number: number }[] }[];
+}
+
+/** What makes a whole feeder, on one plate. */
+const FEEDER: Placed[] = [
+  { name: 'gear', grams: 14, at: [66, 142], half: 34 },
+  { name: 'idler', grams: 6, at: [150, 162], half: 20 },
+  { name: 'body', grams: 31, at: [140, 92], half: [42, 26] },
+  { name: 'lever', grams: 9, at: [66, 66], half: [12, 30] },
+];
+
+/** Grams of each month of the year, and what of them was lost. */
+const YEAR = [
+  [420, 60], [610, 35], [380, 120], [900, 80], [740, 0], [520, 45], [310, 20], [280, 0], [860, 150], [1120, 70], [940, 0], [610, 90],
+] as const;
+
+/** A year of prints, and what they used. The last picture: they would be in the lists of the others. */
+async function takeYear(album: Album, page: Page, api: Api): Promise<void> {
+  const { id } = await api.call<{ id: string }>('POST', '/projects', { title: 'Shelf brackets' });
+  const spools = await api.call<{ id: string; name: string }[]>('GET', '/spools');
+  // The more a spool is used, the more often it is here.
+  const used = ['Yellow', 'Graphite', 'White', 'Yellow', 'Rust', 'Yellow', 'Blue', 'Graphite', 'White', 'Lilac', 'Rust', 'Moss'];
+  for (const [at, [grams, lost]] of YEAR.entries()) {
+    for (const part of [0, 1, 2]) {
+      const spool = spools.find(({ name }) => name.endsWith(used[(at + 5 * part) % used.length] ?? ''));
+      const own = Math.round(grams / 3);
+      const failed = part === 1 && lost ? { result: 'partial', cause: 'adhesion', lost } : {};
+      await api.call('POST', `/projects/${id}/prints`, {
+        result: 'success', printed_at: `2026-${String(at + 1).padStart(2, '0')}-${10 + part * 4}T16:20:00Z`,
+        printer: 'Workshop printer', seconds: own * 160, grams: own, spools: [{ id: spool?.id, grams: own }], ...failed,
+      });
+    }
+  }
+  await page.setViewportSize({ width: 1280, height: 1132 });
+  await page.goto(`${ADDRESS}/filament/statistics`);
+  await expect(page.getByRole('heading', { name: 'Month by month' })).toBeVisible();
+  await album.take(page, 'statistics');
+}
+
+/** A partial print, and what a project says of its prints. */
+async function takePlate(album: Album, page: Page, api: Api): Promise<void> {
+  const name = 'feeder_PETG_2h40m.gcode';
+  const { id } = await api.call<{ id: string }>('POST', '/projects', { title: 'Filament feeder' });
+  await page.setViewportSize({ width: 1280, height: 1500 });
+  await page.goto(`${ADDRESS}/projects/${id}`);
+  await button(page, 'Add files').first().click();
+  const file = { name, mimeType: 'text/plain', buffer: plateOf(FEEDER, '2h 40m 0s', 'Workshop printer') };
+  await dialog(page).getByLabel('Choose', { exact: true }).setInputFiles(file);
+  await button(dialog(page), 'Send').click();
+  await expect(page.getByText('2 h 40 min').first()).toBeVisible({ timeout: 20_000 });
+  const [plate] = (await api.call<Project>('GET', `/projects/${id}`)).files;
+  const failed = { result: 'partial', cause: 'adhesion', failed_pieces: [labelOf(FEEDER, 'idler')], lost: 6 };
+  for (const [day, said] of [[14, {}], [16, {}], [19, failed]] as const) {
+    await api.call('POST', `/projects/${id}/prints`, {
+      result: 'success', version: { file_id: plate?.id, number: 1 }, printer: 'Workshop printer',
+      printed_at: `2026-12-${day}T16:20:00Z`, seconds: 9600 + day * 10, grams: 60, ...said,
+    });
+  }
+  await page.reload();
+  const prints = page.getByRole('region', { name: 'Prints' });
+  await expect(prints.getByText('Failed: idler')).toBeVisible();
+  await prints.scrollIntoViewIfNeeded();
+  await album.take(page, 'spent', await around(prints, 24));
+
+  await button(prints, 'Write a print down').click();
+  await dialog(page).getByRole('radio', { name: 'Partial' }).check();
+  await dialog(page).getByLabel('Cause').selectOption({ label: 'Came off the plate' });
+  await dialog(page).getByRole('checkbox', { name: 'idler' }).check();
+  await album.take(page, 'partial', await around(dialog(page)));
 }
 
 test('the pictures of the documentation', async ({ browser }) => {
@@ -168,6 +250,14 @@ test('the pictures of the documentation', async ({ browser }) => {
   await button(page, 'See the details').click();
   await album.take(page, 'cost', await around(dialog(page)));
   await page.keyboard.press('Escape');
+  await button(page, 'See all the settings').click();
+  await album.take(page, 'print-settings', await around(dialog(page)));
+  await page.keyboard.press('Escape');
+
+  await button(page, 'Print again').click();
+  await expect(dialog(page).getByText('Enough is left')).toBeVisible();
+  await album.take(page, 'print-again', await around(dialog(page)));
+  await page.keyboard.press('Escape');
 
   // Windows.
   await page.goto(`${mount}?file=${arm?.id}`);
@@ -192,25 +282,68 @@ test('the pictures of the documentation', async ({ browser }) => {
   await field.evaluate((input: HTMLTextAreaElement, text) => (input.value = text), `${ADDRESS}/s/Qm4tN7xVbR2kLw9sYc6HfJd8ZpA3uEgT5oXiWn1vKrM`);
   await album.take(page, 'link', await around(dialog(page)));
 
+  // What the whole mount takes: two arms, and what is not printed.
+  const sliced = camera.files.find((one) => one.name === 'arm.gcode');
+  await api.call('PATCH', `/projects/${camera.id}/files/${sliced?.id}`, { quantity: 2 });
+  for (const [name, quantity, price] of [['M3 x 12 screw', 4, 0.06], ['M3 threaded insert', 4, 0.09], ['Ball head', 1, 7.5]]) {
+    await api.call('POST', `/projects/${camera.id}/hardware`, { name, quantity, price });
+  }
+  await page.goto(mount);
+  await button(page, 'Project actions').click();
+  await page.getByRole('menuitem', { name: 'One complete object' }).click();
+  await expect(dialog(page).getByText('Ball head')).toBeVisible();
+  await album.take(page, 'complete', await around(dialog(page)));
+  await button(dialog(page), 'Change: arm.gcode').click();
+  await expect(dialog(page).last().getByLabel('Number of prints')).toHaveValue('2');
+  // With the window that it came from, which is larger.
+  await album.take(page, 'complete-part', await around(page.getByRole('dialog', { includeHidden: true }).first()));
+
   // Settings.
+  await api.call('POST', '/library/check');
+  await expect.poll(async () => (await api.call<{ last: object | null }>('GET', '/library/check')).last, { timeout: 30_000 }).not.toBeNull();
   const { settings } = await api.call<{ settings: object }>('GET', '/settings');
   await api.call('PUT', '/settings', { ...settings, public_address: ADDRESS, trusted_proxies: ['172.18.0.0/16'] });
   await page.setViewportSize({ width: 1060, height: 1000 });
-  for (const name of ['integrations', 'people', 'printers', 'server'] as const) {
+  for (const name of ['integrations', 'people', 'printers', 'backup', 'server'] as const) {
     await page.goto(`${ADDRESS}/settings/${name}`);
     await expect(page.locator('.sections h2').first()).toBeVisible();
     await album.take(page, `settings-${name}`, await downTo(page.locator('.settings')));
   }
 
-  await page.setViewportSize({ width: 1280, height: 1000 });
+  // Tall enough for the whole window, down to its button.
+  await page.setViewportSize({ width: 1280, height: 1160 });
   await page.goto(`${ADDRESS}/settings/integrations`);
   await button(page, 'Set up: Cost').click();
   await expect(dialog(page).locator('dl')).toBeVisible();
+  await expect(dialog(page).getByLabel('ASA')).toBeVisible();
   await album.take(page, 'cost-settings', await around(dialog(page)));
+  await page.setViewportSize({ width: 1280, height: 1000 });
   await page.goto(`${ADDRESS}/settings/printers`);
   await button(page, 'Set up: Workshop printer').click();
   await expect(dialog(page).locator('dl')).toBeVisible();
   await album.take(page, 'printer-costs', await around(dialog(page)));
+
+  // Files that nobody sorted yet: a version that changed a little, one that is new, and one that is there already.
+  const example = (path: string) => readFileSync(join(ROOT, 'docs/examples/library', path));
+  const changed = example('camera-mount/arm.stl/v003_arm.stl');
+  changed.write('changed', 0, 'latin1');
+  const box = example('drawer-tray/tray.stl/v001_tray.stl');
+  box.write('changed', 0, 'latin1');
+  const files = { 'hook.stl': example('wall-hook/hook.stl/v001_hook.stl'), 'screw_box.stl': box, 'arm_v4.stl': changed };
+  // Wide enough for a file and its place on one line.
+  await page.setViewportSize({ width: 1680, height: 1400 });
+  await page.goto(`${ADDRESS}/`);
+  await expect(button(page, 'Add files')).toBeVisible();
+  await page.locator('input[type="file"]').setInputFiles(
+    Object.entries(files).map(([name, buffer]) => ({ name, mimeType: 'model/stl', buffer })),
+  );
+  const toSort = page.locator('section').filter({ has: page.getByRole('heading', { name: 'To sort' }) });
+  await expect(toSort.getByRole('listitem').locator('img')).toHaveCount(3);
+  sql("UPDATE waiting_files SET created_at = '2026-12-22 14:20:00'");
+  await page.goto(`${ADDRESS}/`);
+  await expect(toSort.getByRole('listitem').locator('img')).toHaveCount(3);
+  await album.take(page, 'to-sort', await around(toSort, 24));
+  for (const { id } of await api.call<{ id: string }[]>('GET', '/waiting')) await api.call('DELETE', `/waiting/${id}`);
 
   // A visitor, on a computer and on a phone, then the owner on a phone.
   const visitor = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'light' });
@@ -233,7 +366,14 @@ test('the pictures of the documentation', async ({ browser }) => {
   await album.take(small, 'phone-project');
   await small.goto(`${ADDRESS}/projects`);
   await album.take(small, 'phone-library');
+  await small.route('**/api/v1/health', (route) => route.abort());
+  await small.evaluate(() => window.dispatchEvent(new Event('offline')));
+  await expect(small.getByRole('heading', { name: 'Offline' })).toBeVisible();
+  await album.take(small, 'phone-offline');
 
   const versions = `${ADDRESS}/api/v1/projects/${camera.id}/files/${arm?.id}/versions`;
   await takeBanners(album, page, ADDRESS, (number) => `${versions}/${number}/picture`);
+  // The last ones: their projects would be in the other pictures.
+  await takePlate(album, page, api);
+  await takeYear(album, page, api);
 });

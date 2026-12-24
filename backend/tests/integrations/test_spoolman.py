@@ -4,10 +4,11 @@ from collections.abc import Iterator
 from datetime import UTC, datetime
 
 import pytest
-from integrations.spoolman import FakeSpoolman, fake_spoolman
+from integrations.spoolman import ORANGE, FakeSpoolman, fake_spoolman
 from pydantic import ValidationError
 
-from slicebook.integrations.contract import IntegrationError, Problem
+from slicebook.integrations.contract import IntegrationError, Problem, number_of
+from slicebook.integrations.outgoing import Outgoing
 from slicebook.integrations.spoolman.integration import Settings, Spoolman
 
 
@@ -27,13 +28,37 @@ def test_spools_are_described(server: FakeSpoolman) -> None:
     client = _client(server)
     client.check()
     orange, galaxy = client.spools()
-    assert (orange.id, orange.name, orange.material) == ("1", "Prusament Orange", "PETG")
+    assert (orange.id, number_of(orange.id)) == (ORANGE, "1")
+    assert (orange.name, orange.material) == ("Prusament Orange", "PETG")
     assert (orange.color, orange.left, orange.price_per_kg) == ("#f0b010", 120, 29.9)
     assert (galaxy.name, galaxy.color, galaxy.left) == ("Galaxy", "#111111", None)
     assert galaxy.price_per_kg == 19
     assert (orange.brand, orange.full, orange.location) == ("Prusament", 1000, "Shelf 1")
     assert orange.used_at == datetime(2026, 12, 20, 9, 30, tzinfo=UTC)
+    assert orange.added_at == datetime(2025, 12, 1, 10, tzinfo=UTC)
     assert (galaxy.brand, galaxy.full, galaxy.location, galaxy.used_at) == (None, 500, None, None)
+
+
+def test_each_price_goes_with_its_own_weight(server: FakeSpoolman) -> None:
+    """A spool does not always hold a kilogram, whatever its filament says."""
+
+    def price(kind: dict[str, object], **spool: object) -> tuple[float | None, bool]:
+        filament = {"id": 1, "name": "Red", "material": "PLA", **kind}
+        server.spools = {1: {"id": 1, "filament": filament, **spool}}
+        (found,) = _client(server).spools()
+        return found.price_per_kg and round(found.price_per_kg, 2), found.zero_price
+
+    kilogram = {"price": 14.95, "weight": 1000}
+    # Half a kilogram that has a price of its own, or not.
+    assert price(kilogram, price=14.95, initial_weight=500) == (29.9, False)
+    assert price(kilogram, initial_weight=500) == (14.95, False)
+    assert price(kilogram, price=7) == (7, False)
+    # Nobody gives spools away: the filament says what it is worth, and people are told.
+    assert price(kilogram, price=0, initial_weight=1000) == (14.95, True)
+    assert price({"weight": 1000}, price=0) == (None, False)
+    assert price({"price": 14.95}, price=0) == (None, False)
+    assert price({"price": 14.95}, initial_weight=500) == (29.9, False)
+    assert price({}) == (None, False)
 
 
 def test_a_spool_has_a_page(server: FakeSpoolman) -> None:
@@ -51,17 +76,18 @@ def test_the_page_is_on_the_web(server: FakeSpoolman, address: str) -> None:
         _client(server, page_address=address)
 
 
-def test_filament_is_taken_and_given_back(server: FakeSpoolman) -> None:
-    """Nothing else leaves than the number of the spool and the weight."""
+def test_it_is_only_read(server: FakeSpoolman) -> None:
+    """Two questions, and nothing with them."""
     client = _client(server)
-    client.use("1", 41.234)
-    client.use("1", -1.2)
-    assert server.asked == [
-        ("PUT", "/api/v1/spool/1/use", {"use_weight": 41.23}),
-        ("PUT", "/api/v1/spool/1/use", {"use_weight": -1.2}),
-    ]
-    with pytest.raises(IntegrationError):
-        client.use("../../secret", 1)
+    client.check()
+    client.spools()
+    assert server.asked == [("GET", "/api/v1/info", None), ("GET", "/api/v1/spool", None)]
+
+
+def test_no_integration_can_write() -> None:
+    """The only way out has no word for it (docs/adr/0028)."""
+    known = {name for name in vars(Outgoing) if not name.startswith("_")}
+    assert known == {"get", "text", "digest"}
 
 
 def test_a_proxy_may_want_a_password(server: FakeSpoolman) -> None:
@@ -72,35 +98,43 @@ def test_a_proxy_may_want_a_password(server: FakeSpoolman) -> None:
 
 
 @pytest.mark.parametrize(
-    ("mood", "problem", "done"),
+    ("mood", "problem"),
     [
-        (401, Problem.REFUSED, False),
-        (404, Problem.UNEXPECTED, False),
-        # It may have been counted before the failure.
-        (500, Problem.UNEXPECTED, None),
-        ("cut", Problem.UNREACHABLE, None),
-        ("html", Problem.UNEXPECTED, None),
+        (401, Problem.REFUSED),
+        (404, Problem.UNEXPECTED),
+        (500, Problem.UNEXPECTED),
+        (503, Problem.NOT_READY),
+        ("cut", Problem.UNREACHABLE),
+        ("half", Problem.UNREACHABLE),
+        ("html", Problem.UNEXPECTED),
         # Not followed: the address is the one that the administrator gave.
-        (302, Problem.UNEXPECTED, False),
+        (302, Problem.UNEXPECTED),
     ],
 )
 def test_failures_say_what_is_known(
-    server: FakeSpoolman, mood: int | str, problem: Problem, done: bool | None
+    server: FakeSpoolman, mood: int | str, problem: Problem
 ) -> None:
-    """Above all whether the change was made."""
+    """People have something to look at."""
     server.mood = mood
     with pytest.raises(IntegrationError) as failure:
-        _client(server).use("1", 10)
-    assert (failure.value.problem, failure.value.done) == (problem, done)
+        _client(server).spools()
+    assert failure.value.problem == problem
+
+
+def test_a_proxy_may_compress(server: FakeSpoolman) -> None:
+    """What comes out is the same."""
+    plain = _client(server).spools()
+    server.mood = "gzip"
+    assert _client(server).spools() == plain
 
 
 def test_nobody_answers() -> None:
-    """Nothing was sent: it can be done again."""
+    """It is asleep, or the address is wrong."""
     with fake_spoolman() as gone:
         client = _client(gone)
     with pytest.raises(IntegrationError) as failure:
-        client.use("1", 10)
-    assert (failure.value.problem, failure.value.done) == (Problem.UNREACHABLE, False)
+        client.spools()
+    assert failure.value.problem == Problem.UNREACHABLE
 
 
 def test_another_server_is_not_spoolman(server: FakeSpoolman) -> None:

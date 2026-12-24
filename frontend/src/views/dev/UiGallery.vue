@@ -4,8 +4,10 @@ import { ref } from 'vue';
 import HelpTip from '@/components/HelpTip.vue';
 import NewPasswordField from '@/components/NewPasswordField.vue';
 import ProjectPicture from '@/components/ProjectPicture.vue';
+import MaterialPrices from '@/components/MaterialPrices.vue';
 import SumBox from '@/components/SumBox.vue';
 import UiButton from '@/components/UiButton.vue';
+import UiCheck from '@/components/UiCheck.vue';
 import UiDialog from '@/components/UiDialog.vue';
 import UiEmpty from '@/components/UiEmpty.vue';
 import UiField from '@/components/UiField.vue';
@@ -41,10 +43,22 @@ const ROWS = [
 ];
 const LINK = 'https://slicebook.example/join#7Qm2vX9cR4tLw8Kp';
 
-const GROUPS = [{ name: 'link', title: 'Link' }, { name: 'costs', title: 'What it costs', double: true }];
+const GROUPS = [
+  { name: 'link', title: 'Link' },
+  { name: 'costs', title: 'What it costs', double: true },
+  { name: 'materials', title: 'Price of a kilogram, by material', whole: true },
+];
+const NO_SPOOL = { spools: 0, unpriced: 0, lowest: null, highest: null, zero: [] };
+const PRICED = [
+  { name: 'PLA', files: 5, spools: 29, unpriced: 1, lowest: 13.11, highest: 14.95, zero: ['Burgundy'] },
+  { ...NO_SPOOL, name: 'PETG', files: 2 },
+  { ...NO_SPOOL, name: 'TPU', files: 1 },
+];
+const prices = ref<Record<string, string>>({ 'materials/PETG': '22' });
 const SUMS = [{ name: 'Wear', amount: '0.20 EUR' }, { name: 'One hour', amount: '0.23 EUR' }];
 
 const name = ref('Support camera');
+const chosen = ref(true);
 const tags = ref(['camera']);
 const material = ref('pla');
 const journal = ref(true);
@@ -98,6 +112,8 @@ const dialog = ref(false);
         <UiSelect v-model="material" label="Material" :options="MATERIALS" />
         <UiSwitch v-model="journal" label="Keep a print journal" />
         <UiSwitch label="Not available" disabled />
+        <UiCheck v-model="chosen" label="The good version" hint="The one to share and to print." />
+        <UiCheck label="Not available" disabled />
       </div>
     </section>
 
@@ -112,6 +128,9 @@ const dialog = ref(false);
           <UiField label="Price" />
           <UiField label="A label that needs more than one line where there is little room for it" hint="For its whole life." />
           <SumBox about="1000 EUR over 5000 h" :lines="SUMS" total />
+        </template>
+        <template #materials>
+          <MaterialPrices v-model="prices" setting="materials" :materials="PRICED" source="Spoolman" currency="EUR" />
         </template>
       </UiFieldGroups>
     </section>

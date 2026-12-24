@@ -10,7 +10,7 @@ someone's days.
 
 ## Decision
 
-A print is written down when its owner wants to. It belongs to a project; the version, the plate
+A print is written down when its owner wants to. It belongs to a project. The version, the plate
 and the printer are optional. When an integration recognises a file of Slicebook on a printer, it
 offers to write the print down at the end. It never does so on its own, and a job that matches no
 file leaves no trace. The journal can be switched off.

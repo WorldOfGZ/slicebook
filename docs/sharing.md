@@ -9,7 +9,7 @@ On the page of a project that you own, choose **Share**.
 
 | Choice | What it does |
 | --- | --- |
-| **What is shared** | The whole project with its current files, or one version |
+| **What is shared** | The whole project, with the [good version](projects.md#versions) of each file, or one version |
 | **Also show notes, photos and links** | On by default. Turn it off to give the files alone |
 | **Valid for** | 7 days, 30 days, 1 year, or no limit |
 | **For whom?** | A reminder for you. Visitors never see it |
@@ -25,13 +25,13 @@ once when it is withdrawn, when the project is deleted, or when who made it lose
 
 ## What visitors see
 
-The title, the description, the current files, and the notes, photos and links if you left them.
+The title, the description, the good version of each file, and the notes, photos and links if you left them.
 
 ![The public page of a project](images/visitor.webp)
 
 On a phone, they get the same page, with the object to turn with a finger.
 
-They never see accounts, dates, comments of versions, old versions, prints, printers nor costs.
+They never see accounts, dates, comments of versions, other versions, prints, printers nor costs.
 
 **Files are cleaned copies.** Slicers write a lot in them: the name of an account, folders of your computer, the
 address and the key of your printer. The copies that visitors get do not have it, in 3MF, G-code, STEP, STL and OBJ.

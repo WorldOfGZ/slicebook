@@ -15,7 +15,7 @@ Slicebook is meant to be reachable from the internet, but does not require it.
 - Everything needs an account, except the pages under `/s/` and the health check. The first account
   needs the setup code of the container logs.
 - Passwords have 8 characters at least and are hashed with Argon2id. Whoever chooses one sees how
-  strong it is; a weak one is not refused. Two-step sign-in is available to everyone, and repeated
+  strong it is, and a weak one is not refused. Two-step sign-in is available to everyone, and repeated
   failures lock a username for 15 minutes. Someone who knows a username can therefore keep it from
   signing in for a while: browsers that are signed in already are not affected.
 - Sessions, tokens and links can be revoked at any time, and are only stored as fingerprints.

@@ -2,6 +2,8 @@
 
 The one exception is GitHub, for the new versions of Slicebook, if an administrator wants it
 (services/updates.py). The application asks nothing to anyone otherwise (docs/adr/0011).
+
+It only knows how to read: no integration can change anything elsewhere (docs/adr/0028).
 """
 
 import hashlib
@@ -32,7 +34,7 @@ _LARGEST = 10 * 1024 * 1024
 
 
 class Outgoing:
-    """Talks JSON to one server."""
+    """Asks questions to one server."""
 
     def __init__(
         self,
@@ -49,22 +51,21 @@ class Outgoing:
         }
 
     def get(self, path: str, query: dict[str, str] | None = None) -> Any:
-        """Read something."""
-        return self._ask("GET", path, params=query)
+        """Read something that is in JSON."""
+        try:
+            return json.loads(self._read(path, query))
+        except ValueError as exc:
+            raise IntegrationError(Problem.UNEXPECTED) from exc
 
     def text(self, path: str, query: dict[str, str] | None = None) -> str:
         """Read a text."""
-        return self._read("GET", path, params=query).decode(errors="replace")
-
-    def put(self, path: str, body: dict[str, Any]) -> Any:
-        """Change something."""
-        return self._ask("PUT", path, json=body)
+        return self._read(path, query).decode(errors="replace")
 
     def digest(self, path: str, size: int) -> str:
         """The SHA-256 of a file of a known size, without keeping it."""
         found = hashlib.sha256()
         left = size
-        with self._answer("GET", path) as answer:
+        with self._answer(path) as answer:
             for piece in answer.iter_bytes():
                 left -= len(piece)
                 if left < 0:
@@ -74,23 +75,17 @@ class Outgoing:
             raise IntegrationError(Problem.UNEXPECTED)
         return found.hexdigest()
 
-    def _ask(self, method: str, path: str, **more: Any) -> Any:
-        try:
-            return json.loads(self._read(method, path, **more))
-        except ValueError as exc:
-            raise IntegrationError(Problem.UNEXPECTED, done=None) from exc
-
-    def _read(self, method: str, path: str, **more: Any) -> bytes:
+    def _read(self, path: str, query: dict[str, str] | None) -> bytes:
         content = b""
-        with self._answer(method, path, **more) as answer:
+        with self._answer(path, query) as answer:
             for piece in answer.iter_bytes():
                 content += piece
                 if len(content) > _LARGEST:
-                    raise IntegrationError(Problem.UNEXPECTED, done=None)
+                    raise IntegrationError(Problem.UNEXPECTED)
         return content
 
     @contextmanager
-    def _answer(self, method: str, path: str, **more: Any) -> Iterator[httpx2.Response]:
+    def _answer(self, path: str, query: dict[str, str] | None = None) -> Iterator[httpx2.Response]:
         # Neither a proxy of the environment, nor another address that the answer would give.
         client = httpx2.Client(
             timeout=_TIMEOUT, auth=self._login, trust_env=False, follow_redirects=False
@@ -99,24 +94,19 @@ class Outgoing:
             with (
                 client,
                 client.stream(
-                    method, f"{self._base}{path}", headers=self._headers, **more
+                    "GET", f"{self._base}{path}", headers=self._headers, params=query
                 ) as answer,
             ):
                 _check(answer.status_code)
                 yield answer
-        except (httpx2.ConnectError, httpx2.ConnectTimeout, httpx2.InvalidURL) as exc:
+        except (httpx2.HTTPError, httpx2.InvalidURL) as exc:
             raise IntegrationError(Problem.UNREACHABLE) from exc
-        except httpx2.HTTPError as exc:
-            # Cut on the way: what was asked may be done.
-            raise IntegrationError(Problem.UNREACHABLE, done=None) from exc
 
 
 def _check(status: int) -> None:
     if status in {HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN}:
         raise IntegrationError(Problem.REFUSED)
     if status == HTTPStatus.SERVICE_UNAVAILABLE:
-        raise IntegrationError(Problem.NOT_READY, done=None)
-    if status >= HTTPStatus.INTERNAL_SERVER_ERROR:
-        raise IntegrationError(Problem.UNEXPECTED, done=None)
+        raise IntegrationError(Problem.NOT_READY)
     if status >= HTTPStatus.MULTIPLE_CHOICES:
         raise IntegrationError(Problem.UNEXPECTED)

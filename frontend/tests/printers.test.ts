@@ -1,14 +1,16 @@
 import { DOMWrapper, flushPromises } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { Cost, Offer, Printer, PrinterSetup, Project } from '@/api/client';
+import type { Cost, FittingFile, Offer, Printer, PrinterMemory, PrinterSetup, Project, RememberedJob } from '@/api/client';
 import { router } from '@/router';
 import { useSession } from '@/stores/session';
 import HomeView from '@/views/HomeView.vue';
 import ProjectView from '@/views/project/ProjectView.vue';
 import PrintersPage from '@/views/settings/PrintersPage.vue';
 
-import { fail, open, serve, signedIn } from './server';
+import en from '@/locales/en.json';
+
+import { EMPTY, agree, fail, open, serve, signedIn } from './server';
 
 vi.mock('@/three/read', () => ({ formatOf: () => undefined }));
 
@@ -37,12 +39,30 @@ const JOB: Printer['job'] = {
   project_id: 'p1', project: 'Game', version: { file_id: 'f1', number: 1 }, file_name: 'game.3mf',
   plate: 3, sure: false, object: null,
 };
-const PRINTING: Printer = { id: 'u1', name: 'U1', activity: 'printing', progress: 0.456, left: 7500, job: JOB };
+const PRINTING: Printer = {
+  id: 'u1', name: 'U1', activity: 'printing', progress: 0.456, left: 7500, job: JOB, unknown: false, file: null,
+};
+const UNKNOWN: Printer = { ...PRINTING, job: null, unknown: true };
+/** A project with a sliced file of two plates, after a mesh. */
+const plate = (number: number) => ({
+  number, name: '', seconds: 100, grams: 1, layers: null, objects: [], picture: false, pieces: [], filaments: [],
+});
+const version = {
+  number: 1, size: 10, sha256: 'x', comment: '', sent_as: null, created_at: '2026-12-21T10:00:00Z', author: null,
+  analysis: 'done', shape: null, picture: null, light: [], cost: null, sources: [],
+  details: { slicer: null, printer: 'Another', nozzle: null, layer_height: null, bed: [], personal: [], plates: [plate(1), plate(2)] },
+};
+const PROJECT = {
+  ...SUMMARY, description: '', cover: null, folder: 'game', created_at: SUMMARY.updated_at, notes: [], photos: [], links: [], hardware: [], complete: EMPTY, made: null, prints: [],
+  members: [], files: [{ id: 'f1', name: 'game.3mf', role: 'mesh', color: null, cleaned: true, versions: [version] }],
+} as unknown as Project;
 const OFFER: Offer = {
   id: 'o1', project_id: 'p1', project: 'Game', version: { file_id: 'f1', number: 1 }, file_name: 'game.3mf',
   number: 1, plate: 2, sure: false, printer: 'U1', printed_at: '2026-12-21T17:19:00Z', result: 'failed',
-  seconds: 5400, grams: 12.5, object: null,
-  filament: [{ material: 'PLA', color: '#111111', grams: 12 }, { material: 'PLA', color: '#ffffff', grams: 0.5 }],
+  seconds: 5400, grams: 12.5, object: null, stopped: [], plates: 2, pieces: null,
+  filament: [
+    { material: 'PLA', color: '#111111', grams: 12, loaded: false }, { material: 'PLA', color: '#ffffff', grams: 0.5, loaded: false },
+  ],
 };
 
 describe('the home page', () => {
@@ -50,11 +70,11 @@ describe('the home page', () => {
   afterEach(() => vi.useRealTimers());
 
   /** Every page is mounted by `open`, which has its own session. */
-  const start = async (printers: () => Printer[], offers: () => Offer[] = () => [], account = {}) => {
+  const start = async (printers: () => Printer[], offers: () => Offer[] = () => [], account = {}, routes = {}) => {
     const requests = serve({
-      'GET /projects': [SUMMARY], 'GET /recent-files': [],
+      'GET /projects': [SUMMARY], 'GET /recent-files': [], 'GET /waiting': [],
       'GET /printers': () => printers(), 'GET /offers': () => offers(),
-      'DELETE /offers/o1': undefined,
+      'DELETE /offers/o1': undefined, ...routes,
     });
     const { defineComponent, h, onBeforeMount } = await import('vue');
     const Page = defineComponent({
@@ -65,7 +85,8 @@ describe('the home page', () => {
       },
     });
     const wrapper = await open(Page, account, 'unused');
-    return { wrapper, asked: (route: string) => requests.filter((one) => one.route === route).length };
+    const bodies = (route: string) => requests.filter((one) => one.route === route).map(({ body }) => body);
+    return { wrapper, bodies, asked: (route: string) => bodies(route).length };
   };
 
   it('shows printers at work, then a quiet line for the others', async () => {
@@ -77,7 +98,8 @@ describe('the home page', () => {
     expect(lines[0]).toContain('U1 prints Game');
     expect(lines[0]).toContain('game.3mf, Plate 3');
     expect(lines[0]).toContain('45 %, 2 h 05 min left');
-    // What it prints is nobody's business.
+    // It comes from a project that this account does not see: nobody asks where from.
+    expect(lines[1]).not.toContain('Choose its project');
     expect(lines[1]).toContain('Voron prints something else');
     expect(lines[1]).toContain('Paused');
     expect(wrapper.findAll('p.waiting span').map((one) => one.text())).toEqual([
@@ -105,6 +127,197 @@ describe('the home page', () => {
     expect(asked('GET /printers')).toBe(2);
   });
 
+  describe('with several prints of a file', () => {
+    const FILAMENT = [{ material: 'PLA', color: '#111111', grams: 200, loaded: true }];
+    const ended = (id: string, printed_at: string, more: Partial<Offer> = {}): Offer => ({
+      ...OFFER, id, printed_at, result: 'success', sure: true, plate: null, plates: 1, seconds: 3600, grams: 200, filament: FILAMENT, ...more,
+    });
+    const THREE = [ended('o3', '2026-12-23T10:00:00Z'), ended('o2', '2026-12-22T10:00:00Z'), ended('o1', '2026-12-19T10:00:00Z')];
+    const lines = (wrapper: { findAll: (selector: string) => { text: () => string }[] }) =>
+      wrapper.findAll('section ul > li .text').map((one) => one.text()).filter((text) => text.startsWith('Game'));
+    const WRITE = { 'POST /projects/p1/prints': { id: 'new' }, 'GET /prints': [], 'DELETE /offers/o2': undefined, 'DELETE /offers/o3': undefined };
+
+    it('takes a single line, and writes them all down as the printer says', async () => {
+      const { wrapper, bodies, asked } = await start(() => [], () => THREE, {}, WRITE);
+      expect(lines(wrapper)).toEqual(['Game3 finished prints, U1, Dec 19 to 23, 3 h 00 min, 600 gSee them one by one']);
+      await click('Write all down: Game');
+      const sent = bodies('POST /projects/p1/prints');
+      // The oldest first, as they were made.
+      expect(sent.map((one) => (one as { offer: string }).offer)).toEqual(['o1', 'o2', 'o3']);
+      expect(sent[0]).toEqual({
+        result: 'success', printed_at: '2026-12-19T10:00:00Z', version: { file_id: 'f1', number: 1 }, plate: null, printer: 'U1',
+        seconds: 3600, grams: 200, failed_pieces: [], notes: '', offer: 'o1',
+      });
+      expect(useSession().journal).toBe('used');
+      // The rest of the page shows them.
+      expect(asked('GET /prints')).toBe(1);
+    });
+
+    it('finds their spools as someone would, and does without them', async () => {
+      const spool = { id: '7', source: 'Spoolman', name: 'Black', material: 'PLA', color: '#111111', left: 500, used_at: null };
+      let away = false;
+      const { bodies } = await start(() => [], () => THREE.slice(1), {}, { ...WRITE, 'GET /spools': () => (away ? fail(503, 'unavailable') : [spool]) });
+      useSession().features = ['printer_source', 'filament_source'];
+      await click('Write all down: Game');
+      expect(bodies('POST /projects/p1/prints')).toMatchObject([{ spools: [{ id: '7', grams: 200 }] }, { spools: [{ id: '7', grams: 200 }] }]);
+      away = true;
+      await click('Write all down: Game');
+      expect(bodies('POST /projects/p1/prints').at(-1)).not.toHaveProperty('spools');
+    });
+
+    it('does not write twice what was answered from somewhere else', async () => {
+      let list = THREE;
+      const { wrapper, bodies } = await start(() => [], () => list, {}, WRITE);
+      list = THREE.slice(2);
+      await click('Write all down: Game');
+      expect(bodies('POST /projects/p1/prints')).toMatchObject([{ offer: 'o1' }]);
+      expect(lines(wrapper)).toHaveLength(1);
+    });
+
+    it('keeps those that could not be written', async () => {
+      const left = [...THREE];
+      const { wrapper } = await start(() => [], () => left, {}, {
+        ...WRITE, 'POST /projects/p1/prints': () => (left.length < 3 ? fail(507, 'disk_full') : (left.pop(), { id: 'new' })),
+      });
+      await click('Write all down: Game');
+      expect(wrapper.get('[role="alert"]').text()).toContain(en.errors.disk_full);
+      expect(lines(wrapper)[0]).toContain('2 finished prints');
+    });
+
+    it('opens one by one', async () => {
+      const { wrapper, asked } = await start(() => [], () => THREE, {}, WRITE);
+      await click('See them one by one');
+      expect(lines(wrapper)).toHaveLength(4);
+      expect(lines(wrapper)[1]).toMatch(/^GameFinished, U1, Dec 23, 2026.* 1 h 00 min, 200 g$/);
+      const crosses = wrapper.findAll('button.decline');
+      await crosses[2]?.trigger('click');
+      await flushPromises();
+      expect(asked('DELETE /offers/o2')).toBe(1);
+      expect(lines(wrapper)).toHaveLength(3);
+      await click('Close the list');
+      expect(lines(wrapper)).toHaveLength(1);
+    });
+
+    it('asks before it leaves them all out', async () => {
+      const requests = await start(() => [], () => THREE, {}, WRITE);
+      await click('Do not write down: Game');
+      expect(dialog().text()).toContain('Do not write these 3 prints down?');
+      await click('Cancel');
+      expect(requests.asked('DELETE /offers/o1')).toBe(0);
+      await click('Do not write down: Game');
+      await click('Do not write down');
+      expect(['o1', 'o2', 'o3'].map((id) => requests.asked(`DELETE /offers/${id}`))).toEqual([1, 1, 1]);
+      expect(requests.wrapper.text()).not.toContain('To write down?');
+      expect(page.find('[role="dialog"]').exists()).toBe(false);
+    });
+
+    it('leaves apart what someone has to look at', async () => {
+      const { wrapper } = await start(() => [], () => [
+        ended('a', '2026-12-23T10:00:00Z', { result: 'partial', stopped: ['HIPS'], pieces: 4 }),
+        ended('b', '2026-12-23T09:00:00Z', { result: 'partial', stopped: ['HIPS', 'ARMS'], pieces: null }),
+        ended('c', '2026-12-22T10:00:00Z', { result: 'failed' }),
+        // Which plate it was, nobody knows.
+        ended('d', '2026-12-22T09:00:00Z', { plates: 3 }),
+        ended('e', '2026-12-22T08:00:00Z', { plates: 3 }),
+        ended('f', '2026-12-22T07:00:00Z', { version: null }),
+        // Two printers, the same day.
+        ended('g', '2026-12-21T10:00:00Z', { plate: 2, plates: 3, printer: 'Voron' }),
+        ended('h', '2026-12-21T09:00:00Z', { plate: 2, plates: 3, seconds: null, grams: null }),
+      ]);
+      expect(lines(wrapper).map((one) => one.replace(/, U1.*/, ''))).toEqual([
+        'Game1 object of 4 stopped by the printer', 'Game2 objects stopped by the printer', 'GameStopped', 'GameFinished', 'GameFinished', 'GameFinished',
+        'Game, Plate 22 finished prints, Voron and U1, Dec 21, 1 h 00 min, 200 gSee them one by one'.replace(/, U1.*/, ''),
+      ]);
+      expect(lines(wrapper).at(-1)).toContain('2 finished prints, Voron and U1, Dec 21, 1 h 00 min, 200 g');
+    });
+  });
+
+  describe('with a print that nobody recognises', () => {
+    const TWO = [SUMMARY, { ...SUMMARY, id: 'p2', title: 'Vase' }, { ...SUMMARY, id: 'p3', title: 'Read', role: 'viewer' }, { ...SUMMARY, id: 'p4', title: 'Empty', files: 0 }];
+    const MESH = { ...PROJECT.files[0], id: 'f0', name: 'mesh.stl', versions: [{ ...version, details: null }] };
+    const SLICED = { ...PROJECT.files[0], id: 'f2', name: 'vase.gcode', role: 'sliced', versions: [version, { ...version, number: 2 }] };
+    const VASE = { ...PROJECT, id: 'p2', title: 'Vase', files: [MESH, SLICED] };
+    const ask = (fits: FittingFile[], routes = {}, unknown = UNKNOWN) => start(() => [unknown], () => [], {}, {
+      'GET /projects': TWO, 'GET /printers/u1/fits': fits, 'GET /projects/p1': PROJECT, 'GET /projects/p2': VASE,
+      'PUT /printers/u1/job': undefined, ...routes,
+    });
+    const options = (label: string) => field(label).findAll('option').map((one) => one.text());
+
+    it('gives its name to who gets it, and to nobody else', async () => {
+      const { wrapper } = await ask([], {}, { ...UNKNOWN, file: 'red mug_PLA_3h1m.gcode' });
+      expect(wrapper.text()).toContain('red mug_PLA_3h1m.gcode');
+      await click('Choose its project: U1');
+      expect(dialog().text()).toContain('red mug_PLA_3h1m.gcode');
+      wrapper.unmount();
+      const member = await ask([]);
+      expect(member.wrapper.text()).toContain('U1 prints something else');
+      expect(member.wrapper.text()).not.toContain('red mug');
+    });
+
+    it('takes a project, then its sliced file, and looks again', async () => {
+      const { bodies, asked } = await ask([]);
+      await click('Choose its project: U1');
+      // Those that can be changed, and that have something to print.
+      expect(options('Project')).toEqual(['To choose', 'Game', 'Vase']);
+      expect(field('Project').element.value).toBe('');
+      expect(field('Project').attributes('required')).toBeDefined();
+      await field('Project').setValue('p2');
+      await flushPromises();
+      expect(options('File')).toEqual(['vase.gcode, v2', 'vase.gcode, v1', 'mesh.stl, v1']);
+      await field('Plate').setValue('2');
+      await submit();
+      expect(bodies('PUT /printers/u1/job')).toEqual([{ project_id: 'p2', version: { file_id: 'f2', number: 2 }, plate: 2 }]);
+      expect(page.find('[role="dialog"]').exists()).toBe(false);
+      expect(asked('GET /printers')).toBe(2);
+    });
+
+    it('proposes those that have a file of this name first', async () => {
+      const { bodies } = await ask([
+        { project_id: 'p2', version: { file_id: 'f2', number: 1 }, plate: 2 },
+        { project_id: 'p1', version: { file_id: 'f1', number: 1 }, plate: null },
+      ]);
+      await click('Choose its project: U1');
+      expect(dialog().text()).toContain('Several projects have a file of this name.');
+      expect(field('Project').element.value).toBe('p2');
+      expect(field('File').element.value).toBe('f2/1');
+      expect(field('Plate').element.value).toBe('2');
+      // A file without plates has none to choose.
+      await field('File').setValue('f0/1');
+      expect(dialog().findAll('label').map((one) => one.text())).toEqual(['Project', 'File']);
+      await submit();
+      expect(bodies('PUT /printers/u1/job')).toEqual([{ project_id: 'p2', version: { file_id: 'f0', number: 1 }, plate: null }]);
+    });
+
+    it('keeps the last project that was chosen, whatever answers last', async () => {
+      let answer: (project: unknown) => void = () => undefined;
+      await ask([], { 'GET /projects/p1': () => new Promise((resolve) => (answer = resolve)) });
+      await click('Choose its project: U1');
+      await field('Project').setValue('p1');
+      await field('Project').setValue('p2');
+      await flushPromises();
+      answer(PROJECT);
+      await flushPromises();
+      expect(options('File')).toContain('vase.gcode, v2');
+      await field('Project').setValue('');
+      expect(dialog().findAll('label').map((one) => one.text())).toEqual(['Project']);
+    });
+
+    it('says that it ended in the meantime', async () => {
+      await ask([], { 'PUT /printers/u1/job': () => fail(409, 'job_gone') });
+      await click('Choose its project: U1');
+      await field('Project').setValue('p1');
+      await flushPromises();
+      await submit();
+      expect(dialog().get('[role="alert"]').text()).toBe(en.errors.job_gone);
+    });
+
+    it('asks nothing when there is no project to choose', async () => {
+      const { wrapper } = await ask([], { 'GET /projects': [TWO[2], TWO[3]] });
+      expect(wrapper.text()).toContain('U1 prints something else');
+      expect(wrapper.text()).not.toContain('Choose its project');
+    });
+  });
+
   it('says nothing when printers cannot be asked, nor to who can only look', async () => {
     const { wrapper } = await start(() => fail(503, 'unavailable') as never);
     expect(wrapper.text()).toContain('Game');
@@ -116,22 +329,9 @@ describe('the home page', () => {
 });
 
 describe('writing down what a printer proposes', () => {
-  const plate = (number: number) => ({
-    number, name: '', seconds: 100, grams: 1, layers: null, objects: [], picture: false, filaments: [],
-  });
-  const version = {
-    number: 1, size: 10, sha256: 'x', comment: '', sent_as: null, created_at: '2026-12-21T10:00:00Z', author: null,
-    analysis: 'done', shape: null, picture: null, light: [], cost: null, sources: [],
-    details: { slicer: null, printer: 'Another', nozzle: null, layer_height: null, personal: [], plates: [plate(1), plate(2)] },
-  };
-  const project = {
-    ...SUMMARY, description: '', cover: null, folder: 'game', created_at: SUMMARY.updated_at, notes: [], photos: [], links: [], prints: [],
-    members: [], files: [{ id: 'f1', name: 'game.3mf', role: 'mesh', color: null, cleaned: true, versions: [version] }],
-  } as unknown as Project;
-
   it('starts with what really happened', async () => {
     const requests = serve({
-      'GET /projects/p1': project, 'GET /offers': [OFFER], 'GET /prints': [], 'POST /projects/p1/prints': { id: 'new' },
+      'GET /projects/p1': PROJECT, 'GET /offers': [OFFER], 'GET /prints': [], 'POST /projects/p1/prints': { id: 'new' },
     });
     await router.push('/projects/p1?offer=o1');
     await open(ProjectView, {}, 'unused');
@@ -151,11 +351,126 @@ describe('writing down what a printer proposes', () => {
   });
 
   it('opens nothing for an offer that is gone', async () => {
-    serve({ 'GET /projects/p1': project, 'GET /offers': [] });
+    serve({ 'GET /projects/p1': PROJECT, 'GET /offers': [] });
     await router.push('/projects/p1?offer=o1');
     await open(ProjectView, {}, 'unused');
     await vi.waitFor(() => expect(router.currentRoute.value.query.offer).toBeUndefined(), { timeout: 4000 });
     expect(page.find('[role="dialog"]').exists()).toBe(false);
+  });
+});
+
+describe('filling a print in from the printer', () => {
+  const DONE: RememberedJob = {
+    printer: 'U1', printed_at: '2026-12-21T17:19:00Z', result: 'failed', seconds: 5400, grams: 12.5,
+    filament: [{ material: 'PLA', color: '#111111', grams: 12.5, loaded: false }], file: null, version: null, plate: null, offer: null,
+  };
+  const day = (number: number, more: Partial<RememberedJob> = {}): RememberedJob =>
+    ({ ...DONE, printed_at: `2026-12-${number}T10:00:00Z`, ...more });
+  const START = 'Fill in from the printer';
+
+  async function start(memory: unknown, account = {}) {
+    const requests = serve({
+      'GET /projects/p1': PROJECT, 'GET /prints': [], 'POST /projects/p1/prints': { id: 'new' },
+      'GET /projects/p1/printer-jobs': memory,
+    });
+    await router.push('/projects/p1');
+    await open(ProjectView, account, 'unused');
+    useSession().features = ['printer_source'];
+    await click('Write a print down');
+    const sent = (route: string) => requests.filter((one) => one.route === route).map(({ body }) => body);
+    return { sent, saved: () => sent('POST /projects/p1/prints').at(-1) };
+  }
+  const lines = () => dialog().findAll('ul[aria-label="Last prints of the printers"] button');
+  const take = async (index: number) => {
+    await lines()[index]?.trigger('click');
+    await flushPromises();
+  };
+  const memory = (...jobs: RememberedJob[]): PrinterMemory => ({ jobs, away: [] });
+
+  it('reads the printers only when asked, and takes what one says', async () => {
+    const { sent, saved } = await start(memory(day(20, { result: 'success', seconds: null, grams: null, filament: [] }), DONE));
+    expect(sent('GET /projects/p1/printer-jobs')).toHaveLength(0);
+    await click(START);
+    expect(lines()[0]?.text()).toMatch(/^Finished.*U1$/);
+    expect(lines()[1]?.text()).toMatch(/^Stopped.*U1, 1 h 30 min, 13 g$/);
+    await field('Plate').setValue('2');
+    await take(1);
+    expect(lines()).toHaveLength(0);
+    expect(dialog().text()).toContain('Filled in with the print of');
+    // The list went away with what had the focus.
+    expect(document.activeElement?.textContent).toBe(START);
+    await submit();
+    expect(saved()).toMatchObject({
+      result: 'failed', printer: 'U1', plate: 2, seconds: 5400, grams: 12.5, printed_at: '2026-12-21T17:19:00.000Z',
+      version: { file_id: 'f1', number: 1 },
+    });
+    expect(saved()).not.toHaveProperty('offer');
+  });
+
+  it('knows the file by its name, and answers what was proposed', async () => {
+    const { saved } = await start(memory({ ...DONE, version: { file_id: 'f1', number: 1 }, plate: 2, offer: 'o1' }));
+    await click(START);
+    // Its name in the project, for who does not get the one on the printer.
+    expect(lines()[0]?.text()).toContain('game.3mf');
+    await take(0);
+    expect(field('Plate').element.value).toBe('2');
+    await submit();
+    expect(saved()).toMatchObject({ offer: 'o1', plate: 2 });
+  });
+
+  it('keeps nothing of the first choice after a second one', async () => {
+    const { saved } = await start(memory({ ...DONE, offer: 'o1' }, day(20, { result: 'success', seconds: 60, grams: null, filament: [] })));
+    await click(START);
+    await take(0);
+    await click(START);
+    await take(1);
+    await submit();
+    expect(saved()).toMatchObject({ result: 'success', seconds: 60, grams: 1 });
+    expect(saved()).not.toHaveProperty('offer');
+  });
+
+  it('shows the last ones first, with the names when they are given', async () => {
+    await start(memory(...[20, 19, 18, 17, 16, 15].map((one) => day(one, { file: `cube ${one}.gcode` }))));
+    await click(START);
+    expect(lines()).toHaveLength(4);
+    expect(lines()[0]?.text()).toContain('cube 20.gcode');
+    await click('Show older ones');
+    expect(lines()).toHaveLength(6);
+    // The same button closes the list.
+    await click(START);
+    expect(lines()).toHaveLength(0);
+  });
+
+  it('says why there is nothing to choose', async () => {
+    let answer: unknown = memory();
+    await start(() => answer);
+    await click(START);
+    expect(dialog().get('.memory').text()).toContain('No print to take');
+    await click(START);
+    answer = { jobs: [], away: ['U1'] };
+    await click(START);
+    expect(dialog().get('.memory').text()).toBe('U1 is off, or out of reach');
+    await click(START);
+    answer = fail(503, 'unavailable');
+    await click(START);
+    expect(dialog().get('.memory').text()).toBe(en.errors.unavailable);
+  });
+
+  it('is not proposed without a printer', async () => {
+    await start(memory());
+    expect(dialog().text()).toContain(START);
+    useSession().features = [];
+    await flushPromises();
+    expect(dialog().text()).not.toContain(START);
+  });
+
+  it('is not proposed for a print that a printer proposes already', async () => {
+    serve({ 'GET /projects/p1': PROJECT, 'GET /offers': [OFFER], 'GET /prints': [] });
+    await router.push('/projects/p1?offer=o1');
+    await open(ProjectView, {}, 'unused');
+    useSession().features = ['printer_source'];
+    await vi.waitFor(() => expect(page.find('[role="dialog"]').exists()).toBe(true), { timeout: 4000 });
+    expect(dialog().text()).not.toContain(START);
   });
 });
 
@@ -210,10 +525,11 @@ describe('the settings of printers', () => {
     const wrapper = await open(PrintersPage);
     expect(wrapper.text()).toContain('Printing now, at the top of the home page.');
     await click('Set up: U1');
-    await click('Forget what is saved');
+    await agree(requests, () => click('Forget what is saved'), 'It is erased at once.', 'Forget what is saved');
     expect(requests.find(({ route }) => route === 'PUT /printers/u1')?.body).toEqual({ name: 'U1', settings: { key: '' }, costs: {} });
     await click('Set up: U1');
-    await click('Forget this printer');
+    await field('Name').setValue('Workshop');
+    await agree(requests, () => click('Forget this printer'), 'Forget U1?', 'Forget this printer');
     expect(requests.some(({ route }) => route === 'DELETE /printers/u1')).toBe(true);
     expect(page.find('[role="dialog"]').exists()).toBe(false);
   });
@@ -222,7 +538,7 @@ describe('the settings of printers', () => {
     const number = (name: string, value: number | null = null) =>
       ({ name, kind: 'number', required: false, value, known: value !== null, group: null, suggestion: null, nullable: true }) as const;
     const cost = (total: number, parts: Record<string, number>, basis: Record<string, number>): Cost =>
-      ({ total, currency: 'EUR', parts, basis, sale: null, printer: null });
+      ({ total, currency: 'EUR', parts, basis, sale: null, printer: null, filaments: [] });
     const POWER = { power: 100, electricity_price: 0.25 };
     const usual = cost(0.13, { machine: 0.1, electricity: 0.03 }, { machine_price: 0.1, ...POWER });
     const own = cost(0.23, { machine: 0.2, electricity: 0.03 }, {

@@ -14,11 +14,11 @@ import zlib
 from pathlib import Path
 
 import pytest
-from library import archive
-from PIL import Image
+from library import archive, picture
+from PIL import ExifTags, Image
 
 from slicebook.metadata.__main__ import main
-from slicebook.metadata.details import Details, Personal
+from slicebook.metadata.details import MOST_PHOTOS, Details, Personal
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 
@@ -49,7 +49,10 @@ def test_gcode_of_snapmaker_orca(tmp_path: Path) -> None:
 
 
 def test_project_of_snapmaker_orca(tmp_path: Path) -> None:
-    """Four plates that were not sliced: what is on them, and neither time nor weight."""
+    """Four plates that were not sliced: what is on them, and neither time nor weight.
+
+    Their filaments are in test_planned.py.
+    """
     path = FIXTURES / "snapmaker-orca-2.4.2.3mf"
     details = Details.model_validate_json(main(path, ".3mf", tmp_path))
     assert (details.slicer, details.printer) == ("Snapmaker Orca 2.4.2", "Snapmaker U1")
@@ -61,7 +64,7 @@ def test_project_of_snapmaker_orca(tmp_path: Path) -> None:
         (4, "Feet", ["foot_left", "foot_right"]),
     ]
     assert all(plate.picture for plate in details.plates)
-    assert not any(plate.seconds or plate.grams or plate.filaments for plate in details.plates)
+    assert not any(plate.seconds or plate.grams for plate in details.plates)
     # Each part keeps the folder that it came from, and nothing else leads to someone.
     assert details.personal == [Personal.PATHS]
 
@@ -176,7 +179,8 @@ def test_the_largest_thumbnail_is_kept(tmp_path: Path) -> None:
     details = _read(tmp_path, ".gcode", text.encode())
     assert details.plates[0].picture
     with Image.open(tmp_path / "plate_1.webp") as picture:
-        assert (picture.size, picture.format) == ((300, 300), "WEBP")
+        # Larger than it was, up to what is useful.
+        assert (picture.size, picture.format) == ((800, 800), "WEBP")
     broken = _read(tmp_path, ".gcode", b"; thumbnail begin 9x9 4\n; AAA\n; thumbnail end\n")
     assert not broken.plates[0].picture
 
@@ -305,6 +309,77 @@ def test_a_plain_3mf(tmp_path: Path) -> None:
     assert _read(tmp_path, ".3mf", archive(a=b"")) == Details()
 
 
+MODEL_PHOTO = "Auxiliaries/Model Pictures/8820_1426_n"
+PROFILE_PHOTO = "Auxiliaries/Profile Pictures/8820_1426_n"
+
+
+def _sizes(folder: Path) -> list[tuple[int, int]]:
+    """Of the photos that were kept, in their order."""
+    found = sorted(folder.glob("photo_*.jpg"), key=lambda path: int(path.stem[6:]))
+    sizes: list[tuple[int, int]] = []
+    for path in found:
+        with Image.open(path) as photo:
+            sizes.append(photo.size)
+    return sizes
+
+
+def test_the_photos_that_come_with_a_model(tmp_path: Path) -> None:
+    """Its cover once, then those of the model, then those of the profile that are not the same."""
+    portrait = picture((60, 80), "WEBP")
+    details = _read(
+        tmp_path,
+        ".3mf",
+        _bambu(
+            **{
+                f"{PROFILE_PHOTO}.webp": portrait,
+                f"{PROFILE_PHOTO}_2.png": picture((50, 50), "PNG"),
+                f"{MODEL_PHOTO}.webp": portrait,
+                f"{MODEL_PHOTO}.JPG": picture((2000, 1000)),
+                "Auxiliaries/Assembly Guide/guide.pdf": b"%PDF",
+                "Auxiliaries/Model Pictures/notes.txt": b"words",
+                "Auxiliaries/.thumbnails/thumbnail_3mf.png": png((24, 18)),
+                "Auxiliaries/.thumbnails/thumbnail_middle.png": png((68, 51)),
+            }
+        ),
+    )
+    assert details.photos == 4
+    assert _sizes(tmp_path) == [(68, 51), (60, 80), (1600, 800), (50, 50)]
+    assert "8820" not in details.model_dump_json()
+
+
+def test_a_photo_of_a_model_does_not_say_where_it_was_taken(tmp_path: Path) -> None:
+    """The same rule as for the others."""
+    exif = Image.Exif()
+    exif[ExifTags.Base.Make] = "PhoneMaker"
+    exif[ExifTags.Base.Orientation] = 6
+    _read(tmp_path, ".3mf", _bambu(**{f"{MODEL_PHOTO}.jpg": picture((80, 40), exif=exif)}))
+    assert _sizes(tmp_path) == [(40, 80)]
+    assert b"PhoneMaker" not in (tmp_path / "photo_1.jpg").read_bytes()
+
+
+def test_a_photo_that_cannot_be_read_is_left_out(tmp_path: Path) -> None:
+    """The others stay, and so does everything that the file says of the print."""
+    damaged, good = b"a photo that lost a few points", picture((30, 20))
+    content = _bambu(
+        **{f"{MODEL_PHOTO}_1.jpg": damaged, f"{MODEL_PHOTO}_2.jpg": good[:200]}
+        | {f"{MODEL_PHOTO}_3.jpg": good}
+    )
+    details = _read(tmp_path, ".gcode.3mf", content.replace(damaged, damaged.upper()))
+    assert (details.photos, _sizes(tmp_path)) == (1, [(30, 20)])
+    assert details.plates[0].seconds == 9360
+
+
+def test_a_file_full_of_photos_gives_the_first_ones(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Neither more than a page can show, nor longer than someone waits."""
+    many = {f"{MODEL_PHOTO}_{number}.jpg": picture((number, 9)) for number in range(1, 31)}
+    assert _read(tmp_path, ".3mf", _bambu(**many)).photos == MOST_PHOTOS
+    monkeypatch.setattr("slicebook.metadata.__main__._PATIENCE", -1)
+    details = _read(tmp_path, ".3mf", _bambu(**many))
+    assert (details.photos, len(details.plates)) == (0, 2)
+
+
 @pytest.mark.parametrize(
     "wrong",
     [
@@ -325,6 +400,30 @@ def test_a_plate_without_a_good_picture_is_still_read(tmp_path: Path, content: b
     details = _read(tmp_path, ".gcode.3mf", _bambu(**{"Metadata/plate_1.png": content}))
     assert (details.plates[0].picture, details.plates[0].seconds is not None) == (False, True)
     assert not list(tmp_path.glob("*.webp"))
+
+
+def test_only_what_is_drawn_is_kept_of_a_picture(tmp_path: Path) -> None:
+    """Slicers draw the whole plate, and a small object is lost in it."""
+
+    def kept(size: tuple[int, int], box: tuple[int, int, int, int] | None) -> tuple[int, int]:
+        drawn = Image.new("RGBA", size)
+        if box:
+            drawn.paste((240, 176, 16, 255), box)
+        content = io.BytesIO()
+        drawn.save(content, "PNG")
+        _read(tmp_path, ".gcode.3mf", _bambu(**{"Metadata/plate_1.png": content.getvalue()}))
+        with Image.open(tmp_path / "plate_1.webp") as picture:
+            corner = picture.convert("RGBA").getpixel((picture.width // 2, picture.height // 2))
+            assert isinstance(corner, tuple)
+            assert corner[3] == (255 if box else 0)
+            return picture.size
+
+    # Never more than three times as large, nor more than 800 pixels.
+    assert kept((300, 300), (43, 72, 143, 122)) == (300, 150)
+    assert kept((512, 512), (6, 56, 506, 306)) == (800, 400)
+    assert kept((2000, 1000), (0, 0, 1600, 800)) == (800, 400)
+    assert kept((300, 300), (10, 10, 11, 200)) == (3, 570)
+    assert kept((100, 100), None) == (300, 300)
 
 
 def test_a_huge_picture_is_left_out(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -1,5 +1,6 @@
 """Pictures and light copies of versions, in /data: made by a browser, or found in a sliced file."""
 
+import re
 import shutil
 import uuid
 from pathlib import Path
@@ -8,7 +9,8 @@ from slicebook.core.config import get_settings
 from slicebook.storage import disk
 
 # The number changes when metadata/clean.py removes more: a copy made before is not given any more.
-_PUBLIC = "public-3"
+_PUBLIC = "public-4"
+_HEX = re.compile(r"[0-9a-f]{32}")
 
 
 def folder(version_id: uuid.UUID) -> Path:
@@ -26,6 +28,11 @@ def plate(version_id: uuid.UUID, number: int) -> Path:
     return folder(version_id) / f"plate_{number}.webp"
 
 
+def photo(version_id: uuid.UUID, number: int) -> Path:
+    """A photo that the author of a model put in the file."""
+    return folder(version_id) / f"photo_{number}.jpg"
+
+
 def light(version_id: uuid.UUID, number: int) -> Path:
     """The light copy of a plate, or of the whole object with 0 (metadata/light.py)."""
     return folder(version_id) / f"light_{number}.bin"
@@ -40,6 +47,14 @@ def lights(version_id: uuid.UUID) -> list[int]:
 def public(version_id: uuid.UUID) -> Path:
     """The copy without personal data that public links give (services/shares.py)."""
     return folder(version_id) / _PUBLIC
+
+
+def kept() -> set[uuid.UUID]:
+    """Every version that has something here."""
+    root = get_settings().pictures_dir
+    if not root.is_dir():
+        return set()
+    return {uuid.UUID(path.name) for path in root.iterdir() if _HEX.fullmatch(path.name)}
 
 
 def prepare(version_id: uuid.UUID) -> Path:

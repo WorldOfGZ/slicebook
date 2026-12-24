@@ -24,6 +24,7 @@ def _settings(**changes: object) -> dict[str, object]:
         "public_address": None,
         "max_upload_mb": 500,
         "check_updates": None,
+        "daily_copy": True,
         "log_level": "info",
         **changes,
     }

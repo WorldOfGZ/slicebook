@@ -1,7 +1,8 @@
 """What the application expects from an integration, and gives to it.
 
-An integration knows nothing of the database nor of the accounts: it answers questions. A new kind
-of question is a new class here, and a new word in ``Capability``.
+An integration knows nothing of the database nor of the accounts: it answers questions, and none of
+them changes anything elsewhere (docs/adr/0028). A new kind of question is a new class here, and a
+new word in ``Capability``.
 """
 
 from abc import ABC, abstractmethod
@@ -9,9 +10,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
-from typing import ClassVar
+from typing import Annotated, ClassVar
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
 
 class Capability(StrEnum):
@@ -43,13 +44,11 @@ class Problem(StrEnum):
 
 
 class IntegrationError(Exception):
-    """The other side did not do what was asked."""
+    """The other side did not answer what was asked."""
 
-    def __init__(self, problem: Problem, *, done: bool | None = False) -> None:
+    def __init__(self, problem: Problem) -> None:
         super().__init__(problem.value)
         self.problem = problem
-        # Whether a change was made all the same. None when nobody can tell.
-        self.done = done
 
 
 class Manifest(BaseModel):
@@ -93,6 +92,8 @@ class Integration(ABC):
 class Spool:
     """A spool of filament."""
 
+    # Its prints keep it, so it is never the one of another spool. Where the number of a spool that
+    # is gone is given again, a dash and what tells them apart follow it (``number_of``).
     id: str
     name: str
     material: str | None
@@ -108,20 +109,38 @@ class Spool:
     # What a new one holds, in grams: tells how full this one looks.
     full: float | None = None
     used_at: datetime | None = None
+    added_at: datetime | None = None
     # Its page where it is managed, for a browser: http or https, and without any password.
     page: str | None = None
+    # Whether it is given there as worth nothing. Its price is then the one of its kind: a price
+    # that nobody typed looks the same as a gift, and people are told.
+    zero_price: bool = False
+
+
+def number_of(spool_id: str) -> str:
+    """What people know a spool by, where it is managed."""
+    return spool_id.partition("-")[0]
 
 
 class FilamentSource(Integration):
-    """Knows the spools."""
+    """Knows the spools. Only read: what a print used says too little of what is left on one."""
 
     @abstractmethod
     def spools(self) -> list[Spool]:
         """Those that can be used."""
 
-    @abstractmethod
-    def use(self, spool_id: str, grams: float) -> None:
-        """Take filament from a spool, or give it back when negative."""
+
+def material_name(text: str) -> str:
+    """A material as it is compared: "pla  cf" is "PLA CF". Nothing is guessed further."""
+    return " ".join(text.split()).upper()
+
+
+# The price of a kilogram of each material, for the settings of a ``CostProvider``. The form has one
+# field for each material that people use, except those whose spools have a price.
+MaterialPrices = dict[
+    Annotated[str, StringConstraints(min_length=1, max_length=100), AfterValidator(material_name)],
+    Annotated[float, Field(ge=0, le=10_000)],
+]
 
 
 @dataclass(frozen=True)
@@ -129,7 +148,10 @@ class Used:
     """Filament of a print."""
 
     grams: float
+    # The one of its spool, or of those of its material. None when no spool says it.
     price_per_kg: float | None = None
+    # As ``material_name`` writes it.
+    material: str | None = None
 
 
 @dataclass(frozen=True)
@@ -144,6 +166,8 @@ class Work:
     printed: bool = False
     # What was typed for the printer, as a ``printer_type``. None when nothing was.
     printer: BaseModel | None = None
+    # The price of what is bought ready made for it, such as screws (docs/adr/0035).
+    hardware: float = 0
 
 
 @dataclass(frozen=True)
@@ -154,6 +178,26 @@ class Sale:
     before_tax: float
     margin: float
     tax: float
+
+
+class PriceOf(StrEnum):
+    """Where the price of a filament comes from."""
+
+    # It came with the question.
+    GIVEN = "given"
+    # What was typed for its material.
+    MATERIAL = "material"
+    # What was typed for all the others.
+    USUAL = "usual"
+
+
+@dataclass(frozen=True)
+class FilamentCost:
+    """What one filament of a print costs."""
+
+    price: float
+    price_per_kg: float
+    price_of: PriceOf
 
 
 @dataclass(frozen=True)
@@ -167,6 +211,8 @@ class Cost:
     basis: dict[str, float] = field(default_factory=dict)
     # Never a part of the cost. None for those who do not sell.
     sale: Sale | None = None
+    # One for each ``Work.filament``, in the same order. Empty when they cannot be told apart.
+    filaments: Sequence[FilamentCost] = ()
 
 
 class CostProvider(Integration):
@@ -201,6 +247,25 @@ class Job:
 
 
 @dataclass(frozen=True)
+class Loaded:
+    """What a printer has in one of its heads. Never what tells one spool from its twins."""
+
+    material: str | None
+    # As #rrggbb.
+    color: str | None
+    brand: str | None = None
+
+
+@dataclass(frozen=True)
+class LeftOut:
+    """The objects of a plate that were stopped, while the printer went on with the others."""
+
+    file: str
+    # What the printer knows them by, as in ``Piece.label`` (metadata/pieces.py).
+    labels: Sequence[str]
+
+
+@dataclass(frozen=True)
 class PrinterState:
     """What a printer is doing now. Shown, and never kept."""
 
@@ -210,6 +275,11 @@ class PrinterState:
     progress: float | None = None
     # In seconds.
     left: int | None = None
+    # One for each ``Finished.filament`` that the job will have, in the same order. None for a head
+    # that says nothing, and empty for the printers that never do.
+    loaded: Sequence[Loaded | None] = ()
+    # Of the job under way, or of the last one while the printer remembers it.
+    left_out: LeftOut | None = None
 
 
 @dataclass(frozen=True)
@@ -219,6 +289,9 @@ class JobFilament:
     material: str | None
     color: str | None
     grams: float
+    brand: str | None = None
+    # Whether this was really in the printer. Otherwise, it is only what the file asked for.
+    loaded: bool = False
 
 
 @dataclass(frozen=True)
@@ -245,8 +318,8 @@ class PrinterSource(Integration):
         """The last job that ended. Those before it are never looked at."""
 
     @abstractmethod
-    def finished(self, after: str) -> list[Finished]:
-        """The jobs that ended after this one, the oldest first."""
+    def finished(self, after: str | None = None) -> list[Finished]:
+        """The jobs that ended after this one, or all it remembers, the oldest first."""
 
     @abstractmethod
     def digest(self, job: Job) -> str:

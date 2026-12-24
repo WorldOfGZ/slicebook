@@ -37,8 +37,8 @@ an older version is read the same way when it is imported. No selling price chan
 - Another integration for costs answers with the same two parts, and gets its two groups of settings by naming them
   (`Group`). It may leave the sale out.
 - The question holds the number of plates and whether the print was written down (`Work`). A field can be added to it
-  without breaking an integration: the printer came with [ADR 0026](0026-prices-of-each-printer.md), and a material will
-  follow.
+  without breaking an integration: the printer came with [ADR 0026](0026-prices-of-each-printer.md), and the
+  material with [ADR 0027](0027-prices-by-material.md).
 - `POST /integrations/{id}/example` works prices out before they are saved, for administrators, and keeps nothing.
 
 ## Alternatives

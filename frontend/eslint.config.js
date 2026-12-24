@@ -19,7 +19,7 @@ export default tseslint.config(
     languageOptions: { parserOptions: { parser: tseslint.parser } },
   },
   {
-    files: ['src/**', 'share/**', 'tests/**', 'public/**'],
+    files: ['src/**', 'share/**', 'offline/**', 'tests/**', 'public/**'],
     languageOptions: { globals: globals.browser },
     settings: { 'vue-i18n': { localeDir: ['src/locales/*.json', 'share/locales/*.json'] } },
     rules: {

@@ -15,7 +15,7 @@ import { useSession } from '@/stores/session';
 import { canLighten } from '@/three/lighten';
 import VersionDetails from '@/views/project/VersionDetails.vue';
 
-import { fail, open } from './server';
+import { EMPTY, fail, open } from './server';
 
 const page = new DOMWrapper(document.body);
 type Lazy = () => Promise<{ default: Component }>;
@@ -172,8 +172,9 @@ describe('what a version costs', () => {
       cost: { total: 2.59, currency: 'EUR', parts: PARTS, basis: BASIS, sale: null, ...cost },
     } as unknown as Version;
     const file = { id: 'f1', name: 'arm.gcode', role: 'sliced', versions: [version] } as unknown as ProjectFile;
-    const project = { id: 'p1', files: [file], members: [] } as unknown as Project;
-    const wrapper = mount(VersionDetails, { props: { project, chosen: { file, version }, comparing: false }, attachTo: document.body });
+    // Only looked at: what is under the cost is told elsewhere.
+    const project = { id: 'p1', role: 'viewer', files: [file], hardware: [], complete: EMPTY, members: [] } as unknown as Project;
+    const wrapper = mount(VersionDetails, { props: { project, chosen: { file, version } }, attachTo: document.body });
     onTestFinished(() => wrapper.unmount());
     const button = wrapper.findAll('button').find((one) => one.text() === 'See the details');
     await button?.trigger('click');
@@ -200,7 +201,7 @@ describe('what a version costs', () => {
         // Its price keeps the decimals that a bill has.
         ['Electricity', '€0.06', '110 W for 2 h 18 min, at €0.1985 a kWh'],
         ['Wear of the printer', '€0.23', '2 h 18 min at €0.10 an hour'],
-        ['Preparation', '€1.25', '5 min at €15.00 an hour'],
+        ['Preparation', '€1.25', '5 min of your work at €15.00 an hour'],
         ['Failed prints', '€0.21', '8% of the prints'],
         ['Total cost', '€2.59'],
       ],
@@ -210,6 +211,41 @@ describe('what a version costs', () => {
         ['Tax', '€0.86', '20% of the price before tax'],
         ['Selling price', '€5.18'],
       ],
+    });
+  });
+
+  describe('filament by filament', () => {
+    const used = (name: string | null, more: object = {}) => ({
+      name, material: 'PLA', color: '#e72f1d', grams: 45, price_per_kg: 14.95, price: 0.67, price_of: 'spool', zero_price: false, ...more,
+    }) as Cost['filaments'][number];
+
+    it('has a line for each, with where its price comes from', async () => {
+      const { dialog, lines } = await show({
+        filaments: [
+          used('SnapSpeed Red'),
+          used('SnapSpeed Burgundy', { grams: 5, price: 0.07, zero_price: true }),
+          used(null, { price_of: 'spools', grams: 3, price: 0.04 }),
+          used(null, { material: 'PETG', color: null, grams: 9, price_per_kg: 22, price: 0.2, price_of: 'material' }),
+          used(null, { material: null, grams: 2, price_per_kg: 15, price: 0.03, price_of: 'usual' }),
+        ],
+      });
+      expect(lines().Costs?.[0]?.map((text: string) => text.replace(/\s+/g, ' '))).toEqual([
+        'Filament',
+        '€0.84',
+        'Red, 45 g at €14.95 a kilogram€0.67',
+        'Burgundy, 5 g at €14.95 a kilogram€0.07',
+        'PLA, 3 g at €14.95 a kilogram, as your other spools€0.04',
+        'PETG, 9 g at €22.00 a kilogram, your price€0.20',
+        '2 g at €15.00 a kilogram, usual price€0.03',
+        'Priced at zero in your filament manager: Burgundy. The price of the filament counts instead.',
+      ]);
+      // A colour that nobody told is not drawn.
+      expect(dialog.findAll('.color')).toHaveLength(4);
+    });
+
+    it('does not say the same amount twice for a single one', async () => {
+      const { lines } = await show({ filaments: [used('Red')] });
+      expect(lines().Costs?.[0]).toEqual(['Filament', '€0.84', 'Red, 45 g at €14.95 a kilogram']);
     });
   });
 

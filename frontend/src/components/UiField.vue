@@ -3,7 +3,13 @@ import { computed, ref, useAttrs, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 defineOptions({ inheritAttrs: false });
-const props = defineProps<{ label: string; hint?: string; error?: string }>();
+const props = defineProps<{
+  label: string;
+  hint?: string;
+  error?: string;
+  /** Under a visible name, the label is only read aloud. */
+  bare?: boolean;
+}>();
 const value = defineModel<string>({ default: '' });
 
 const { t } = useI18n();
@@ -20,7 +26,7 @@ const describedBy = computed(
 
 <template>
   <div class="field">
-    <div class="label">
+    <div class="label" :class="{ 'visually-hidden': bare }">
       <label :for="id">{{ label }}</label>
       <slot name="help" />
     </div>

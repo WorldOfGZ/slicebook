@@ -9,18 +9,30 @@ export const OWNER = { username: 'owner', password: 'correct horse battery' };
 export const OWNER_STATE = 'test-results/owner.json';
 
 /**
+ * The tests send the same few files to one instance, again and again: answer that this is known, as
+ * soon as the window says it.
+ */
+export const answerCopies = (page: Page) =>
+  page.addLocatorHandler(page.getByRole('button', { name: 'Add anyway' }), (button) => button.click());
+
+/**
  * Every test fails if its page reports an error (a content security policy violation shows up
  * there) or contacts another site.
  */
-export const test = base.extend<{ watch: void; checkAccessibility: (...ignored: string[]) => Promise<void> }>({
+export const test = base.extend<{ watch: void; cutOff: boolean; copies: boolean; checkAccessibility: (...ignored: string[]) => Promise<void> }>({
   // Each test comes from its own address, given by a pretend proxy: the limit on attempts per
   // address then applies to a test, not to all of them together.
   extraHTTPHeaders: async ({}, use) => {
     const part = () => randomInt(1, 255);
     await use({ 'X-Forwarded-For': `10.${part()}.${part()}.${part()}` });
   },
+  // Whether the test cuts the network: the browser then reports what it could not load.
+  cutOff: [false, { option: true }],
+  // Whether the test itself is about files that are there already.
+  copies: [false, { option: true }],
   watch: [
-    async ({ page, baseURL, browserName }, use) => {
+    async ({ page, baseURL, browserName, cutOff, copies }, use) => {
+      if (!copies) await answerCopies(page);
       const problems: string[] = [];
       page.on('pageerror', ({ message }) => {
         // When a page is left while it loads, WebKit calls what it gave up a failure.
@@ -29,7 +41,7 @@ export const test = base.extend<{ watch: void; checkAccessibility: (...ignored: 
       });
       page.on('console', (message) => {
         // The browser itself reports every refusal of the server, such as a wrong password.
-        const expected = /status of 4\d\d/.test(message.text());
+        const expected = /status of 4\d\d/.test(message.text()) || (cutOff && message.text().startsWith('Failed to load resource'));
         if (message.type() === 'error' && !expected) problems.push(`console: ${message.text()}`);
       });
       page.on('request', (request) => {
@@ -106,6 +118,8 @@ export async function createProject(page: Page, title: string): Promise<void> {
   await page.getByRole('button', { name: 'New project' }).first().click();
   await page.getByLabel('Title').fill(title);
   await page.getByLabel('Title').press('Enter');
+  // The home page has a button to add files too.
+  await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible();
 }
 
 /** Create a link with the button of the administrator, and read it. */

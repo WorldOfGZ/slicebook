@@ -3,26 +3,29 @@ import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { useAction } from '@/api/action';
-import { api, FILE_ROLES, type FileRole, type Project, type ProjectFile, unwrap, type Version } from '@/api/client';
+import { api, FILE_ROLES, type FileRole, type Print, type Project, type ProjectFile, unwrap, type Version } from '@/api/client';
 import type { Difference, Shown } from '@/components/ObjectViewer.vue';
 import FileName from '@/components/FileName.vue';
 import HelpTip from '@/components/HelpTip.vue';
 import ProjectPicture from '@/components/ProjectPicture.vue';
+import UiCheck from '@/components/UiCheck.vue';
 import UiConfirm from '@/components/UiConfirm.vue';
 import UiDialog from '@/components/UiDialog.vue';
 import UiField from '@/components/UiField.vue';
 import UiForm from '@/components/UiForm.vue';
 import UiMenu from '@/components/UiMenu.vue';
 import UiNotice from '@/components/UiNotice.vue';
-import UiSegments from '@/components/UiSegments.vue';
 import UiSelect from '@/components/UiSelect.vue';
 import UiTextArea from '@/components/UiTextArea.vue';
 import { formatOf } from '@/three/read';
 import { nextSide } from '@/three/turn';
 
 import ColorDialog from './ColorDialog.vue';
-import { before, find, originsOf, pictureOf } from './files';
+import { objectsOf, type Share } from './complete';
+import { currentOf, madeOf, originsOf, pictureOf, printsOf } from './files';
+import PartField from './PartField.vue';
 import PlateList from './PlateList.vue';
+import PrintedCard from './PrintedCard.vue';
 import SourcesDialog from './SourcesDialog.vue';
 import VersionDetails from './VersionDetails.vue';
 
@@ -34,15 +37,17 @@ const props = defineProps<{
   plate?: number;
   /** The object on screen, once it is there. */
   shown?: Shown;
+  /** The older version that this one is compared with. */
+  since?: Version;
   difference?: Difference;
 }>();
-/** Shows what changed since the version before, when there is one. */
-const comparing = defineModel<boolean>('comparing', { required: true });
 const emit = defineEmits<{
   changed: [];
   replaced: [file: ProjectFile];
   select: [file?: ProjectFile, number?: number];
   plate: [number: number];
+  print: [print: Print];
+  complete: [];
 }>();
 const { t } = useI18n();
 const { busy, error, run } = useAction();
@@ -50,15 +55,6 @@ const { busy, error, run } = useAction();
 const canEdit = computed(() => props.project.role !== 'viewer');
 const isCurrent = computed(() => props.version === props.file.versions.at(-1));
 const chosen = computed(() => ({ file: props.file, version: props.version }));
-const previous = computed(() => before(chosen.value));
-const views = computed(() => [
-  { value: 'alone' as const, label: t('compare.alone', { number: props.version.number }) },
-  { value: 'compared' as const, label: t('compare.with', { number: previous.value?.number }) },
-]);
-const view = computed({
-  get: () => (comparing.value ? 'compared' : 'alone'),
-  set: (value) => (comparing.value = value === 'compared'),
-});
 /** What the numbers of a comparison do not say. */
 const told = computed(() => {
   const { same, recolored } = props.difference ?? {};
@@ -66,15 +62,14 @@ const told = computed(() => {
   return recolored ? 'colors_too' : undefined;
 });
 const plates = computed(() => props.version.details?.plates ?? []);
+const prints = computed(() => printsOf(props.project, chosen.value));
 /** A CAD program also puts a picture in its files. It is not a plate: nothing is known about it. */
 const preview = computed(() => {
   const [only, ...others] = plates.value;
   const known = !only || only.seconds || only.grams || only.filaments.length || only.objects.length;
   return known || others.length || props.version.details?.slicer ? undefined : pictureOf(chosen.value, only.number);
 });
-const origins = computed(() =>
-  props.version.sources.flatMap(({ file_id, number }) => find(props.project, file_id, number) ?? []),
-);
+const origins = computed(() => madeOf(props.project, chosen.value));
 /** A plate is made from meshes, and a mesh from the file of a CAD program, when it is there. */
 const traceable = computed(() => props.file.role === 'sliced' || (props.file.role === 'mesh' && originsOf(props.project, props.file).length > 0));
 const painting = ref(false);
@@ -91,6 +86,22 @@ const ofVersion = computed(() => ({
   path: { ...ofFile.value.path, number: props.version.number },
 }));
 
+/** Which version is the good one, and why when nobody chose. */
+const goodHint = computed(() => {
+  const { good } = props.file;
+  const current = currentOf(props.file);
+  const same = current === props.version;
+  if (good) return same ? t('files.good_this') : t('files.good_other', { number: good });
+  return same ? t('files.good_last_this') : t('files.good_last_other', { number: current?.number });
+});
+function choose(good: boolean): void {
+  if (busy.value) return;
+  const number = good ? props.version.number : null;
+  void run(async () => {
+    emit('replaced', await unwrap(api.PUT(`${BASE}/good`, { params: ofFile.value, body: { number } })));
+  });
+}
+
 /** Lay the object on another side. It turns at once, and its picture follows. */
 function lay(side: number): void {
   if (busy.value) return;
@@ -104,6 +115,9 @@ const task = ref<Task>();
 const comment = ref('');
 const name = ref('');
 const role = ref<FileRole>('other');
+const share = ref<Share>({ quantity: 1, yields: 1 });
+/** Only what is printed is a part of the object. */
+const isPart = computed(() => ['mesh', 'sliced'].includes(role.value));
 
 function start(next?: Task): void {
   task.value = next;
@@ -111,6 +125,7 @@ function start(next?: Task): void {
   comment.value = props.version.comment;
   name.value = props.file.name;
   role.value = props.file.role;
+  share.value = { quantity: props.file.quantity, yields: props.file.yields };
 }
 
 defineExpose({ start });
@@ -125,12 +140,15 @@ const menu = computed(() => [
   { label: t('files.delete'), danger: true, act: () => start('delete_file') },
 ]);
 
-async function change(work: () => Promise<unknown>, next?: ProjectFile): Promise<void> {
-  if (!(await run(work))) return;
+/** `next` says what to show afterwards. */
+async function change<T>(work: () => Promise<T>, next: (done: T) => [file?: ProjectFile, number?: number]): Promise<void> {
+  let done: T | undefined;
+  if (!(await run(async () => void (done = await work())))) return;
   task.value = undefined;
-  emit('select', next);
+  emit('select', ...next(done as T));
   emit('changed');
 }
+const stay = (): [ProjectFile, number] => [props.file, props.version.number];
 
 const save = () =>
   task.value === 'comment'
@@ -141,31 +159,34 @@ const save = () =>
             body: { comment: comment.value },
           }),
         );
-      }, props.file)
+      }, stay)
     : change(
         () =>
           unwrap(
             api.PATCH(BASE, {
               params: ofFile.value,
-              body: { name: name.value, role: role.value },
+              body: { name: name.value, role: role.value, ...(isPart.value ? share.value : { quantity: 1, yields: 1 }) },
             }),
           ),
-        props.file,
+        stay,
       );
 
 const restore = () =>
   change(
     () => unwrap(api.POST(`${BASE}/versions/{number}/restore`, { params: ofVersion.value })),
-    props.file,
+    (restored) => [props.file, restored.versions.at(-1)?.number],
   );
 
 const remove = () =>
   task.value === 'delete_version'
     ? change(
         () => unwrap(api.DELETE(`${BASE}/versions/{number}`, { params: ofVersion.value })),
-        props.file,
+        () => [props.file],
       )
-    : change(() => unwrap(api.DELETE(BASE, { params: ofFile.value })));
+    : change(
+        () => unwrap(api.DELETE(BASE, { params: ofFile.value })),
+        () => [],
+      );
 </script>
 
 <template>
@@ -177,18 +198,28 @@ const remove = () =>
       </div>
       <UiNotice v-if="error && !task" kind="danger">{{ t(`errors.${error}`) }}</UiNotice>
       <p v-if="version.comment" class="comment">{{ version.comment }}</p>
-      <UiSegments v-if="previous" v-model="view" :label="t('compare.title')" :options="views" />
-      <p v-if="comparing && told" role="status">{{ t(`compare.${told}`) }}</p>
+      <UiCheck
+        v-if="canEdit && file.versions.length > 1"
+        class="good"
+        :model-value="file.good === version.number"
+        :label="t('files.good')"
+        :hint="goodHint"
+        @update:model-value="choose"
+      />
+      <slot name="compare" />
+      <p v-if="since && told" role="status">{{ t(`compare.${told}`) }}</p>
     </section>
 
+    <PrintedCard v-if="prints.length && !since" class="known" :prints="prints" :plates="plates" @see="emit('print', $event)" />
     <VersionDetails
       class="known"
-      :class="{ comparing }"
+      :class="{ comparing: since }"
       :project="project"
       :chosen="chosen"
-      :comparing="comparing"
+      :since="since"
       :difference="difference"
       :shape="shown?.shape"
+      @complete="emit('complete')"
     >
       <div v-if="shown && !shown.colored">
         <dt>{{ t('color.title') }}</dt>
@@ -235,6 +266,7 @@ const remove = () =>
         :project-id="project.id"
         :chosen="chosen"
         :plates="plates"
+        :prints="prints"
         :current="plate"
         @select="emit('plate', $event)"
       />
@@ -270,6 +302,7 @@ const remove = () =>
         <template v-else>
           <UiField v-model="name" :label="t('files.name')" :hint="t('files.name_hint')" maxlength="255" required autocomplete="off" />
           <UiSelect v-model="role" :label="t('files.role')" :options="roles" />
+          <PartField v-if="isPart" v-model="share" :objects="objectsOf(file)" />
         </template>
       </UiForm>
     </UiDialog>
@@ -350,6 +383,13 @@ h3 {
 
 .comment {
   white-space: pre-line;
+}
+
+.good {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  --surface-control: var(--surface-page);
 }
 
 .color {

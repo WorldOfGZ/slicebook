@@ -8,33 +8,58 @@ import UiField from '@/components/UiField.vue';
 import UiSelect from '@/components/UiSelect.vue';
 import { useMeasures } from '@/i18n/format';
 
-import { blank, type Row } from './filament';
+import { blank, type Ended, type Row, servedFor } from './filament';
 
 /** The filament of a print: how much, and from which spool. */
-const props = defineProps<{ spools: Spool[] }>();
+const props = defineProps<{
+  spools: Spool[];
+  /** When a printer says that it ended. */
+  job?: Ended | undefined;
+}>();
 const rows = defineModel<Row[]>({ required: true });
 const { t } = useI18n();
 const { grams } = useMeasures();
 
-const options = computed(() => [
-  { value: '', label: t('spools.none') },
-  ...props.spools.map(({ id, name, material, left }) => ({
+const options = computed(() =>
+  props.spools.map(({ id, name, material, left }) => ({
     value: id,
     label: [name, material, left !== null && t('spools.left', { weight: grams(left) })]
       .filter(Boolean)
       .join(', '),
   })),
-]);
+);
 const found = (id: string) => props.spools.find((one) => one.id === id);
-/** One that is not at hand any more: a print keeps it. */
-const optionsOf = ({ spool }: Row) =>
-  !spool || found(spool) ? options.value : [...options.value, { value: spool, label: t('spools.gone', { id: spool }) }];
+function optionsOf({ spool, kept, likely = [] }: Row) {
+  const none = { value: '', label: t('spools.none') };
+  // One that its manager does not have any more: a print keeps it.
+  const gone = kept && !found(kept.id)
+    ? [{ value: kept.id, label: t('spools.gone', { name: kept.name, source: kept.source ?? t('filament.manager') }) }]
+    : [];
+  // With a single one, chosen already, there is nothing to look for.
+  if (!likely.some((id) => id !== spool)) return [none, ...options.value, ...gone];
+  const first = likely.flatMap((id) => options.value.filter(({ value }) => value === id));
+  const others = options.value.filter(({ value }) => !likely.includes(value));
+  return [
+    none,
+    ...first.map((one) => ({ ...one, group: t('spools.likely') })),
+    ...[...others, ...gone].map((one) => ({ ...one, group: t('spools.others') })),
+  ];
+}
+
+/** Without a spool, what to look for. With one that was found, how: people correct it otherwise. */
+function told({ material, loaded, spool, clue, likely }: Row): string | undefined {
+  if (spool) return clue && t(`spools.from_${clue}`);
+  if (!material) return undefined;
+  const wanted = t(loaded ? 'spools.loaded' : 'spools.wanted', { material });
+  return likely?.length ? `${wanted} ${t('spools.several')}` : wanted;
+}
 
 /** Said, not refused: people may know better than the numbers. */
 function missing(row: Row): string | undefined {
-  const left = found(row.spool)?.left;
-  if (left === undefined || left === null || Number(row.grams) <= left) return undefined;
-  return t('spools.short', { weight: grams(left) });
+  const spool = found(row.spool);
+  // Used by this print: what is left is what it did not take.
+  if (!spool || spool.left === null || servedFor(spool, props.job)) return undefined;
+  return Number(row.grams) > spool.left ? t('spools.short', { weight: grams(spool.left) }) : undefined;
 }
 
 function change(index: number, more: Partial<Row>): void {
@@ -44,7 +69,12 @@ function change(index: number, more: Partial<Row>): void {
 
 <template>
   <fieldset>
-    <legend>{{ t('spools.title') }}</legend>
+    <legend class="visually-hidden">{{ t('spools.title') }}</legend>
+    <!-- One line of names for every row: the fields below start together, whatever is said under them. -->
+    <div class="names" aria-hidden="true">
+      <span>{{ t('spools.title') }}</span>
+      <span>{{ t('spools.grams') }}</span>
+    </div>
     <div v-for="(row, index) in rows" :key="index" class="row">
       <span class="swatch" :style="{ background: (found(row.spool)?.color ?? row.color) || 'none' }" />
       <div class="spool">
@@ -53,14 +83,15 @@ function change(index: number, more: Partial<Row>): void {
           :label="t('spools.spool', { number: index + 1 })"
           :options="optionsOf(row)"
           bare
-          @update:model-value="change(index, { spool: $event })"
+          @update:model-value="change(index, { spool: $event, clue: undefined })"
         />
-        <p v-if="row.material && !row.spool" class="muted">{{ t('spools.wanted', { material: row.material }) }}</p>
+        <p v-if="told(row)" class="muted">{{ told(row) }}</p>
         <p v-if="missing(row)" class="short" role="status">{{ missing(row) }}</p>
       </div>
       <UiField
         :model-value="row.grams"
         :label="t('spools.grams')"
+        bare
         type="number"
         inputmode="decimal"
         min="0"
@@ -83,24 +114,30 @@ fieldset {
   border: 0;
 }
 
-legend {
-  padding: 0;
+.names,
+.row {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr) 6rem;
+  align-items: start;
+  gap: var(--space-2);
+}
+
+.names {
+  /* As close to the fields as any other label */
+  margin-bottom: calc(var(--space-1) - var(--space-3));
   font-size: var(--text-sm);
   font-weight: var(--weight-strong);
 }
 
-.row {
-  display: grid;
-  grid-template-columns: 1.25rem minmax(0, 1fr) 6rem;
-  align-items: end;
-  gap: var(--space-2);
+.names > :first-child {
+  grid-column: 1 / 3;
 }
 
 .swatch {
-  align-self: end;
   width: 1.25rem;
   height: 1.25rem;
-  margin-bottom: calc((var(--touch) - 1.25rem) / 2);
+  /* In the middle of the fields next to it */
+  margin-top: calc((var(--touch) - 1.25rem) / 2);
   border: 1px solid var(--line-control);
   border-radius: 50%;
 }
@@ -118,10 +155,6 @@ legend {
 
 .short {
   color: var(--warning);
-}
-
-.row:has(.muted, .short) {
-  align-items: start;
 }
 
 .add {

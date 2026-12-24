@@ -1,9 +1,9 @@
-import { flushPromises, mount } from '@vue/test-utils';
+import { DOMWrapper, flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 import type { Component } from 'vue';
 
-import type { Account, SessionState } from '@/api/client';
+import type { Account, Project, SessionState } from '@/api/client';
 import { router } from '@/router';
 import { useSession } from '@/stores/session';
 
@@ -15,22 +15,22 @@ export function fail(status: number, code: string): Response {
 }
 
 /**
- * A pretend server. Routes are written "GET /users"; a function receives the body of the request.
+ * A pretend server. Routes are written "GET /users". A function receives the body of the request.
  * Returns the requests it got, so that a test can check what was sent.
  */
 export function serve(routes: Record<string, Answer>) {
-  const requests: { route: string; body: unknown; headers: Headers }[] = [];
+  const requests: { route: string; query: URLSearchParams; body: unknown; headers: Headers }[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, options) => {
     const request =
       input instanceof Request ? input : new Request(new URL(input, window.location.href), options);
     // As a browser does: nothing leaves once it was stopped.
     request.signal.throwIfAborted();
-    const { pathname } = new URL(request.url);
+    const { pathname, searchParams: query } = new URL(request.url);
     const route = `${request.method} ${pathname.replace('/api/v1', '')}`;
     const text = await request.text();
     const json = request.headers.get('content-type')?.includes('json');
     const body: unknown = json ? JSON.parse(text) : undefined;
-    requests.push({ route, body, headers: request.headers });
+    requests.push({ route, query, body, headers: request.headers });
     if (!(route in routes)) throw new Error(`unexpected request: ${route}`);
     const answer = routes[route];
     // An answer may take its time.
@@ -40,6 +40,9 @@ export function serve(routes: Record<string, Answer>) {
   });
   return requests;
 }
+
+/** What a project says of a complete object while nothing is sliced nor bought. */
+export const EMPTY: Project['complete'] = { files: [], hardware: null, total: null, price: null, currency: null };
 
 export const OWNER: Account = {
   id: 'owner-id',
@@ -69,4 +72,29 @@ export async function open(
   const wrapper = mount(page, { global: { plugins: [pinia, router] }, attachTo: document.body });
   await flushPromises();
   return wrapper;
+}
+
+/**
+ * Something that takes away asks first. Checks that nothing left before the answer, that "Cancel"
+ * sends nothing either, then says yes.
+ */
+export async function agree(
+  requests: { route: string }[],
+  ask: () => Promise<unknown>,
+  says: string,
+  button: string,
+): Promise<void> {
+  const windows = () => new DOMWrapper(document.body).findAll('[role="dialog"]');
+  const press = async (name: string) => {
+    await windows().at(-1)?.findAll('button').find((one) => one.text() === name)?.trigger('click');
+    await flushPromises();
+  };
+  const sent = requests.length;
+  for (const answer of ['Cancel', button]) {
+    await ask();
+    expect(windows().at(-1)?.text()).toContain(says);
+    expect(requests).toHaveLength(sent);
+    await press(answer);
+  }
+  expect(requests.length).toBeGreaterThan(sent);
 }

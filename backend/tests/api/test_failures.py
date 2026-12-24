@@ -65,6 +65,7 @@ def _job(admin: Browser) -> dict[str, Any]:
     [
         ("_clean_up", main._clean_up_daily, "daily clean-up failed"),
         ("_look_for_updates", main._look_for_updates_daily, "looking for updates failed"),
+        ("_settle_spools", main._settle_spools_daily, "spools of older prints"),
     ],
 )
 def test_the_daily_work_survives_a_failure(
@@ -90,6 +91,24 @@ def test_the_daily_work_survives_a_failure(
     with structlog.testing.capture_logs() as logs, pytest.raises(KeyboardInterrupt):
         asyncio.run(loop())
     assert _events(logs) == [(event, "RuntimeError")] * 2
+
+
+def test_older_prints_wait_for_the_spools(monkeypatch: pytest.MonkeyPatch) -> None:
+    """After a power cut, what knows them may start well after Slicebook."""
+    answers = iter([False] * 8 + [True, False])
+    pauses: list[float] = []
+
+    async def at_once(seconds: float) -> None:
+        pauses.append(seconds)
+        if len(pauses) == 10:
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(main, "_settle_spools", lambda: next(answers))
+    monkeypatch.setattr(main.asyncio, "sleep", at_once)
+    with pytest.raises(KeyboardInterrupt):
+        asyncio.run(main._settle_spools_daily())
+    minutes = [pause / 60 for pause in pauses]
+    assert minutes == [1, 2, 4, 8, 16, 32, 60, 60, 24 * 60, 1]
 
 
 def test_a_stop_waits_for_the_work_under_way(monkeypatch: pytest.MonkeyPatch) -> None:

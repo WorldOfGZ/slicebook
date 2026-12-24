@@ -1,8 +1,8 @@
 # Publish a version
 
 For the maintainer. A tag does the rest: `.github/workflows/release.yml` builds the image for amd64 and arm64, tries both,
-publishes them on `ghcr.io`, writes the GitHub release from `CHANGELOG.md`, and opens a pull request that files the
-changelog.
+publishes them on `ghcr.io`, writes the GitHub release from `CHANGELOG.md`, opens a discussion about it in the
+**Announcements** category, which must keep that name, and opens a pull request that files the changelog.
 
 ## Each time
 

@@ -17,6 +17,9 @@ _BY_EXTENSION = {
     f".{extension}": role for role, listed in _ROLES.items() for extension in listed.split()
 }
 
+# What the interface draws (frontend/src/three/read.ts). A sliced 3MF holds movements, not a shape.
+DRAWN = (".3mf", ".obj", ".stl")
+
 _ZIP = {".3mf", ".gcode.3mf", ".f3z", ".fcstd", ".ufp"}
 _TEXT = {".gcode", ".gco", ".obj"}
 _START = 4096

@@ -11,10 +11,10 @@ import { fail, open, serve } from './server';
 
 const page = new DOMWrapper(document.body);
 const spool = (id: string, name: string, more: Partial<Spool> = {}): Spool => ({
-  id, name: `Snapmaker SnapSpeed ${name}`, brand: 'Snapmaker', material: 'PLA', color: '#8c9099', left: 900, full: 1000,
-  price_per_kg: null, location: 'R1 E1', used_at: null, page: `http://nas:7912/spool/show/${id}`, source: 'Spoolman', ...more,
+  id, number: id.split('-')[0] ?? id, name: `Snapmaker SnapSpeed ${name}`, brand: 'Snapmaker', material: 'PLA', color: '#8c9099', left: 900, full: 1000,
+  price_per_kg: null, location: 'R1 E1', used_at: null, page: `http://nas:7912/spool/show/${id.split('-')[0]}`, source: 'Spoolman', zero_price: false, ...more,
 });
-const RED = spool('20', 'Red', { color: '#e72f1d', left: 68, used_at: '2026-12-19T12:00:00Z' });
+const RED = spool('20-1764583200', 'Red', { color: '#e72f1d', left: 68, used_at: '2026-12-19T12:00:00Z' });
 const SPOOLS = [
   RED,
   spool('4', 'Red', { color: '#e72f1d', left: 1000, location: 'Stock' }),
@@ -22,7 +22,7 @@ const SPOOLS = [
   spool('10', 'Black', { color: '#080a0d', left: 644, location: 'R1 E2' }),
   spool('2', 'Cool White', { color: '#d9dfe5', location: null }),
 ];
-const ids = (spools: readonly Spool[]) => spools.map(({ id }) => id).join(' ');
+const ids = (spools: readonly Spool[]) => spools.map(({ number }) => number).join(' ');
 
 describe('spools', () => {
   it('stand in their places, as people number them', () => {
@@ -44,7 +44,7 @@ describe('spools', () => {
   it('are named without what they all start with', () => {
     const { names, common } = shortNames(SPOOLS);
     expect(names.get('2')).toBe('Cool White');
-    expect(names.get('20')).toBe('Red');
+    expect(names.get(RED.id)).toBe('Red');
     expect(common).toEqual(['Snapmaker SnapSpeed']);
     // Alone of its brand, there is nothing to compare it with.
     const others = [...SPOOLS, spool('40', '', { brand: 'Prusament', name: 'Prusament Galaxy Black' }), spool('41', '', { brand: null, name: '#41' })];
@@ -93,7 +93,7 @@ describe('the filament page', () => {
     const [first, second] = wrapper.findAll('.spool');
     expect(first?.get('img').attributes('src')).toContain('spool-1.webp');
     expect(second?.get('img').attributes('src')).toContain('spool-6.webp');
-    await wrapper.get('input[value="left"]').setValue();
+    await wrapper.get('select').setValue('left');
     expect(wrapper.findAll('h2')).toHaveLength(0);
     // Its place is then said next to its weight.
     expect(wrapper.findAll('li').map((one) => one.get('.muted').text())).toEqual([
@@ -102,8 +102,8 @@ describe('the filament page', () => {
   });
 
   it('opens a card, with what the spool was used for', async () => {
-    const print = { id: 'x', printed_at: '2026-12-19T12:00:00Z', result: 'success', cause: null, version: null, file_name: 'moon.3mf', number: 1, plate: null, printer: '', seconds: null, grams: 12, spools: [], cost: null, notes: '', author: null, photos: [] };
-    const { requests } = await start({ 'GET /spools': SPOOLS, 'GET /prints': [{ project_id: 'p1', project: 'Game', print }] });
+    const print = { id: 'x', printed_at: '2026-12-19T12:00:00Z', result: 'success', cause: null, version: null, file_name: 'moon.3mf', number: 1, plate: null, printer: '', seconds: null, grams: 12, spools: [], cost: null, notes: '', failed_pieces: [], lost: null, lost_cost: null, author: null, photos: [] };
+    const { requests } = await start({ 'GET /spools': SPOOLS, 'GET /prints': [{ project_id: 'p1', project: 'Game', print }], 'GET /prints/filament': fail(503, 'network') });
     await page.get('li button').trigger('click');
     await flushPromises();
     const card = page.get('[role="dialog"]');
@@ -115,7 +115,9 @@ describe('the filament page', () => {
     const link = card.get('a[target="_blank"]');
     expect(link.text()).toBe('Open in Spoolman');
     expect(link.attributes()).toMatchObject({ href: 'http://nas:7912/spool/show/20', rel: 'noopener noreferrer' });
-    expect(requests.at(-1)?.route).toBe('GET /prints');
+    // What it was used for could not be added up: the rest says enough.
+    expect(card.text()).not.toContain('Use over 12 months');
+    expect(requests.map(({ route }) => route)).toEqual(['GET /spools', 'GET /prints', 'GET /prints/filament']);
   });
 
   it('keeps the card next to the shelves on a wide screen', async () => {
@@ -170,12 +172,23 @@ describe('the filament page', () => {
   it('does without places when nobody wrote any', async () => {
     const loose = SPOOLS.map((one) => ({ ...one, location: null }));
     const { wrapper } = await start({ 'GET /spools': loose, 'GET /prints': [] });
-    expect(wrapper.findAll('input[type="radio"]').map((one) => one.attributes('value'))).toEqual(['color', 'left']);
+    expect(wrapper.findAll('select option').map((one) => one.attributes('value'))).toEqual(['color', 'left']);
     expect(wrapper.findAll('h2')).toHaveLength(0);
     expect(wrapper.text()).not.toContain('No place');
     expect(names()).toEqual(['Red', 'Red', 'Blue', 'Cool White', 'Black']);
     await wrapper.get('li button').trigger('click');
     expect(page.get('[role="dialog"]').text()).not.toContain('Place');
+  });
+
+  it('warns of a spool that costs nothing, to those who follow costs', async () => {
+    const free = spool('6', 'Burgundy', { zero_price: true });
+    const first = await start({ 'GET /spools': [free], 'GET /prints': [] });
+    await first.wrapper.get('li button').trigger('click');
+    const card = page.get('[role="dialog"]');
+    expect(card.text()).not.toContain('price');
+    useSession().features = ['filament_source', 'cost_provider'];
+    await flushPromises();
+    expect(card.text()).toContain('Its price is zero in Spoolman. The one of its filament counts instead.');
   });
 
   it('says little of a spool of which little is known', async () => {
@@ -195,20 +208,32 @@ describe('the filament page', () => {
 
   it('is only in the menu when it can show something', async () => {
     const menu = () => page.findAll('nav a').map((one) => one.text());
-    const { wrapper, requests } = await start({}, false);
+    const { wrapper, requests } = await start({}, false, {}, 'off');
     expect(menu()).not.toContain('Filament');
     expect(wrapper.text()).toContain('The rest of Slicebook works without it.');
     expect(wrapper.get('a[href="/settings/integrations"]').text()).toBe('Integrations');
     expect(requests).toHaveLength(0);
     wrapper.unmount();
+    // Prints that could be written down, and none that was.
+    const nothing = { first: null, prints: 0, silent: 0, total: { grams: 0, lost: 0 }, paid: null, steps: [], filaments: [], materials: [] };
+    const second = await start({ 'GET /prints/filament': nothing }, false, {}, 'unused');
+    expect(menu()).not.toContain('Filament');
+    expect(second.wrapper.text()).toContain('Nothing to count yet');
+    second.wrapper.unmount();
     await start({ 'GET /spools': [] });
     expect(menu()).toContain('Filament');
     expect(page.text()).toContain('No spools');
   });
 
-  it('is not for those who only look, and tries again', async () => {
-    const { wrapper } = await start({ 'GET /spools': fail(503, 'integration_failed') }, true, { role: 'viewer' });
-    expect(page.findAll('nav a').map((one) => one.text())).not.toContain('Filament');
+  it('shows no spool to those who only look', async () => {
+    const { requests } = await start({ 'GET /prints/filament': fail(503, 'internal') }, true, { role: 'viewer' }, 'used');
+    expect(page.findAll('nav a').map((one) => one.text())).toContain('Filament');
+    expect(page.find('input[value="spools"]').exists()).toBe(false);
+    expect(requests.map(({ route }) => route)).toEqual(['GET /prints/filament']);
+  });
+
+  it('tries again', async () => {
+    const { wrapper } = await start({ 'GET /spools': fail(503, 'integration_failed') });
     expect(wrapper.find('[role="alert"], .notice').exists()).toBe(true);
     serve({ 'GET /spools': SPOOLS });
     await wrapper.findAll('button').find((one) => one.text() === 'Try again')?.trigger('click');

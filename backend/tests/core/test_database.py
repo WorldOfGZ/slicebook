@@ -191,6 +191,121 @@ def test_printers_that_nothing_links_have_no_place_in_the_past() -> None:
         assert [tuple(row) for row in rows] == [("text", "text")]
 
 
+def test_files_are_read_again_for_the_pictures_of_their_plates() -> None:
+    """Those that were read. What they said stays until then."""
+    _start_from("0017")
+    with get_engine().connect() as connection:
+        _fill(connection)
+        connection.execute(text("UPDATE file_versions SET analysis = 'done', details = '{}'"))
+        connection.commit()
+
+    def versions() -> list[tuple[Any, ...]]:
+        with get_engine().connect() as connection:
+            query = text("SELECT analysis, details FROM file_versions")
+            return [tuple(row) for row in connection.execute(query)]
+
+    command.upgrade(alembic_config(), "0018")
+    assert versions() == [("pending", "{}")]
+    with get_engine().connect() as connection:
+        connection.execute(text("UPDATE file_versions SET analysis = 'none'"))
+        connection.commit()
+    command.downgrade(alembic_config(), "0017")
+    command.upgrade(alembic_config(), "0018")
+    assert versions() == [("none", "{}")]
+
+
+def test_prints_no_longer_say_what_was_told_of_their_spools() -> None:
+    """What was only waiting to be given back goes, in the trash too."""
+    _start_from("0018")
+    orange = {"id": "1", "source": "spoolman", "name": "Orange", "grams": 12.5}
+    told = {**orange, "counted": 12.5, "unsure": False}
+    late, gone = {**told, "counted": 0, "unsure": True}, {**told, "grams": 0}
+    trash = {"files": [], "prints": [{"id": "a", "spools": [late]}, {"id": "b", "spools": []}]}
+    with get_engine().connect() as connection:
+        _fill(connection)
+        for query, value in (
+            ("UPDATE prints SET spools = :value", [told, gone]),
+            ("UPDATE trash SET content = :value", trash),
+        ):
+            connection.execute(text(query), {"value": json.dumps(value)})
+        connection.commit()
+
+    def read() -> list[Any]:
+        with get_engine().connect() as connection:
+            answers = ("SELECT spools FROM prints", "SELECT content FROM trash")
+            return [json.loads(connection.scalar(text(query)) or "") for query in answers]
+
+    def trashed(used: object) -> object:
+        return {"files": [], "prints": [{"id": "a", "spools": [used]}, {"id": "b", "spools": []}]}
+
+    command.upgrade(alembic_config(), "0019")
+    assert read() == [[orange], trashed(orange)]
+    command.downgrade(alembic_config(), "0018")
+    assert read() == [[told], trashed(told)]
+
+
+def test_photos_that_are_there_stay_centred() -> None:
+    """As they were shown until then."""
+    _start_from("0020")
+    with get_engine().connect() as connection:
+        _fill(connection)
+        connection.commit()
+    command.upgrade(alembic_config(), "0021")
+    with get_engine().connect() as connection:
+        assert connection.scalar(text("SELECT framing FROM photos")) == 50
+
+
+@pytest.mark.parametrize(("before", "after"), [("0019", "0020"), ("0023", "0024")])
+def test_3mf_that_are_there_are_read_again(before: str, after: str) -> None:
+    """Those that were read, whatever the case of their name. What they said stays until then."""
+    _start_from(before)
+    with get_engine().connect() as connection:
+        _fill(connection)
+        connection.commit()
+
+    def state(name: str, analysis: str) -> str:
+        with get_engine().connect() as connection:
+            connection.execute(text("UPDATE files SET name = :name"), {"name": name})
+            values = {"analysis": analysis}
+            connection.execute(text("UPDATE file_versions SET analysis = :analysis"), values)
+            connection.commit()
+        command.upgrade(alembic_config(), after)
+        with get_engine().connect() as connection:
+            found = connection.scalar(text("SELECT analysis FROM file_versions"))
+        command.downgrade(alembic_config(), before)
+        return found or ""
+
+    assert state("TAPIS.3MF", "done") == "pending"
+    assert state("plate.gcode.3mf", "done") == "pending"
+    assert state("broken.3mf", "failed") == "failed"
+    assert state("plate.gcode", "done") == "done"
+
+
+def test_sliced_files_that_are_there_are_read_again_for_their_settings() -> None:
+    """Those that were read, whatever the case of their name. What they said stays until then."""
+    _start_from("0022")
+    with get_engine().connect() as connection:
+        _fill(connection)
+        connection.commit()
+
+    def state(name: str, analysis: str) -> str:
+        with get_engine().connect() as connection:
+            connection.execute(text("UPDATE files SET name = :name"), {"name": name})
+            values = {"analysis": analysis}
+            connection.execute(text("UPDATE file_versions SET analysis = :analysis"), values)
+            connection.commit()
+        command.upgrade(alembic_config(), "0023")
+        with get_engine().connect() as connection:
+            found = connection.scalar(text("SELECT analysis FROM file_versions"))
+        command.downgrade(alembic_config(), "0022")
+        return found or ""
+
+    for name in ("TAPIS.3MF", "plate.gcode", "PLATE.GCO", "plate.bgcode", "plate.gcode.3mf"):
+        assert state(name, "done") == "pending", name
+    assert state("broken.gcode", "failed") == "failed"
+    assert state("arm.sldprt", "done") == "done"
+
+
 def test_cad_files_that_are_there_are_read_again() -> None:
     """They were kept without a look, in capitals or not. The others stay as they are."""
     _start_from("0014")
@@ -214,6 +329,93 @@ def test_cad_files_that_are_there_are_read_again() -> None:
     assert state("gear.FCStd", "none") == "pending"
     assert state("arm.stl", "none") == "none"
     assert state("plate.gcode", "done") == "done"
+
+
+def test_uploads_without_a_project_do_not_survive_a_step_back() -> None:
+    """The version before cannot finish them. The ones of a project go on."""
+    _start_from("0025")
+    with get_engine().connect() as connection:
+        _fill(connection)
+        connection.commit()
+    command.upgrade(alembic_config(), "0026")
+    with get_engine().connect() as connection:
+        for name in ("alone", "again"):
+            connection.execute(
+                text(
+                    "INSERT INTO uploads (id, project_id, user_id, size, created_at, updated_at) "
+                    "SELECT :id, NULL, user_id, size, created_at, updated_at FROM uploads "
+                    "WHERE project_id IS NOT NULL"
+                ),
+                {"id": name},
+            )
+        connection.commit()
+        assert connection.scalar(text("SELECT count(*) FROM uploads")) == 3
+    command.downgrade(alembic_config(), "0025")
+    with get_engine().connect() as connection:
+        assert connection.scalars(text("SELECT id FROM uploads")).all() == [ONE]
+
+
+def test_a_step_back_leaves_no_hardware_in_the_trash() -> None:
+    """The version before cannot say what it is, nor bring it back."""
+    _start_from("0026")
+    with get_engine().connect() as connection:
+        _fill(connection)
+    command.upgrade(alembic_config(), "0027")
+    with get_engine().connect() as connection:
+        assert connection.scalar(text("SELECT quantity FROM files")) == 1
+        connection.execute(
+            text(
+                "INSERT INTO trash (id, project_id, kind, title, size, content, moving, "
+                "created_at, updated_at) SELECT 'screw', project_id, 'hardware', title, 0, "
+                "content, 0, created_at, updated_at FROM trash"
+            )
+        )
+        connection.commit()
+    command.downgrade(alembic_config(), "0026")
+    with get_engine().connect() as connection:
+        assert connection.scalars(text("SELECT id FROM trash")).all() == [ONE]
+
+
+def test_files_that_are_there_make_one_object() -> None:
+    """As before: nobody said anything else of them."""
+    _start_from("0029")
+    with get_engine().connect() as connection:
+        _fill(connection)
+    command.upgrade(alembic_config(), "0030")
+    with get_engine().connect() as connection:
+        assert connection.scalar(text("SELECT yields FROM files")) == 1
+    command.downgrade(alembic_config(), "0029")
+
+
+def test_notes_that_are_there_start_without_a_history() -> None:
+    """Nobody knows what they said before."""
+    _start_from("0027")
+    with get_engine().connect() as connection:
+        _fill(connection)
+    command.upgrade(alembic_config(), "head")
+    with get_engine().connect() as connection:
+        assert connection.scalar(text("SELECT count(*) FROM notes")) == 1
+        assert connection.scalar(text("SELECT count(*) FROM old_notes")) == 0
+
+
+def test_sliced_files_are_read_again_for_their_objects() -> None:
+    """Prints that are there say nothing of what failed on them."""
+    _start_from("0028")
+    with get_engine().connect() as connection:
+        _fill(connection)
+        connection.execute(text("UPDATE files SET name = 'arm.GCODE'"))
+        connection.execute(text("UPDATE file_versions SET analysis = 'done'"))
+        connection.commit()
+    command.upgrade(alembic_config(), "0029")
+    with get_engine().connect() as connection:
+        assert connection.scalar(text("SELECT analysis FROM file_versions")) == "pending"
+        found = connection.execute(text("SELECT failed_pieces, lost FROM prints")).one()
+        assert tuple(found) == ("[]", None)
+        assert connection.scalar(text("SELECT stopped FROM offers")) == "[]"
+    command.downgrade(alembic_config(), "0028")
+    with get_engine().connect() as connection:
+        columns = {one["name"] for one in inspect(connection).get_columns("prints")}
+        assert columns.isdisjoint({"failed_pieces", "lost"})
 
 
 def test_a_migration_that_fails_changes_nothing(monkeypatch: pytest.MonkeyPatch) -> None:

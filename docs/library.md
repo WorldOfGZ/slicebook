@@ -17,11 +17,13 @@ library/
 
 - Each file has a folder, with all its versions.
 - `_notes` holds your notes, `_attachments` your photos.
-- `_slicebook.json` holds what names cannot say: comments, dates, prints, links, what stands for the project.
+- `_waiting`, next to the projects, holds the files that nobody [sorted](projects.md#files-without-a-project) yet.
+- `_slicebook.json` holds what names cannot say: comments, dates, prints, links, hardware, the good version of a
+  file, how many of it an object takes, what stands for the project.
 
 **Look, copy, but do not change anything there by hand.** Slicebook knows its files by their place: one that is
 renamed or moved is missing until it is put back. A note that you edit there is overwritten by the next change. Files of
-your own are left alone.
+your own are left alone. A [check](backup.md#check-the-library) lists what is missing or damaged.
 
 ## Import folders
 

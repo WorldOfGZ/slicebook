@@ -51,9 +51,64 @@ test('a print is written down from the home page in seconds, with a photo', asyn
   await expect(page.getByRole('img', { name: `Photo of ${name}, v1` })).toBeVisible();
   expect(Date.now() - start).toBeLessThan(15_000);
 
+  // The home page says it in one line, that leads to the journal of the project.
+  await page.route('**/api/v1/prints?*', async (route) => {
+    const response = await route.fetch({ url: route.request().url().replace(/limit=\d+/, 'limit=200') });
+    const prints = (await response.json()) as { project: string }[];
+    await route.fulfill({ response, json: prints.filter((one) => one.project === title) });
+  });
+  await page.goto('/');
+  const last = page.getByRole('region', { name: 'Last prints' });
+  await expect(last.getByRole('listitem')).toHaveCount(1);
+  await checkAccessibility();
+  await last.getByRole('link', { name: `${name}, v1` }).click();
+  await expect(page.locator('[id^="print-"]')).toBeFocused();
+  await expect(page.locator('[id^="print-"]')).toBeInViewport();
+
   await page.getByRole('link', { name: 'Prints' }).click();
   await expect(page.getByRole('link', { name: title })).toBeVisible();
   await checkAccessibility();
+  // What was printed starts at the height of the first words, whatever follows them.
+  const line = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: title }) });
+  const tops = await line.locator('.picture, .status').evaluateAll((all) => all.map((one) => Math.round(one.getBoundingClientRect().top)));
+  expect(tops).toEqual([tops[0], tops[0]]);
+  // It is corrected there too, without a detour by its project.
+  await line.getByRole('button', { name: `Change: ${name}, v1` }).click();
+  const here = page.getByRole('dialog', { name: 'Change the print' });
+  await here.getByLabel('Remarks').fill('Too fast.');
+  await here.getByRole('button', { name: 'Save' }).click();
+  await expect(here).toBeHidden();
+  await expect(line.getByText('Too fast.')).toBeVisible();
+
+  // A mistake is one click away: the question comes over the window, which keeps what was typed.
+  await page.getByRole('link', { name: title }).click();
+  // The file says that it was printed, and leads to the line of the journal.
+  await expect(page.getByRole('strong').filter({ hasText: '2 h 36 min, 41 g' })).toBeVisible();
+  await expect(page.getByText(/^Printed on /)).toBeVisible();
+  await checkAccessibility();
+  await page.getByRole('button', { name: 'See the print' }).click();
+  await expect(page.locator('[id^="print-"]')).toBeFocused();
+  await expect(page.locator('[id^="print-"]')).toBeInViewport();
+  await page.getByRole('button', { name: `Change: ${name}, v1` }).click();
+  const change = page.getByRole('dialog', { name: 'Change the print' });
+  await change.getByLabel('Remarks').fill('Too cold.');
+  // Twice in a row, as a finger does. The question opens under it, and the second one is no answer.
+  const remove = change.getByRole('button', { name: 'Delete' });
+  // The window has just opened too: this waits for its buttons to answer.
+  await remove.hover();
+  const { x, y, width, height } = (await remove.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
+  await page.mouse.click(x + width / 2, y + height / 2);
+  await page.mouse.click(x + width / 2, y + height / 2);
+  const question = page.getByRole('dialog', { name: /^Delete the print of/ });
+  await expect(question).toContainText('It goes to the trash with its photos.');
+  await checkAccessibility();
+  await question.getByRole('button', { name: 'Cancel' }).click();
+  await expect(question).toBeHidden();
+  await expect(change.getByLabel('Remarks')).toHaveValue('Too cold.');
+  await change.getByRole('button', { name: 'Delete' }).click();
+  await question.getByRole('button', { name: 'Delete' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByText('Snapmaker U1, 2 h 36 min, 41 g')).toBeHidden();
 });
 
 test('a print has the day of whoever looks at it, in the trash too', async ({ browser, baseURL }) => {

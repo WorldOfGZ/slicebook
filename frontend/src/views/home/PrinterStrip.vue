@@ -4,18 +4,26 @@ import { useI18n } from 'vue-i18n';
 
 import type { Printer } from '@/api/client';
 import ProjectPicture from '@/components/ProjectPicture.vue';
+import UiButton from '@/components/UiButton.vue';
 import UiProgress from '@/components/UiProgress.vue';
 import UiStatus from '@/components/UiStatus.vue';
 import { useMeasures } from '@/i18n/format';
 
+
 /** Printers at work, then a quiet line for the others: it says that they are followed. */
-const props = defineProps<{ printers: Printer[] }>();
+const props = defineProps<{
+  printers: Printer[];
+  /** Whether someone may say where a job comes from, when nobody recognises it. */
+  claimable: boolean;
+}>();
+defineEmits<{ claim: [printer: Printer] }>();
 const { t } = useI18n();
 const { duration } = useMeasures();
 
 const waits = ({ activity }: Printer) => activity === 'idle' || activity === 'away';
 const atWork = computed(() => props.printers.filter((one) => !waits(one)));
 const waiting = computed(() => props.printers.filter(waits));
+
 
 const addressOf = ({ job }: Printer) =>
   job && { path: `/projects/${job.project_id}`, query: { file: job.version.file_id } };
@@ -33,15 +41,24 @@ const progressOf = ({ progress, left }: Printer) =>
 <template>
   <ul v-if="atWork.length" :aria-label="t('printers.at_work')">
     <li v-for="printer in atWork" :key="printer.id">
-      <component :is="printer.job ? 'RouterLink' : 'div'" :to="addressOf(printer)" class="line" :class="{ alone: !printer.job }">
-        <ProjectPicture v-if="printer.job" :project-id="printer.job.project_id" :object="printer.job.object" />
-        <span class="text">
-          <strong>{{ printer.job ? t('printers.prints', { name: printer.name, project: printer.job.project }) : t('printers.busy', { name: printer.name }) }}</strong>
-          <span v-if="printer.job" class="muted">{{ describe(printer) }}</span>
-          <UiStatus v-if="printer.activity !== 'printing'" kind="warning">{{ t(`printers.${printer.activity}`) }}</UiStatus>
-          <span class="muted">{{ progressOf(printer) }}</span>
-        </span>
-      </component>
+      <div class="top">
+        <component :is="printer.job ? 'RouterLink' : 'div'" :to="addressOf(printer)" class="line" :class="{ alone: !printer.job }">
+          <ProjectPicture v-if="printer.job" :project-id="printer.job.project_id" :object="printer.job.object" />
+          <span class="text">
+            <strong>{{ printer.job ? t('printers.prints', { name: printer.name, project: printer.job.project }) : t('printers.busy', { name: printer.name }) }}</strong>
+            <span v-if="printer.job || printer.file" class="muted">{{ describe(printer) ?? printer.file }}</span>
+            <UiStatus v-if="printer.activity !== 'printing'" kind="warning">{{ t(`printers.${printer.activity}`) }}</UiStatus>
+            <span class="muted">{{ progressOf(printer) }}</span>
+          </span>
+        </component>
+        <UiButton
+          v-if="printer.unknown && claimable"
+          :aria-label="t('common.action_on', { action: t('printers.claim'), subject: printer.name })"
+          @click="$emit('claim', printer)"
+        >
+          {{ t('printers.claim') }}
+        </UiButton>
+      </div>
       <UiProgress v-if="printer.progress !== null" :label="t('printers.progress_of', { name: printer.name })" :value="printer.progress" />
     </li>
   </ul>
@@ -65,11 +82,23 @@ li {
   grid-template-columns: minmax(0, 1fr);
   align-content: end;
   gap: var(--space-2);
-  max-width: 36rem;
+  /* A bar as long as a very wide screen says nothing more. */
+  max-width: 60rem;
+}
+
+/* The button goes under the text where there is no room next to it. */
+.top {
+  --button-side: var(--space-4);
+
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
 }
 
 .line {
   display: grid;
+  flex: 1 1 14rem;
   grid-template-columns: 6rem minmax(0, 1fr);
   align-items: center;
   gap: var(--space-3);
@@ -103,5 +132,12 @@ strong {
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-6);
   margin: 0;
+}
+
+/* On a computer it closes its column: the lists of the two columns start on the same line. */
+@media (width >= 64rem) {
+  .waiting {
+    order: 1;
+  }
 }
 </style>

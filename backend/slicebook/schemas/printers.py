@@ -22,7 +22,9 @@ class PrinterJob(BaseModel):
     version: Source
     file_name: str
     plate: int | None
-    sure: bool = Field(description="The same content. Otherwise, only a name that fits")
+    sure: bool = Field(
+        description="The same content, or someone said so. Otherwise, only a name that fits"
+    )
     object: ObjectPicture | None
 
 
@@ -34,7 +36,29 @@ class PrinterView(BaseModel):
     activity: PrinterActivity | Literal["away"] = Field(description="Away: it does not answer")
     progress: float | None = Field(description="From 0 to 1")
     left: int | None = Field(description="In seconds, as the slicer foresaw")
-    job: PrinterJob | None = Field(description="Null for anything else: its name is not given")
+    job: PrinterJob | None = Field(description="Null for what comes from no project of the caller")
+    unknown: bool = Field(
+        description="True when it fits no project, or several: someone may say which one"
+    )
+    file: str | None = Field(
+        description="The name of a job that is unknown. Only for administrators, and never kept"
+    )
+
+
+class FittingFile(BaseModel):
+    """A file whose name fits what a printer works on."""
+
+    project_id: uuid.UUID
+    version: Source
+    plate: int | None
+
+
+class JobClaim(BaseModel):
+    """Where a job comes from, as someone says."""
+
+    project_id: uuid.UUID
+    version: Source
+    plate: int | None = Field(default=None, ge=1)
 
 
 class PrinterKind(BaseModel):
@@ -120,6 +144,35 @@ class OfferedFilament(BaseModel):
     material: str | None
     color: str | None
     grams: float
+    brand: str | None = Field(default=None, description="Only of what was in the printer")
+    loaded: bool = Field(
+        default=False,
+        description="This was in the printer. Otherwise, it is only what the file asks for",
+    )
+
+
+class RememberedJob(BaseModel):
+    """A job that a printer remembers, to fill in a print."""
+
+    printer: str
+    printed_at: datetime
+    result: Result
+    seconds: int | None
+    grams: float | None
+    filament: list[OfferedFilament]
+    file: str | None = Field(description="Only for administrators")
+    version: Source | None = Field(description="The one of this project that its name fits")
+    plate: int | None
+    offer: uuid.UUID | None = Field(description="What was proposed of it, to answer with the print")
+
+
+class PrinterMemory(BaseModel):
+    """What the printers remember, read when it is asked. Slicebook keeps nothing of it."""
+
+    jobs: list[RememberedJob] = Field(
+        description="The last ones first, without those that were written down"
+    )
+    away: list[str] = Field(description="The printers that do not answer")
 
 
 class OfferView(BaseModel):
@@ -132,11 +185,22 @@ class OfferView(BaseModel):
     file_name: str
     number: int
     plate: int | None
-    sure: bool = Field(description="The same content. Otherwise, only a name that fits")
+    sure: bool = Field(
+        description="The same content, or someone said so. Otherwise, only a name that fits"
+    )
     printer: str
     printed_at: datetime
     result: Result
     seconds: int | None
     grams: float | None
     filament: list[OfferedFilament]
+    stopped: list[str] = Field(
+        description="The ``label`` of the objects that were stopped before the end"
+    )
+    plates: int = Field(
+        description="How many its file has. With several and no ``plate``, someone has to say which"
+    )
+    pieces: int | None = Field(
+        description="How many objects its plate has. Null when the file does not say it"
+    )
     object: ObjectPicture | None

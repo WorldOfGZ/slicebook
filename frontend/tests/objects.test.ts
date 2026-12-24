@@ -10,7 +10,7 @@ import { Stage } from '@/three/stage';
 import LibraryView from '@/views/LibraryView.vue';
 import ProjectView from '@/views/project/ProjectView.vue';
 
-import { fail, open, serve, signedIn } from './server';
+import { EMPTY, fail, open, serve, signedIn } from './server';
 
 // What draws needs a graphics card: the end-to-end tests cover it.
 vi.mock('@/three/reader', () => ({ load: vi.fn(), compare: vi.fn(), prepare: vi.fn() }));
@@ -37,10 +37,10 @@ const version = (number: number, more: Partial<Version> = {}): Version => ({
   ...more,
 });
 const ARM: ProjectFile = {
-  id: 'arm', name: 'arm.stl', role: 'mesh', color: null, cleaned: true, versions: [version(1), version(2)],
+  id: 'arm', name: 'arm.stl', role: 'mesh', color: null, cleaned: true, good: null, quantity: 1, yields: 1, versions: [version(1), version(2)],
 };
 const plate = (number: number, more = {}) => ({
-  number, name: '', seconds: 9360, grams: 41.2, layers: 320, objects: ['Arm.stl'], picture: true,
+  number, name: '', seconds: 9360, grams: 41.2, layers: 320, objects: ['Arm.stl'], picture: true, pieces: [],
   filaments: [{ type: 'PETG', color: '#f0b010', grams: 41.2, metres: 13.8 }], ...more,
 });
 const sliced = (number: number, more: Partial<Version> = {}) =>
@@ -48,18 +48,18 @@ const sliced = (number: number, more: Partial<Version> = {}) =>
     shape: null, picture: null, analysis: 'done',
     details: {
       slicer: 'OrcaSlicer 2.5', printer: 'Snapmaker U1', nozzle: 0.4, layer_height: 0.2,
-      plates: [plate(1)], personal: ['account', 'paths'], variants: [],
+      plates: [plate(1)], bed: [], personal: ['account', 'paths'], variants: [], photos: 0,
     },
     ...more,
   });
 const PLATE: ProjectFile = {
-  id: 'plate', name: 'plate.gcode.3mf', role: 'sliced', color: null, cleaned: true, versions: [sliced(3)],
+  id: 'plate', name: 'plate.gcode.3mf', role: 'sliced', color: null, cleaned: true, good: null, quantity: 1, yields: 1, versions: [sliced(3)],
 };
 
 const project = (...files: ProjectFile[]): Project => ({
   id: 'p1', title: 'Camera mount', description: '', status: 'active', role: 'owner', tags: [],
   cover: null, folder: 'camera-mount', created_at: '2026-12-21T18:00:00Z', updated_at: '2026-12-21T18:00:00Z',
-  files, notes: [], photos: [], links: [], prints: [],
+  files, notes: [], photos: [], links: [], hardware: [], complete: EMPTY, made: null, prints: [],
   members: [{ user_id: 'owner-id', username: 'owner', role: 'owner' }],
 });
 
@@ -161,6 +161,75 @@ describe('an object', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     await vi.waitFor(() => expect(page.find('[role="dialog"]').exists()).toBe(false), PATIENCE);
     expect(stage.setFree).toHaveBeenLastCalledWith(false);
+  });
+
+  /** The list of the other versions, once its arrow is pressed: next to the object, or on the whole screen. */
+  const others = async (within: { find: (selector: string) => DOMWrapper<Element> }) => {
+    await within.find('[aria-label="Choose the version to compare with"]').trigger('keydown', { key: 'Enter' });
+    await flushPromises();
+    return page.findAll('[role="menuitemradio"]');
+  };
+  const LONG = { ...ARM, versions: [version(1, { comment: 'First try.' }), version(2), version(3), version(4)] };
+  const compared = () => vi.mocked(compare).mock.calls.at(-1)?.[1].url.match(/versions\/(\d)/)?.[1];
+
+  it('is compared with any older version', async () => {
+    const { wrapper } = await show([LONG]);
+    await vi.waitFor(() => expect(wrapper.find('canvas').exists()).toBe(true), PATIENCE);
+    // The one just before is still a click away.
+    await wrapper.get('input[value="compared"]').setValue();
+    await vi.waitFor(() => expect(wrapper.text()).toContain('7.7 cm³'), PATIENCE);
+    expect(compared()).toBe('3');
+    const lines = await others(wrapper);
+    expect(lines.map((one) => one.text().replace(/\s+/g, ' '))).toEqual(['Version 3 Dec 23, 2026', 'Version 2 Dec 22, 2026', 'Version 1 Dec 21, 2026First try.']);
+    expect(lines.map((one) => one.attributes('aria-checked'))).toEqual(['true', 'false', 'false']);
+    expect(lines.every((one) => one.find('img').exists())).toBe(true);
+    let answer = (): void => undefined;
+    const found = await vi.mocked(compare).getMockImplementation()?.({ url: '', format: 'stl' }, { url: '', format: 'stl' }, () => undefined);
+    vi.mocked(compare).mockImplementation(() => new Promise((done) => (answer = () => done({ ...found, added: 1200 } as never))));
+    await lines[2]?.trigger('click');
+    await vi.waitFor(() => expect(compared()).toBe('1'), PATIENCE);
+    expect(wrapper.text()).toContain('Compared with v1');
+    // Nothing is left of the other comparison while this one is worked out.
+    expect(wrapper.text()).not.toContain('7.7 cm³');
+    answer();
+    await vi.waitFor(() => expect(wrapper.text()).toContain('1.2 cm³'), PATIENCE);
+    // It is still that one after a look at the object alone, and the last one for another version.
+    await wrapper.get('input[value="alone"]').setValue();
+    await wrapper.get('input[value="compared"]').setValue();
+    await vi.waitFor(() => expect(compared()).toBe('1'), PATIENCE);
+    await wrapper.findAll('button').find((one) => one.text().startsWith('Version 3'))?.trigger('click');
+    await flushPromises();
+    expect(wrapper.get<HTMLInputElement>('input[value="alone"]').element.checked).toBe(true);
+    expect(wrapper.text()).toContain('Compared with v2');
+  });
+
+  it('has no list when there is a single other version, nor a comparison with a newer one', async () => {
+    const { wrapper } = await show([ARM]);
+    expect(wrapper.text()).toContain('Compared with v1');
+    expect(wrapper.find('[aria-label="Choose the version to compare with"]').exists()).toBe(false);
+    await wrapper.findAll('button').find((one) => one.text().startsWith('Version 1'))?.trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('Compared with');
+  });
+
+  it('is compared from the list on the whole screen, where Escape closes the list first', async () => {
+    const { wrapper } = await show([LONG]);
+    await vi.waitFor(() => expect(wrapper.find('canvas').exists()).toBe(true), PATIENCE);
+    await click('Enlarge');
+    const whole = () => page.find('[role="dialog"]');
+    await vi.waitFor(() => expect(whole().exists()).toBe(true), PATIENCE);
+    expect((await others(whole())).length).toBe(3);
+    // In the window: what is behind it is out of reach.
+    expect(whole().findAll('[role="menuitemradio"]')).toHaveLength(3);
+    const escape = (target: EventTarget | null) => target?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    escape(document.activeElement);
+    await flushPromises();
+    expect(page.findAll('[role="menuitemradio"]')).toHaveLength(0);
+    expect(whole().exists()).toBe(true);
+    await (await others(whole()))[1]?.trigger('click');
+    await vi.waitFor(() => expect(compared()).toBe('2'), PATIENCE);
+    escape(document);
+    await vi.waitFor(() => expect(whole().exists()).toBe(false), PATIENCE);
   });
 
   it('stays on screen when the comparison does not finish', async () => {
@@ -325,7 +394,7 @@ describe('an object', () => {
   it('says when its file lost its colours, whose preview still shows them', async () => {
     // As a CAD program writes it: a picture, and nothing about plates nor filaments.
     const bare = plate(1, { seconds: null, grams: null, layers: null, objects: [], filaments: [] });
-    const details = { slicer: null, printer: null, nozzle: null, layer_height: null, plates: [bare], personal: [], variants: [] };
+    const details = { slicer: null, printer: null, nozzle: null, layer_height: null, plates: [bare], bed: [], personal: [], variants: [], photos: 0 };
     const cad = { ...ARM, name: 'rug.3MF', versions: [version(1, { details })] };
     const { wrapper } = await show([cad]);
     await vi.waitFor(() => expect(wrapper.text()).toContain('does not hold the colours of its object'), PATIENCE);
@@ -345,7 +414,7 @@ describe('an object', () => {
     const naked = version(1, { picture: null, shape: null });
     const lid = { ...ARM, id: 'lid', name: 'lid.stl', versions: [naked] };
     const readme = { ...ARM, id: 'readme', name: 'readme.txt', role: 'other' as const, versions: [naked] };
-    const photo = { id: 'front', caption: '', width: 4, height: 3, print_id: null };
+    const photo = { id: 'front', caption: '', width: 4, height: 3, framing: 50, print_id: null };
     const whole = { ...project(readme, PLATE, lid, ARM), photos: [photo] };
     const sent: unknown[] = [];
     const { wrapper } = await show([ARM], {
@@ -381,6 +450,71 @@ describe('an object', () => {
     expect(checked()).toBe('lid');
     await click('Automatic');
     expect(sent).toEqual(['lid', null]);
+  });
+
+  it('offers a choice as soon as a 3MF brings one photo', async () => {
+    const offered = async (photos: number) => {
+      const bare = sliced(1, { details: { plates: [], bed: [], personal: [], variants: [], photos } });
+      const { wrapper } = await show([{ ...PLATE, name: 'man.gcode', versions: [bare] }]);
+      await wrapper.get('[aria-label="Project actions"]').trigger('click');
+      await vi.waitFor(() => expect(page.find('[role="menuitem"]').exists()).toBe(true), PATIENCE);
+      const items = page.findAll('[role="menuitem"]').map((one) => one.text());
+      wrapper.unmount();
+      return items.includes('Choose its picture');
+    };
+    expect(await offered(0)).toBe(false);
+    expect(await offered(1)).toBe(true);
+  });
+
+  it('gives its photos to the project that wants one', async () => {
+    const details = PLATE.versions[0]?.details;
+    if (!details) throw new Error('unreachable');
+    const man = {
+      ...PLATE, id: 'man', name: 'man.3mf',
+      // The last version that has some. Nothing says that a newer one is without them on purpose.
+      versions: [sliced(1, { details: { ...details, photos: 9 } }), sliced(2, { details: { ...details, photos: 2 } }), sliced(3)],
+    };
+    const taken = { id: 'taken', caption: 'man', width: 3, height: 4, framing: 50, print_id: null };
+    // Alone in its project: there is a choice all the same.
+    const { requests } = await show([man], {
+      'POST /projects/p1/files/man/versions/2/photos/2': taken,
+      'PUT /projects/p1/cover': { ...project(man), cover: 'taken', photos: [taken] },
+      'PATCH /projects/p1/photos/taken': taken,
+    });
+    const open = async () => {
+      await page.get('[aria-label="Project actions"]').trigger('click');
+      await vi.waitFor(() => expect(page.find('[role="menuitem"]').exists()).toBe(true), PATIENCE);
+      await page.findAll('[role="menuitem"]').find((one) => one.text() === 'Choose its picture')?.trigger('click');
+      await vi.waitFor(() => expect(page.find('[role="dialog"]').exists()).toBe(true), PATIENCE);
+      return page.get('[role="dialog"]');
+    };
+    const dialog = await open();
+    // Only the file that brings some has a part of its own.
+    expect(dialog.findAll('legend').map((one) => one.text())).toEqual(['Picture of the project', 'Photos in man.3mf']);
+    const [, brought] = dialog.findAll('fieldset');
+    if (!brought) throw new Error('unreachable');
+    expect(brought.findAll('label').map((one) => one.text())).toEqual(['Photo 1', 'Photo 2']);
+    expect(brought.findAll('img').map((one) => one.attributes('src'))).toEqual(
+      [1, 2].map((photo) => `/api/v1/projects/p1/files/man/versions/2/picture?photo=${photo}`),
+    );
+    await brought.findAll('input')[1]?.setValue();
+    await dialog.get('form').trigger('submit');
+    await vi.waitFor(() => expect(page.find('[role="slider"]').exists()).toBe(true), PATIENCE);
+    // The page reads again and draws the last version in its own time.
+    const own = (route: string) => route.startsWith('GET ') || route.endsWith('/picture');
+    const written = () => requests.filter(({ route }) => !own(route)).map(({ route, body }) => [route, body]);
+    // It joins the photos of the project first, and stands for it as one of them.
+    expect(written()).toEqual([
+      ['POST /projects/p1/files/man/versions/2/photos/2', undefined],
+      ['PUT /projects/p1/cover', { item_id: 'taken' }],
+    ]);
+    // Lists cut a photo that stands upright: which part they show is asked at once.
+    const photo = page.get('[role="dialog"]');
+    expect(photo.get('h2').text()).toBe('man');
+    await photo.get('[role="slider"]').trigger('keydown', { key: 'Home' });
+    await photo.get('form').trigger('submit');
+    await vi.waitFor(() => expect(page.find('[role="dialog"]').exists()).toBe(false), PATIENCE);
+    expect(written().at(-1)).toEqual(['PATCH /projects/p1/photos/taken', { caption: 'man', framing: 0 }]);
   });
 
   it('shows its picture and how far it is while it loads', async () => {
@@ -446,6 +580,21 @@ describe('a sliced file', () => {
     expect(compare).not.toHaveBeenCalled();
   });
 
+  it('is compared with the version that one picks, without pictures when none has one', async () => {
+    const timed = (number: number, seconds: number) => {
+      const one = sliced(number);
+      return { ...one, details: one.details && { ...one.details, plates: [plate(1, { seconds, picture: false })] } };
+    };
+    const { wrapper } = await show([{ ...PLATE, versions: [timed(1, 3600), timed(2, 7200), timed(3, 9360)] }]);
+    await wrapper.get('[aria-label="Choose the version to compare with"]').trigger('keydown', { key: 'Enter' });
+    await flushPromises();
+    const lines = page.findAll('[role="menuitemradio"]');
+    expect(lines.some((one) => one.find('.picture').exists())).toBe(false);
+    await lines[1]?.trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain('1 h 00 min → 2 h 36 min');
+  });
+
   it('is tied to what it was made from', async () => {
     const tied = { ...PLATE, versions: [sliced(3, { sources: [{ file_id: 'arm', number: 2 }] })] };
     const { wrapper, requests } = await show([PLATE, ARM], {
@@ -465,11 +614,11 @@ describe('a sliced file', () => {
   it('of a CAD program shows its preview, what it says, and the exports it gave', async () => {
     const bare = plate(1, { seconds: null, grams: null, layers: null, objects: [], filaments: [] });
     const details = {
-      slicer: null, printer: null, nozzle: null, layer_height: null, plates: [bare], personal: ['author' as const],
-      program: 'SolidWorks 2023', material: 'POLYURETHANE', mass: 498.74, variant: 'Runway 09', variants: ['Runway 05', 'Runway 09'],
+      slicer: null, printer: null, nozzle: null, layer_height: null, plates: [bare], bed: [], personal: ['author' as const],
+      program: 'SolidWorks 2023', material: 'POLYURETHANE', mass: 498.74, variant: 'Runway 09', variants: ['Runway 05', 'Runway 09'], photos: 0,
     };
     const source: ProjectFile = {
-      id: 'cad', name: 'arm.SLDPRT', role: 'source', color: null, cleaned: false,
+      id: 'cad', name: 'arm.SLDPRT', role: 'source', color: null, cleaned: false, good: null, quantity: 1, yields: 1,
       versions: [version(1, { details, shape: null, picture: null, created_at: '2026-12-20T18:00:00Z' })],
     };
     const tied = { ...ARM, versions: [version(1), version(2, { sources: [{ file_id: 'cad', number: 1 }] })] };
@@ -500,14 +649,23 @@ describe('a sliced file', () => {
   it('shows its other plates', async () => {
     const details = PLATE.versions[0]?.details;
     if (!details) throw new Error('unreachable');
-    const plates = [plate(1), plate(2, { name: 'Feet', seconds: null, grams: null, filaments: [], picture: false })];
+    const planned = ['#d9dfe5', '#e72f1d'].map((color) => ({ type: 'PLA', color, grams: null, metres: null }));
+    const plates = [
+      plate(1),
+      plate(2, { name: 'Feet', seconds: null, grams: null, filaments: [], picture: false }),
+      plate(3, { seconds: null, grams: null, filaments: planned }),
+    ];
     const several = { ...PLATE, name: 'project.3mf', versions: [sliced(3, { details: { ...details, plates } })] };
     const { wrapper } = await show([several], {
       'PUT /projects/p1/files/plate/versions/3/picture': several,
     });
     await vi.waitFor(() => expect(vi.mocked(load).mock.calls.at(-1)?.[0].plate).toBe(1), PATIENCE);
-    const second = wrapper.findAll('.plates button')[1];
+    const [first, second, third] = wrapper.findAll('.plates button');
+    expect(first?.text()).toBe('Plate 12 h 36 min, 41 g, PETG');
     expect(second?.text()).toBe('Plate 2, FeetArm.stl');
+    // Not sliced yet: what is on it, then the filaments it needs, without a weight.
+    expect(third?.findAll('.muted').map((one) => one.text())).toEqual(['Arm.stl', 'PLA']);
+    expect(third?.findAll('.colors span')).toHaveLength(2);
     await second?.trigger('click');
     await vi.waitFor(() => expect(vi.mocked(load).mock.calls.at(-1)?.[0].plate).toBe(2), PATIENCE);
   });

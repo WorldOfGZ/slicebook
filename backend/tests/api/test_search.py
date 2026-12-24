@@ -142,7 +142,8 @@ def _rich(admin: Browser) -> dict[str, Any]:
     body = {"result": "partial", "cause": "clog", "version": printed, "seconds": 60, "notes": "Hm"}
     written = admin.send("POST", f"{path}/prints", body).json()
     photo = {"upload_id": upload(admin, project, picture()), "print_id": written["id"]}
-    admin.send("POST", f"{path}/photos", photo)
+    sent = admin.send("POST", f"{path}/photos", photo).json()
+    admin.send("PATCH", f"{path}/photos/{sent['id']}", {"framing": 12})
     return reload(admin, project)
 
 
@@ -181,6 +182,7 @@ def test_an_export_comes_back_whole(admin: Browser) -> None:
     assert (entry["result"], entry["cause"], entry["notes"]) == ("partial", "clog", "Hm")
     assert entry["version"] == {"file_id": copied["plate.gcode"], "number": 1}
     assert entry["photos"] == [after["photos"][0]["id"]]
+    assert after["photos"][0]["framing"] == 12
     assert [note["title"] for note in after["notes"]] == ["Assembly"]
 
 
@@ -219,6 +221,19 @@ def test_an_export_keeps_what_stands_for_it(admin: Browser, kind: str) -> None:
     assert after["cover"] == after[kind][-1]["id"] != chosen["id"]
 
 
+def test_an_export_keeps_the_good_version(admin: Browser) -> None:
+    """Without it, a trial would take its place."""
+    project = new_project(admin, "Desk lamp")
+    file = add_version(admin, project).json()
+    add_version(admin, project)
+    path = f"/projects/{project['id']}"
+    admin.send("PUT", f"{path}/files/{file['id']}/good", {"number": 1})
+    with zipfile.ZipFile(io.BytesIO(admin.send_raw(f"{path}/export").content)) as archive:
+        archive.extractall(_waiting())
+    _import(admin, "desk-lamp", "Copy")
+    assert _project_named(admin, "Copy")["files"][0]["good"] == 1
+
+
 def test_an_old_file_that_is_imported_is_not_the_last_one(admin: Browser) -> None:
     """Files are listed in the order of the dates that they show."""
     add_version(admin, new_project(admin, "New"), "new.stl")
@@ -239,8 +254,8 @@ def test_an_old_file_that_is_imported_is_not_the_last_one(admin: Browser) -> Non
     assert [one["name"] for one in recent] == ["new.stl", "old.stl", "older.stl"]
 
 
-def test_imported_prints_take_nothing_from_the_spools(admin: Browser) -> None:
-    """They were counted where they were written."""
+def test_imported_prints_keep_their_spools(admin: Browser) -> None:
+    """Without their number, which may be another spool here."""
     with fake_spoolman() as spoolman:
         for name, settings in (("spoolman", {"address": spoolman.address}), ("cost", {})):
             admin.send("PUT", f"/integrations/{name}", {"enabled": True, "settings": settings})
@@ -260,17 +275,17 @@ def test_imported_prints_take_nothing_from_the_spools(admin: Browser) -> None:
                 "material": "PETG",
                 "color": "#f0b010",
                 "grams": 12,
-                "told": "yes",
             }
         ]
         assert entry["cost"]["total"] == 0.36
         assert entry["cost"]["basis"] == {"grams": 12, "filament_price": 29.9}
+        assert [one["name"] for one in entry["cost"]["filaments"]] == ["Prusament Orange"]
         again = _project_named(admin, "Vase again")
         path = f"/projects/{again['id']}/prints/{entry['id']}"
         body = {"result": "partial", "spools": [{"id": "2", "grams": 3}]}
         changed = admin.send("PUT", path, body).json()
         assert [spool["name"] for spool in changed["spools"]] == ["Prusament Orange", "Galaxy"]
-        assert spoolman.used == [("1", 12), ("2", 3)]
+        assert spoolman.written == []
 
 
 def test_the_margin_of_an_old_export_is_not_a_cost(admin: Browser) -> None:
@@ -292,6 +307,7 @@ def test_the_margin_of_an_old_export_is_not_a_cost(admin: Browser) -> None:
         "parts": {"filament": 12},
         "basis": {},
         "sale": {"price": 18, "before_tax": 18, "margin": 6, "tax": 0},
+        "filaments": [],
         "printer": None,
     }
 

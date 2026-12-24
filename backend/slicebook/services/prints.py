@@ -41,6 +41,9 @@ class Written:
     seconds: int | None
     grams: float | None
     notes: str
+    # Of a partial print: what the printer calls the objects that failed, and how much is lost.
+    failed_pieces: list[str]
+    lost: float | None
     # None: say nothing of the spools.
     spools: list[spools.Chosen] | None = None
 
@@ -64,16 +67,16 @@ def add(  # noqa: PLR0913, PLR0917 - a print, and where it comes from
 ) -> Print:
     """Write a print down. The offer that a printer made of it is then answered."""
     check_on(db)
-    known = spools.known(db, written.spools or ())
+    known, shelf = spools.known(db, written.spools or ()), costs.shelf(db)
     with changes.to(db, project_id) as project:
         entry = Print(created_by=user.id, spools=[])
-        _fill(db, entry, written, known)
+        _fill(entry, written, known)
         _tie(entry, project, printed)
+        _name_pieces(entry, project, written.failed_pieces)
+        entry.cost = costs.of_print(db, entry, _details(project, entry), shelf)
         project.prints.append(entry)
         if offer:
-            printers.accepted(db, project_id, offer)
-    if entry.spools:
-        spools.settle(db)
+            printers.accepted(db, user, offer)
     return entry
 
 
@@ -82,26 +85,27 @@ def change(
 ) -> Print:
     """Correct what was written."""
     check_on(db)
-    known = spools.known(db, written.spools or ())
+    known, shelf = spools.known(db, written.spools or ()), costs.shelf(db)
     with changes.to(db, project_id) as project:
         entry = changes.child(project.prints, print_id)
-        _fill(db, entry, written, known)
+        _fill(entry, written, known)
         # A version that is gone cannot be chosen again: the print keeps what it knows.
         if printed is not None or _exists(project, entry.version_id):
             _tie(entry, project, printed)
-    if entry.spools:
-        spools.settle(db)
+        _name_pieces(entry, project, written.failed_pieces)
+        entry.cost = costs.of_print(db, entry, _details(project, entry), shelf)
     return entry
 
 
-def _fill(db: Session, entry: Print, written: Written, known: spools.AtHand | None) -> None:
+def _fill(entry: Print, written: Written, known: spools.AtHand | None) -> None:
     for field in fields(written):
-        if field.name != "spools":
+        if field.name not in {"failed_pieces", "spools"}:
             setattr(entry, field.name, getattr(written, field.name))
+    if entry.lost is not None and entry.grams:
+        entry.lost = min(entry.lost, entry.grams)
     # Without an integration that knows the spools, those of a print stay as they are.
     if written.spools is not None and known:
         entry.spools = spools.merge(entry.spools, written.spools, known)
-    entry.cost = costs.of_print(db, entry)
 
 
 def restore(project: Project, user: User, known: dict[str, Any]) -> Print:
@@ -123,10 +127,31 @@ def _tie(entry: Print, project: Project, printed: Printed) -> None:
     entry.version_id, entry.file_name, entry.number = version.id, file.name, number
 
 
+def _name_pieces(entry: Print, project: Project, labels: list[str]) -> None:
+    """Keep the names of what failed, with the print: its version may go."""
+    names = {piece["label"]: piece["name"] for piece in entry.failed_pieces or ()}
+    for plate in (_details(project, entry) or {}).get("plates", []):
+        names |= {piece["label"]: piece["name"] for piece in plate.get("pieces", [])}
+    if unknown := set(labels) - set(names):
+        raise AppError(ErrorCode.NOT_FOUND, f"Unknown objects: {len(unknown)}", 404)
+    entry.failed_pieces = [
+        {"label": label, "name": names[label]} for label in dict.fromkeys(labels)
+    ]
+
+
 def _exists(project: Project, version_id: uuid.UUID | None) -> bool:
-    return version_id is None or any(
-        version.id == version_id for file in project.files for version in file.versions
-    )
+    return version_id is None or _version(project, version_id) is not None
+
+
+def _version(project: Project, version_id: uuid.UUID | None) -> FileVersion | None:
+    versions = (version for file in project.files for version in file.versions)
+    return next((version for version in versions if version.id == version_id), None)
+
+
+def _details(project: Project, entry: Print) -> dict[str, Any] | None:
+    """What the file says that was printed, while it is there."""
+    version = _version(project, entry.version_id)
+    return version.details if version else None
 
 
 def delete(db: Session, project_id: uuid.UUID, actor: User, print_id: uuid.UUID) -> None:
@@ -174,12 +199,15 @@ def recent(  # noqa: PLR0913 - the filters of a list
     found = (
         (entry, project)
         for entry, project in db.execute(query)
-        if any(
-            used["id"] == spool and used["source"] == source and used["grams"]
-            for used in entry.spools
-        )
+        if any(used["id"] == spool and used["source"] == source for used in entry.spools)
     )
     return list(islice(found, limit))
+
+
+def visible(db: Session, user: User) -> Sequence[Print]:
+    """Every print that the account can see, the first ones first."""
+    query = _visible(select(Print).join(Project), user)
+    return db.scalars(query.order_by(Print.printed_at, Print.id)).all()
 
 
 def versions_of(
@@ -190,6 +218,14 @@ def versions_of(
     query = select(FileVersion.id, FileVersion.file_id, FileVersion.number)
     rows = db.execute(query.where(FileVersion.id.in_(wanted)))
     return {version_id: (file_id, number) for version_id, file_id, number in rows}
+
+
+def printed(db: Session, entries: Sequence[Print]) -> dict[uuid.UUID | None, FileVersion]:
+    """What was printed, by version. One that is gone is not there."""
+    wanted = {entry.version_id for entry in entries if entry.version_id}
+    return {
+        one.id: one for one in db.scalars(select(FileVersion).where(FileVersion.id.in_(wanted)))
+    }
 
 
 def photos_of(

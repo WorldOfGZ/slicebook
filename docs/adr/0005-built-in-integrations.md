@@ -20,7 +20,7 @@ is installed from outside.
 - A failing integration is isolated: its status is shown, and the rest keeps working.
 - An integration only reaches the database through the core services, and never the public
   routes under `/s/`.
-- The image contains the dependencies of every integration; they are only imported when used.
+- The image contains the dependencies of every integration. They are only imported when used.
 
 ## Alternatives
 

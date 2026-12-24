@@ -1,25 +1,39 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
 
-import type { Plate } from '@/api/client';
+import type { Plate, Print } from '@/api/client';
 import ProjectPicture from '@/components/ProjectPicture.vue';
-import { useMeasures } from '@/i18n/format';
+import UiStatus from '@/components/UiStatus.vue';
+import { useDates, useMeasures } from '@/i18n/format';
 
-import { type Chosen, pictureOf } from './files';
+import { type Chosen, pictureOf, plateOf } from './files';
 
 /** The plates of a file: what each one takes, in time and in filament. */
-const props = defineProps<{ projectId: string; chosen: Chosen; plates: Plate[]; current?: number }>();
+const props = defineProps<{
+  projectId: string;
+  chosen: Chosen;
+  plates: Plate[];
+  /** Those of the version, the last one first. */
+  prints: Print[];
+  current?: number;
+}>();
 const emit = defineEmits<{ select: [plate: number] }>();
 const { t } = useI18n();
+const { day } = useDates();
 const { duration, grams } = useMeasures();
 
 /** A plate can hold a hundred objects: name the first ones. */
 const NAMED = 3;
 
-function describe({ seconds, grams: weight, filaments, objects }: Plate): string {
-  const types = [...new Set(filaments.map(({ type }) => type).filter(Boolean))].join(' + ');
-  const known = [seconds && duration(seconds), weight && grams(weight), types].filter(Boolean);
-  if (known.length) return known.join(', ');
+const described = ({ seconds, grams: weight, filaments }: Plate) =>
+  [
+    seconds && duration(seconds),
+    weight && grams(weight),
+    [...new Set(filaments.map(({ type }) => type).filter(Boolean))].join(' + '),
+  ].filter(Boolean).join(', ');
+/** Until it is sliced, a plate is known by what stands on it. */
+function standing({ seconds, grams: weight, objects }: Plate): string {
+  if (seconds || weight) return '';
   const more = objects.length - NAMED;
   return more > 1
     ? t('files.objects_more', { names: objects.slice(0, NAMED).join(', '), n: more })
@@ -27,6 +41,9 @@ function describe({ seconds, grams: weight, filaments, objects }: Plate): string
 }
 const nameOf = ({ number, name }: Plate) =>
   name ? t('files.plate_named', { number, name }) : t('files.plate', { number });
+/** The last time it came out well: what is left to print has nothing. */
+const printed = (plate: Plate) =>
+  props.prints.find((print) => print.result === 'success' && plateOf(props.plates, print) === plate)?.printed_at;
 const drawn = (plate: Plate) =>
   plate.picture ? pictureOf(props.chosen, plate.number) : undefined;
 </script>
@@ -42,7 +59,9 @@ const drawn = (plate: Plate) =>
         <ProjectPicture :project-id="projectId" :object="drawn(plate)" />
         <span class="text">
           <strong>{{ nameOf(plate) }}</strong>
-          <span class="muted">{{ describe(plate) }}</span>
+          <span v-if="standing(plate)" class="muted">{{ standing(plate) }}</span>
+          <span v-if="described(plate)" class="muted">{{ described(plate) }}</span>
+          <UiStatus v-if="printed(plate)" kind="success">{{ t('files.plate_printed', { date: day(printed(plate) ?? '') }) }}</UiStatus>
           <span v-if="plate.filaments.some(({ color }) => color)" class="colors" aria-hidden="true">
             <span
               v-for="(filament, index) in plate.filaments"

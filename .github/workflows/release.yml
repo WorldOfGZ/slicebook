@@ -84,6 +84,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      discussions: write
       packages: write
     env:
       VERSION: ${{ needs.version.outputs.value }}
@@ -114,6 +115,8 @@ jobs:
       - uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
           body_path: release_notes.md
+          # Opens a discussion about the release. The category must exist under that name.
+          discussion_category_name: Announcements
 
   cleanup:
     # Files the changelog section of the new version, in a pull request.

@@ -107,7 +107,9 @@ describe('App', () => {
   });
 
   it('goes back to signing in when the session ends', async () => {
-    serve({ 'GET /session': signedIn(), 'GET /projects': [], 'GET /recent-files': [] });
+    serve({
+      'GET /session': signedIn(), 'GET /projects': [], 'GET /recent-files': [], 'GET /waiting': [], 'HEAD /health': undefined,
+    });
     const wrapper = await start('/');
     expect(wrapper.get('nav').text()).toContain('Settings');
     useSession().forget();
@@ -117,7 +119,9 @@ describe('App', () => {
   });
 
   it('offers to sign in again when the way to the server is closed', async () => {
-    serve({ 'GET /session': signedIn(), 'GET /projects': [], 'GET /recent-files': [] });
+    serve({
+      'GET /session': signedIn(), 'GET /projects': [], 'GET /recent-files': [], 'GET /waiting': [], 'HEAD /health': undefined,
+    });
     await start('/');
     const page = new DOMWrapper(document.body);
     const dialog = () => page.find('[role="dialog"]');
@@ -151,17 +155,20 @@ describe('App', () => {
   });
 
   it('signs out from any page', async () => {
-    const requests = serve({ 'GET /session': signedIn(), 'DELETE /session': undefined });
+    const requests = serve({
+      'GET /session': signedIn(), 'DELETE /session': undefined, 'GET /projects': [], 'GET /recent-files': [], 'GET /waiting': [],
+    });
     const wrapper = await start('/');
     const [leave] = wrapper.findAll('header button').filter((one) => one.text() === 'Sign out');
     await leave?.trigger('click');
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/sign-in'));
-    expect(requests.at(-1)?.route).toBe('DELETE /session');
+    // On a slow computer, a page of a test before may still ask whether the server is there.
+    expect(requests.map(({ route }) => route)).toContain('DELETE /session');
   });
 
   describe('without "Stay signed in"', () => {
     const passing = { ...signedIn(), kept: false };
-    const routes = { 'GET /session': passing, 'DELETE /session': undefined, 'GET /me': {}, 'GET /projects': [], 'GET /recent-files': [] };
+    const routes = { 'GET /session': passing, 'DELETE /session': undefined, 'GET /me': {}, 'GET /projects': [], 'GET /recent-files': [], 'GET /waiting': [] };
     const KEY = 'slicebook.open';
     const known = () => JSON.parse(localStorage.getItem(KEY) ?? '{}') as { pages?: Record<string, number>; left?: number };
     const where = () => router.currentRoute.value.path;

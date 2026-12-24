@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n';
 import { useAction } from '@/api/action';
 import { api, type ProjectSummary, type Scope, type Token, unwrap } from '@/api/client';
 import UiButton from '@/components/UiButton.vue';
+import UiConfirm from '@/components/UiConfirm.vue';
 import UiDialog from '@/components/UiDialog.vue';
 import UiField from '@/components/UiField.vue';
 import UiForm from '@/components/UiForm.vue';
@@ -76,10 +77,18 @@ async function create(): Promise<void> {
   await load();
 }
 
-async function revoke(token: Token): Promise<void> {
-  const params = { path: { token_id: token.id } };
-  await list.run(() => unwrap(api.DELETE('/api/v1/me/tokens/{token_id}', { params })));
-  if (!list.error.value) await load();
+/** The token that is about to be revoked. */
+const condemned = ref<Token>();
+const removal = useAction();
+function ask(token?: Token): void {
+  removal.error.value = undefined;
+  condemned.value = token;
+}
+async function revoke(): Promise<void> {
+  const params = { path: { token_id: condemned.value?.id ?? '' } };
+  if (!(await removal.run(() => unwrap(api.DELETE('/api/v1/me/tokens/{token_id}', { params }))))) return;
+  ask();
+  await load();
 }
 
 function describe(token: Token): string {
@@ -108,12 +117,23 @@ function describe(token: Token): string {
         <span class="muted">{{ describe(row) }}</span>
       </template>
       <template #actions="{ row }">
-        <UiButton :aria-label="t('tokens.revoke_one', { name: row.name })" @click="revoke(row)">
+        <UiButton :aria-label="t('tokens.revoke_one', { name: row.name })" @click="ask(row)">
           {{ t('common.revoke') }}
         </UiButton>
       </template>
     </UiRows>
   </UiSection>
+
+  <UiConfirm
+    :open="!!condemned"
+    :title="t('tokens.revoke_title', { name: condemned?.name })"
+    :text="t('tokens.revoke_text')"
+    :action="t('common.revoke')"
+    :busy="removal.busy.value"
+    :error="removal.error.value"
+    @update:open="ask()"
+    @confirm="revoke"
+  />
 
   <UiDialog :open="creating" :title="t('tokens.new')" @update:open="show(false)">
     <template v-if="secret">

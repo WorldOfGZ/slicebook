@@ -18,17 +18,18 @@ export function drawnColor(color: string | null): string {
 export const isLow = ({ left }: Spool) => left !== null && left < LOW;
 
 /** How full it looks, from 0 to 1. A spool whose weight is unknown is drawn full. */
-export const shareOf = ({ left, full }: Spool) =>
+export const shareOf = ({ left, full }: Pick<Spool, 'left' | 'full'>) =>
   left === null ? 1 : Math.min(1, Math.max(0, left / (full || 1000)));
 
-const withoutBrand = ({ name, brand }: Spool) =>
+type Named = Pick<Spool, 'id' | 'name' | 'brand'>;
+const withoutBrand = ({ name, brand }: Named) =>
   brand && name.startsWith(`${brand} `) ? name.slice(brand.length + 1) : name;
 
 /**
  * Names without what all those of a brand start with: "SnapSpeed Black" next to "SnapSpeed Red" is
  * "Black". The brand and these words are said once, above.
  */
-export function shortNames(spools: readonly Spool[]): { names: Map<string, string>; common: string[] } {
+export function shortNames(spools: readonly Named[]): { names: Map<string, string>; common: string[] } {
   const names = new Map<string, string>();
   const common: string[] = [];
   for (const [brand, own] of Map.groupBy(spools, (one) => one.brand)) {

@@ -1,0 +1,44 @@
+{
+  "id": "/",
+  "name": "Slicebook",
+  "short_name": "Slicebook",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#c9cdce",
+  "theme_color": "#c9cdce",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "share_target": {
+    "action": "/shared",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "files": [
+        {
+          "name": "files",
+          "accept": [
+            "model/*",
+            "application/octet-stream",
+            "application/sla",
+            "application/step",
+            "application/vnd.ms-pki.stl",
+            "application/vnd.ms-package.3dmanufacturing-3dmodel+xml",
+            "text/x.gcode",
+            ".stl",
+            ".3mf",
+            ".obj",
+            ".step",
+            ".stp",
+            ".gcode",
+            ".bgcode"
+          ]
+        }
+      ]
+    }
+  }
+}

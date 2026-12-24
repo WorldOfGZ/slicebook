@@ -4,8 +4,9 @@ import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
 import { useAction } from '@/api/action';
-import { api, connection as server, type Offer, type Project, type ProjectFile, unwrap } from '@/api/client';
+import { api, connection as server, type Offer, type Photo, type Print, type Project, type ProjectFile, unwrap } from '@/api/client';
 import { connection } from '@/browser';
+import { plain } from '@/api/plain';
 import type { Difference, Shown } from '@/components/ObjectViewer.vue';
 import DropZone from '@/components/DropZone.vue';
 import ProjectPicture from '@/components/ProjectPicture.vue';
@@ -15,22 +16,29 @@ import UiConfirm from '@/components/UiConfirm.vue';
 import UiEmpty from '@/components/UiEmpty.vue';
 import UiIcon from '@/components/UiIcon.vue';
 import UiMenu from '@/components/UiMenu.vue';
-import UiSegments from '@/components/UiSegments.vue';
+import { isCut } from '@/framing';
 import { useSizes } from '@/i18n/format';
 import { canOpen, hasSlicers } from '@/slicers';
 import { useSession } from '@/stores/session';
+import { HEAVY } from '@/three/read';
 import { prepare } from '@/three/reader';
 
+import CompareChoice from './CompareChoice.vue';
+import { addsUp } from './complete';
+import CompleteDialog from './CompleteDialog.vue';
 import CoverDialog from './CoverDialog.vue';
+import { printable } from './again';
 import FileList from './FileList.vue';
 import FilePanel from './FilePanel.vue';
-import { before, type Chosen, contentOf, pictureOf, sourceOf, standIns } from './files';
+import { before, type Chosen, contentOf, currentOf, photosIn, pictureOf, sourceOf, standIns } from './files';
 import LinksSection from './LinksSection.vue';
 import MembersDialog from './MembersDialog.vue';
 import NotesSection from './NotesSection.vue';
+import PhotoDialog from './PhotoDialog.vue';
 import PhotosSection from './PhotosSection.vue';
 import PrintsSection from './PrintsSection.vue';
 import ProjectDialog from './ProjectDialog.vue';
+import ReprintDialog from './ReprintDialog.vue';
 import ShareDialog from './ShareDialog.vue';
 import ShareGate from './ShareGate.vue';
 import SlicerButton from './SlicerButton.vue';
@@ -84,7 +92,8 @@ const file = computed(
 );
 const version = computed(
   () =>
-    file.value?.versions.find((one) => one.number === number.value) ?? file.value?.versions.at(-1),
+    file.value &&
+    (file.value.versions.find((one) => one.number === number.value) ?? currentOf(file.value)),
 );
 
 const chosen = computed(
@@ -115,6 +124,13 @@ function look(next: ProjectFile): void {
   if (bottom < (bottom - top) / 2) object.value?.scrollIntoView({ block: 'center' });
 }
 
+/** From the file to its line in the journal, further down. */
+function see({ id }: Pick<Print, 'id'>): void {
+  const line = document.getElementById(`print-${id}`);
+  line?.focus({ preventScroll: true });
+  line?.scrollIntoView({ block: 'center' });
+}
+
 /** What the list asks for a file, done where the file is shown: one sees what one deletes. */
 const panel = useTemplateRef<InstanceType<typeof FilePanel>>('panel');
 async function act(file: ProjectFile, task: 'file' | 'delete_file'): Promise<void> {
@@ -133,8 +149,7 @@ const source = computed(
     sourceOf(project.value, chosen.value, several.value ? (plate.value ?? 1) : undefined),
 );
 
-/** Beyond this size, the object waits for a click: on a phone, it could cost money. */
-const HEAVY = 60_000_000;
+/** The largest files wait for a click. */
 const accepted = ref<string>();
 const heavy = computed(
   () =>
@@ -144,23 +159,13 @@ const heavy = computed(
 );
 
 const comparing = ref(false);
+/** The older version to compare with, once someone picked another one than the last. */
+const picked = ref<number>();
+const base = computed(() => chosen.value && before(chosen.value, picked.value));
+const since = computed(() => (comparing.value ? base.value : undefined));
 const previous = computed(() => {
-  const old = chosen.value && before(chosen.value);
-  if (!comparing.value || !project.value || !chosen.value || !old) return undefined;
-  return sourceOf(project.value, { file: chosen.value.file, version: old });
-});
-
-/** The same choice as next to the object, for when it has the whole screen. */
-const views = computed(() => [
-  { value: 'alone' as const, label: t('compare.alone', { number: version.value?.number }) },
-  {
-    value: 'compared' as const,
-    label: t('compare.with', { number: chosen.value && before(chosen.value)?.number }),
-  },
-]);
-const view = computed({
-  get: () => (comparing.value ? 'compared' : 'alone'),
-  set: (value) => (comparing.value = value === 'compared'),
+  if (!project.value || !chosen.value || !since.value) return undefined;
+  return sourceOf(project.value, { file: chosen.value.file, version: since.value });
 });
 
 /** The object on the whole screen is a place of its own, so that "back" leaves it. */
@@ -183,9 +188,11 @@ watch(
     failed.value = false;
     if (nextFile === oldFile && nextNumber === oldNumber) return;
     comparing.value = false;
-    plate.value = undefined;
+    plate.value = picked.value = undefined;
   },
 );
+// What was found with another version says nothing of this one.
+watch(() => base.value?.number, () => (difference.value = undefined));
 
 function replace(changed: ProjectFile): void {
   if (!project.value) return;
@@ -223,10 +230,7 @@ async function keepLight(now: Chosen, at: number | undefined, copy: Uint8Array):
           path: { project_id: of.id, file_id: now.file.id, number: now.version.number },
           query: { plate: number },
         },
-        // Described as text by the API, sent as it is.
-        body: content as unknown as string,
-        bodySerializer: (body) => body as unknown as Blob,
-        headers: { 'Content-Type': 'application/octet-stream' },
+        ...plain(content),
       }),
     );
     drew(kept, now.version.number, 'light');
@@ -268,10 +272,7 @@ async function onLoaded(object: Shown): Promise<void> {
           path: at,
           query: { ...object.shape, scale, color: object.color, side: object.side },
         },
-        // Described as text by the API, sent as it is.
-        body: image as unknown as string,
-        bodySerializer: (body) => body as unknown as Blob,
-        headers: { 'Content-Type': 'application/octet-stream' },
+        ...plain(image),
       }),
     );
     drew(kept, now.version.number, 'picture');
@@ -288,17 +289,17 @@ function onFailed(problem: unknown): void {
 }
 
 /** The server reads sliced files in the background: look again until it is done. */
-let again = 0;
+let next = 0;
 watch(project, (now) => {
-  clearTimeout(again);
+  clearTimeout(next);
   const reading = now?.files.some(({ versions }) =>
     versions.some(({ analysis }) => analysis === 'pending'),
   );
-  if (reading) again = window.setTimeout(load, 1500);
+  if (reading) next = window.setTimeout(load, 1500);
 });
-onBeforeUnmount(() => clearTimeout(again));
+onBeforeUnmount(() => clearTimeout(next));
 
-/** Writing a print down, also straight from the home page, or from what a printer proposes. */
+/** The home page leads to a print, or to a new one, which may be what a printer proposes. */
 const offer = ref<Offer>();
 const session = useSession();
 const canWrite = computed(() => canEdit.value && session.journal !== 'off');
@@ -306,8 +307,9 @@ const printing = ref(false);
 watch(
   () => [route.query.print, !!project.value],
   ([asked, ready]) => {
-    if (asked !== 'new' || !ready) return;
-    printing.value = canWrite.value;
+    if (!asked || !ready) return;
+    if (asked === 'new') printing.value = canWrite.value;
+    else void nextTick(() => see({ id: asked.toString() }));
     void router.replace({ query: { ...route.query, print: undefined } });
   },
   { immediate: true },
@@ -331,8 +333,21 @@ watch(
 );
 /** The next print has nothing to do with it. */
 watch(printing, (now) => {
-  if (!now) offer.value = undefined;
+  if (!now) offer.value = again.value = undefined;
 });
+
+/** What the printer gets to make what is shown again. */
+const reprint = computed(() => project.value && chosen.value && printable(project.value, chosen.value));
+const reprinting = ref(false);
+/** What was printed again, which may not be what the page shows. */
+const again = shallowRef<{ chosen: Chosen; plate?: number }>();
+const toWrite = computed(() => again.value ?? { chosen: chosen.value, plate: plate.value });
+function writeAgain(plate?: number): void {
+  if (!reprint.value) return;
+  again.value = { chosen: reprint.value, plate };
+  reprinting.value = false;
+  printing.value = true;
+}
 
 const shareVisible = ref(false);
 /** Over plain HTTP, a link rarely works for a visitor: say why before. */
@@ -344,10 +359,19 @@ const editing = ref(false);
 const sharing = ref(false);
 const deleting = ref(false);
 const covering = ref(false);
+const completing = ref(false);
+/** The only object of a project stands for it by itself. A photo inside a 3MF never does. */
+const hasChoice = computed(
+  () => !!project.value && (standIns(project.value).length > 1 || project.value.files.some((file) => photosIn(file).length)),
+);
 const menu = computed(() => [
   ...(canEdit.value ? [{ label: t('project.edit'), act: () => (editing.value = true) }] : []),
-  ...(canEdit.value && project.value && standIns(project.value).length > 1
+  ...(canEdit.value && hasChoice.value
     ? [{ label: t('project.cover'), act: () => (covering.value = true) }]
+    : []),
+  // Also under the cost of a sliced file, which not every project has.
+  ...(project.value && (canEdit.value || addsUp(project.value))
+    ? [{ label: t('complete.title'), act: () => (completing.value = true) }]
     : []),
   // Nobody to give access to, on most instances.
   ...(session.alone && (project.value?.members.length ?? 0) < 2 ? [] : [{ label: t('members.title'), act: () => (sharing.value = true) }]),
@@ -358,9 +382,16 @@ const menu = computed(() => [
     : []),
 ]);
 
-/** An object that nobody looked at has no picture: it is opened, which makes one. */
+/** The photo that has just been chosen to stand for the project. */
+const framing = ref<Photo>();
+
+/**
+ * An object that nobody looked at has no picture: it is opened, which makes one. A photo that lists
+ * cut is opened too, to say which part they show.
+ */
 function covered(now: Project): void {
   project.value = now;
+  framing.value = now.photos.find((photo) => photo.id === now.cover && isCut(photo));
   const chosen = standIns(now).find(({ id }) => id === now.cover);
   if (chosen && !chosen.object && !chosen.photoId) select(now.files.find(({ id }) => id === now.cover));
 }
@@ -388,9 +419,10 @@ function upload(forFile?: ProjectFile, files: File[] = []): void {
   uploading.value = true;
 }
 
+/** What has just been sent is shown, even when another version is the good one. */
 async function added(last: ProjectFile): Promise<void> {
   await load();
-  select(last);
+  select(last, last.versions.at(-1)?.number);
 }
 
 /** Files can be dropped anywhere on the page, or on the window that sends them. */
@@ -440,11 +472,14 @@ function drop(files: File[]): void {
           <template #waiting>
             <ProjectPicture :project-id="project.id" :object="chosen && pictureOf(chosen, plate)" :photo-id="null" full />
           </template>
-          <UiSegments
-            v-if="chosen && before(chosen)"
-            v-model="view"
-            :label="t('compare.title')"
-            :options="views"
+          <!-- The same choice as next to the object, for when it has the whole screen. -->
+          <CompareChoice
+            v-if="chosen && base"
+            v-model:comparing="comparing"
+            :project-id="project.id"
+            :chosen="chosen"
+            :since="base.number"
+            @pick="picked = $event"
           />
         </ObjectViewer>
         <template v-else>
@@ -464,19 +499,32 @@ function drop(files: File[]): void {
       <FilePanel
         v-if="file && version"
         ref="panel"
-        v-model:comparing="comparing"
         class="panel"
         :project="project"
         :file="file"
         :version="version"
         :plate="plate ?? 1"
         :shown="shown"
+        :since="since"
         :difference="difference"
         @changed="load"
         @replaced="replace"
         @select="select"
         @plate="plate = $event"
-      />
+        @print="see"
+        @complete="completing = true"
+      >
+        <template #compare>
+          <CompareChoice
+            v-if="chosen && base"
+            v-model:comparing="comparing"
+            :project-id="project.id"
+            :chosen="chosen"
+            :since="base.number"
+            @pick="picked = $event"
+          />
+        </template>
+      </FilePanel>
 
       <FileList
         v-if="file"
@@ -504,6 +552,7 @@ function drop(files: File[]): void {
         <UiButton v-if="canEdit" :variant="openable ? 'secondary' : 'primary'" @click="upload(file)">
           {{ t(file ? 'files.add_version' : 'files.add') }}
         </UiButton>
+        <UiButton v-if="reprint" @click="reprinting = true">{{ t('reprint.title') }}</UiButton>
         <UiButton
           v-if="chosen && !openable"
           :href="contentOf(project, chosen)"
@@ -530,7 +579,8 @@ function drop(files: File[]): void {
           v-if="session.journal !== 'off'"
           v-model:adding="printing"
           :project="project"
-          :chosen="chosen"
+          :chosen="toWrite.chosen"
+          :plate="toWrite.plate"
           :offer="offer"
           :editable="canWrite"
           @changed="load"
@@ -547,8 +597,19 @@ function drop(files: File[]): void {
     <ProjectDialog v-model:open="editing" :project="project" @saved="project = $event" />
     <ShareGate v-if="isOwner" v-model:open="gateVisible" @proceed="shareVisible = true" />
     <ShareDialog v-if="isOwner" v-model:open="shareVisible" :project="project" :chosen="chosen" />
+    <ReprintDialog
+      v-if="reprint"
+      v-model:open="reprinting"
+      :project="project"
+      :chosen="reprint"
+      :shown-plate="reprint.version === version ? plate : undefined"
+      :editable="canWrite"
+      @write="writeAgain"
+    />
     <MembersDialog v-model:open="sharing" :project="project" @changed="project = $event" />
+    <CompleteDialog v-model:open="completing" :project="project" :editable="canEdit" @changed="load" />
     <CoverDialog v-model:open="covering" :project="project" @chosen="covered" />
+    <PhotoDialog v-model="framing" :project-id="project.id" editable @changed="load" />
     <UploadDialog
       v-model:open="uploading"
       :project="project"

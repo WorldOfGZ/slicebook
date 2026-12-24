@@ -8,19 +8,20 @@ from slicebook.api.access import AdminDep, CallerDep, Db
 from slicebook.api.v1.prints import describe_recent
 from slicebook.core.errors import AppError, ErrorCode
 from slicebook.integrations import catalogue
-from slicebook.integrations.contract import Suggestion
+from slicebook.integrations.contract import Suggestion, number_of
 from slicebook.models import FileRole, Role, User
 from slicebook.schemas.integrations import (
     IntegrationState,
     IntegrationUpdate,
     IntegrationView,
+    MaterialView,
     SettingField,
     SpoolView,
     Suggested,
     TriedSettings,
 )
 from slicebook.schemas.projects import RecentFile
-from slicebook.services import costs, integrations, prints, spools
+from slicebook.services import costs, integrations, materials, prints, spools
 
 router = APIRouter(tags=["integrations"])
 
@@ -72,9 +73,8 @@ def update_integration(
 
 @router.post("/integrations/{integration}/check", operation_id="checkIntegration")
 def check_integration(db: Db, caller: AdminDep, integration: str) -> IntegrationView:
-    """Try an integration again, and finish what was waiting for it."""
+    """Try an integration again."""
     integrations.check(db, integration)
-    spools.settle(db)
     return _one(db, caller.user, integration)
 
 
@@ -89,6 +89,12 @@ def try_costs(db: Db, caller: AdminDep, integration: str, body: TriedSettings) -
     return next((one for one in files if one.cost), None)
 
 
+@router.get("/materials", operation_id="listMaterials")
+def list_materials(db: Db, _caller: AdminDep) -> list[MaterialView]:
+    """The materials of the sliced files, the most used first, to give them a price."""
+    return [MaterialView.model_validate(one) for one in materials.used(db)]
+
+
 @router.get("/spools", operation_id="listSpools")
 def list_spools(db: Db, caller: CallerDep) -> list[SpoolView]:
     """The spools that a print can use, the last used first."""
@@ -96,4 +102,6 @@ def list_spools(db: Db, caller: CallerDep) -> list[SpoolView]:
         raise AppError(ErrorCode.FORBIDDEN, "This account can only view projects", 403)
     found = spools.at_hand(db)
     source = spools.source_name(spools.source(db) or "")
-    return [SpoolView(**asdict(spool), source=source) for spool in found]
+    return [
+        SpoolView(**asdict(spool), number=number_of(spool.id), source=source) for spool in found
+    ]

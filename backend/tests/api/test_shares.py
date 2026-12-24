@@ -15,6 +15,7 @@ from conftest import PASSWORD, Browser
 from fastapi.testclient import TestClient
 from library import CUBE, TALLER, add_version, light, new_project, picture, reload, upload
 from metadata.test_clean import personal_project
+from metadata.test_readers import FIXTURES
 
 from slicebook.core.config import get_settings
 from slicebook.core.database import open_database
@@ -69,7 +70,7 @@ def test_a_link_shows_a_project_and_nothing_about_people(
     assert (shown["title"], shown["description"]) == ("Desk lamp", "On the desk")
     assert [file["name"] for file in shown["files"]] == ["bracket.stl", "plate.gcode.3mf"]
     assert shown["notes"] == [{"title": "Assembly", "content": "Glue it"}]
-    assert [photo["caption"] for photo in shown["photos"]] == ["Front"]
+    assert [(photo["caption"], photo["framing"]) for photo in shown["photos"]] == [("Front", 50)]
     for secret in ("owner", "Private words", "Paul", "2026-", "U1", "failed", project["id"]):
         assert secret not in answer.text, secret
     for file in project["files"]:
@@ -88,6 +89,19 @@ def test_a_link_opens_on_what_was_chosen(admin: Browser, visitor: TestClient) ->
         assert admin.send("PUT", f"/projects/{project['id']}/cover", body).status_code == 200
         shown = _data(visitor, path).json()
         assert shown["first"] == (None if first is None else shown["files"][first]["id"])
+
+
+def test_a_link_gives_the_good_version(admin: Browser, visitor: TestClient) -> None:
+    """Not a trial that came after it."""
+    project = new_project(admin)
+    file = add_version(admin, project).json()
+    add_version(admin, project, content=TALLER)
+    path = _share(admin, project)
+    good = f"/projects/{project['id']}/files/{file['id']}/good"
+    for number, size in ((None, len(TALLER)), (1, len(CUBE)), (None, len(TALLER))):
+        assert admin.send("PUT", good, {"number": number}).status_code == 200
+        (shown,) = _data(visitor, path).json()["files"]
+        assert shown["size"] == size
 
 
 def test_files_are_given_without_what_they_say_about_people(
@@ -110,6 +124,23 @@ def test_files_are_given_without_what_they_say_about_people(
     with zipfile.ZipFile(io.BytesIO(visitor.get(f"{path}/all").content)) as whole:
         assert whole.namelist() == ["bracket.stl", "plate.gcode.3mf"]
         assert whole.testzip() is None
+
+
+def test_the_name_of_a_profile_stays_at_home(admin: Browser, visitor: TestClient) -> None:
+    """It often holds a first name. The page does not show it, and the file no longer says it."""
+    project = new_project(admin)
+    content = (FIXTURES / "orcaslicer-2.5.4-changed.gcode.3mf").read_bytes()
+    add_version(admin, project, "plate.gcode.3mf", content)
+    path = _share(admin, project)
+    page = _data(visitor, path)
+    assert "Jane" not in page.text
+    assert "slicing" not in page.text
+    file = page.json()["files"][0]
+    answer = visitor.get(f"{path}/files/{file['id']}")
+    with zipfile.ZipFile(io.BytesIO(answer.content)) as cleaned:
+        everything = b"".join(cleaned.read(name) for name in cleaned.namelist())
+    assert b"Jane" not in everything
+    assert b"0.20mm Standard @BBL A1M" in everything
 
 
 def test_every_link_that_does_not_work_gives_the_same_answer(

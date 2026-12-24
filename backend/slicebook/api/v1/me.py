@@ -10,6 +10,7 @@ from slicebook.schemas.accounts import (
     Account,
     AccountChange,
     AccountExport,
+    LeftFile,
     Membership,
     NewToken,
     PasswordChange,
@@ -31,6 +32,7 @@ from slicebook.services import (
     shares,
     tokens,
     two_step,
+    waiting,
 )
 
 router = APIRouter(prefix="/me", tags=["me"])
@@ -139,6 +141,7 @@ def export_me(db: Db, caller: BrowserDep) -> AccountExport:
             )
             for project, share in shares.created_by(db, caller.user)
         ],
+        waiting=[LeftFile.model_validate(file) for file in waiting.own(db, caller.user)],
         activity=[describe(entry) for entry in audit.of_account(db, caller.user)],
     )
 

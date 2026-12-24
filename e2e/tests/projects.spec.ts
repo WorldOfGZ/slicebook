@@ -17,8 +17,16 @@ async function newProject(page: Page, title: string): Promise<string> {
   return new URL(page.url()).pathname;
 }
 
+/** The button moves when the object above it cannot be drawn: a click may then fall next to it. */
+async function openWindow(page: Page, button: string): Promise<void> {
+  await expect(async () => {
+    await page.getByRole('button', { name: button }).first().click({ timeout: 2_000 });
+    await expect(page.getByRole('dialog')).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+}
+
 async function send(page: Page, button: string, comment: string, name: string, buffer: Buffer) {
-  await page.getByRole('button', { name: button }).first().click();
+  await openWindow(page, button);
   const files = { name, mimeType: 'application/octet-stream', buffer };
   await page.getByRole('dialog').getByLabel('Choose').first().setInputFiles(files);
   await page.getByLabel('Comment').fill(comment);
@@ -66,6 +74,26 @@ test('a file keeps all its versions', async ({ page, isMobile, checkAccessibilit
   await expect(page.getByText('same as v1')).toBeVisible();
   await checkAccessibility();
   await fitsEveryWidth(page);
+
+  // The last one is the good one, until someone says otherwise.
+  await expect(page.getByText('For now, it is this one, because it is the last.')).toBeVisible();
+  const good = page.getByRole('checkbox', { name: 'The good version' });
+  await page.getByRole('button', { name: /^Version 2/ }).click();
+  await good.click();
+  await expect(good).toBeChecked();
+  await expect(page.getByText('The one to share and to print.')).toBeVisible();
+  await checkAccessibility();
+  await fitsEveryWidth(page);
+  // It opens first, and a new one does not take its place.
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'arm.stl, v2' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Version 2 The good version/ })).toBeVisible();
+  await send(page, 'Add a version', 'Only to see', 'arm.stl', cube('third'));
+  await expect(page.getByRole('heading', { name: 'arm.stl, v4' })).toBeVisible();
+  await expect(good).not.toBeChecked();
+  await expect(page.getByText('For now, it is v2.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'arm.stl, v2' })).toBeVisible();
 });
 
 test('a slicer fetches a file without being signed in', async ({ page, isMobile, checkAccessibility }) => {
@@ -197,7 +225,7 @@ test('a new version may come with another name', async ({ page, checkAccessibili
   await newProject(page, `Hook ${Date.now()}`);
   await send(page, 'Add files', 'First try', 'hook.stl', cube('first'));
   await expect(page.getByRole('heading', { name: 'hook.stl, v1' })).toBeVisible();
-  await page.getByRole('button', { name: 'Add files' }).first().click();
+  await openWindow(page, 'Add files');
   const files = ['hook_v2.stl', 'hook plate.stl'].map((name) => ({ name, mimeType: 'model/stl', buffer: cube(name) }));
   await page.getByRole('dialog').getByLabel('Choose').first().setInputFiles(files);
   await expect(page.getByLabel('What becomes of hook_v2.stl')).toHaveValue(/.+/);
@@ -209,6 +237,56 @@ test('a new version may come with another name', async ({ page, checkAccessibili
   await expect(page.getByRole('heading', { name: 'hook.stl, v3' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '1 file' })).toBeVisible();
   await expect(page.getByText('hook_v2.stl')).toBeVisible();
+});
+
+test('a photo that stands upright shows the part that was chosen', async ({ page, checkAccessibility }) => {
+  await newProject(page, `Statue ${Date.now()}`);
+  // Red at the top, blue under it.
+  const drawn = await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 300, height: 400 });
+    const context = canvas.getContext('2d');
+    for (const [colour, from] of [['#cc0000', 0], ['#0000cc', 150]] as const) {
+      if (context) context.fillStyle = colour;
+      context?.fillRect(0, from, 300, 400);
+    }
+    return canvas.toDataURL('image/png').split(',')[1] ?? '';
+  });
+  const input = page.locator('input[type="file"][accept="image/*"]');
+  await input.setInputFiles({ name: 'statue.png', mimeType: 'image/png', buffer: Buffer.from(drawn, 'base64') });
+  const small = page.getByRole('button', { name: 'Photo', exact: true }).locator('img');
+  await expect(small).toHaveCSS('object-position', '50% 50%');
+
+  await small.click();
+  const dialog = page.getByRole('dialog', { name: 'Photo' });
+  const frame = dialog.getByRole('slider', { name: 'What small pictures show' });
+  await expect(frame).toHaveAttribute('aria-valuenow', '50');
+  await checkAccessibility();
+  await dialog.locator('img').evaluate((image: HTMLImageElement) => image.decode());
+  await frame.scrollIntoViewIfNeeded();
+  const place = async () => (await frame.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
+  const before = await place();
+  expect(before.width / before.height).toBeCloseTo(4 / 3, 1);
+  // The words come under the photo, however long the window is.
+  const photo = await dialog.locator('img').boundingBox();
+  const words = await dialog.getByText('Slide the frame').boundingBox();
+  expect((photo?.y ?? 0) + (photo?.height ?? 0)).toBeLessThanOrEqual(words?.y ?? 0);
+  // Up to the top of the photo, and further: it stops there.
+  await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(before.x + before.width / 2, before.y - before.height, { steps: 5 });
+  await page.mouse.up();
+  await expect(frame).toHaveAttribute('aria-valuenow', '0');
+  const after = await place();
+  expect(after.y).toBeLessThan(before.y - 10);
+  await frame.press('ArrowDown');
+  await expect(frame).toHaveAttribute('aria-valuenow', '2');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(small).toHaveCSS('object-position', '2% 2%');
+
+  const path = new URL(page.url()).pathname;
+  await page.goto('/projects');
+  await expect(page.locator(`li:has(a[href="${path}"]) img`).first()).toHaveCSS('object-position', '2% 2%');
 });
 
 test('a photo does not say where it was taken', async ({ page }) => {

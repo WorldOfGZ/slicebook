@@ -29,7 +29,8 @@ You changed the object? On its page, choose **Add a version** and pick the new f
 
 - The old version is never overwritten. Both are listed below the object.
 - The name does not matter: `arm_v2_final.stl` can become version 2 of `arm.stl`.
-- Under the name of the file, **Compared with v1** shows what was added and removed.
+- Under the name of the file, **Compared with v1** shows what was added and removed. Later, the arrow at its end lets you pick
+  any older version.
 
 ![Version 3 compared with version 2: two side ribs were added, in red, and the one in the middle is gone](images/comparison.webp)
 

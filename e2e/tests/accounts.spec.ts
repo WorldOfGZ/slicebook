@@ -157,6 +157,7 @@ test('a token opens the API, within its rights', async ({ page, browser, playwri
   expect((await script.patch('/api/v1/me', { data: { username: 'other' } })).status()).toBe(403);
   expect((await script.get('/api/v1/users')).status()).toBe(403);
   await page.getByRole('button', { name: 'Revoke script' }).click();
+  await page.getByRole('dialog', { name: 'Revoke script?' }).getByRole('button', { name: 'Revoke' }).click();
   await expect(page.getByText('No token yet.')).toBeVisible();
   expect((await script.get('/api/v1/me')).status()).toBe(401);
   await script.dispose();

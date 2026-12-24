@@ -8,11 +8,12 @@ from typing import Any
 import pytest
 from conftest import PASSWORD, Browser
 from library import CUBE, add_version, folder, manifest, new_project, picture, reload, upload
+from sqlalchemy import select
 
 from slicebook.core.config import get_settings
 from slicebook.core.database import open_database
-from slicebook.models import Project, ProjectFile
-from slicebook.services import upkeep
+from slicebook.models import OldNote, Project, ProjectFile
+from slicebook.services import projects, upkeep
 
 
 def _share(owner: Browser, project: dict[str, Any], username: str, role: str) -> None:
@@ -41,6 +42,9 @@ def test_the_list_shows_the_last_changed_first(admin: Browser) -> None:
     add_version(admin, first)
     listed = admin.send("GET", "/projects").json()
     assert [project["title"] for project in listed] == ["First", "Second"]
+    # The one that came last is not the one that changed last.
+    assert listed[0]["created_at"] < listed[1]["created_at"]
+    assert listed[0]["updated_at"] > listed[1]["updated_at"]
     assert (listed[0]["files"], listed[0]["version"], listed[0]["cover"]) == (1, 2, None)
     assert (listed[1]["files"], listed[1]["version"]) == (0, None)
     add_version(admin, first, "arm.stl")
@@ -49,6 +53,24 @@ def test_the_list_shows_the_last_changed_first(admin: Browser) -> None:
     (only,) = admin.send("GET", "/projects?status=active").json()
     assert (only["files"], only["version"], only["cover"]) == (2, None, photo["id"])
     assert admin.send("GET", "/projects?status=done").json()[0]["id"] == second["id"]
+
+
+def test_the_list_is_read_while_a_project_is_created(
+    invite: Callable[..., Browser], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Sorting several files at once does it, with the home page open."""
+    guest = invite("guest")
+    new_project(guest, "First")
+    read = projects.pictures
+
+    def meanwhile(*args: Any) -> Any:
+        monkeypatch.setattr(projects, "pictures", read)
+        new_project(guest, "Second")
+        return read(*args)
+
+    monkeypatch.setattr(projects, "pictures", meanwhile)
+    answer = guest.send("GET", "/projects")
+    assert [one["title"] for one in answer.json()] == ["Second", "First"]
 
 
 def test_a_new_title_moves_the_folder(admin: Browser) -> None:
@@ -274,6 +296,70 @@ def test_a_note_is_also_a_markdown_file(admin: Browser) -> None:
     for left in reload(admin, project)["notes"]:
         assert admin.send("DELETE", f"{path}/{left['id']}").status_code == 204
     assert not stored.exists()
+
+
+def _written(admin: Browser, project: dict[str, Any], *texts: str) -> tuple[str, dict[str, Any]]:
+    """A note that said each of these texts, one after the other, and where it is."""
+    path = f"/projects/{project['id']}/notes"
+    note = admin.send("POST", path, {"title": "Assembly", "content": texts[0]}).json()
+    path = f"{path}/{note['id']}"
+    for content in texts[1:]:
+        body = {"title": note["title"], "content": content, "revision": note["revision"]}
+        answer = admin.send("PUT", path, body)
+        assert answer.status_code == 200, answer.text
+        note = answer.json()
+    return path, note
+
+
+def test_a_note_keeps_what_it_said(admin: Browser) -> None:
+    """Until someone says otherwise. Going back loses nothing either."""
+    project = new_project(admin)
+    path, note = _written(admin, project, "Glue it", "Screw it", "Screw it", "Weld it")
+    # Saving twice the same text keeps it once.
+    assert (note["revision"], note["older"]) == (3, 2)
+    assert reload(admin, project)["notes"] == [note]
+    old = admin.send("GET", f"{path}/history").json()
+    assert [one["content"] for one in old] == ["Screw it", "Glue it"]
+    assert note["updated_at"] > old[0]["written_at"] > old[1]["written_at"]
+
+    back = admin.send("POST", f"{path}/history/{old[1]['id']}/restore").json()
+    assert (back["content"], back["revision"], back["older"]) == ("Glue it", 4, 3)
+    assert (folder(project) / "_notes" / "assembly.md").read_text(encoding="utf-8") == "Glue it"
+    said = [one["content"] for one in admin.send("GET", f"{path}/history").json()]
+    assert said == ["Weld it", "Screw it", "Glue it"]
+    # The library, and what is exported from it, only have what the note says now.
+    assert "Weld it" not in str(manifest(project))
+
+    assert admin.send("DELETE", f"{path}/history").status_code == 204
+    assert admin.send("GET", f"{path}/history").json() == []
+    assert [one["older"] for one in reload(admin, project)["notes"]] == [0]
+    gone = admin.send("POST", f"{path}/history/{old[1]['id']}/restore")
+    assert (gone.status_code, gone.json()["code"]) == (404, "not_found")
+
+
+def test_the_history_of_a_note_goes_and_comes_back_with_it(admin: Browser) -> None:
+    """Erased for good with the note, and not before."""
+    project = new_project(admin)
+    path, _note = _written(admin, project, "Glue it", "Screw it")
+    assert admin.send("DELETE", path).status_code == 204
+    with open_database() as db:
+        assert db.scalars(select(OldNote)).all() == []
+    (entry,) = admin.send("GET", "/trash").json()
+    admin.send("POST", f"/trash/{entry['id']}/restore")
+    assert [one["content"] for one in admin.send("GET", f"{path}/history").json()] == ["Glue it"]
+
+
+def test_only_editors_know_what_a_note_said(admin: Browser, invite: Callable[..., Browser]) -> None:
+    """What was taken out of it may have been for a reason."""
+    guest = invite("guest")
+    project = new_project(admin)
+    path, _note = _written(admin, project, "The code is 1234", "Ask me for the code")
+    member = {"username": "guest", "role": "viewer"}
+    admin.send("PUT", f"/projects/{project['id']}/members", member)
+    assert [one["older"] for one in reload(guest, project)["notes"]] == [0]
+    assert guest.send("GET", f"{path}/history").status_code == 403
+    admin.send("PUT", f"/projects/{project['id']}/members", {**member, "role": "editor"})
+    assert len(guest.send("GET", f"{path}/history").json()) == 1
 
 
 def test_links_are_kept_and_never_visited(admin: Browser) -> None:

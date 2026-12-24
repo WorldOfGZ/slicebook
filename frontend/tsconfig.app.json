@@ -17,5 +17,5 @@
     "resolveJsonModule": true,
     "skipLibCheck": true
   },
-  "include": ["src", "share", "tests", "scripts/spools"]
+  "include": ["src", "share", "offline", "tests", "scripts/spools"]
 }

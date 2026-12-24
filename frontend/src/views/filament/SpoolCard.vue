@@ -12,6 +12,7 @@ import { drawnColor, havePlaces, isLow, shareOf } from '@/spools';
 import { useSession } from '@/stores/session';
 
 import { useSpare } from './spare';
+import SpoolUse from './SpoolUse.vue';
 
 /** Everything about a spool. It is moved and corrected where it is managed. */
 const props = defineProps<{ spool: Spool; spools: Spool[] }>();
@@ -28,9 +29,12 @@ const facts = computed(() =>
     brand: props.spool.brand,
     place: props.spool.location ?? (havePlaces(props.spools) && t('filament.nowhere')),
     used: props.spool.used_at ? day(props.spool.used_at) : t('filament.never'),
-    number: props.spool.id,
+    number: props.spool.number,
   }).filter(([, value]) => value),
 );
+
+/** For those who follow what things cost: it is corrected there. */
+const zero = computed(() => props.spool.zero_price && session.features.includes('cost_provider'));
 
 /** What it was used for, for those who write their prints down. */
 const SHOWN = 5;
@@ -71,6 +75,10 @@ watch(
       <dd>{{ value }}</dd>
     </div>
   </dl>
+  <UiStatus v-if="zero" kind="warning">
+    {{ t('filament.zero', { source: spool.source ?? t('filament.manager') }) }}
+  </UiStatus>
+  <SpoolUse v-if="session.journal === 'used'" :spool="spool" />
   <template v-if="prints.length">
     <h3>{{ t('filament.prints') }}</h3>
     <PrintList :prints="prints" empty="" />

@@ -16,7 +16,7 @@ import SearchView from '@/views/SearchView.vue';
 import ImportPage from '@/views/settings/ImportPage.vue';
 import SharesPage from '@/views/settings/SharesPage.vue';
 
-import { fail, open, serve } from './server';
+import { agree, fail, open, serve } from './server';
 
 // Drawing needs a graphics card: tests/objects.test.ts and the end-to-end tests cover it.
 vi.mock('@/components/ObjectViewer.vue', async () => {
@@ -65,7 +65,7 @@ const VIEW: PublicView = {
     }),
   ],
   notes: [{ title: 'Assembly', content: 'Glue it' }],
-  photos: [{ id: 'ph1', caption: 'Front', width: 800, height: 600 }],
+  photos: [{ id: 'ph1', caption: 'Front', width: 600, height: 800, framing: 20 }],
   links: [{ title: 'Screw', url: 'https://example.com/screw' }],
 };
 
@@ -101,6 +101,8 @@ describe('public page', () => {
     for (const text of ['Print it flat', 'Glue it', 'Front', '2 h 36 min, 41 g, PETG, 1.2 MB']) {
       expect(wrapper.text()).toContain(text);
     }
+    // The same part of a photo as in the project.
+    expect(wrapper.get('img[alt="Front"]').attributes('style')).toContain('object-position: 20% 20%');
     // The first file that can be drawn, not the first file.
     expect(wrapper.get('.viewer').attributes('data-url')).toBe('/s/s3cret/files/f2?view=1');
     await wrapper.findAll('.files button')[2]?.trigger('click');
@@ -268,7 +270,7 @@ describe('sharing', () => {
     const wrapper = await open(SharesPage);
     expect(wrapper.text()).toMatch(/For Bob.*with a password, 2 of 5 downloads/);
     expect(wrapper.text()).toMatch(/arm\.stl, v2.*does not work any more/);
-    await click('Withdraw the link: For Bob');
+    await agree(requests, () => click('Withdraw the link: For Bob'), 'Withdraw the link For Bob?', 'Withdraw');
     expect(requests.map(({ route }) => route)).toContain('DELETE /projects/p1/shares/s1');
     expect(wrapper.text()).not.toContain('For Bob');
   });
@@ -283,7 +285,7 @@ describe('sharing', () => {
 
 describe('search', () => {
   const hit = (more: Partial<SearchHit>): SearchHit => ({
-    kind: 'project', project_id: 'p1', project: 'Camera mount', title: 'Camera mount', excerpt: '', file_id: null, object: null, cover: null, ...more,
+    kind: 'project', project_id: 'p1', project: 'Camera mount', title: 'Camera mount', excerpt: '', file_id: null, object: null, cover: null, cover_framing: 50, ...more,
   });
 
   const FOUND = [hit({}), hit({ kind: 'file', title: 'arm.stl', excerpt: 'Stronger', file_id: 'arm', object: { file_id: 'arm', number: 2, plate: null, picture: { width: 8, height: 6, scale: 1, color: '#e8e6e0', side: 0, tag: 't2' } } })];

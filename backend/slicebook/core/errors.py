@@ -1,7 +1,7 @@
 """Application errors and their codes.
 
 The API answers with a stable code and an English message. The interface translates the code
-through the ``errors.<code>`` key of its language files; scripts/validate_i18n.py checks that
+through the ``errors.<code>`` key of its language files, and scripts/validate_i18n.py checks that
 every code below has one.
 """
 
@@ -15,6 +15,7 @@ class ErrorCode(StrEnum):
     CHANGED_MEANWHILE = "changed_meanwhile"
     CODE_REQUIRED = "code_required"
     CONFIRM_PASSWORD = "confirm_password"  # noqa: S105 - the name of an error
+    COPY_FAILED = "copy_failed"
     CSRF_FAILED = "csrf_failed"
     DISK_FULL = "disk_full"
     FILE_DAMAGED = "file_damaged"
@@ -23,6 +24,7 @@ class ErrorCode(StrEnum):
     INTEGRATION_FAILED = "integration_failed"
     INTERNAL = "internal"
     INVALID_REQUEST = "invalid_request"
+    JOB_GONE = "job_gone"
     JOURNAL_OFF = "journal_off"
     LAST_ADMIN = "last_admin"
     LAST_OWNER = "last_owner"

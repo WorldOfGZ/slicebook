@@ -53,7 +53,10 @@ def _full(browser: Browser) -> dict[str, Any]:
     path = f"/projects/{project['id']}"
     add_version(browser, project, comment="First")
     add_version(browser, project, content=TALLER)
-    browser.send("POST", f"{path}/notes", {"title": "Assembly", "content": "Glue it"})
+    note = browser.send("POST", f"{path}/notes", {"title": "Assembly", "content": "Tape it"}).json()
+    fixed = {"title": "Assembly", "content": "Glue it", "revision": 1}
+    browser.send("PUT", f"{path}/notes/{note['id']}", fixed)
+    browser.send("POST", f"{path}/hardware", {"name": "M3 screw", "quantity": 8, "price": 0.05})
     body = {"upload_id": upload(browser, project, picture()), "caption": "Front"}
     browser.send("POST", f"{path}/photos", body)
     browser.send("POST", f"{path}/links", {"title": "Model", "url": "https://example.com"})

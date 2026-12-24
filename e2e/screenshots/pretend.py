@@ -26,6 +26,7 @@ SPOOLS = [
 # Made once the printer is known: a print that ended before is not proposed.
 ENDED_ALREADY = Path("/tmp/ended")  # noqa: S108 - in a container of its own
 PRICES = {"PETG": 24.0, "PLA": 21.0, "TPU": 32.0}
+ON_SALE = {"Graphite": 19.9}
 LIBRARY = Path("/library")
 # What is printed now, and what ended a moment ago.
 NOW = ("arm_PETG_2h18m.gcode", LIBRARY / "camera-mount/arm.gcode/v001_arm.gcode")
@@ -39,12 +40,13 @@ def spool(number, about):
         "name": name,
         "vendor": {"name": "Halden"},
         "material": material,
-        "price": PRICES[material],
+        "price": ON_SALE.get(name, PRICES[material]),
         "weight": 1000,
         "color_hex": color,
     }
     return {
         "id": number,
+        "registered": "2026-01-05T10:00:00Z",
         "filament": filament,
         "remaining_weight": left,
         "location": place,

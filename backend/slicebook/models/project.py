@@ -103,6 +103,9 @@ class Project(Base):
     prints: Mapped[list[Print]] = relationship(
         cascade="all, delete-orphan", order_by="Print.printed_at, Print.id"
     )
+    hardware: Mapped[list[Hardware]] = relationship(
+        cascade="all, delete-orphan", order_by="Hardware.id"
+    )
 
 
 class ProjectMember(Base):
@@ -133,10 +136,28 @@ class ProjectFile(Base):
     color: Mapped[str | None] = mapped_column(String(7), default=None)
     # The number of a deleted version is never given again.
     last_number: Mapped[int] = mapped_column(default=0)
+    # The number of the version to share and to print (docs/adr/0032). Without one, the last. It
+    # stays while that version is in the trash: it may come back.
+    good: Mapped[int | None] = mapped_column(default=None)
+    # How many of it make one complete object (docs/adr/0035). 0: it is not a part of it.
+    quantity: Mapped[int] = mapped_column(default=1)
+    # The other way round (docs/adr/0039): how many complete objects one print of it makes. More
+    # than 1 only goes with a quantity of 1.
+    yields: Mapped[int] = mapped_column(default=1)
 
     versions: Mapped[list[FileVersion]] = relationship(
         cascade="all, delete-orphan", order_by="FileVersion.number"
     )
+
+    @property
+    def chosen(self) -> FileVersion | None:
+        """The version that someone chose as the good one, if it is still there."""
+        return next((one for one in self.versions if one.number == self.good), None)
+
+    @property
+    def shown(self) -> FileVersion:
+        """The version that stands for the file."""
+        return self.chosen or self.versions[-1]
 
 
 class FileVersion(Base):
@@ -180,6 +201,25 @@ class Note(Base):
     # Grows with each change, so that nobody overwrites what they have not seen.
     revision: Mapped[int] = mapped_column(default=1)
 
+    history: Mapped[list[OldNote]] = relationship(
+        cascade="all, delete-orphan", order_by="OldNote.id"
+    )
+
+
+class OldNote(Base):
+    """What a note said before it was changed (docs/adr/0036). Kept as long as the note."""
+
+    __tablename__ = "old_notes"
+
+    note_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("notes.id", ondelete="CASCADE"))
+    title: Mapped[str] = mapped_column(String(120))
+    content: Mapped[str] = mapped_column(Text)
+    written_at: Mapped[datetime] = mapped_column(UtcDateTime)
+
+
+# The middle of a photo.
+CENTRED = 50
+
 
 class Photo(Base):
     """A photo, without anything the camera wrote about itself or its position."""
@@ -191,6 +231,8 @@ class Photo(Base):
     filename: Mapped[str] = mapped_column(String(140))
     width: Mapped[int]
     height: Mapped[int]
+    # What small pictures show of it when they cut it: from 0, its top or its left, to 100.
+    framing: Mapped[int] = mapped_column(default=CENTRED)
     # The print it shows. Not a foreign key: one can be in the trash without the other.
     print_id: Mapped[uuid.UUID | None] = mapped_column(default=None)
 
@@ -212,6 +254,10 @@ class Print(Base):
     printer: Mapped[str] = mapped_column(String(100), default="")
     seconds: Mapped[int | None] = mapped_column(default=None)
     grams: Mapped[float | None] = mapped_column(Float, default=None)
+    # Of a partial print (docs/adr/0038): the objects that failed, as {label, name}, and how much
+    # of ``grams`` is lost. None when nobody said it: all of it then counts as lost.
+    failed_pieces: Mapped[list[dict[str, str]]] = mapped_column(JSON, default=list)
+    lost: Mapped[float | None] = mapped_column(Float, default=None)
     # Where the filament came from (services/spools.py), and what it cost (integrations/cost).
     spools: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
     cost: Mapped[dict[str, Any] | None] = mapped_column(JSON, default=None)
@@ -226,6 +272,18 @@ class ProjectLink(Base):
     project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
     title: Mapped[str] = mapped_column(String(120))
     url: Mapped[str] = mapped_column(String(2000))
+
+
+class Hardware(Base):
+    """What is bought ready made for the object, such as screws (docs/adr/0035)."""
+
+    __tablename__ = "hardware"
+
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(120))
+    quantity: Mapped[int]
+    # Of one, in the currency of the costs (integrations/cost).
+    price: Mapped[float | None] = mapped_column(Float, default=None)
 
 
 class Share(Base):
@@ -247,11 +305,35 @@ class Share(Base):
     extras: Mapped[bool] = mapped_column(default=True)
 
 
+class WaitingFile(Base):
+    """A file that is in the library, and in no project yet (docs/adr/0034).
+
+    Only who sent it sees it. Once it has a project, it becomes a version with the same identifier.
+    """
+
+    __tablename__ = "waiting_files"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(_FOLDER)
+    # In the folder of what waits, where two files cannot have the same name.
+    filename: Mapped[str] = mapped_column(String(140), unique=True)
+    size: Mapped[int]
+    sha256: Mapped[str] = mapped_column(String(64))
+    # As for a version, which gets them.
+    analysis: Mapped[Analysis] = mapped_column(text_enum(Analysis))
+    details: Mapped[dict[str, Any] | None] = mapped_column(JSON, default=None)
+    shape: Mapped[dict[str, Any] | None] = mapped_column(JSON, default=None)
+    picture: Mapped[dict[str, Any] | None] = mapped_column(JSON, default=None)
+
+
 class Upload(Base):
-    """A file on its way in. Its bytes are in /data until it joins a project."""
+    """A file on its way in. Its bytes are in /data until it is in the library."""
 
     __tablename__ = "uploads"
 
-    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    # Without one, it will wait for its project.
+    project_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), default=None
+    )
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     size: Mapped[int]

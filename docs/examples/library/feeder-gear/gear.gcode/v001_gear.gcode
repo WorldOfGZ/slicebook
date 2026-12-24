@@ -1003,9 +1003,32 @@ G1 X10 Y10 E0.4 F1200
 ; total layers count = 85
 
 ; CONFIG_BLOCK_START
+; bottom_shell_layers = 3
+; brim_type = auto_brim
+; brim_width = 5
+; curr_bed_type = Textured PEI Plate
+; different_settings_to_system = "sparse_infill_density;wall_loops";;
+; enable_support = 0
 ; filament_colour = #E8E6E0
+; filament_settings_id = "Generic PETG @Workshop printer"
 ; filament_type = PETG
+; inherits_group = ;;
+; initial_layer_print_height = 0.25
 ; layer_height = 0.2
 ; nozzle_diameter = 0.4
+; nozzle_temperature = 245
+; outer_wall_speed = 120
+; print_settings_id = 0.20mm Standard @Workshop printer
 ; printer_model = Workshop printer
+; printer_settings_id = Workshop printer 0.4 nozzle
+; raft_layers = 0
+; seam_position = aligned
+; sparse_infill_density = 60%
+; sparse_infill_pattern = grid
+; sparse_infill_speed = 200
+; support_threshold_angle = 30
+; support_type = tree(auto)
+; textured_plate_temp = 70
+; top_shell_layers = 5
+; wall_loops = 5
 ; CONFIG_BLOCK_END

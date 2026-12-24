@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n';
 import FileName from '@/components/FileName.vue';
 import MarkdownText from '@/components/MarkdownText.vue';
 import UiButton from '@/components/UiButton.vue';
+import { framed } from '@/framing';
 import { useMeasures, useSizes } from '@/i18n/format';
 import { formatOf } from '@/three/read';
 
@@ -138,7 +139,7 @@ onBeforeUnmount(() => window.removeEventListener('popstate', onBack));
           <ul class="photos">
             <li v-for="photo in view.photos" :key="photo.id">
               <a :href="address(`photo/${photo.id}`)" target="_blank">
-                <img :src="address(`photo/${photo.id}`, { small: '1' })" :alt="photo.caption || t('share.photo')" loading="lazy" />
+                <img :src="address(`photo/${photo.id}`, { small: '1' })" :alt="photo.caption || t('share.photo')" :style="framed(photo.framing)" loading="lazy" />
               </a>
               <span v-if="photo.caption" class="muted">{{ photo.caption }}</span>
             </li>
@@ -160,8 +161,6 @@ onBeforeUnmount(() => window.removeEventListener('popstate', onBack));
 
 <style scoped>
 main {
-  --gutter: max(var(--space-4), env(safe-area-inset-left));
-
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr auto;
@@ -288,10 +287,6 @@ ul {
 }
 
 @media (width >= 64rem) {
-  main {
-    --gutter: var(--space-10);
-  }
-
   .stage {
     grid-template:
       'header object files' auto / minmax(16rem, 1fr) minmax(0, 1.6fr) minmax(18rem, 24rem);

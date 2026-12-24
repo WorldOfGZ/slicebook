@@ -3,9 +3,10 @@ import { computed, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vu
 import { useI18n } from 'vue-i18n';
 
 import { useAction } from '@/api/action';
-import { api, type Offer, type Print, PRINT_CAUSES, PRINT_RESULTS, type Project, type Spool, unwrap } from '@/api/client';
+import { api, type Offer, type Print, PRINT_CAUSES, PRINT_RESULTS, type Project, type RememberedJob, type Spool, unwrap } from '@/api/client';
 import { patiently, sendFile } from '@/api/upload';
 import UiButton from '@/components/UiButton.vue';
+import UiCheck from '@/components/UiCheck.vue';
 import UiDialog from '@/components/UiDialog.vue';
 import UiField from '@/components/UiField.vue';
 import UiForm from '@/components/UiForm.vue';
@@ -18,14 +19,20 @@ import { useLeaving } from '@/leaving';
 import { redraw } from '@/photo';
 import { useSession } from '@/stores/session';
 
-import { announced, blank, obvious, type Row, total, written } from './filament';
+import { announced, blank, type Ended, type Row, total, traced, written } from './filament';
 import FilamentRows from './FilamentRows.vue';
-import { type Chosen, find } from './files';
+import { type Chosen, currentOf, find, keyOf, madeOf, versionsOf } from './files';
+import { chosenSpools, endedOf, rowsOf } from './offered';
+import { lostOf } from './pieces';
+import PrinterJobs from './PrinterJobs.vue';
+import WhatFailed from './WhatFailed.vue';
 
 /** Writes a print down, next to the printer: a result, a photo, and the rest is already filled in. */
 const props = defineProps<{
   project: Project;
   chosen?: Chosen;
+  /** Of `chosen`, when it has several. */
+  shownPlate?: number;
   print?: Print;
   /** What a printer says of a print that ended: people only correct it. */
   offer?: Offer;
@@ -58,15 +65,7 @@ const causes = computed(() => [
   ...PRINT_CAUSES.map((value) => ({ value, label: t(`prints.cause_${value}`) })),
 ]);
 
-/** Sliced files first: they are what a printer receives. */
-const versions = computed(() => {
-  const all = props.project.files.flatMap((file) =>
-    [...file.versions].reverse().map((version) => ({ file, version })),
-  );
-  const sliced = (one: Chosen) => Number(one.file.role !== 'sliced');
-  return all.sort((a, b) => sliced(a) - sliced(b));
-});
-const keyOf = ({ file, version }: Chosen) => `${file.id}/${version.number}`;
+const versions = computed(() => versionsOf(props.project));
 const files = computed(() => [
   { value: '', label: gone.value ?? t('prints.no_file') },
   ...versions.value.map((one) => ({
@@ -83,6 +82,17 @@ const gone = computed(() => {
 const picked = computed(() => versions.value.find((one) => keyOf(one) === printed.value));
 const plates = computed(() => picked.value?.version.details?.plates ?? []);
 
+/**
+ * A print that came out well may be of a version that is not the good one yet, or be sliced from one.
+ * It is proposed, and never done without a word: one good print is not always the end.
+ */
+const trials = computed(() => {
+  if (props.print || result.value !== 'success' || !picked.value) return [];
+  return [picked.value, ...madeOf(props.project, picked.value)].filter(({ file, version }) => currentOf(file) !== version);
+});
+const better = ref<string[]>([]);
+const tick = (key: string, on: boolean) => (better.value = [...better.value.filter((one) => one !== key), ...(on ? [key] : [])]);
+
 /** What the file announces: people only correct it when it was different. */
 function foresee(): void {
   const chosen = plates.value.filter(({ number }) => !plate.value || number === Number(plate.value));
@@ -95,8 +105,9 @@ function foresee(): void {
 const spools = ref<Spool[]>([]);
 const withSpools = computed(() => session.features.includes('filament_source'));
 const spoolsAway = ref(false);
-const guess = (found: Row[]) =>
-  found.map((row) => ({ ...row, spool: row.spool || obvious(row, spools.value) }));
+/** When a printer says that it ended: what was used then is a clue. */
+const ended = ref<Ended>();
+const guess = (found: Row[]) => traced(found, spools.value, ended.value);
 async function fetchSpools(): Promise<void> {
   spoolsAway.value = false;
   if (!withSpools.value) return;
@@ -114,6 +125,34 @@ const weight = computed({
   set: (value) => (rows.value = [blank(value)]),
 });
 
+/** Spools that came with an import cannot be changed here, but their weight counts. */
+const imported = computed(() =>
+  (props.print?.spools ?? []).reduce((sum, one) => sum + (one.id ? 0 : one.grams), 0),
+);
+
+/** Of a partial print, the objects that failed. What the printer stopped is ticked already. */
+const failed = ref<string[]>([]);
+const typed = ref('');
+const shown = computed(() => (plates.value.length > 1 ? plates.value.find(({ number }) => number === Number(plate.value)) : plates.value[0]));
+/** Another plate has other objects. Those of a file that is gone stay as they were written. */
+const chosenPieces = computed(() => {
+  const known = [...(shown.value?.pieces ?? []), ...(gone.value ? (props.print?.failed_pieces ?? []) : [])];
+  return failed.value.filter((label) => known.some((one) => one.label === label));
+});
+const used = computed(() => Math.round((total(rows.value) + imported.value) * 100) / 100);
+const lost = computed(
+  () => lostOf(shown.value, chosenPieces.value, used.value) ?? (typed.value ? Math.min(Number(typed.value), used.value) : undefined),
+);
+/** What a gram comes to, with the rest of the print. The exact cost comes once it is saved. */
+const rate = computed(() => {
+  const { print } = props;
+  if (print?.cost && print.grams) return { price: print.cost.total / print.grams, currency: print.cost.currency };
+  const cost = picked.value?.version.cost;
+  const whole = total(announced(plates.value));
+  // The others pay for those that fail: this one is the one that failed.
+  return cost && whole ? { price: (cost.total - (cost.parts.failures ?? 0)) / whole, currency: cost.currency } : undefined;
+});
+
 function setTime(seconds?: number | null): void {
   const total = Math.round((seconds ?? 0) / 60);
   hours.value = total ? String(Math.floor(total / 60)) : '';
@@ -121,15 +160,24 @@ function setTime(seconds?: number | null): void {
 }
 
 /** What really happened, in place of what the file announced. */
-function follow(offer: Offer): void {
+function follow(offer: Offer | RememberedJob): void {
   result.value = offer.result;
   when.value = local(new Date(offer.printed_at));
   printer.value = offer.printer;
   if (offer.plate && plates.value.length > 1) plate.value = String(offer.plate);
   setTime(offer.seconds);
-  if (offer.filament.length) {
-    rows.value = guess(offer.filament.map((one) => ({ ...one, grams: String(one.grams), spool: '' })));
-  }
+  ended.value = endedOf(offer);
+  if (offer.filament.length) rows.value = guess(rowsOf(offer));
+}
+
+/** What someone found in the memory of a printer. Its name may say which file it was. */
+const taken = ref<RememberedJob>();
+function take(job: RememberedJob): void {
+  if (job.version) choose(`${job.version.file_id}/${job.version.number}`);
+  // Nothing of another one that was chosen before stays.
+  else if (taken.value) foresee();
+  taken.value = job;
+  follow(job);
 }
 
 /** The date of a field of the browser is written in local time. */
@@ -183,8 +231,12 @@ watch(
   (now) => {
     if (!now) return;
     const { print, chosen } = props;
-    error.value = saved = undefined;
+    error.value = saved = taken.value = ended.value = undefined;
+    better.value = [];
     drop();
+    failed.value = print?.failed_pieces.map(({ label }) => label) ?? props.offer?.stopped ?? [];
+    // With objects to tick, their weight says it.
+    typed.value = print?.failed_pieces.length && !gone.value ? '' : String(print?.lost ?? '');
     result.value = print?.result ?? 'success';
     cause.value = print?.cause ?? '';
     notes.value = print?.notes ?? '';
@@ -199,7 +251,7 @@ watch(
       setTime(print.seconds);
       rows.value = written(print);
     } else {
-      if (plates.value.length > 1) plate.value = String(plates.value[0]?.number);
+      if (plates.value.length > 1) plate.value = String(props.shownPlate ?? plates.value[0]?.number);
       foresee();
       if (props.offer) follow(props.offer);
     }
@@ -228,21 +280,14 @@ const summary = computed(() =>
 );
 const seconds = computed(() => (Number(hours.value) * 60 + Number(minutes.value)) * 60);
 
-/** Spools that came with an import cannot be changed here, but their weight counts. */
-const imported = computed(() =>
-  (props.print?.spools ?? []).reduce((sum, one) => sum + (one.id ? 0 : one.grams), 0),
-);
-const chosenSpools = () =>
-  rows.value
-    .filter(({ spool, grams }) => spool && Number(grams) > 0)
-    .map(({ spool, grams }) => ({ id: spool, grams: Number(grams) }));
-
 const PRINTS = '/api/v1/projects/{project_id}/prints';
 async function save(): Promise<void> {
   const project = { project_id: props.project.id };
   const body = {
     result: result.value,
     cause: cause.value || null,
+    failed_pieces: result.value === 'partial' ? chosenPieces.value : [],
+    lost: result.value === 'partial' ? (lost.value ?? null) : null,
     notes: notes.value,
     printed_at: new Date(when.value).toISOString(),
     version: picked.value && {
@@ -252,10 +297,10 @@ async function save(): Promise<void> {
     plate: plates.value.length > 1 ? Number(plate.value) || null : null,
     printer: printer.value,
     seconds: seconds.value || null,
-    grams: total(rows.value) + imported.value || null,
+    grams: used.value || null,
     // Away, or switched off: what was written of the spools stays.
-    offer: props.offer?.id,
-    spools: withSpools.value && !spoolsAway.value ? chosenSpools() : undefined,
+    offer: props.offer?.id ?? taken.value?.offer ?? undefined,
+    spools: withSpools.value && !spoolsAway.value ? chosenSpools(rows.value) : undefined,
   };
   progress.value = 0;
   const done = await run(async () => {
@@ -267,6 +312,14 @@ async function save(): Promise<void> {
     );
     saved = written.id;
     session.journal = 'used';
+    for (const one of trials.value.filter((trial) => better.value.includes(keyOf(trial)))) {
+      await unwrap(
+        api.PUT('/api/v1/projects/{project_id}/files/{file_id}/good', {
+          params: { path: { ...project, file_id: one.file.id } },
+          body: { number: one.version.number },
+        }),
+      );
+    }
     const total = photos.value.length;
     for (const photo of [...photos.value]) {
       const uploadId = await sendFile(props.project.id, photo.image, (share) => {
@@ -294,6 +347,26 @@ async function save(): Promise<void> {
     <UiForm :submit="t('common.save')" :busy="busy" :error="error" @submit="save">
       <UiSegments v-model="result" :label="t('prints.result')" :options="results" />
       <UiSelect v-if="result !== 'success'" v-model="cause" :label="t('prints.cause')" :options="causes" />
+      <WhatFailed
+        v-if="result === 'partial'"
+        v-model:typed="typed"
+        :failed="chosenPieces"
+        :plate="shown"
+        :bed="picked?.version.details?.bed ?? []"
+        :used="used"
+        :lost="lost"
+        :stopped="offer?.stopped ?? []"
+        :rate="rate"
+        @update:failed="failed = $event"
+      />
+      <UiCheck
+        v-for="one in trials"
+        :key="keyOf(one)"
+        :model-value="better.includes(keyOf(one))"
+        :label="t('prints.good', { name: one.file.name, number: one.version.number })"
+        :hint="t('files.good_other', { number: currentOf(one.file)?.number })"
+        @update:model-value="tick(keyOf(one), $event)"
+      />
 
       <div class="photos">
         <img v-for="photo in photos" :key="photo.address" :src="photo.address" alt="" />
@@ -308,10 +381,11 @@ async function save(): Promise<void> {
           :aria-label="t('prints.photo')"
           @change="pick"
         />
+        <PrinterJobs v-if="!print && !offer && session.features.includes('printer_source')" :project="project" @take="take" />
       </div>
       <UiTextArea v-model="notes" :label="t('prints.notes')" maxlength="5000" />
 
-      <FilamentRows v-if="withSpools && !spoolsAway" v-model="rows" :spools="spools" />
+      <FilamentRows v-if="withSpools && !spoolsAway" v-model="rows" :spools="spools" :job="ended" />
       <p v-if="spoolsAway" class="muted" role="status">{{ t('spools.away') }}</p>
 
       <details :open="!!print">

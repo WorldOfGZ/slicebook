@@ -10,15 +10,23 @@ from slicebook.api.access import CallerDep, Db, EditorDep, OwnerDep, ViewerDep
 from slicebook.api.v1.files import describe_files, describe_picture, disposition
 from slicebook.api.v1.prints import describe_prints
 from slicebook.core.errors import AppError, ErrorCode
-from slicebook.models import Project, ProjectRole, ProjectStatus, User
+from slicebook.models import CENTRED, Project, ProjectRole, ProjectStatus, User
+from slicebook.models import Note as NoteRow
 from slicebook.schemas.projects import (
+    Article,
+    Complete,
+    CountedFile,
+    Hardware,
+    Made,
     Member,
+    NewHardware,
     NewMember,
     NewNote,
     NewProject,
     NewProjectLink,
     Note,
     NoteUpdate,
+    OldNote,
     Photo,
     ProjectCover,
     ProjectLink,
@@ -26,9 +34,10 @@ from slicebook.schemas.projects import (
     ProjectUpdate,
     ProjectView,
 )
-from slicebook.services import archives, instance, notes, projects, rights
+from slicebook.services import archives, costs, hardware, instance, made, notes, projects, rights
 
 router = APIRouter(prefix="/projects", tags=["projects"])
+articles = APIRouter(prefix="/hardware", tags=["projects"])
 _CREATED = status.HTTP_201_CREATED
 _DONE = status.HTTP_204_NO_CONTENT
 
@@ -38,6 +47,11 @@ def _describe(db: Db, project: Project, user: User) -> ProjectView:
     role = rights.role_in(project, user)
     if role is None:
         raise AppError(ErrorCode.NOT_FOUND, "Unknown project", 404)
+    estimate = costs.estimator(db)
+    journal = instance.read(db).print_journal
+    gave = made.of(project) if journal and costs.shown(db) else None
+    # What was taken out of a note may have been for a reason: only editors are told of it.
+    older = notes.counts(db, project) if rights.allows(role, ProjectRole.EDITOR) else {}
     return ProjectView(
         id=project.id,
         title=project.title,
@@ -49,11 +63,14 @@ def _describe(db: Db, project: Project, user: User) -> ProjectView:
         folder=project.folder,
         created_at=project.created_at,
         updated_at=project.updated_at,
-        files=describe_files(db, project.files),
-        notes=[Note.model_validate(note) for note in project.notes],
+        files=describe_files(db, project.files, estimate),
+        notes=[_describe_note(note, older.get(note.id, 0)) for note in project.notes],
         photos=[Photo.model_validate(photo) for photo in project.photos],
         links=[ProjectLink.model_validate(link) for link in project.links],
-        prints=describe_prints(db, project.prints) if instance.read(db).print_journal else [],
+        hardware=[Hardware.model_validate(one) for one in project.hardware],
+        complete=_count(costs.complete(db, project, estimate)),
+        prints=describe_prints(db, project.prints) if journal else [],
+        made=Made.model_validate(gave) if gave else None,
         members=[
             Member(
                 user_id=member.user_id,
@@ -62,6 +79,29 @@ def _describe(db: Db, project: Project, user: User) -> ProjectView:
             )
             for member in project.members
         ],
+    )
+
+
+def _describe_note(note: NoteRow, older: int) -> Note:
+    return Note.model_validate(note).model_copy(update={"older": older})
+
+
+def _count(found: costs.Complete) -> Complete:
+    return Complete(
+        files=[
+            CountedFile(
+                file_id=one.file.id,
+                number=one.version.number,
+                seconds=one.seconds,
+                grams=one.grams,
+                total=one.total,
+            )
+            for one in found.files
+        ],
+        hardware=found.hardware,
+        total=found.total,
+        price=found.price,
+        currency=found.currency,
     )
 
 
@@ -79,10 +119,12 @@ def list_projects(
             status=found.project.status,
             tags=found.project.tags,
             role=found.role,
+            created_at=found.project.created_at,
             updated_at=found.project.updated_at,
             files=found.files,
             version=found.version,
-            cover=found.cover,
+            cover=found.cover.id if found.cover else None,
+            cover_framing=found.cover.framing if found.cover else CENTRED,
             object=describe_picture(*found.object) if found.object else None,
         )
         for found in projects.list_visible(db, caller.user)
@@ -165,12 +207,12 @@ def remove_member(db: Db, access: ViewerDep, user_id: uuid.UUID) -> None:
 def create_note(db: Db, access: EditorDep, body: NewNote) -> Note:
     """Write a note. The library also gets it, as a Markdown file."""
     note = notes.add(db, access.project.id, access.user, body.title, body.content)
-    return Note.model_validate(note)
+    return _describe_note(note, 0)
 
 
 @router.put("/{project_id}/notes/{note_id}", operation_id="updateNote")
 def update_note(db: Db, access: EditorDep, note_id: uuid.UUID, body: NoteUpdate) -> Note:
-    """Replace a note, unless it changed since it was read."""
+    """Replace a note, unless it changed since it was read. What it said joins its history."""
     note = notes.change(
         db,
         access.project.id,
@@ -179,7 +221,30 @@ def update_note(db: Db, access: EditorDep, note_id: uuid.UUID, body: NoteUpdate)
         content=body.content,
         revision=body.revision,
     )
-    return Note.model_validate(note)
+    return _describe_note(note, len(note.history))
+
+
+@router.get("/{project_id}/notes/{note_id}/history", operation_id="getNoteHistory")
+def get_note_history(access: EditorDep, note_id: uuid.UUID) -> list[OldNote]:
+    """What a note said before each change, the last one first."""
+    return [OldNote.model_validate(old) for old in notes.history(access.project, note_id)]
+
+
+@router.post(
+    "/{project_id}/notes/{note_id}/history/{old_id}/restore", operation_id="restoreOldNote"
+)
+def restore_old_note(db: Db, access: EditorDep, note_id: uuid.UUID, old_id: uuid.UUID) -> Note:
+    """Make a note say again what it said. What it says now joins its history."""
+    note = notes.restore(db, access.project.id, note_id, old_id)
+    return _describe_note(note, len(note.history))
+
+
+@router.delete(
+    "/{project_id}/notes/{note_id}/history", operation_id="clearNoteHistory", status_code=_DONE
+)
+def clear_note_history(db: Db, access: EditorDep, note_id: uuid.UUID) -> None:
+    """Erase for good what a note said before. What it says now stays."""
+    notes.forget_history(db, access.project.id, note_id)
 
 
 @router.delete("/{project_id}/notes/{note_id}", operation_id="deleteNote", status_code=_DONE)
@@ -208,3 +273,35 @@ def update_project_link(
 def delete_project_link(db: Db, access: EditorDep, link_id: uuid.UUID) -> None:
     """Move a link to the trash."""
     notes.delete_link(db, access.project.id, access.user, link_id)
+
+
+@router.post("/{project_id}/hardware", operation_id="addHardware", status_code=_CREATED)
+def add_hardware(db: Db, access: EditorDep, body: NewHardware) -> Hardware:
+    """Add something bought ready made, such as screws."""
+    article = hardware.Article(body.name, body.price)
+    one = hardware.add(db, access.project.id, access.user, article, body.quantity)
+    return Hardware.model_validate(one)
+
+
+@router.put("/{project_id}/hardware/{hardware_id}", operation_id="updateHardware")
+def update_hardware(
+    db: Db, access: EditorDep, hardware_id: uuid.UUID, body: NewHardware
+) -> Hardware:
+    """Correct it."""
+    article = hardware.Article(body.name, body.price)
+    one = hardware.change(db, access.project.id, hardware_id, article, body.quantity)
+    return Hardware.model_validate(one)
+
+
+@router.delete(
+    "/{project_id}/hardware/{hardware_id}", operation_id="deleteHardware", status_code=_DONE
+)
+def delete_hardware(db: Db, access: EditorDep, hardware_id: uuid.UUID) -> None:
+    """Move it to the trash."""
+    hardware.delete(db, access.project.id, access.user, hardware_id)
+
+
+@articles.get("", operation_id="listArticles")
+def list_articles(db: Db, caller: CallerDep) -> list[Article]:
+    """The hardware of the projects that the caller can see, each name once with its last price."""
+    return [Article.model_validate(one) for one in hardware.known(db, caller.user)]

@@ -1,7 +1,8 @@
 """A copy of a file without what it says about people, for public links (docs/adr/0011).
 
 Account identifiers, authors, dates, folders of a computer, addresses and passwords of printers go.
-What makes the print stays. The original is never touched.
+What makes the print stays. A profile that someone named takes the name of the official one that it
+comes from (metadata/profiles.py). The original is never touched.
 
     python -m slicebook.metadata.clean <file> <extension> <copy>
 """
@@ -14,12 +15,13 @@ import struct
 import sys
 import zlib
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
-from typing import IO, BinaryIO
+from typing import IO, Any, BinaryIO
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
-from slicebook.metadata import limit
+from slicebook.metadata import limit, profiles, threemf
+from slicebook.metadata.settings import LONGEST_NAME, NAMED, PRIVATE, Settings
 
 _BLOCK = 1024 * 1024
 # One entry of an archive, once unpacked.
@@ -28,15 +30,19 @@ _LIMIT = 1024 * 1024 * 1024
 _HALF = 64
 _OLDEST = (1980, 1, 1, 0, 0, 0)
 
-# Settings of a slicer that lead to someone's printer or computer.
-_PRIVATE = (
-    r"(?:print_?host\w*|bbl_use_printhost|physical_printer_settings_id|post_process|"
-    r"printer_agent|access_code|user_id|project_id|profile_id|model_id|design_id|"
-    r"(?:filament_)?notes)"
-)
-_SETTING = re.compile(rb"^(;\s*" + _PRIVATE.encode() + rb"\s*=).*$", re.IGNORECASE)
+_SETTING = re.compile(rb"^(;\s*" + PRIVATE.encode() + rb"\s*=).*$", re.IGNORECASE)
 _GENERATED = re.compile(rb"^(;\s*generated (?:by|with) .*?) (?:on|at) \d{4}-.*$", re.IGNORECASE)
-_KEY = re.compile(_PRIVATE, re.IGNORECASE)
+_KEY = re.compile(PRIVATE, re.IGNORECASE)
+_NAMED_KEY = re.compile(NAMED)
+_NAMED = re.compile(r"((?:;\s*+)?(?=\w{1,80}+\s*+=)(" + NAMED + r")\s*+=\s*+)(.*)")
+# What tells where the name of a profile comes from.
+_TELLING = re.compile(
+    rb"(?:;\s*+)?(\w*settings_id|inherits_\w+|filament_ids|printer_model)\s*+=\s*+(.*)"
+)
+# Whole profiles that someone saved, next to the settings that they gave.
+_EMBEDDED = re.compile(
+    r"metadata/(?:print_setting|process_settings|filament_settings|machine_settings)_\d+\.config"
+)
 # Every expression below reads what strangers send. None may read the same text twice: each part
 # ends where the next one starts, "*+" and "(?>" never come back, and nothing goes past the start of
 # another match. tests/metadata/test_traps.py measures it.
@@ -64,20 +70,46 @@ _PICTURES = (".jpg", ".jpeg", ".png")
 _FOLDERS = re.compile(rb'(key="source_file"\s+value=")[^"]*[/\\]([^"/\\]*")')
 
 type Cleaner = Callable[[Path, Path], None]
+type Names = dict[str, str]
 
 
-def _line(line: bytes) -> bytes:
+def _names(lines: Iterable[bytes]) -> Names:
+    """What replaces the names of profiles. It is told after some of them."""
+    found: Settings = {}
+    for line in lines:
+        # Most lines are movements.
+        if b"=" in line and (told := _TELLING.match(line)):
+            found.setdefault(told[1].decode(), told[2].decode(errors="replace").strip())
+    return profiles.doubtful(found)
+
+
+def _line(line: bytes, names: Names) -> bytes:
     """One line of G-code, or of the settings that some slicers write the same way."""
     if not line.startswith(b";"):
         return line
     body = line.rstrip(b"\r\n")
     end = line[len(body) :]
-    return _GENERATED.sub(rb"\1", _SETTING.sub(rb"\1", body)) + end
+    # PrusaSlicer stops at once on a project whose empty settings have no space after the sign.
+    cleaned = _GENERATED.sub(rb"\1", _SETTING.sub(rb"\1 ", body))
+    return _renamed(cleaned, names) + end
+
+
+def _renamed(line: bytes, names: Names) -> bytes:
+    """A setting that names a profile, with the name that anyone may see."""
+    if not names or b"=" not in line:
+        return line
+    setting = _NAMED.fullmatch(line.decode(errors="replace"))
+    if setting is None:
+        return line
+    value = profiles.renamed(setting[2], setting[3].strip(), names)
+    return f"{setting[1]}{value}".encode()
 
 
 def _gcode(source: Path, copy: Path) -> None:
     with source.open("rb") as reader, copy.open("wb") as writer:
-        writer.writelines(_line(line) for line in reader)
+        names = _names(reader)
+        reader.seek(0)
+        writer.writelines(_line(line, names) for line in reader)
 
 
 def _threemf(source: Path, copy: Path) -> None:
@@ -96,9 +128,11 @@ def _threemf(source: Path, copy: Path) -> None:
             lower = name.lower()
             with old.open(entry) as reader, new.open(written, "w", force_zip64=True) as writer:
                 if lower.endswith(".gcode"):
+                    with old.open(entry) as first:
+                        names = _names(first)
                     digest = hashlib.md5(usedforsecurity=False)
                     for line in reader:
-                        cleaned = _line(line)
+                        cleaned = _line(line, names)
                         digest.update(cleaned)
                         writer.write(cleaned)
                     sums[lower + ".md5"] = digest.hexdigest().upper()
@@ -118,8 +152,13 @@ def _threemf(source: Path, copy: Path) -> None:
 
 
 def _belongs(entry: ZipInfo) -> bool:
-    """Leave out the pictures and documents that a project carries along: photos have a position."""
+    """Leave out the pictures and documents that a project carries along: photos have a position.
+
+    And the profiles that someone saved: their settings are in those of the project.
+    """
     name = entry.filename.lower().lstrip("/")
+    if _EMBEDDED.fullmatch(name):
+        return False
     return not name.startswith("auxiliaries/") or name.startswith("auxiliaries/.thumbnails/")
 
 
@@ -191,18 +230,21 @@ def _png(content: bytes) -> bytes:
 def _settings(content: bytes) -> bytes:
     if content.lstrip().startswith(b"{"):
         settings = json.loads(content)
-        kept = {
-            key: _emptied(value) if _KEY.fullmatch(key) else value
-            for key, value in settings.items()
-        }
+        names = profiles.doubtful(threemf.written(content))
+        kept = {key: _kept(key, value, names) for key, value in settings.items()}
         return json.dumps(kept, ensure_ascii=False, indent=4).encode()
     if content.lstrip().startswith(b";"):
-        return b"".join(_line(line) for line in content.splitlines(keepends=True))
+        lines = content.splitlines(keepends=True)
+        names = _names(lines)
+        return b"".join(_line(line, names) for line in lines)
     return _FOLDERS.sub(rb"\1\2", content)
 
 
-def _emptied(value: object) -> object:
-    return [] if isinstance(value, list) else ""
+def _kept(key: str, value: Any, names: Names) -> Any:
+    if _KEY.fullmatch(key):
+        return [] if isinstance(value, list) else ""
+    named = len(key) <= LONGEST_NAME and _NAMED_KEY.fullmatch(key)
+    return profiles.renamed(key, value, names) if named else value
 
 
 def _bgcode(source: Path, copy: Path) -> None:
@@ -221,7 +263,9 @@ def _bgcode(source: Path, copy: Path) -> None:
             whole = len(data) if not compression else struct.unpack("<I", head[4:])[0]
             if kind in _SETTINGS and compression in {0, 1}:
                 text = zlib.decompress(data) if compression else data
-                data = b"\n".join(_ini(line) for line in text.split(b"\n"))
+                lines = text.split(b"\n")
+                names = _names(lines)
+                data = b"\n".join(_renamed(_ini(line), names) for line in lines)
                 compression, whole = 0, len(data)
             block = struct.pack("<HHI", kind, compression, whole)
             if compression:
@@ -234,7 +278,7 @@ def _bgcode(source: Path, copy: Path) -> None:
 
 _THUMBNAIL = 5
 _SETTINGS = {0, 2, 3, 4}
-_INI = re.compile(rb"^(\s*(?:" + _PRIVATE.encode() + rb"|produced on)\s*=).*$", re.IGNORECASE)
+_INI = re.compile(rb"^(\s*(?:" + PRIVATE.encode() + rb"|produced on)\s*=).*$", re.IGNORECASE)
 
 
 def _ini(line: bytes) -> bytes:

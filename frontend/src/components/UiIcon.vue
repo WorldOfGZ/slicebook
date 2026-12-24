@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const SHAPES = {
+  check: 'M3 8.5 6.5 12 13 4.5',
   close: 'M4 4l8 8M12 4l-8 8',
   down: 'M3.6 6.2 8 10.6l4.4-4.4',
   expand: 'M9.6 2.7h3.7v3.7M13.3 2.7 9 7M6.4 13.3H2.7V9.6M2.7 13.3 7 9',

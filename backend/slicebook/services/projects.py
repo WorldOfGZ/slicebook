@@ -3,12 +3,14 @@
 import uuid
 from collections.abc import Iterable
 from dataclasses import dataclass
+from typing import NamedTuple
 
-from sqlalchemy import ColumnElement, func, null, select, true, union_all
+from sqlalchemy import ColumnElement, case, func, null, or_, select, true, union_all
 from sqlalchemy.orm import InstrumentedAttribute, Session, load_only
 
 from slicebook.core.errors import AppError, ErrorCode
 from slicebook.models import (
+    Analysis,
     AuditAction,
     FileVersion,
     Photo,
@@ -20,10 +22,19 @@ from slicebook.models import (
     Role,
     User,
 )
-from slicebook.services import audit, changes, rights, trash
-from slicebook.storage import library, locks
+from slicebook.services import audit, changes, copies, rights, trash
+from slicebook.storage import kinds, library, locks, names
 
 type Drawn = tuple[FileVersion, int | None]
+
+_GOOD = FileVersion.number == ProjectFile.good
+
+
+class Cover(NamedTuple):
+    """A photo that stands for a project, and what small pictures show of it."""
+
+    id: uuid.UUID
+    framing: int
 
 
 @dataclass(frozen=True)
@@ -36,7 +47,7 @@ class Overview:
     # Only when there is a single file: the version of several files has no meaning.
     version: int | None
     # A photo, when no object stands for it.
-    cover: uuid.UUID | None
+    cover: Cover | None
     # The last version with a picture, with the plate if it is sliced.
     object: Drawn | None
 
@@ -52,18 +63,13 @@ def find(db: Session, user: User, project_id: uuid.UUID) -> tuple[Project, Proje
 
 def list_visible(db: Session, user: User) -> list[Overview]:
     """The projects an account can see, the last changed first."""
-    query = select(Project).order_by(Project.updated_at.desc(), Project.id.desc())
-    if user.role != Role.ADMIN:
-        query = query.join(ProjectMember).where(ProjectMember.user_id == user.id)
-    own = {
-        member.project_id: member
-        for member in db.scalars(select(ProjectMember).where(ProjectMember.user_id == user.id))
-    }
     counts = db.execute(
         select(
             ProjectFile.project_id,
             func.count(ProjectFile.id.distinct()),
-            func.max(FileVersion.number),
+            func.coalesce(
+                func.max(case((_GOOD, FileVersion.number))), func.max(FileVersion.number)
+            ),
         )
         .outerjoin(FileVersion)
         .group_by(ProjectFile.project_id)
@@ -71,12 +77,7 @@ def list_visible(db: Session, user: User) -> list[Overview]:
     files = {project_id: (count, version) for project_id, count, version in counts}
     objects, covers = pictures(db)
     found = []
-    for project in db.scalars(query):
-        role = (
-            ProjectRole.OWNER
-            if user.role == Role.ADMIN
-            else rights.capped(own[project.id].role, user)
-        )
+    for project, role in _with_role(db, user):
         count, version = files.get(project.id, (0, None))
         found.append(
             Overview(
@@ -91,9 +92,22 @@ def list_visible(db: Session, user: User) -> list[Overview]:
     return found
 
 
+def _with_role(db: Session, user: User) -> list[tuple[Project, ProjectRole]]:
+    """In one question: a project can be created or left between two."""
+    query = select(Project).order_by(Project.updated_at.desc(), Project.id.desc())
+    if user.role == Role.ADMIN:
+        return [(project, ProjectRole.OWNER) for project in db.scalars(query)]
+    rows = db.execute(
+        query.add_columns(ProjectMember.role)
+        .join(ProjectMember)
+        .where(ProjectMember.user_id == user.id)
+    )
+    return [(project, rights.capped(role, user)) for project, role in rows]
+
+
 def pictures(
     db: Session, *among: ColumnElement[bool]
-) -> tuple[dict[uuid.UUID, Drawn], dict[uuid.UUID, uuid.UUID]]:
+) -> tuple[dict[uuid.UUID, Drawn], dict[uuid.UUID, Cover]]:
     """What stands for each project: an object, or a photo for those that are not in the first.
 
     It is what someone chose, or its first object, or its first photo. A file that was chosen
@@ -101,13 +115,15 @@ def pictures(
     """
     of, chosen = ProjectFile.project_id, select(Project.cover).where(Project.cover.is_not(None))
     objects = drawn(db, of, *among) | drawn(db, of, ProjectFile.id.in_(chosen), *among)
-    first = select(Photo.project_id, func.min(Photo.id)).group_by(Photo.project_id)
-    photos = {project_id: photo_id for project_id, photo_id in db.execute(first)}
-    for project_id, photo_id in db.execute(
-        select(Photo.project_id, Photo.id).where(Photo.id.in_(chosen))
-    ):
-        photos[project_id] = photo_id
-        objects.pop(project_id, None)
+    about = select(Photo.project_id, Photo.id, Photo.framing)
+    first = select(func.min(Photo.id)).group_by(Photo.project_id)
+    photos = {
+        owner: Cover(photo_id, framing)
+        for owner, photo_id, framing in db.execute(about.where(Photo.id.in_(first)))
+    }
+    for owner, photo_id, framing in db.execute(about.where(Photo.id.in_(chosen))):
+        photos[owner] = Cover(photo_id, framing)
+        objects.pop(owner, None)
     return objects, photos
 
 
@@ -116,11 +132,12 @@ def drawn(
 ) -> dict[uuid.UUID, Drawn]:
     """What there is to show of each project or file: an object before a plate, then the first file.
 
-    A version has no picture until someone looks at it: the one before stands in for it. The
-    database chooses: a library has thousands of versions, and shows one for each project.
+    A file shows its good version, or the last one. A version has no picture until someone looks at
+    it: the one before stands in for it. The database chooses: a library has thousands of versions,
+    and shows one for each project.
     """
     about = (of.label("owner"), FileVersion.id.label("version_id"))
-    last_first = (ProjectFile.id, FileVersion.number.desc())
+    last_first = (ProjectFile.id, case((_GOOD, 0), else_=1), FileVersion.number.desc())
     objects = (
         select(
             *about,
@@ -157,6 +174,46 @@ def drawn(
         .options(load_only(FileVersion.file_id, FileVersion.number, FileVersion.picture))
     )
     return {owner: (version, plate) for owner, version, plate in rows}
+
+
+def undrawn(db: Session, user: User) -> list[tuple[FileVersion, ProjectFile, Project]]:
+    """The files that have a shape and no picture yet, in the projects that someone may change.
+
+    Only the version that stands for the file. The server does not read geometry: a browser has to
+    draw them (docs/adr/0016).
+    """
+    if user.role == Role.VIEWER:
+        return []
+    first = func.row_number().over(
+        partition_by=ProjectFile.id, order_by=(case((_GOOD, 0), else_=1), FileVersion.number.desc())
+    )
+    standing = (
+        select(FileVersion.id.label("version_id"), first.label("rank"))
+        .join(ProjectFile, FileVersion.file_id == ProjectFile.id)
+        .where(or_(*(ProjectFile.name.iendswith(one) for one in kinds.DRAWN)))
+        .subquery()
+    )
+    rows = db.execute(
+        select(FileVersion, ProjectFile, Project)
+        .join(standing, FileVersion.id == standing.c.version_id)
+        .join(ProjectFile, FileVersion.file_id == ProjectFile.id)
+        .join(Project, ProjectFile.project_id == Project.id)
+        .where(
+            standing.c.rank == 1,
+            # Nothing is written as a JSON null.
+            func.coalesce(func.json_type(FileVersion.picture), "null") == "null",
+            # A 3MF may have the pictures of its slicer, once it is read.
+            FileVersion.analysis != Analysis.PENDING,
+            copies.open_to(user, ProjectRole.EDITOR, ProjectRole.OWNER),
+        )
+        .order_by(Project.updated_at.desc(), ProjectFile.id)
+    )
+    return [
+        (version, file, project)
+        for version, file, project in rows
+        if names.split(file.name)[1].lower() in kinds.DRAWN
+        and not any(plate["picture"] for plate in (version.details or {}).get("plates", []))
+    ]
 
 
 def create(db: Session, user: User, title: str, description: str, status: ProjectStatus) -> Project:

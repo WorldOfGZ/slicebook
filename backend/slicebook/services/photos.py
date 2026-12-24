@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from slicebook.core.errors import AppError, ErrorCode
 from slicebook.metadata.pixels import QUALITY
-from slicebook.models import Photo, Project, TrashKind, Upload, User
+from slicebook.models import CENTRED, Photo, Project, TrashKind, Upload, User
 from slicebook.services import changes, isolated, trash, uploads
 from slicebook.storage import disk, library, locks, names, previews, staging
 
@@ -40,9 +40,23 @@ def add(  # noqa: PLR0913 - a photo and what it shows
     return photo
 
 
-def adopt(db: Session, project_id: uuid.UUID, user: User, source: Path, caption: str) -> Photo:
-    """Make a photo from a file that is on the server already."""
-    return _keep(db, project_id, user, source, uuid.uuid7(), caption, None)
+def adopt(  # noqa: PLR0913 - a photo and what it shows
+    db: Session,
+    project_id: uuid.UUID,
+    user: User,
+    source: Path,
+    caption: str,
+    *,
+    framing: int = CENTRED,
+    once: bool = False,
+) -> Photo:
+    """Make a photo from a file that is on the server already.
+
+    With ``once``, a project that has this very photo keeps the one it has.
+    """
+    return _keep(
+        db, project_id, user, source, uuid.uuid7(), caption, None, framing=framing, once=once
+    )
 
 
 def _keep(  # noqa: PLR0913, PLR0917 - a photo and what it shows
@@ -53,9 +67,18 @@ def _keep(  # noqa: PLR0913, PLR0917 - a photo and what it shows
     photo_id: uuid.UUID,
     caption: str,
     print_id: uuid.UUID | None,
+    *,
+    framing: int = CENTRED,
+    once: bool = False,
 ) -> Photo:
     encoded, (width, height) = _again("photo", source)
     with changes.to(db, project_id) as project:
+        for known in project.photos if once else ():
+            # The same pixels are always written the same way.
+            if (known.width, known.height) == (width, height) and encoded == library.read(
+                project.folder, library.PHOTOS, known.filename
+            ):
+                return known
         if print_id is not None:
             changes.child(project.prints, print_id)
         photo = Photo(
@@ -68,6 +91,7 @@ def _keep(  # noqa: PLR0913, PLR0917 - a photo and what it shows
             ),
             width=width,
             height=height,
+            framing=framing,
             print_id=print_id,
             created_by=user.id,
         )
@@ -131,11 +155,19 @@ def preview(project: Project, photo_id: uuid.UUID) -> Path:
     return path
 
 
-def change(db: Session, project_id: uuid.UUID, photo_id: uuid.UUID, caption: str) -> Photo:
-    """Change the caption of a photo."""
+def change(
+    db: Session,
+    project_id: uuid.UUID,
+    photo_id: uuid.UUID,
+    *,
+    caption: str | None = None,
+    framing: int | None = None,
+) -> Photo:
+    """Change the caption of a photo, or what small pictures show of it."""
     with changes.to(db, project_id) as project:
         photo = changes.child(project.photos, photo_id)
-        photo.caption = caption
+        photo.caption = photo.caption if caption is None else caption
+        photo.framing = photo.framing if framing is None else framing
     return photo
 
 

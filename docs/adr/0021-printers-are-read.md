@@ -1,6 +1,6 @@
 # 0021 - Printers are read by the server, and never commanded
 
-Accepted, 2026-12-22
+Accepted, 2026-12-22. What it says of any other job is *Superseded* by [ADR 0029](0029-jobs-nobody-knows.md).
 
 ## Context
 

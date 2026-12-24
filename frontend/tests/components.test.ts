@@ -235,6 +235,7 @@ describe('UiDialog', () => {
     ['a form that lost nothing', '<form><input /></form>', false, true],
     ['words worth keeping', 'Words', true, false],
   ])('with %s: a click next to it', async (_, content, kept, closes) => {
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(1000);
     const wrapper = mount(UiDialog, {
       props: { open: true, title: 'Window', kept },
       slots: { default: content },
@@ -247,9 +248,15 @@ describe('UiDialog', () => {
     const click = () => page.get('.overlay').trigger('pointerdown', { pointerType: 'mouse' });
     const closed = () => expect(wrapper.emitted('update:open')?.[0]).toEqual([false]);
     await later();
+    // The second click of the one that opened it.
+    clock.mockReturnValue(1300);
     await click();
     await later();
     expect(told).toHaveBeenCalled();
+    expect(wrapper.emitted('update:open')).toBeUndefined();
+    clock.mockReturnValue(1600);
+    await click();
+    await later();
     // On a busy computer, neither may have happened yet: click again until it answers.
     if (closes) {
       await vi.waitFor(async () => {

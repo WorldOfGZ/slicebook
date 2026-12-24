@@ -1,0 +1,43 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Discussions are public. Remove public links, tokens, addresses and photo locations first.
+        [Troubleshooting](https://github.com/WorldOfGZ/slicebook/blob/main/docs/troubleshooting.md) may already have the answer.
+        You can write in English or in French.
+  - type: textarea
+    id: question
+    attributes:
+      label: What would you like to do, or to understand?
+      description: If Slicebook shows a message, copy it as it is. A picture helps, if it shows nothing private.
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What have you tried?
+  - type: input
+    id: version
+    attributes:
+      label: Version of Slicebook
+      description: In Settings > Server, or the tag of the image.
+      placeholder: 0.2.0
+  - type: dropdown
+    id: machine
+    attributes:
+      label: Where does it run?
+      options:
+        - A PC or a server
+        - A Synology NAS
+        - Another NAS
+        - A Raspberry Pi
+        - Somewhere else
+        - It is not installed yet
+  - type: textarea
+    id: logs
+    attributes:
+      label: Useful lines of the logs
+      description: |
+        Only if something fails. In Settings > Logs, Export, then paste the text here. If Slicebook does not start: `docker logs --tail 50 slicebook`.
+        Both hold no address, no username and no file name.
+      render: text

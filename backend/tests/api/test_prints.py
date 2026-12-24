@@ -1,5 +1,6 @@
 """The print journal: optional, and only what people write down."""
 
+import time
 from collections.abc import Callable
 from typing import Any
 
@@ -7,6 +8,7 @@ import httpx2
 import pytest
 from conftest import Browser
 from library import add_version, folder, manifest, new_project, picture, reload, upload
+from metadata.test_readers import _bambu
 
 
 def _write(browser: Browser, project: dict[str, Any], **fields: object) -> httpx2.Response:
@@ -152,8 +154,28 @@ def test_the_journal_shows_the_projects_one_can_see(
     assert _write(bob, lamp).status_code == 404
     member = {"username": "bob", "role": "viewer"}
     alice.send("PUT", f"/projects/{lamp['id']}/members", member)
-    assert len(_journal(bob)) == 3
+    assert [entry["editable"] for entry in _journal(bob)] == [False] * 3
     assert _write(bob, lamp).status_code == 403
+    alice.send("PUT", f"/projects/{lamp['id']}/members", {**member, "role": "editor"})
+    assert [entry["editable"] for entry in _journal(bob)] == [True] * 3
+    assert all(entry["editable"] for entry in _journal(alice) + _journal(admin))
+
+
+def test_the_journal_shows_what_was_printed(admin: Browser) -> None:
+    """The plate, or else what stands for the version, for as long as it is there."""
+    lamp = new_project(admin)
+    add_version(admin, lamp, "lamp.gcode.3mf", _bambu())
+    while (file := reload(admin, lamp)["files"][0])["versions"][0]["analysis"] != "done":
+        time.sleep(0.05)
+    version = {"file_id": file["id"], "number": 1}
+    drawn = {**version, "plate": 1, "picture": None}
+    for day, plate in ((3, 1), (2, 9), (1, None)):
+        at = f"2026-12-0{day}T10:00:00Z"
+        assert _write(admin, lamp, version=version, plate=plate, printed_at=at).status_code == 201
+    _write(admin, lamp, printed_at="2026-11-30T10:00:00Z")
+    assert [entry["object"] for entry in _journal(admin)] == [drawn, drawn, drawn, None]
+    admin.send("DELETE", f"/projects/{lamp['id']}/files/{file['id']}")
+    assert [entry["object"] for entry in _journal(admin)] == [None] * 4
 
 
 def test_the_journal_can_be_switched_off(admin: Browser) -> None:

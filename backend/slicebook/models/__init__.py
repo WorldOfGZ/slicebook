@@ -14,11 +14,14 @@ from slicebook.models.base import Base
 from slicebook.models.integration import IntegrationConfig
 from slicebook.models.printer import Offer, Printer
 from slicebook.models.project import (
+    CENTRED,
     Analysis,
     Cause,
     FileRole,
     FileVersion,
+    Hardware,
     Note,
+    OldNote,
     Photo,
     Print,
     Project,
@@ -30,11 +33,13 @@ from slicebook.models.project import (
     Result,
     Share,
     Upload,
+    WaitingFile,
 )
 from slicebook.models.setting import Setting
 from slicebook.models.trash import TrashEntry, TrashKind
 
 __all__ = [
+    "CENTRED",
     "AccountLink",
     "Analysis",
     "ApiToken",
@@ -44,10 +49,12 @@ __all__ = [
     "Cause",
     "FileRole",
     "FileVersion",
+    "Hardware",
     "IntegrationConfig",
     "LinkPurpose",
     "Note",
     "Offer",
+    "OldNote",
     "Photo",
     "Print",
     "Printer",
@@ -66,5 +73,6 @@ __all__ = [
     "TrashKind",
     "Upload",
     "User",
+    "WaitingFile",
     "WebSession",
 ]

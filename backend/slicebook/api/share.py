@@ -85,6 +85,7 @@ def open_share(db: Db, secret: str, key: KeyQuery = None) -> PublicView:
                 caption=photo.caption,
                 width=photo.width,
                 height=photo.height,
+                framing=photo.framing,
             )
             for photo in shares.photos_of(share, project)
         ],

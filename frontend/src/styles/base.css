@@ -12,6 +12,17 @@ html {
   -webkit-text-size-adjust: 100%;
 }
 
+/* The room on both sides of a page. */
+:root {
+  --gutter: max(var(--space-4), env(safe-area-inset-left));
+}
+
+@media (width >= 64rem) {
+  :root {
+    --gutter: var(--space-10);
+  }
+}
+
 body {
   margin: 0;
   background: var(--surface-page);
@@ -79,6 +90,13 @@ textarea {
 img,
 svg {
   max-width: 100%;
+}
+
+.wordmark {
+  font-size: var(--text-lg);
+  font-weight: 700;
+  font-stretch: var(--stretch-display);
+  letter-spacing: -0.02em;
 }
 
 .muted {

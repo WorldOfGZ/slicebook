@@ -34,7 +34,7 @@ def test_a_rejected_value_is_never_repeated_back(failing_client: TestClient) -> 
 
 
 def test_an_unexpected_failure_hides_its_cause(failing_client: TestClient) -> None:
-    """The client gets a generic error; the detail goes to the log only."""
+    """The client gets a generic error, and the detail only goes to the log."""
     response = failing_client.post("/login", json={"password": 1})
     assert response.status_code == 500
     assert response.json() == {"code": "internal", "message": "Internal error", "fields": []}

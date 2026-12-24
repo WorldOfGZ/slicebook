@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Any
+from typing import Any, get_origin
 
 from pydantic import BaseModel, SecretStr, ValidationError
 from pydantic.fields import FieldInfo
@@ -16,6 +16,7 @@ from slicebook.integrations.contract import (
     IntegrationError,
     Problem,
     Suggestion,
+    material_name,
 )
 from slicebook.integrations.outgoing import IS_ADDRESS
 
@@ -29,6 +30,8 @@ class Kind(StrEnum):
     URL = "url"
     SECRET = "secret"  # noqa: S105 - the kind of a field
     NUMBER = "number"
+    # A price of a kilogram for each material (``MaterialPrices``).
+    MATERIALS = "materials"
 
 
 @dataclass(frozen=True)
@@ -39,7 +42,7 @@ class FormField:
     kind: Kind
     required: bool
     # Never the one of a secret, only whether there is one.
-    value: str | float | None
+    value: str | float | dict[str, float] | None
     known: bool
     # Those of a group come one after the other.
     group: str | None = None
@@ -78,6 +81,8 @@ def _kind(field: FieldInfo) -> Kind:
         return Kind.SECRET
     if field.annotation in {int, float, float | None}:
         return Kind.NUMBER
+    if get_origin(field.annotation) is dict:
+        return Kind.MATERIALS
     return Kind.URL if IS_ADDRESS in field.metadata else Kind.TEXT
 
 
@@ -120,7 +125,9 @@ def _merged(model: type[BaseModel], old: Values, new: Values) -> Values:
     )
     merged: Values = {}
     for key, kind in kinds.items():
-        if kind != Kind.SECRET:
+        if kind == Kind.MATERIALS:
+            merged[key] = _by_material(old.get(key) or {}, new.get(key) or {})
+        elif kind != Kind.SECRET:
             if key in new or key in old:
                 merged[key] = new.get(key, old.get(key))
         elif new.get(key):
@@ -128,6 +135,14 @@ def _merged(model: type[BaseModel], old: Values, new: Values) -> Values:
         elif new.get(key) is None and key in old and not moved:
             merged[key] = old[key]
     return merged
+
+
+def _by_material(old: Values, new: Any) -> Values:
+    """The prices of materials. One that is not given stays, one that is emptied goes."""
+    if not isinstance(new, dict):
+        raise AppError(ErrorCode.WRONG_SETTINGS, "Not a price for each material", 422)
+    changed = {material_name(name): price for name, price in new.items()}
+    return {name: price for name, price in {**old, **changed}.items() if price is not None}
 
 
 def _open(model: type[BaseModel], settings: Values) -> Values:

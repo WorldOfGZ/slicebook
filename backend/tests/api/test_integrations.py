@@ -2,32 +2,25 @@
 
 import time
 from collections.abc import Callable, Iterator
-from typing import Any, ClassVar
+from datetime import UTC, datetime
+from typing import Any
 
 import pytest
 from conftest import Browser
-from integrations.spoolman import FakeSpoolman, fake_spoolman
+from integrations.spoolman import GALAXY, ORANGE, FakeSpoolman, fake_spoolman
 from library import add_version, folder, manifest, new_project, reload
 from metadata.test_readers import _bambu
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from slicebook.core.database import open_database
 from slicebook.integrations import catalogue
 from slicebook.integrations.contract import Capability, FilamentSource, Manifest, Spool
 from slicebook.integrations.spoolman.integration import Spoolman
-from slicebook.models import IntegrationConfig
-from slicebook.services import integrations, spools, upkeep
+from slicebook.models import IntegrationConfig, Print
+from slicebook.services import spools, upkeep
 
 SECRET = "s3cret-word"
-
-
-@pytest.fixture(autouse=True)
-def forget_states() -> Iterator[None]:
-    """States live as long as the application."""
-    integrations._states.clear()
-    yield
-    integrations._states.clear()
 
 
 @pytest.fixture
@@ -90,7 +83,7 @@ def test_spoolman_is_switched_on_without_a_restart(admin: Browser, spoolman: Fak
     assert (on["enabled"], on["state"]["problem"]) == (True, None)
     assert _features(admin) == ["filament_source"]
     spools = admin.send("GET", "/spools").json()
-    assert [(one["id"], one["name"], one["left"]) for one in spools] == [
+    assert [(one["number"], one["name"], one["left"]) for one in spools] == [
         ("1", "Prusament Orange", 120),
         ("2", "Galaxy", None),
     ]
@@ -170,64 +163,124 @@ def test_a_password_is_never_shown_again(admin: Browser, spoolman: FakeSpoolman)
     assert moved["fields"][2]["known"] is False
 
 
-def test_a_print_takes_filament_from_its_spools(admin: Browser, spoolman: FakeSpoolman) -> None:
-    """Then what a correction changes, and nothing more."""
+def test_a_print_says_which_spools_it_used(admin: Browser, spoolman: FakeSpoolman) -> None:
+    """Here only: what is left on them is not ours to say (docs/adr/0028)."""
     _switch(admin, "spoolman", address=spoolman.address)
     project = new_project(admin)
-    chosen = [{"id": "1", "grams": 41.2}, {"id": "2", "grams": 5}]
+    chosen = [{"id": ORANGE, "grams": 41.2}, {"id": GALAXY, "grams": 5}]
     entry = _write(admin, project, spools=chosen)
     assert entry["grams"] == 46.2
-    assert [(one["name"], one["grams"], one["told"]) for one in entry["spools"]] == [
-        ("Prusament Orange", 41.2, "yes"),
-        ("Galaxy", 5, "yes"),
+    assert [(one["name"], one["grams"]) for one in entry["spools"]] == [
+        ("Prusament Orange", 41.2),
+        ("Galaxy", 5),
     ]
-    assert spoolman.used == [("1", 41.2), ("2", 5)]
     path = f"/projects/{project['id']}/prints/{entry['id']}"
-    body = {"result": "partial", "spools": [{"id": "1", "grams": 40}]}
+    body = {"result": "partial", "spools": [{"id": ORANGE, "grams": 40}]}
     changed = admin.send("PUT", path, body).json()
-    assert [one["name"] for one in changed["spools"]] == ["Prusament Orange"]
-    assert spoolman.used[2:] == [("1", -1.2), ("2", -5)]
+    assert [(one["name"], one["grams"]) for one in changed["spools"]] == [("Prusament Orange", 40)]
     # Not a word about the spools: they stay.
     kept = admin.send("PUT", path, {"result": "failed"}).json()
     assert len(kept["spools"]) == 1
     # What a spool was used for.
     _write(admin, new_project(admin, "Vase"))
-    for spool, titles in (("1", [project["title"]]), ("2", [])):
+    for spool, titles in ((ORANGE, [project["title"]]), (GALAXY, [])):
         found = admin.send("GET", f"/prints?spool={spool}").json()
         assert [one["project"] for one in found] == titles
-    # The filament of a print that is deleted was used all the same.
     admin.send("DELETE", path)
-    assert len(spoolman.used) == 4
+    with open_database() as db:
+        upkeep.run(db)
+    assert spoolman.written == []
 
 
-def test_a_print_is_written_down_while_spoolman_is_away(admin: Browser) -> None:
-    """The spool is told later, once."""
-    with fake_spoolman() as spoolman:
-        _switch(admin, "spoolman", address=spoolman.address)
-        project = new_project(admin)
-        # It answers, but refuses: nothing was counted.
-        spoolman.mood = 401
-        entry = _write(admin, project, spools=[{"id": "1", "grams": 12}])
-        assert (entry["spools"][0]["name"], entry["spools"][0]["told"]) == ("#1", "later")
-        spoolman.mood = None
-        with open_database() as db:
-            upkeep.run(db)
-            upkeep.run(db)
-        assert spoolman.used == [("1", 12)]
-        assert _print(admin, project)["spools"][0]["told"] == "yes"
+def test_a_print_is_written_down_while_spoolman_is_away(
+    admin: Browser, spoolman: FakeSpoolman
+) -> None:
+    """The number of the spool is all that is known of it."""
+    _switch(admin, "spoolman", address=spoolman.address)
+    spoolman.mood = 401
+    entry = _write(admin, new_project(admin), spools=[{"id": ORANGE, "grams": 12}])
+    assert [(one["name"], one["grams"]) for one in entry["spools"]] == [("#1", 12)]
 
 
-def test_a_doubt_is_never_counted_twice(admin: Browser, spoolman: FakeSpoolman) -> None:
-    """The connection was cut before the answer: people have to look."""
+def test_a_number_that_is_given_again_is_another_spool(
+    admin: Browser, spoolman: FakeSpoolman
+) -> None:
+    """Spoolman gives the number of the last spool to the next one, once it is deleted."""
     _switch(admin, "spoolman", address=spoolman.address)
     project = new_project(admin)
-    spoolman.mood = "cut"
-    entry = _write(admin, project, spools=[{"id": "1", "grams": 12}])
-    assert entry["spools"][0]["told"] == "unsure"
+    entry = _write(admin, project, spools=[{"id": GALAXY, "grams": 5}])
+    blue = {"id": 9, "name": "Blue", "material": "PLA", "color_hex": "0000ff"}
+    spoolman.spools[2] = {"id": 2, "registered": "2026-12-24T08:00:00Z", "filament": blue}
+    after = admin.send("GET", "/spools").json()[1]
+    assert (after["number"], after["name"]) == ("2", "Blue")
+    assert after["id"] != GALAXY
+    # The new one was used for nothing, and the print keeps what it knows of the old one.
+    assert admin.send("GET", f"/prints?spool={after['id']}").json() == []
+    path = f"/projects/{project['id']}/prints/{entry['id']}"
+    for spool, name in ((GALAXY, "Galaxy"), (after["id"], "Blue")):
+        body = {"result": "success", "spools": [{"id": spool, "grams": 6}]}
+        changed = admin.send("PUT", path, body).json()["spools"]
+        assert [(one["id"], one["name"]) for one in changed] == [(spool, name)]
+    assert len(admin.send("GET", f"/prints?spool={after['id']}").json()) == 1
+    # A program may only know the number: it is the one of today.
+    named = _write(admin, project, spools=[{"id": "2", "grams": 1}])["spools"]
+    assert [(one["id"], one["name"]) for one in named] == [(after["id"], "Blue")]
+
+
+def _used(*ids: str) -> list[str]:
+    """The spools of the only print, once it has these. No identifier: as they are."""
+    with open_database() as db:
+        (entry,) = db.scalars(select(Print))
+        if ids:
+            entry.spools = [
+                {**used, "id": spool} for used, spool in zip(entry.spools, ids, strict=True)
+            ]
+            db.commit()
+        return [used["id"] for used in entry.spools]
+
+
+def _settle() -> bool:
+    with open_database() as db:
+        return spools.settle(db)
+
+
+def test_older_prints_find_their_spools_again(admin: Browser, spoolman: FakeSpoolman) -> None:
+    """They only have a number, that another spool may have got since."""
+    _switch(admin, "spoolman", address=spoolman.address)
+    chosen = [{"id": ORANGE, "grams": 41.2}, {"id": GALAXY, "grams": 5}]
+    _write(admin, new_project(admin), spools=chosen)
+    spoolman.spools[2]["registered"] = "2099-01-01T00:00:00Z"
+    _used("1", "2")
+    spoolman.mood = 500
+    assert not _settle()
+    assert _used() == ["1", "2"]
     spoolman.mood = None
-    admin.send("POST", "/integrations/spoolman/check")
-    assert spoolman.used == [("1", 12)]
-    assert _print(admin, project)["spools"][0]["told"] == "unsure"
+    for _day in range(2):
+        assert _settle()
+        assert _used() == [ORANGE, "2"]
+    # Without an integration that knows them, they stay as they are.
+    _used("1", "2")
+    _switch(admin, "spoolman", enabled=False)
+    assert not _settle()
+    assert _used() == ["1", "2"]
+
+
+def test_an_older_print_keeps_its_date(admin: Browser, spoolman: FakeSpoolman) -> None:
+    """Its other spool, whose number was given again since, would be taken for the new one."""
+    _switch(admin, "spoolman", address=spoolman.address)
+    chosen = [{"id": ORANGE, "grams": 41.2}, {"id": GALAXY, "grams": 5}]
+    _write(admin, new_project(admin), spools=chosen)
+    _used("1", "2")
+    written = datetime(2026, 12, 10, tzinfo=UTC)
+    with open_database() as db:
+        db.execute(update(Print).values(updated_at=written))
+        db.commit()
+    spoolman.spools[2]["registered"] = "2026-12-20T00:00:00Z"
+    for _day in range(2):
+        assert _settle()
+        assert _used() == [ORANGE, "2"]
+    with open_database() as db:
+        assert db.scalars(select(Print.updated_at)).all() == [written]
 
 
 class _Nothing(BaseModel):
@@ -238,16 +291,12 @@ class _Shelf(FilamentSource):
     """Another manager of spools, that gives the same numbers to its own."""
 
     settings_type = _Nothing
-    used: ClassVar[list[tuple[str, float]]] = []
 
     def __init__(self, _settings: _Nothing) -> None:
         """Nothing to remember."""
 
     def spools(self) -> list[Spool]:
         return [Spool("1", "Blue of the shelf", "PLA", "#0000ff", 500, 20, None)]
-
-    def use(self, spool_id: str, grams: float) -> None:
-        self.used.append((spool_id, grams))
 
 
 def _use_instead(monkeypatch: pytest.MonkeyPatch, enabled: bool = True) -> None:
@@ -258,7 +307,6 @@ def _use_instead(monkeypatch: pytest.MonkeyPatch, enabled: bool = True) -> None:
     )
     monkeypatch.setattr(catalogue, "manifests", lambda: {**known, "shelf": shelf})
     monkeypatch.setattr(catalogue, "load", lambda name: _Shelf if name == "shelf" else load(name))
-    monkeypatch.setattr(_Shelf, "used", [])
     with open_database() as db:
         for row in db.scalars(select(IntegrationConfig)):
             row.enabled = False
@@ -267,38 +315,23 @@ def _use_instead(monkeypatch: pytest.MonkeyPatch, enabled: bool = True) -> None:
 
 
 def test_another_manager_never_gets_the_spools_of_spoolman(
-    admin: Browser, monkeypatch: pytest.MonkeyPatch
+    admin: Browser, spoolman: FakeSpoolman, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The same number is another spool there: what was written before stays as it is."""
-    with fake_spoolman() as spoolman:
-        _switch(admin, "spoolman", address=spoolman.address)
-        project = new_project(admin)
-        spoolman.mood = 401
-        late = _write(admin, project, spools=[{"id": "1", "grams": 12}])
-        assert (late["spools"][0]["source"], late["spools"][0]["told"]) == ("Spoolman", "later")
-        spoolman.mood = None
-        _use_instead(monkeypatch)
-        with open_database() as db:
-            upkeep.run(db)
-        assert _Shelf.used == []
-        # It cannot be chosen again, and what is added comes from the shelf.
-        assert _print(admin, project)["spools"][0]["id"] == ""
-        path = f"/projects/{project['id']}/prints/{late['id']}"
-        body = {"result": "success", "grams": 15, "spools": [{"id": "1", "grams": 3}]}
-        changed = admin.send("PUT", path, body).json()["spools"]
-        assert [(one["id"], one["source"], one["grams"], one["told"]) for one in changed] == [
-            ("", "Spoolman", 12, "later"),
-            ("1", "Shelf", 3, "yes"),
-        ]
-        assert _Shelf.used == [("1", 3)]
-        # Back to Spoolman: it learns what it had missed, and nothing else.
-        with open_database() as db:
-            for row in db.scalars(select(IntegrationConfig)):
-                row.enabled = row.integration == "spoolman"
-            db.commit()
-            upkeep.run(db)
-        assert spoolman.used == [("1", 12)]
-        assert _Shelf.used == [("1", 3)]
+    _switch(admin, "spoolman", address=spoolman.address)
+    project = new_project(admin)
+    old = _write(admin, project, spools=[{"id": ORANGE, "grams": 12}])
+    assert (old["spools"][0]["id"], old["spools"][0]["source"]) == (ORANGE, "Spoolman")
+    _use_instead(monkeypatch)
+    # It cannot be chosen again, and what is added comes from the shelf.
+    assert _print(admin, project)["spools"][0]["id"] == ""
+    path = f"/projects/{project['id']}/prints/{old['id']}"
+    body = {"result": "success", "grams": 15, "spools": [{"id": "1", "grams": 3}]}
+    changed = admin.send("PUT", path, body).json()["spools"]
+    assert [(one["id"], one["source"], one["name"], one["grams"]) for one in changed] == [
+        ("", "Spoolman", "Prusament Orange", 12),
+        ("1", "Shelf", "Blue of the shelf", 3),
+    ]
 
 
 def test_everything_works_without_any_integration(admin: Browser) -> None:
@@ -327,16 +360,15 @@ def test_a_mistake_of_ours_stays_inside(
     def fail(*_args: object) -> None:
         raise KeyError("oops")
 
-    monkeypatch.setattr(Spoolman, "use", fail)
     monkeypatch.setattr(Spoolman, "spools", fail)
     entry = _write(admin, new_project(admin), spools=[{"id": "1", "grams": 12}])
-    assert entry["spools"][0]["told"] == "unsure"
+    assert entry["spools"][0]["name"] == "#1"
     found = {one["id"]: one for one in admin.send("GET", "/integrations").json()}
     assert found["spoolman"]["state"]["problem"] == "internal"
 
 
 def test_costs_of_files_and_prints(admin: Browser, spoolman: FakeSpoolman) -> None:
-    """An estimate with the usual price, then the real one of the spool. It does not move after."""
+    """An estimate with the usual price, then the one of the spool. A print never moves after."""
     project = new_project(admin)
     add_version(admin, project, "plate.gcode.3mf", _bambu())
     for _ in range(400):
@@ -344,7 +376,6 @@ def test_costs_of_files_and_prints(admin: Browser, spoolman: FakeSpoolman) -> No
             break
         time.sleep(0.05)
     _switch(admin, "cost", filament_price=20, power=100, electricity_price=0.25)
-    _switch(admin, "spoolman", address=spoolman.address)
 
     def estimate() -> dict[str, Any] | None:
         return reload(admin, project)["files"][0]["versions"][0]["cost"]
@@ -362,6 +393,18 @@ def test_costs_of_files_and_prints(admin: Browser, spoolman: FakeSpoolman) -> No
             "electricity_price": 0.25,
         },
         "sale": None,
+        "filaments": [
+            {
+                "name": None,
+                "material": "PETG",
+                "color": "#f0b010",
+                "grams": 41.2,
+                "price_per_kg": 20,
+                "price": 0.82,
+                "price_of": "usual",
+                "zero_price": False,
+            }
+        ],
         "printer": None,
     }
     add_version(admin, project, "arm.stl")
@@ -371,7 +414,16 @@ def test_costs_of_files_and_prints(admin: Browser, spoolman: FakeSpoolman) -> No
     assert costs == [("arm.stl", None), ("plate.gcode.3mf", 0.89)]
     sliced = admin.send("GET", "/recent-files?role=sliced").json()
     assert [one["name"] for one in sliced] == ["plate.gcode.3mf"]
-    entry = _write(admin, project, seconds=7200, grams=120, spools=[{"id": "1", "grams": 100}])
+    # A spool of that material and colour, at 29.90.
+    _switch(admin, "spoolman", address=spoolman.address)
+    found = estimate()
+    assert found is not None
+    assert (found["total"], found["basis"]["filament_price"]) == (1.3, 29.9)
+    assert (found["filaments"][0]["name"], found["filaments"][0]["price"]) == (
+        "Prusament Orange",
+        1.23,
+    )
+    entry = _write(admin, project, seconds=7200, grams=120, spools=[{"id": ORANGE, "grams": 100}])
     # 100 g at 29.90, 20 g at 20, and 0.05 of electricity.
     assert entry["cost"]["total"] == 3.44
     assert manifest(project)["prints"][0]["cost"]["total"] == 3.44
@@ -385,8 +437,8 @@ def test_costs_of_files_and_prints(admin: Browser, spoolman: FakeSpoolman) -> No
     _switch(admin, "cost", margin=50, tax=20, failures=20)
     now = estimate()
     assert now is not None
-    assert (now["parts"]["failures"], now["total"]) == (0.22, 1.11)
-    assert now["sale"] == {"price": 2.66, "before_tax": 2.22, "margin": 1.11, "tax": 0.44}
+    assert (now["parts"]["failures"], now["total"]) == (0.32, 1.62)
+    assert now["sale"] == {"price": 3.89, "before_tax": 3.24, "margin": 1.62, "tax": 0.65}
     sold = _write(admin, project, seconds=7200, grams=100)["cost"]
     assert (sold["total"], sold["sale"]["price"], "failures" in sold["parts"]) == (
         2.05,
@@ -454,33 +506,6 @@ def test_the_journal_says_how_often_prints_fail(admin: Browser) -> None:
     settings = admin.send("GET", "/settings").json()
     admin.send("PUT", "/settings", {**settings, "print_journal": False})
     assert proposed() == {}
-
-
-def test_a_print_that_goes_away_takes_nothing(
-    admin: Browser, spoolman: FakeSpoolman, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Deleted, or told by someone else, between the moment it was found and the moment it is."""
-    _switch(admin, "spoolman", address=spoolman.address)
-    project = new_project(admin)
-    spoolman.mood = 401
-    for grams in (10, 20):
-        _write(admin, project, spools=[{"id": "1", "grams": grams}])
-    first, second = sorted(reload(admin, project)["prints"], key=lambda one: one["grams"] or 0)
-    spoolman.mood = None
-    real = spools._tell
-
-    def late(*args: Any) -> None:
-        # Both were found, then the first one goes, and the second is told twice.
-        admin.send("DELETE", f"/projects/{project['id']}/prints/{first['id']}")
-        real(*args)
-        real(*args)
-
-    monkeypatch.setattr(spools, "_tell", late)
-    with open_database() as db:
-        spools.settle(db)
-    left = [one["id"] for one in reload(admin, project)["prints"]]
-    assert left == [second["id"]]
-    assert len(spoolman.used) == 1
 
 
 def test_an_unknown_integration(admin: Browser) -> None:

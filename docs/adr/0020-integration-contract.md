@@ -1,6 +1,6 @@
 # 0020 - Integrations answer questions, and never decide
 
-Accepted, 2026-12-22
+Accepted, 2026-12-22. What it says of telling Spoolman what was used is *Superseded* by [ADR 0028](0028-spools-are-read.md).
 
 ## Context
 

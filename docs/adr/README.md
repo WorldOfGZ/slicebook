@@ -1,7 +1,7 @@
 # Architecture decisions
 
 One file per decision: the context, the choice, what follows from it, and what was set aside. A
-decision that changes gets a new file that replaces the old one; the old one stays, marked
+decision that changes gets a new file that replaces the old one, which stays, marked
 *Superseded*.
 
 | ADR | Decision |
@@ -32,3 +32,16 @@ decision that changes gets a new file that replaces the old one; the old one sta
 | [0024](0024-logs-to-show.md) | The logs are made to be shown |
 | [0025](0025-cost-and-sale.md) | What a print costs is not what it sells for |
 | [0026](0026-prices-of-each-printer.md) | The prices of a printer are kept with it |
+| [0027](0027-prices-by-material.md) | A filament costs what its spool does |
+| [0028](0028-spools-are-read.md) | Spools are read, and never written |
+| [0029](0029-jobs-nobody-knows.md) | People say where a job comes from, when its name does not |
+| [0030](0030-settings-of-prints.md) | The settings of a print are read, compared, and shared without names |
+| [0031](0031-spools-of-a-print.md) | The printer says what it had loaded, before the file does |
+| [0032](0032-the-good-version.md) | The good version is chosen, and never guessed |
+| [0033](0033-offline-says-so.md) | Offline, Slicebook says so and shows nothing old |
+| [0034](0034-files-that-wait.md) | A file can wait for its project |
+| [0035](0035-a-complete-object.md) | A complete object is counted from its files |
+| [0036](0036-old-notes.md) | A note keeps what it said before |
+| [0037](0037-copies-and-checks.md) | The database is copied every day, and the library checked on demand |
+| [0038](0038-what-failed-on-a-plate.md) | A plate says what failed on it, and the prints what an object came to |
+| [0039](0039-several-objects-at-once.md) | One print can make several objects |

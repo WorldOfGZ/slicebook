@@ -161,7 +161,7 @@ def find(db: Session, secret: str) -> tuple[Share, Project, list[Shown]]:
     if share is None or project is None or not works(db, share, project):
         raise _nowhere()
     if share.version_id is None:
-        return share, project, [(file, file.versions[-1]) for file in project.files]
+        return share, project, [(file, file.shown) for file in project.files]
     shown = [
         (file, version)
         for file in project.files

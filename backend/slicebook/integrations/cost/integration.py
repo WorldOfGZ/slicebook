@@ -7,7 +7,18 @@ from typing import Annotated, Final
 
 from pydantic import BaseModel, Field, StringConstraints
 
-from slicebook.integrations.contract import Cost, CostProvider, Group, Sale, Suggestion, Work
+from slicebook.integrations.contract import (
+    Cost,
+    CostProvider,
+    FilamentCost,
+    Group,
+    MaterialPrices,
+    PriceOf,
+    Sale,
+    Suggestion,
+    Used,
+    Work,
+)
 
 _HOUR = 3600
 _COSTS: Final = Group("costs")
@@ -34,6 +45,8 @@ class Settings(BaseModel):
     # In percent of the price before tax, and not of the cost.
     margin: Annotated[float, _SALE] = Field(default=0, ge=0, le=99)
     tax: Annotated[float, _SALE] = Field(default=0, ge=0, le=100)
+    # For those that no spool has a price for (docs/adr/0027).
+    materials: MaterialPrices = Field(default={}, max_length=200)
 
 
 class PrinterPrices(BaseModel):
@@ -63,9 +76,9 @@ class Costs(CostProvider):
         self._settings = settings
 
     def cost(self, work: Work) -> Cost | None:
-        """The filament at the price of its spool when it is known, or else at the usual one."""
+        """What is known of the printer and of each filament counts before what is usual."""
         known = self._settings
-        if not work.seconds and not work.filament:
+        if not work.seconds and not work.filament and not work.hardware:
             return None
         hours = (work.seconds or 0) / _HOUR
         grams = sum(used.grams for used in work.filament)
@@ -75,13 +88,13 @@ class Costs(CostProvider):
         wear, spent = known.machine_price, its.spent
         if spent is not None and its.hours:
             wear = spent / its.hours
+        filaments = [self._filament(used) for used in work.filament]
+        spent_on = sum(
+            used.grams * one.price_per_kg / 1000
+            for used, one in zip(work.filament, filaments, strict=True)
+        )
         parts = {
-            "filament": sum(
-                used.grams
-                / 1000
-                * (known.filament_price if used.price_per_kg is None else used.price_per_kg)
-                for used in work.filament
-            ),
+            "filament": spent_on,
             "electricity": hours * power / 1000 * known.electricity_price,
             "machine": hours * wear,
             "preparation": minutes / 60 * known.hourly_price,
@@ -89,8 +102,8 @@ class Costs(CostProvider):
         basis = {
             "seconds": work.seconds or 0,
             "grams": round(grams, 2),
-            # Several spools have one price together.
-            "filament_price": round(parts["filament"] / grams * 1000, 2) if grams else 0,
+            # Several filaments have one price together.
+            "filament_price": round(spent_on / grams * 1000, 2) if grams else 0,
             "power": power,
             "electricity_price": known.electricity_price,
             "machine_price": round(wear, 4),
@@ -106,8 +119,11 @@ class Costs(CostProvider):
             # When one print in ten fails, the nine others pay for it.
             parts["failures"] = sum(parts.values()) * known.failures / (100 - known.failures)
             basis["failures"] = known.failures
+        # Bought once, whatever happens to the prints.
+        parts["hardware"] = work.hardware
         # Rounded first: the parts that people read must add up to the total they read.
         rounded = {name: round(value, 2) for name, value in parts.items()}
+        rounded["filament"] = round(sum(one.price for one in filaments), 2)
         total = round(sum(rounded.values()), 2)
         return Cost(
             total=total,
@@ -115,7 +131,19 @@ class Costs(CostProvider):
             parts={name: value for name, value in rounded.items() if value},
             basis={name: value for name, value in basis.items() if value},
             sale=self._sale(total),
+            filaments=filaments,
         )
+
+    def _filament(self, used: Used) -> FilamentCost:
+        """At the price of its spool when it is known, then of its material, then the usual one."""
+        known = self._settings
+        own = known.materials.get(used.material or "")
+        price, price_of = known.filament_price, PriceOf.USUAL
+        if used.price_per_kg is not None:
+            price, price_of = used.price_per_kg, PriceOf.GIVEN
+        elif own is not None:
+            price, price_of = own, PriceOf.MATERIAL
+        return FilamentCost(round(used.grams * price / 1000, 2), price, price_of)
 
     def _sale(self, cost: float) -> Sale | None:
         """The margin is a part of the price: at 50 %, what costs 10 sells for 20."""

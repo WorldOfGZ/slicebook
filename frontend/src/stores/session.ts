@@ -106,6 +106,8 @@ export const useSession = defineStore('session', () => {
     confirming,
     answer,
     isAdmin: computed(() => account.value?.role === 'admin'),
+    /** Whether an integration knows the spools, and this account may use them. */
+    spools: computed(() => features.value.includes('filament_source') && account.value?.role !== 'viewer'),
     busy,
     error,
     apply,

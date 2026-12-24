@@ -13,6 +13,7 @@ import UiNotice from '@/components/UiNotice.vue';
 import UiSection from '@/components/UiSection.vue';
 import UiSelect from '@/components/UiSelect.vue';
 import UiSetting from '@/components/UiSetting.vue';
+import UiStatus from '@/components/UiStatus.vue';
 import UiSwitch from '@/components/UiSwitch.vue';
 import { connection } from '@/browser';
 import { useDates } from '@/i18n/format';
@@ -69,6 +70,14 @@ const choices = (usual: number[], current = 30) =>
     .map((days) => ({ value: String(days), label: t('server.days', { count: days }) }));
 const lifetimes = computed(() => choices([30, 90, 365], settings.value?.audit_days));
 const trashLives = computed(() => choices([7, 30, 90], settings.value?.trash_days));
+
+/** A shorter life erases more than what comes next. It is said before, next to the choice. */
+const sooner = computed(() => {
+  const { audit_days: audit = 0, trash_days: trash = 0 } = settings.value ?? {};
+  if (editing.value === 'trash_days' && Number(trashDays.value) < trash) return { what: 'trash', count: Number(trashDays.value) };
+  if (editing.value === 'audit_days' && Number(auditDays.value) < audit) return { what: 'audit', count: Number(auditDays.value) };
+  return undefined;
+});
 
 /** A switch applies at once, without a window. */
 async function switchJournal(on: boolean): Promise<void> {
@@ -224,6 +233,9 @@ async function save(): Promise<void> {
         :options="trashLives"
       />
       <UiSelect v-else v-model="auditDays" :label="t('server.lifetime')" :options="lifetimes" />
+      <UiStatus v-if="sooner" kind="warning" role="status">
+        {{ t(`server.${sooner.what}_sooner`, { days: t('server.days', { count: sooner.count }) }) }}
+      </UiStatus>
     </UiForm>
   </UiDialog>
   <ReleasesDialog v-if="reading" v-model:open="reading" />

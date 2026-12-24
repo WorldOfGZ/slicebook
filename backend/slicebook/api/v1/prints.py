@@ -9,12 +9,14 @@ from fastapi import APIRouter, Query, status
 from pydantic import AwareDatetime
 
 from slicebook.api.access import CallerDep, Db, EditorDep
-from slicebook.api.v1.files import picture_of
+from slicebook.api.v1.files import picture_of, picture_of_plate
 from slicebook.models import FileRole, Result, User
 from slicebook.models import Print as Entry
 from slicebook.models.base import utc_now
 from slicebook.schemas.projects import (
     Cost,
+    FailedPiece,
+    FilamentUse,
     NewPrint,
     Print,
     PrintInProject,
@@ -22,7 +24,7 @@ from slicebook.schemas.projects import (
     Source,
     UsedSpool,
 )
-from slicebook.services import accounts, costs, prints, spools
+from slicebook.services import accounts, consumption, costs, made, prints, rights, spools
 
 in_project = APIRouter(prefix="/projects/{project_id}/prints", tags=["prints"])
 router = APIRouter(tags=["prints"])
@@ -50,8 +52,11 @@ def describe_prints(db: Db, entries: Sequence[Entry]) -> list[Print]:
             printer=entry.printer,
             seconds=entry.seconds,
             grams=entry.grams,
-            spools=[_used(spool, source) for spool in entry.spools if spool["grams"]],
+            spools=[_used(spool, source) for spool in entry.spools],
+            failed_pieces=[FailedPiece.model_validate(one) for one in entry.failed_pieces],
+            lost=entry.lost,
             cost=Cost.model_validate(entry.cost) if priced and entry.cost else None,
+            lost_cost=made.lost(entry) if priced else None,
             notes=entry.notes,
             author=authors.get(entry.created_by),
             photos=photos[entry.id],
@@ -81,9 +86,6 @@ def describe_recent(
 
 
 def _used(spool: spools.Used, source: str | None) -> UsedSpool:
-    told = "unsure" if spool["unsure"] else "yes"
-    if spool["grams"] != spool["counted"]:
-        told = "later"
     # The one that is switched on would take this number for one of its own spools.
     other = source is not None and spool["source"] != source
     return UsedSpool.model_validate(
@@ -91,12 +93,12 @@ def _used(spool: spools.Used, source: str | None) -> UsedSpool:
             **spool,
             "id": "" if other else spool["id"],
             "source": spools.source_name(spool["source"]),
-            "told": told,
         }
     )
 
 
 def _written(body: NewPrint, now: datetime) -> prints.Written:
+    partial = body.result == Result.PARTIAL
     return prints.Written(
         printed_at=body.printed_at or now,
         result=body.result,
@@ -110,6 +112,8 @@ def _written(body: NewPrint, now: datetime) -> prints.Written:
         spools=None
         if body.spools is None
         else [spools.Chosen(one.id, one.grams) for one in body.spools],
+        failed_pieces=body.failed_pieces if partial else [],
+        lost=body.lost if partial else None,
         notes=body.notes,
     )
 
@@ -160,11 +164,40 @@ def list_prints(  # noqa: PLR0913, PLR0917 - the filters of a list
 ) -> list[PrintInProject]:
     """The prints of every project the caller can see, the last ones first."""
     found = prints.recent(db, caller.user, before=before, result=result, spool=spool, limit=limit)
-    described = describe_prints(db, [entry for entry, _project in found])
+    entries = [entry for entry, _project in found]
+    described, printed = describe_prints(db, entries), prints.printed(db, entries)
     return [
-        PrintInProject(project_id=project.id, project=project.title, print=one)
-        for one, (_entry, project) in zip(described, found, strict=True)
+        PrintInProject(
+            project_id=project.id,
+            project=project.title,
+            editable=rights.can_edit(project, caller.user),
+            object=picture_of_plate(version, entry.plate)
+            if (version := printed.get(entry.version_id))
+            else None,
+            print=one,
+        )
+        for one, (entry, project) in zip(described, found, strict=True)
     ]
+
+
+@router.get("/prints/filament", operation_id="addUpFilament")
+def add_up_filament(
+    db: Db,
+    caller: CallerDep,
+    between: Annotated[
+        list[AwareDatetime],
+        Query(
+            min_length=2,
+            max_length=121,
+            description="Moments, such as the first of each month where the reader lives. What was "
+            "used is added up from each one to the next",
+        ),
+    ],
+    spool: Annotated[str | None, Query(max_length=40, description="Only from this spool")] = None,
+) -> FilamentUse:
+    """The filament that the prints the caller can see used, and what of it gave nothing."""
+    found = consumption.add_up(db, caller.user, between, spool)
+    return FilamentUse.model_validate(found, from_attributes=True)
 
 
 @router.get("/recent-files", operation_id="listRecentFiles")

@@ -55,6 +55,11 @@ span {
   white-space: nowrap;
 }
 
+/* Something else may stand at the end of the last one. */
+label:last-of-type span {
+  padding-right: var(--segments-end, var(--space-4));
+}
+
 label:hover span {
   background: var(--surface-hover);
 }

@@ -15,7 +15,7 @@ limited process.
 
 ## Consequences
 
-- The OpenAPI description comes from the code; the frontend's types are generated from it.
+- The OpenAPI description comes from the code, and the frontend's types are generated from it.
 - One process serves everything, so in-memory state (events, schedules) needs no broker. It also
   means one server process only.
 - MyAstroShine and MyAstroShot use the same stack: patterns and fixes carry over.

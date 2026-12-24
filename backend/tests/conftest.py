@@ -14,7 +14,7 @@ from slicebook.core import crypto, http, limits
 from slicebook.core.config import get_settings
 from slicebook.core.database import get_engine
 from slicebook.main import create_app
-from slicebook.services import handovers, passwords, updates
+from slicebook.services import backups, checkup, handovers, integrations, passwords, updates
 
 PASSWORD = "correct horse battery"
 
@@ -26,7 +26,10 @@ def _forget() -> None:
     crypto._key.cache_clear()
     limits.reset_all()
     http.trust_proxies(())
+    backups.forget()
+    checkup.forget()
     handovers.forget()
+    integrations.forget()
     updates.forget()
 
 
@@ -56,7 +59,10 @@ def static_dir(tmp_path: Path) -> Path:
         assets.mkdir(parents=True)
         (assets / "main-abc123.js").write_text(f"// {name}", encoding="utf-8")
         (assets / "reader.worker-abc123.js").write_text("// reader", encoding="utf-8")
-        (root / name / "index.html").write_text(f"<title>{name}</title>", encoding="utf-8")
+        at = "/s/assets" if name == "share" else "/assets"
+        start = f'<script type="module" crossorigin src="{at}/index-{name}.js"></script>'
+        page = f"<title>{name}</title>{start}"
+        (root / name / "index.html").write_text(page, encoding="utf-8")
     (root / "app" / "favicon.svg").write_text("<svg/>", encoding="utf-8")
     (root / "app" / "licenses").mkdir()
     (root / "app" / "licenses" / "font.txt").write_text("OFL", encoding="utf-8")

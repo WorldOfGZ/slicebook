@@ -14,7 +14,12 @@ export default defineConfig(({ command }) => ({
     // The component gallery (/dev/ui) exists in development and in builds that ask for it.
     __DEV_UI__: JSON.stringify(command === 'serve' || process.env.SLICEBOOK_DEV_UI === '1'),
   },
-  build: { outDir: 'dist/app', emptyOutDir: true },
+  build: {
+    outDir: 'dist/app',
+    emptyOutDir: true,
+    // The page that browsers keep for when nothing answers: scripts/build-sw.mjs lists what it is made of.
+    rolldownOptions: { input: { index: 'index.html', offline: 'offline.html' } },
+  },
   server: { port: 5180, strictPort: true, proxy: { '/api': BACKEND } },
   test: {
     environment: 'jsdom',

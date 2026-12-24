@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n';
 import { useAction } from '@/api/action';
 import { api, type Project, type ProjectLink, unwrap } from '@/api/client';
 import UiButton from '@/components/UiButton.vue';
+import UiConfirm from '@/components/UiConfirm.vue';
 import UiDialog from '@/components/UiDialog.vue';
 import UiField from '@/components/UiField.vue';
 import UiForm from '@/components/UiForm.vue';
@@ -32,9 +33,15 @@ function edit(link?: ProjectLink): void {
   open.value = true;
 }
 
+const removing = ref(false);
+function askToRemove(): void {
+  error.value = undefined;
+  removing.value = true;
+}
+
 async function change(work: () => Promise<unknown>): Promise<void> {
   if (!(await run(work))) return;
-  open.value = false;
+  removing.value = open.value = false;
   emit('changed');
 }
 
@@ -92,10 +99,19 @@ const remove = (link: ProjectLink) =>
       />
       <UiField v-model="title" :label="t('links.name')" maxlength="120" required autocomplete="off" />
       <template v-if="edited" #actions>
-        <UiButton variant="danger-quiet" :busy="busy" @click="edited && remove(edited)">
+        <UiButton variant="danger-quiet" :busy="busy" @click="askToRemove">
           {{ t('common.delete') }}
         </UiButton>
       </template>
     </UiForm>
   </UiDialog>
+  <UiConfirm
+    v-model:open="removing"
+    :title="t('links.delete_title', { title: edited?.title })"
+    :text="t('links.delete_text')"
+    :action="t('common.delete')"
+    :busy="busy"
+    :error="error"
+    @confirm="edited && remove(edited)"
+  />
 </template>

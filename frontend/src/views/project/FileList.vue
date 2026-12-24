@@ -10,6 +10,8 @@ import UiMenu from '@/components/UiMenu.vue';
 import UiSelect from '@/components/UiSelect.vue';
 import { useSizes } from '@/i18n/format';
 
+import { currentOf } from './files';
+
 /**
  * All the files of a project, always in the same order. The list keeps its size whatever it holds:
  * it scrolls on a computer, and unfolds on a phone.
@@ -51,18 +53,27 @@ const folded = computed(() => !unfolded.value && shown.value.length > FIRST + 1)
 
 const ICONS = { source: 'source', mesh: 'projects', sliced: 'sliced', other: 'document' } as const;
 
-const describe = ({ versions }: ProjectFile) =>
-  [t('files.short_version', { number: versions.at(-1)?.number }), size(versions.at(-1)?.size ?? 0)].join(', ');
+/** The version that opens. */
+const describe = (file: ProjectFile) =>
+  [t('files.short_version', { number: currentOf(file)?.number }), size(currentOf(file)?.size ?? 0)].join(', ');
 
-/** What the current version holds, when the file says it: those of a slicer do. */
-function labels({ versions }: ProjectFile): string[] {
-  const plates = versions.at(-1)?.details?.plates ?? [];
+/** What this version holds, when the file says it: those of a slicer do. */
+function labels(file: ProjectFile): string[] {
+  const plates = currentOf(file)?.details?.plates ?? [];
   const objects = plates.reduce((sum, plate) => sum + plate.objects.length, 0);
-  if (!objects && plates.length < 2) return [];
+  if (!objects && plates.length < 2) return counted(file);
   return [
     t('files.plates_count', plates.length),
     ...(objects ? [t('files.objects_count', objects)] : []),
+    ...counted(file),
   ];
+}
+
+/** How many of it an object takes, or how many objects it makes, when it is not simply one. */
+function counted({ quantity, yields }: ProjectFile): string[] {
+  if (yields > 1) return [t('files.makes', { n: yields })];
+  if (quantity === 1) return [];
+  return [quantity ? t('files.times', { n: quantity }) : t('files.no_part')];
 }
 
 const menuOf = (file: ProjectFile) => [

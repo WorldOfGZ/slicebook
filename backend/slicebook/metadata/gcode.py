@@ -5,7 +5,7 @@ import binascii
 import re
 from pathlib import Path
 
-from slicebook.metadata import values
+from slicebook.metadata import pieces, profiles, settings, slicing, values
 from slicebook.metadata.details import Details, Filament, Personal, Plate
 
 # Slicers write everything that matters at the start and at the end.
@@ -27,23 +27,44 @@ type Pictures = dict[int, bytes]
 
 def read(path: Path) -> tuple[Details, Pictures]:
     """Read a text G-code."""
+    content = _ends(path)
+    details = describe(_pairs(content), settings.lines(content))
+    if by := _BY.search(content):
+        details.slicer = values.words(by[1].replace("Cura_SteamEngine", "Cura"))
+        if by[2]:
+            details.personal.insert(0, Personal.DATES)
+    elif bambu := _BAMBU.match(content):
+        details.slicer = bambu[1]
+    picture = _largest(content)
+    (plate,) = details.plates
+    plate.picture = picture is not None
+    with path.open("rb") as file:
+        plate.pieces = pieces.read(file, grams=plate.grams, metres=metres(plate))
+    if plate.pieces:
+        details.bed = pieces.bed(settings.lines(content))
+    return details, {1: picture} if picture else {}
+
+
+def options(path: Path) -> settings.Settings:
+    """Every setting that it was sliced with."""
+    return settings.lines(_ends(path))
+
+
+def metres(plate: Plate) -> float:
+    """The filament of a plate, all colours together. 0 when one of them says nothing."""
+    lengths = [one.metres for one in plate.filaments]
+    return sum(one or 0 for one in lengths) if all(lengths) else 0
+
+
+def _ends(path: Path) -> str:
+    """The start and the end of a G-code, without most of the movements."""
     size = path.stat().st_size
     with path.open("rb") as file:
         text = file.read(_START)
         if size > _START:
             file.seek(max(_START, size - _END))
             text += b"\n" + file.read()
-    content = text.decode(errors="replace").replace("\r\n", "\n")
-    details = describe(_pairs(content))
-    if by := _BY.search(content):
-        details.slicer = values.words(by[1].replace("Cura_SteamEngine", "Cura"))
-        if by[2]:
-            details.personal = [Personal.DATES]
-    elif bambu := _BAMBU.match(content):
-        details.slicer = bambu[1]
-    picture = _largest(content)
-    details.plates[0].picture = picture is not None
-    return details, {1: picture} if picture else {}
+    return text.decode(errors="replace").replace("\r\n", "\n")
 
 
 def _pairs(content: str) -> dict[str, str]:
@@ -53,8 +74,8 @@ def _pairs(content: str) -> dict[str, str]:
     return pairs
 
 
-def describe(pairs: dict[str, str]) -> Details:
-    """Make sense of the comments, whichever slicer wrote them."""
+def describe(pairs: dict[str, str], chosen: settings.Settings) -> Details:
+    """Make sense of the comments, whichever slicer wrote them, and of the settings among them."""
 
     def first(*names: str) -> str:
         return next((pairs[name] for name in names if pairs.get(name)), "")
@@ -97,6 +118,10 @@ def describe(pairs: dict[str, str]) -> Details:
         nozzle=values.number(first("nozzle_diameter")),
         layer_height=values.number(first("layer_height", "layer height")),
         plates=[plate],
+        personal=[Personal.PROFILES] if profiles.personal(chosen) else [],
+        slicing=slicing.describe(
+            chosen, {at for at, weight in enumerate(grams or metres) if weight}
+        ),
     )
 
 

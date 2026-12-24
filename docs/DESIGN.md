@@ -34,6 +34,12 @@ Everything else is grey. The yellow is the application's own: it does not follow
 - Matter that was added is solid red. Matter that was removed is a transparent red ghost.
 - Volumes, sizes and settings that changed are listed next to it: the picture is never the only
   source.
+- The version just before is one click away. The older ones are behind an arrow at the end of that button, with their picture,
+  their date and their comment. Chosen by the maintainer in December 2026, among three.
+- The good version is a box to tick in a card of the details, with what it means under it. The card only comes with a second version.
+  In the band, a small black check mark follows its number: the yellow bar is for the one on screen. Chosen by the
+  maintainer in December 2026, among three.
+- Always with an older version, so that solid red always means added. With only two versions, there is no arrow.
 
 ## Projects
 
@@ -58,8 +64,35 @@ Everything else is grey. The yellow is the application's own: it does not follow
 - In the library, an object comes before a photo, and a photo before the picture of a plate.
 - A project without a picture shows the empty plate its object will stand on. Chosen by the
   maintainer in December 2026.
+- Small photos are all cut to the same shape, 4:3. In its window, a photo that loses something shows whole, with a white
+  frame over what is kept and a veil over the rest: the frame slides, along the only side that is cut. Neither zoom nor
+  bands. Chosen by the maintainer in December 2026, among three.
 - What is not done often is behind three dots, next to what it is about. Deleting asks, and says
   that the trash keeps it.
+- The list of projects is limited and put in order by three small lists on one line under the title, two by two on a phone. The scale
+  stays at the end of that line. A list with nothing to choose is not there. Chosen by the maintainer in December 2026, among three.
+- Work that takes a while is one line: what it is about, how far it is, the button that stops it, and a thin bar under them. The
+  same for files on their way, missing pictures and the check of the library.
+- Files without a picture are a line in the menu of the projects, under the import that often brings them, with how many there are
+  at its end. Nothing when none misses. Chosen by the maintainer in December 2026, among three.
+- A file that is there already keeps its line in the window that sends it, with where the other one is. The button then says
+  **Add anyway**. No question comes on top of the window. Chosen by the maintainer in December 2026, among three.
+- A complete object is a list like the one of a kit: how many, what, how much, then the total. Printed parts first, what is bought
+  after them. Quantities are in a column of their own, so that they can be read from top to bottom. It is a window, opened from the
+  cost of a sliced file, so that the page stays short. Chosen by the maintainer in December 2026, among three. The menu of the
+  project opens it too, because a project that only has meshes shows no cost.
+- What a file is to one object is asked with four answers, one under the other, and not with a number that would have to be zero or a
+  tenth. The two that need a number have it at the end of their line, already filled in, and nothing moves when the answer changes.
+  Chosen by the maintainer in December 2026, among three.
+- The old versions of a note are dates on the left and the text on the right, one above the other on a phone. The text is shown as
+  it reads, and not as it was typed. Chosen by the maintainer in December 2026, among three.
+- What is erased for good, or takes an access away, asks too, and says what goes and who can bring it back. The question
+  names the thing, comes over the window it was asked from, and that window keeps what was typed. Its red button repeats the
+  action, never "Yes" or "OK".
+- For half a second, a window that opens ignores what is under the finger: the second tap of a double one neither answers a
+  question nor closes it.
+- What the same person can put back in one gesture does not ask: a question for everything is read by nobody. A choice that
+  will erase something later says so next to it, before it is saved.
 
 ## Navigation
 
@@ -70,13 +103,24 @@ Everything else is grey. The yellow is the application's own: it does not follow
 
 ## Filament
 
-- Spools stand on shelves, one for each place that their manager knows, in its words. The page only exists
-  while an integration knows the spools. Chosen by the maintainer in December 2026, among three.
+- Spools stand on shelves, one for each place that their manager knows, in its words. Without an integration
+  that knows the spools, the page only holds what the prints used, from the first one that is written down. Chosen by the
+  maintainer in December 2026, among three.
 - Not everyone is tidy: a place is the same whatever its accents and capitals, a long shelf goes on under itself,
   and without any place the spools come by colour.
 - What is left is seen on the spool, and written under it. Below 100 g, the weight takes the colour of a
   warning, and the card says it in words.
 - What all names start with, such as the brand, is said once at the top.
+- What was used has a view of its own beside the spools, **Statistics**, and not a summary under the shelves. What the page is
+  narrowed to, an order or a period, is a list before the two views. Chosen by the maintainer in December 2026, among three.
+- What gave something is in the colour of the text, what was lost is red and hatched: the colour is never the only
+  difference. A column is thin, and only the highest one has its number. The others say theirs under the pointer, the finger
+  or the keyboard, and always to a screen reader.
+- A filament without a spool is called by its material, and by a word for its colour under it. The drawing of a spool takes that
+  colour. A code such as `#F2B71C` is never shown.
+- The bar of a filament has its colour, with an outline: white filament shows on a pale page, black filament on a dark one.
+- A number that would mislead is not there: how long a spool lasts needs two months of prints, and a cost says for which
+  weight it stands when some prints have none.
 - The card of a spool says the rest: where another one of the same filament waits, and what it was used
   for. Nothing is changed here: spools are moved and corrected where they are managed, and a button on the
   card opens that page in another tab.
@@ -85,13 +129,67 @@ Everything else is grey. The yellow is the application's own: it does not follow
 
 ## Home
 
-- Printers at work come above everything, for as long as they work, then the prints that they propose to
-  write down. Those that wait, or do not answer, share one quiet line. Asked for by the maintainer in
-  December 2026.
-- Projects in progress first, then the last files. Prints come last, and only for those who write
-  them down: nothing in the interface mentions them otherwise, except one button next to an object.
+- On a computer, the projects in progress come first, six on one line that has the whole width. Many people leave everything in
+  progress: it is the part that is always there, and nothing that comes and goes pushes it down. Under it, what waits for an
+  answer is on the left, then the last prints. The printers and the last files are on the right. Chosen by the maintainer in
+  December 2026, among four, drawn with four printers, one and none.
+- With less than four projects, that line would be half empty: the right column comes up next to them. A column that holds
+  nothing leaves its room to the other.
+- The titles at the top of the two columns are on the same line, with a button next to them or without.
+- The order in the page is the order on the screen, on a phone as on a computer: a keyboard follows what is seen. What was chosen
+  in a list stays when a tablet turns.
+- On a phone, printers at work come above everything, for as long as they work, then the prints that they propose to
+  write down. Those that wait, or do not answer, share one quiet line, which closes the right column of a computer. Asked for by
+  the maintainer in December 2026.
+- A job that nobody recognises has one button next to it, to say which project it comes from. It asks nothing by itself, and
+  only administrators read its name. Approved by the maintainer in December 2026.
+- The files that wait for a project come after the prints to write down, one line each: what it is, where it would go, and one
+  button. The place is chosen already, so that most lines take one click. **Sort all** is only there when every line is in
+  sight: nobody sorts what they do not see. Three lines at most, and a button for the others. Without any file, the section is not there. Chosen by the
+  maintainer in December 2026, among three.
+- A line that was sorted stays, with a link to where the file went, until someone leaves the page.
+- On a phone, the list of places has the whole width: what it says is long, and must be read. Where there is a little more room,
+  the list and its button are together under the name.
+- Next to a long name, the picture, the list and the button stay on its first lines. Nothing is centred on a text of several lines.
+- On a phone, projects in progress come after that, then the last files. Prints come last. They are only there for those who
+  write them down: nothing in the interface mentions them otherwise, except one button next to an object.
+- A print takes one line there, like a file: its picture, how it went, when, and the colours of its spools. On a computer they
+  stand in the left column, where there is room. The journal has the same picture, and all the rest. Chosen by the maintainer in December 2026, among three.
+- A file that was printed says it in a card above its details: how it went, what was measured, how far that is from what the
+  slicer expected, and the way to the journal. The card only exists for those files. Chosen by the maintainer in December
+  2026, among three.
+- What a slicer announces is always called expected. A difference that the numbers on screen do not show is not told, and a
+  print that failed gives no number.
+- What failed on a plate is touched on a plan of it, seen from above. The list next to it has the same numbers. An object that failed is
+  hatched and red, never red alone. From nine objects on, the plan is larger and takes the place of the list, which would be too long. What
+  is lost is told under them, in grams then in money, and changes as they are touched. Chosen by the maintainer in December 2026, among
+  three.
+- What one object comes to and what was spent in all are side by side, in the same size: neither is hidden behind the other. A bar
+  under them tells what was lost. Chosen by the maintainer in December 2026, among three.
+- Prints of the same file that went well are one line, with one button for all of them. What went wrong stays apart: it has something
+  to say. Chosen by the maintainer in December 2026, among three.
 - Writing a print down starts with the result. Everything the file already says is folded, with a
-  summary in sight.
+  summary in sight. What the printer remembers is one button away, next to the photo: the list opens under it, and closes on the
+  choice.
+
+## Printing again
+
+- One window has all the answers, in the order of the questions: which file, how it went, with which spool, with which settings,
+  how long and how much. It is reached from the page of the project, and nothing has to be done in it. Chosen by the maintainer
+  in December 2026, among three.
+- What is left on a spool is a bar: in black what the print takes, in the colour of the filament what stays. The verdict is
+  under it in words, then the numbers. A spool that is too light is a warning that names another one, never a refusal.
+- Its yellow button gives the file, or opens it in a slicer. On a phone, it comes first.
+
+## Print settings
+
+- Four settings stand in a card of the details: layer, walls, infill, supports. Always these, with a dash when the file does not
+  tell, so that the eye knows where to look. The others are one click away, in a window by groups, like the details of a cost.
+  Chosen by the maintainer in December 2026, among three.
+- A small filled label marks what departs from the profile. It is not red: red is for what changed between two versions.
+- A comparison only shows the settings that change, the old value struck through before the new one, then says that the others are
+  the same. It never says so without having looked at all of them.
+- Settings that have no word of ours keep the name that the slicer gives them, in the font of code, folded or at the end.
 
 ## Costs
 
@@ -101,8 +199,17 @@ Everything else is grey. The yellow is the application's own: it does not follow
 - Costs come first, the sale next to them, and below them on a phone. They are never added up in one list.
 - Without a margin nor a tax, there is no sale anywhere.
 - Lists only show the cost, with the word in front of it.
+- What a project cost stands in a card above its prints: the total, then a bar shared between what came out well, in black, and
+  what did not, in the colour of a danger, each with its amount and its words. Without anything lost, there is no bar. What
+  could not be counted is said. Chosen by the maintainer in December 2026, among three.
 - What a printer costs is with the printer, in the settings: a window for each one, what links it on one column and its prices
   on two, with what an hour comes to while one types. Chosen by the maintainer in December 2026, among three.
+- The filament has one line for each colour, with its own price and a small square of the colour. Where a price comes from is
+  only said when it is not the one of the spool.
+- The price of each material is at the bottom of the settings of Cost, on the columns of the fields above. What the spools say
+  is written there like a value, not in a field: there is nothing to type. Chosen by the maintainer in December 2026, among
+  three.
+- A price that looks wrong is a warning next to what it changes, never a refusal: the cost is shown all the same.
 - A price that nobody typed is said to be the usual one, in the grey of a detail. One that was typed is written in full.
 
 ## Public page
@@ -123,6 +230,14 @@ Everything else is grey. The yellow is the application's own: it does not follow
   December 2026, among three.
 - What has to be done before the update comes first, in the colour of a danger and in words, whichever
   version it comes from.
+
+## Offline
+
+- When Slicebook cannot be reached, the empty plate takes the whole screen, with one yellow button to try again. Nothing stands on
+  it, because nothing is kept. Chosen by the maintainer in December 2026, among three.
+- It covers an open page too, menu and windows included. Nothing old stays in sight, and nothing that was typed is lost.
+- It goes away by itself. The button only moves for who presses it.
+- Installing is one line of the settings. No band and no window ever offers it.
 
 ## Before signing in
 
@@ -151,6 +266,8 @@ Everything else is grey. The yellow is the application's own: it does not follow
 - Fields side by side share their lines (`UiFieldGroups`): label, field and hint start at the same height in every column, however long
   a label or a hint is. Asked for by the maintainer in December 2026.
 - What costs and what sells are two groups, side by side when there is room, with an example that follows what is typed.
+- The copy of the database and the check of the library share a page of their own: what it is, its button at the end of the title,
+  and how the last one went. Chosen by the maintainer in December 2026, among three.
 - An integration that does not work says why on its line, and in its window, which stays open. It is never
   switched off by itself.
 
@@ -168,7 +285,7 @@ Everything else is grey. The yellow is the application's own: it does not follow
 ## Type and shape
 
 - One family, Archivo, served by the application (licence in `/licenses/archivo.txt`). Titles of
-  screens are wide and tight; the rest is plain.
+  screens are wide and tight. The rest is plain.
 - Buttons are pills without outline. Fields keep an outline, which shows where to write.
 - The scroll bar of a window has no track and stops before the round corners. It never cuts them.
 - Surfaces differ by their grey. No shadow except under an object, no gradient, no glass effect.

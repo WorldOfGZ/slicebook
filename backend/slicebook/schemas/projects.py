@@ -2,9 +2,16 @@
 
 import uuid
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_validator,
+)
 
 from slicebook.metadata.details import Details
 from slicebook.models import (
@@ -64,6 +71,17 @@ class ProjectCover(BaseModel):
     )
 
 
+type Framing = Annotated[
+    int,
+    Field(
+        ge=0,
+        le=100,
+        description="What small pictures show of a photo that they cut: from its top or its left "
+        "(0) to its other end (100)",
+    ),
+]
+
+
 class ProjectSummary(BaseModel):
     """A project in a list."""
 
@@ -72,10 +90,14 @@ class ProjectSummary(BaseModel):
     status: ProjectStatus
     role: ProjectRole = Field(description="What the caller may do in it")
     tags: list[str]
+    created_at: datetime
     updated_at: datetime
     files: int
-    version: int | None = Field(description="Current version, when the project has a single file")
+    version: int | None = Field(
+        description="The good version, or the last one, when the project has a single file"
+    )
     cover: uuid.UUID | None = Field(description="A photo that stands for it, without an object")
+    cover_framing: Framing = Field(description="The framing of that photo")
     object: ObjectPicture | None = Field(description="The object that stands for it")
 
 
@@ -140,28 +162,58 @@ class Sources(BaseModel):
     sources: list[Source] = Field(max_length=200)
 
 
+type Quantity = Annotated[int, Field(ge=0, le=999)]
+type Yields = Annotated[int, Field(ge=1, le=999)]
+
+
 class File(BaseModel):
-    """A file and its versions, the current one last."""
+    """A file and its versions, the oldest first."""
 
     id: uuid.UUID
     name: str
     role: FileRole
     color: str | None = Field(description="Colour of the filament, as #rrggbb, when chosen")
     cleaned: bool = Field(description="Whether public links give it without personal data")
+    good: int | None = Field(
+        description="The version that someone chose to share and to print. Null: the last one"
+    )
+    quantity: int = Field(
+        description="How many of it make one complete object. 0: it is not a part of it"
+    )
+    yields: int = Field(
+        description="How many complete objects one print of it makes. More than 1 only when "
+        "the quantity is 1"
+    )
     versions: list[Version]
 
 
 class FileUpdate(BaseModel):
-    """Rename a file, or correct its role."""
+    """Rename a file, correct its role, or say how many of it an object takes."""
 
     name: FileName | None = None
     role: FileRole | None = None
+    quantity: Quantity | None = None
+    yields: Yields | None = Field(
+        default=None, description="More than 1 puts the quantity back to 1, and the reverse"
+    )
+
+    @model_validator(mode="after")
+    def _one_way(self) -> Self:
+        if (self.yields or 1) > 1 and self.quantity not in {None, 1}:
+            raise ValueError("an object takes several of a file, or a file makes several objects")
+        return self
 
 
 class FileColor(BaseModel):
     """Choose the colour of the filament."""
 
     color: Color | None
+
+
+class GoodVersion(BaseModel):
+    """Choose the version to share and to print."""
+
+    number: int | None = Field(description="Null to go back to the last one")
 
 
 class VersionSide(BaseModel):
@@ -206,6 +258,64 @@ class NewVersion(BaseModel):
     comment: Comment = ""
 
 
+class NewWaitingFile(BaseModel):
+    """Keep a complete upload until it gets a project."""
+
+    upload_id: uuid.UUID
+    name: FileName = Field(description="Characters that some systems refuse are replaced")
+
+
+class Place(BaseModel):
+    """A project, and a file of it."""
+
+    project_id: uuid.UUID
+    project: str = Field(description="Its title")
+    file_id: uuid.UUID | None = Field(description="Null for a file that would be a new one")
+    file: str | None = Field(description="The name of that file")
+    number: int | None = Field(description="The version, or the one that it would become")
+
+
+class WaitingFileView(BaseModel):
+    """A file that has no project yet. Only who sent it sees it."""
+
+    id: uuid.UUID
+    name: str
+    size: int = Field(description="In bytes")
+    created_at: datetime
+    analysis: Analysis
+    picture: Picture | None = Field(description="Null until a browser drew the object")
+    plate: int | None = Field(description="For a sliced file, the first plate with a picture")
+    known: Place | None = Field(description="Where the same content is already")
+    places: list[Place] = Field(
+        description="Where its name leads. With several, none is more likely than the others"
+    )
+    title: str = Field(description="For a new project that would start with it")
+
+
+class Sorting(BaseModel):
+    """Say where a waiting file goes: in a project that is there, or in a new one."""
+
+    project_id: uuid.UUID | None = Field(
+        default=None, description="Null for a new project, which gets ``title``"
+    )
+    file_id: uuid.UUID | None = Field(
+        default=None,
+        description="File that gets it as a version. Without it, the one with the same name, or a "
+        "new file",
+    )
+    title: Title | None = Field(
+        default=None, description="Of the new project. Without it, the name of the file gives one"
+    )
+
+    @model_validator(mode="after")
+    def _one_place(self) -> Self:
+        if self.project_id is None and self.file_id is not None:
+            raise ValueError("A file is in a project: say which one")
+        if self.project_id is not None and self.title is not None:
+            raise ValueError("The title is for a new project")
+        return self
+
+
 class VersionUpdate(BaseModel):
     """Say what a version is about."""
 
@@ -229,13 +339,15 @@ class Photo(BaseModel):
     caption: str
     width: int
     height: int
+    framing: Framing
     print_id: uuid.UUID | None = Field(description="The print it shows")
 
 
 class PhotoUpdate(BaseModel):
-    """Change the caption of a photo."""
+    """Change the caption of a photo, or its framing. What is left out stays as it is."""
 
-    caption: Caption
+    caption: Caption | None = None
+    framing: Framing | None = None
 
 
 class NewNote(BaseModel):
@@ -261,6 +373,18 @@ class Note(BaseModel):
     content: str
     revision: int
     updated_at: datetime
+    older: int = Field(default=0, description="How many older texts are kept")
+
+
+class OldNote(BaseModel):
+    """What a note said before a change."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    title: str
+    content: str
+    written_at: datetime
 
 
 class NewProjectLink(BaseModel):
@@ -278,6 +402,62 @@ class ProjectLink(BaseModel):
     id: uuid.UUID
     title: str
     url: str
+
+
+class NewHardware(BaseModel):
+    """Something bought ready made for the object, such as its screws."""
+
+    name: Title
+    quantity: int = Field(ge=1, le=9999)
+    price: float | None = Field(
+        default=None, ge=0, le=100_000, description="Of one, in the currency of the costs"
+    )
+
+
+class Hardware(NewHardware):
+    """One line of the hardware of an object."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+
+
+class Article(BaseModel):
+    """Hardware of another project, to type it again in one go."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    name: str
+    price: float | None = Field(description="The last one that it got")
+
+
+class CountedFile(BaseModel):
+    """A sliced file, as many times as an object takes it."""
+
+    file_id: uuid.UUID
+    number: int = Field(description="The version that counts: the good one, or the last")
+    seconds: int
+    grams: float
+    total: float | None = Field(description="What it costs. Null when nobody can say")
+
+
+class Complete(BaseModel):
+    """What it takes to make an object with all its parts."""
+
+    files: list[CountedFile]
+    hardware: float | None = Field(
+        description="What the hardware costs. Null when nothing has a price"
+    )
+    total: float | None = Field(
+        description="What all of it costs. Null while no integration works costs out"
+    )
+    price: float | None = Field(
+        description="What it would sell for, tax included. Null when neither a margin nor a tax is "
+        "set"
+    )
+    currency: str | None = Field(
+        description="Null while no integration works costs out: nobody asks for a price then"
+    )
 
 
 class ChosenSpool(BaseModel):
@@ -301,9 +481,6 @@ class UsedSpool(BaseModel):
     material: str | None
     color: str | None
     grams: float
-    told: Literal["yes", "later", "unsure"] = Field(
-        description="Whether the integration that knows the spool was told. Unsure: check there"
-    )
 
 
 class Sale(BaseModel):
@@ -313,6 +490,25 @@ class Sale(BaseModel):
     before_tax: float = Field(description="The cost and the margin")
     margin: float
     tax: float
+
+
+class FilamentCost(BaseModel):
+    """What one filament of a print costs."""
+
+    name: str | None = Field(description="Of its spool. Null when none is known for it")
+    material: str | None
+    color: str | None = Field(description="As #rrggbb")
+    grams: float
+    price_per_kg: float
+    price: float
+    price_of: Literal["spool", "spools", "material", "usual"] = Field(
+        description="Whose price it is: its spool, the other spools of its material, what the "
+        "settings say of its material, or of all the others"
+    )
+    zero_price: bool = Field(
+        description="Whether its spool is given as worth nothing: the price is then the one of "
+        "the filament that it is a spool of"
+    )
 
 
 class Cost(BaseModel):
@@ -327,6 +523,11 @@ class Cost(BaseModel):
         description="The numbers it was worked out with, such as grams, filament_price or margin"
     )
     sale: Sale | None = Field(description="Null when neither a margin nor a tax is set")
+    filaments: list[FilamentCost] = Field(
+        default=[],
+        description="Adds up to the filament of ``parts``. Empty when it was not told apart, as "
+        "for the prints written down before v0.3",
+    )
     printer: str | None = Field(
         default=None, description="The printer whose own prices were used, if any"
     )
@@ -348,10 +549,29 @@ class NewPrint(BaseModel):
         max_length=32,
         description="Absent, or when no integration knows spools: they stay as they are",
     )
+    failed_pieces: list[Annotated[str, StringConstraints(max_length=200)]] = Field(
+        default=[],
+        max_length=200,
+        description="Of a partial print, the ``label`` of the objects that failed",
+    )
+    lost: float | None = Field(
+        default=None,
+        ge=0,
+        le=100_000,
+        description="Of a partial print, how much of ``grams`` gave nothing. When absent, all of "
+        "it counts as lost",
+    )
     offer: uuid.UUID | None = Field(
         default=None, description="The offer of a printer that this print answers"
     )
     notes: Description = ""
+
+
+class FailedPiece(BaseModel):
+    """An object that failed, on a plate whose others are good."""
+
+    label: str
+    name: str
 
 
 class Print(BaseModel):
@@ -369,7 +589,15 @@ class Print(BaseModel):
     seconds: int | None
     grams: float | None
     spools: list[UsedSpool]
+    failed_pieces: list[FailedPiece] = Field(
+        description="Of a partial print. Their names stay when the version is gone"
+    )
+    lost: float | None = Field(description="Of a partial print, in grams. Null when nobody said it")
     cost: Cost | None = Field(description="With the prices of the day it was written down")
+    lost_cost: float | None = Field(
+        description="What of the cost gave nothing: all of it when a print failed, or when nobody "
+        "said how much is lost"
+    )
     notes: str
     author: str | None
     photos: list[uuid.UUID]
@@ -380,7 +608,61 @@ class PrintInProject(BaseModel):
 
     project_id: uuid.UUID
     project: str
+    editable: bool = Field(description="Whether the caller may correct it")
+    object: ObjectPicture | None = Field(description="What was printed, while it is there")
     print: Print
+
+
+class Amount(BaseModel):
+    """Filament, and how much of it gave nothing."""
+
+    grams: float
+    lost: float = Field(description="Of these grams, as in the prints")
+
+
+class UseStep(Amount):
+    """What was used from a moment to the next step."""
+
+    start: datetime
+
+
+class UseOfMaterial(Amount):
+    """What was used of a material."""
+
+    material: str | None
+
+
+class UseOfFilament(UseOfMaterial):
+    """What was used of a filament, from one spool or from several that are the same."""
+
+    name: str | None = Field(description="Of its spools. Null when no spool was chosen")
+    color: str | None = Field(description="As #rrggbb")
+
+
+class FilamentPaid(BaseModel):
+    """What the filament of the prints whose cost is known cost."""
+
+    currency: str = Field(description="The last one: others are left out")
+    grams: float = Field(description="What it is the price of")
+    price: float
+    lost: float = Field(description="Of this price, what gave nothing")
+
+
+class FilamentUse(BaseModel):
+    """The filament that prints used."""
+
+    first: datetime | None = Field(
+        description="The first print that says what it used, whatever the time asked about"
+    )
+    prints: int
+    silent: int = Field(description="The prints that do not say what they used: not counted")
+    total: Amount
+    paid: FilamentPaid | None = Field(
+        description="Null when no cost is known, or for a single spool"
+    )
+    steps: list[UseStep]
+    filaments: list[UseOfFilament] = Field(description="The most used first")
+    materials: list[UseOfMaterial] = Field(description="The most used first")
 
 
 class RecentFile(BaseModel):
@@ -396,6 +678,34 @@ class RecentFile(BaseModel):
     created_at: datetime
     object: ObjectPicture | None
     cost: Cost | None = Field(description="For a sliced file, when the integration is on")
+
+
+class UndrawnFile(BaseModel):
+    """A file that has a shape and no picture: what a browser needs to draw it."""
+
+    project_id: uuid.UUID
+    project: str
+    file_id: uuid.UUID
+    name: str
+    number: int = Field(description="The version that stands for the file")
+    size: int
+    color: str | None
+    side: int
+    plate: int | None = Field(description="The first plate, when the file has several")
+    light: bool = Field(description="Whether there is a light copy of it")
+
+
+class Made(BaseModel):
+    """What the prints of a project gave, among those that have a cost in the same currency."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    objects: int = Field(description="How many are complete, with each of their parts")
+    each: float | None = Field(
+        description="What one came to: all that was spent for them, what failed included, without "
+        "the parts that wait for others, nor the hardware. Null while there is none"
+    )
+    currency: str
 
 
 class ProjectView(BaseModel):
@@ -417,7 +727,12 @@ class ProjectView(BaseModel):
     notes: list[Note]
     photos: list[Photo]
     links: list[ProjectLink]
+    hardware: list[Hardware]
+    complete: Complete
     prints: list[Print] = Field(description="Empty when the journal is switched off")
+    made: Made | None = Field(
+        description="Null when no sliced file says what an object is made of, or without costs"
+    )
     members: list[Member]
 
 

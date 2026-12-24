@@ -10,7 +10,7 @@ import SettingsView from '@/views/settings/SettingsView.vue';
 import TokensPage from '@/views/settings/TokensPage.vue';
 import TwoStepSetting from '@/views/settings/TwoStepSetting.vue';
 
-import { fail, open, OWNER, serve, signedIn } from './server';
+import { agree, fail, open, OWNER, serve, signedIn } from './server';
 
 const PASSWORD = 'correct horse battery';
 const page = new DOMWrapper(document.body);
@@ -42,7 +42,7 @@ describe('settings menu', () => {
     const names = async (role: 'admin' | 'member') =>
       (await open(SettingsView, { role })).findAll('nav a').map((link) => link.text());
     expect(await names('admin')).toEqual([
-      'Account', 'Public links', 'API tokens', 'People', 'Printers', 'Integrations', 'Import', 'Server', 'Activity', 'Logs',
+      'Account', 'Public links', 'API tokens', 'People', 'Printers', 'Integrations', 'Import', 'Backup', 'Server', 'Activity', 'Logs',
     ]);
     expect(await names('member')).toEqual(['Account', 'Public links', 'API tokens']);
   });
@@ -227,8 +227,8 @@ describe('API tokens', () => {
   it('revokes one', async () => {
     const requests = serve({ 'GET /me/tokens': TOKENS, 'GET /projects': [], 'DELETE /me/tokens/t1': undefined });
     const wrapper = await open(TokensPage);
-    await wrapper.get('[aria-label="Revoke backup"]').trigger('click');
-    await flushPromises();
+    const ask = () => wrapper.get('[aria-label="Revoke backup"]').trigger('click');
+    await agree(requests, ask, 'What uses it stops working at once.', 'Revoke');
     expect(requests.map(({ route }) => route)).toContain('DELETE /me/tokens/t1');
   });
 });
@@ -259,7 +259,7 @@ describe('people', () => {
     await click('I copied it', dialog());
     expect(wrapper.text()).toContain('Invitation: Viewer');
     expect(wrapper.text()).toContain('New password: guest');
-    await click('Revoke', wrapper);
+    await agree(requests, () => click('Revoke', wrapper), 'Invitation: Viewer.', 'Revoke');
     expect(requests.map(({ route }) => route)).toContain('DELETE /links/l1');
   });
 
@@ -283,7 +283,20 @@ describe('people', () => {
   it('keeps the window open to show the reason of a refusal', async () => {
     await manage({ 'PATCH /users/guest-id': fail(409, 'last_admin') });
     await click('Disable account', dialog());
+    await click('Disable account', dialog());
     expect(dialog().text()).toContain('This is the only administrator');
+  });
+
+  it('asks before an account is disabled', async () => {
+    const requests = await manage({ 'PATCH /users/guest-id': GUEST });
+    await agree(requests, () => click('Disable account', dialog()), 'signed out everywhere', 'Disable account');
+    expect(requests.find(({ route }) => route.startsWith('PATCH'))?.body).toEqual({ active: false });
+  });
+
+  it('enables an account at once', async () => {
+    const requests = await manage({ 'GET /users': [OWNER, { ...GUEST, active: false }], 'PATCH /users/guest-id': GUEST });
+    await click('Enable account', dialog());
+    expect(requests.find(({ route }) => route.startsWith('PATCH'))?.body).toEqual({ active: true });
   });
 
   it('helps someone who is locked out', async () => {
@@ -296,7 +309,8 @@ describe('people', () => {
       'value',
       `${window.location.origin}/new-password#s3cret`,
     );
-    await click('Turn off two-step sign-in', dialog());
+    const ask = () => click('Turn off two-step sign-in', dialog());
+    await agree(requests, ask, 'Only its owner can turn two-step sign-in on again.', 'Turn off two-step sign-in');
     expect(requests.map(({ route }) => route)).toContain('DELETE /users/guest-id/two-step');
   });
 
@@ -363,7 +377,10 @@ describe('server settings', () => {
     const wrapper = await open(ServerPage);
     await click('Change: Life of the activity log');
     expect(dialog().findAll('option').map((option) => option.text())).toContain('45 days');
+    await dialog().get('select').setValue('90');
+    expect(dialog().text()).not.toContain('erased for good');
     await dialog().get('select').setValue('30');
+    expect(dialog().text()).toContain('what is older than 30 days is erased for good');
     await submit(dialog().get('form'));
     expect(requests.find(({ route }) => route === 'PUT /settings')?.body).toEqual({ ...settings, audit_days: 30 });
     expect(wrapper.text()).toContain('30 days');
@@ -375,7 +392,9 @@ describe('server settings', () => {
     await click('Change: Life of the trash');
     const lives = dialog().findAll('option').map((option) => option.text());
     expect(lives).toEqual(['7 days', '14 days', '30 days', '90 days']);
+    expect(dialog().text()).not.toContain('erased for good');
     await dialog().get('select').setValue('7');
+    expect(dialog().text()).toContain('what was deleted more than 7 days ago is erased for good');
     await submit(dialog().get('form'));
     expect(requests.find(({ route }) => route === 'PUT /settings')?.body).toEqual({ ...settings, trash_days: 7 });
   });

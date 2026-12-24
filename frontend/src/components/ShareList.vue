@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { useAction } from '@/api/action';
@@ -6,7 +7,7 @@ import { api, type Share, unwrap } from '@/api/client';
 import { useDates } from '@/i18n/format';
 
 import UiButton from './UiButton.vue';
-import UiNotice from './UiNotice.vue';
+import UiConfirm from './UiConfirm.vue';
 import UiRows from './UiRows.vue';
 
 /** Public links, with what is needed to recognise those that can go. */
@@ -16,8 +17,17 @@ const { t } = useI18n();
 const { day } = useDates();
 const { busy, error, run } = useAction();
 
+/** The link that is about to be withdrawn. */
+const condemned = ref<Share>();
+function ask(share?: Share): void {
+  error.value = undefined;
+  condemned.value = share;
+}
+
 const titleOf = ({ file_name: name, number }: Share) =>
   name ? t('files.name_version', { name, number }) : t('shares.project');
+
+const nameOf = (share: Share) => share.name || titleOf(share);
 
 function describe(share: Share): string {
   const { downloads, max_downloads: max } = share;
@@ -35,32 +45,45 @@ function describe(share: Share): string {
     .join(', ');
 }
 
-async function revoke(share: Share): Promise<void> {
+async function revoke(): Promise<void> {
+  const share = condemned.value;
+  if (!share) return;
   const params = { path: { project_id: share.project_id, share_id: share.id } };
   const done = await run(() =>
     unwrap(api.DELETE('/api/v1/projects/{project_id}/shares/{share_id}', { params })),
   );
-  if (done) emit('changed');
+  if (!done) return;
+  ask();
+  emit('changed');
 }
 </script>
 
 <template>
-  <UiNotice v-if="error" kind="danger">{{ t(`errors.${error}`) }}</UiNotice>
   <UiRows :rows="shares" :empty="t('shares.empty')">
     <template #default="{ row }">
       <RouterLink v-if="withProject" :to="`/projects/${row.project_id}`">{{ row.project }}</RouterLink>
-      <strong>{{ row.name || titleOf(row) }}</strong>
+      <strong>{{ nameOf(row) }}</strong>
       <span v-if="row.name" class="muted">{{ titleOf(row) }}</span>
       <span class="muted">{{ describe(row) }}</span>
     </template>
     <template #actions="{ row }">
       <UiButton
         :busy="busy"
-        :aria-label="t('shares.revoke_one', { name: row.name || titleOf(row) })"
-        @click="revoke(row)"
+        :aria-label="t('shares.revoke_one', { name: nameOf(row) })"
+        @click="ask(row)"
       >
         {{ t('shares.revoke') }}
       </UiButton>
     </template>
   </UiRows>
+  <UiConfirm
+    :open="!!condemned"
+    :title="t('shares.revoke_title', { name: condemned && nameOf(condemned) })"
+    :text="t('shares.revoke_text')"
+    :action="t('shares.revoke')"
+    :busy="busy"
+    :error="error"
+    @update:open="ask()"
+    @confirm="revoke"
+  />
 </template>

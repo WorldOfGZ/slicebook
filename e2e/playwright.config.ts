@@ -17,6 +17,8 @@ export default defineConfig({
     baseURL: process.env.BASE_URL ?? 'http://localhost:8021',
     locale: 'en-US',
     trace: 'on-first-retry',
+    // Once it is there, tests cannot answer in the place of the server. offline.spec.ts has it.
+    serviceWorkers: 'block',
   },
   projects: [
     // Installs the instance once, for all the tests.

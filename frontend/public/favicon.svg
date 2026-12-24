@@ -1,4 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
   <rect width="32" height="32" rx="7" fill="#f2b71c" />
-  <path fill="#15181a" d="M5 21.5h22V26H5zM8 13.75h19v4.5H8zM5 6h16v4.5H5z" />
+  <!-- Even numbers only: each edge falls on a whole pixel at 16 and 32 pixels. -->
+  <path fill="#15181a" d="M6 22h20v4H6zM8 14h18v4H8zM6 6h14v4H6z" />
 </svg>
