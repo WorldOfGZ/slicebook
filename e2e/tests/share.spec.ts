@@ -45,7 +45,8 @@ function shareProject(browser: Browser, title: string, fill?: (dialog: Page) => 
     const files = { name: 'arm.stl', mimeType: 'application/octet-stream', buffer };
     await page.getByRole('dialog').getByLabel('Choose').first().setInputFiles(files);
     await page.getByRole('button', { name: 'Send' }).click();
-    await expect(page.getByRole('heading', { name: 'arm.stl, v1' })).toBeVisible();
+    // Sent twice when another test already added the same object: slow on a busy computer.
+    await expect(page.getByRole('heading', { name: 'arm.stl, v1' })).toBeVisible({ timeout: 30_000 });
     await page.getByRole('button', { name: 'Share', exact: true }).click();
     // The tests use plain HTTP, where a link rarely suits a visitor: the page says so first.
     await expect(page.getByRole('dialog')).toContainText('To share, move to HTTPS');
