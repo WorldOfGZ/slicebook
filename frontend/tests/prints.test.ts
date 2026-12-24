@@ -37,7 +37,7 @@ const PROJECT: Project = {
   members: [{ user_id: 'owner-id', username: 'owner', role: 'owner' }],
   files: [
     {
-      id: 'plate', name: 'plate.gcode.3mf', role: 'sliced', color: null, cleaned: true, good: null, quantity: 1,
+      id: 'plate', name: 'plate.gcode.3mf', role: 'sliced', color: null, cleaned: true, good: null, quantity: 1, yields: 1,
       versions: [
         {
           number: 1, size: 1000, sha256: 'x', comment: '', sent_as: null, created_at: '2026-12-21T18:00:00Z',

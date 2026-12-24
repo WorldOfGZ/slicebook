@@ -16,6 +16,30 @@ function seen(color: string): [number, number, number] {
   return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
 }
 
+/** What people call a colour, with several of each: a pale blue and a navy are both blue. */
+const NAMES = {
+  white: ['#ffffff', '#e8e6e0'],
+  grey: ['#8b9296', '#c0c0c0', '#55585a', '#5f6878'],
+  black: ['#1d1f21', '#000000'],
+  beige: ['#e6d3b1', '#d2b48c', '#f3e4d8'],
+  yellow: ['#f0b010', '#ffe600', '#f7e27a'],
+  orange: ['#e8641b', '#ff8c1a', '#ffa64d'],
+  red: ['#b3202c', '#ff1a1a', '#7a1420'],
+  pink: ['#f4a6c0', '#e84a8a', '#ffc9d6'],
+  purple: ['#7b3fa0', '#b48ad0', '#43245c', '#6040b8', '#8f0f52'],
+  blue: ['#2f6f8f', '#1f4fd0', '#7fb8e6', '#14284f', '#0c2a90', '#a6d5e2', '#1a1aff'],
+  turquoise: ['#1fb5ad', '#7fdcd3'],
+  green: ['#4f8a3a', '#22b14c', '#a8d672', '#1f4d2b'],
+  brown: ['#7a4a2b', '#4b2e1e', '#a0693c', '#96472e'],
+} as const;
+export type ColorName = keyof typeof NAMES;
+
+/** The word for a colour, as #rrggbb. */
+export function nameOf(color: string): ColorName {
+  const all = Object.entries(NAMES).flatMap(([name, ways]) => ways.map((way) => ({ name: name as ColorName, far: difference(way, color) })));
+  return all.reduce((best, one) => (one.far < best.far ? one : best)).name;
+}
+
 /**
  * How different two colours look, as #rrggbb. Under 1, nobody tells them apart. White and black are
  * 100. The server works it out in the same way (services/colors.py).

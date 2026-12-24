@@ -23,8 +23,8 @@ const VERSION: Version = {
   number: 1, size: 1000, sha256: 'hash', sent_as: null, comment: '', created_at: '2026-12-21T18:00:00Z', author: 'owner',
   analysis: 'done', details: null, shape: null, picture: null, light: [], cost: null, side: 0, sources: [],
 };
-const file = (name: string, role: ProjectFile['role'], quantity: number): ProjectFile => ({
-  id: name, name, role, color: null, cleaned: true, good: null, quantity, versions: [VERSION],
+const file = (name: string, role: ProjectFile['role'], quantity: number, yields = 1, versions = [VERSION]): ProjectFile => ({
+  id: name, name, role, color: null, cleaned: true, good: null, quantity, yields, versions,
 });
 const counted = (name: string, seconds: number, grams: number, total: number | null) => ({ file_id: name, number: 1, seconds, grams, total });
 const SCREW = { id: 'h1', name: 'M3 screw', quantity: 8, price: 0.05 };
@@ -87,6 +87,13 @@ const field = (label: string) => {
   if (!found) throw new Error(`no field "${label}"`);
   return dialog().get<HTMLInputElement>(`#${found.attributes('for')}`);
 };
+/** The answers of what a file is to an object: the chosen one, its number and what it means. */
+const answer = () => {
+  const chosen = dialog().findAll<HTMLInputElement>('[type="radio"]').find(({ element }) => element.checked);
+  const line = dialog().findAll('.answer').find((one) => one.element.contains(chosen?.element ?? null));
+  return [line?.get('label').text(), line?.find<HTMLInputElement>('[type="number"]').exists() && line.get<HTMLInputElement>('[type="number"]').element.value, dialog().get('fieldset > p').text()].filter(Boolean).join(' | ');
+};
+const reply = (value: string) => dialog().get(`[type="radio"][value="${value}"]`).setValue();
 const save = async () => {
   await dialog().get('form').trigger('submit');
   await flushPromises();
@@ -220,30 +227,68 @@ describe('a complete object', () => {
   it('changes how many of a file it takes', async () => {
     const requests = await start({}, { 'PATCH /projects/p1/files/arm.gcode': FILES[0] });
     await click('Change: arm.gcode');
-    expect(field('For one complete object').element.value).toBe('4');
-    await field('For one complete object').setValue('6');
+    expect(answer()).toBe('It takes several prints | 4 | How many prints for a single object.');
+    await field('Number of prints').setValue('6');
     await save();
-    expect(requests.find(({ route }) => route.startsWith('PATCH'))?.body).toEqual({ quantity: 6 });
+    expect(requests.find(({ route }) => route.startsWith('PATCH'))?.body).toEqual({ quantity: 6, yields: 1 });
     expect(dialog().element).toBe(list()?.element);
+    // What was not kept is forgotten.
+    await click('Change: arm.gcode');
+    await reply('none');
+    expect(answer()).toBe('It is not a part of it | A test, or the same thing for another printer.');
+    await click('Close', dialog());
+    await click('Change: arm.gcode');
+    expect(answer()).toContain('It takes several prints | 4');
+  });
+
+  it.each([
+    ['names', 'objects', 21],
+    ['outlines', 'pieces', 21],
+  ])('may be one of those that a print makes at once, known by their %s', async (_, told, length) => {
+    const moons21 = Array.from({ length }, (_, at) => (told === 'objects' ? `moon ${at}` : { label: `M${at}`, name: 'moon', grams: 2, outline: [] }));
+    const plate = { number: 1, name: '', seconds: 9600, grams: 53, layers: 40, objects: [], picture: false, pieces: [], filaments: [], [told]: moons21 };
+    const versions = [{ ...VERSION, details: { plates: [plate] } as unknown as Version['details'] }];
+    const moons = file('moons.gcode', 'sliced', 1, 1, versions);
+    const requests = await start({ files: [moons], hardware: [], complete: { ...COMPLETE, files: [counted('moons.gcode', 9600, 53, 1.98)] } }, { 'PATCH /projects/p1/files/moons.gcode': moons });
+    await click('Change: moons.gcode');
+    expect(answer()).toBe('It takes one print | A single one, even if the plate holds several parts of the object.');
+    await reply('makes');
+    // As many as on the plate, until someone says otherwise.
+    expect(answer()).toBe('One print makes several | 21 | How many objects are on the plate when all goes well.');
+    await save();
+    expect(requests.find(({ route }) => route.startsWith('PATCH'))?.body).toEqual({ quantity: 1, yields: 21 });
+  });
+
+  it('takes its share of a print that makes several', async () => {
+    const complete = { files: [counted('moons.gcode', 457, 2.52, 0.09)], hardware: null, total: 0.09, price: null, currency: 'EUR' };
+    await start({ files: [file('moons.gcode', 'sliced', 1, 21)], hardware: [], complete });
+    // A single line is its own total.
+    expect(lines()).toEqual(['1 x | moons.gcode | 8 min, 3 g. One print makes 21. | €0.09']);
+    expect(page.findAll('.list li .label').map((one) => one.text())).toContain('makes 21');
+    expect(row()).toBe('Cost of a complete object€0.09 See what it takes');
+    await click('Change: moons.gcode');
+    expect(answer()).toContain('One print makes several | 21');
   });
 
   it('takes a file back that someone took out', async () => {
     const requests = await start({}, { 'PATCH /projects/p1/files/trial.gcode': FILES[2] });
     await click('Change: trial.gcode');
-    expect(field('For one complete object').element.value).toBe('0');
-    await field('For one complete object').setValue('1');
+    expect(answer()).toContain('It is not a part of it');
+    await reply('several');
+    expect(field('Number of prints').element.value).toBe('2');
+    await reply('one');
     await save();
-    expect(requests.find(({ route }) => route === 'PATCH /projects/p1/files/trial.gcode')?.body).toEqual({ quantity: 1 });
+    expect(requests.find(({ route }) => route === 'PATCH /projects/p1/files/trial.gcode')?.body).toEqual({ quantity: 1, yields: 1 });
   });
 
   it('is also set with the rest of a file, unless it is not printed', async () => {
     const requests = await visit({}, { 'PATCH /projects/p1/files/arm.gcode': FILES[0] });
     await choose('Change the file', 'Actions on arm.gcode');
-    expect(field('For one complete object').element.value).toBe('4');
+    expect(answer()).toContain('It takes several prints | 4');
     const role = dialog().get<HTMLSelectElement>('select');
     await role.setValue('source');
     expect(dialog().findAll('label').map((one) => one.text())).toEqual(['Name', 'Role']);
     await save();
-    expect(requests.find(({ route }) => route.startsWith('PATCH'))?.body).toEqual({ name: 'arm.gcode', role: 'source', quantity: 1 });
+    expect(requests.find(({ route }) => route.startsWith('PATCH'))?.body).toEqual({ name: 'arm.gcode', role: 'source', quantity: 1, yields: 1 });
   });
 });

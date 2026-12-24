@@ -208,20 +208,32 @@ describe('the filament page', () => {
 
   it('is only in the menu when it can show something', async () => {
     const menu = () => page.findAll('nav a').map((one) => one.text());
-    const { wrapper, requests } = await start({}, false);
+    const { wrapper, requests } = await start({}, false, {}, 'off');
     expect(menu()).not.toContain('Filament');
     expect(wrapper.text()).toContain('The rest of Slicebook works without it.');
     expect(wrapper.get('a[href="/settings/integrations"]').text()).toBe('Integrations');
     expect(requests).toHaveLength(0);
     wrapper.unmount();
+    // Prints that could be written down, and none that was.
+    const nothing = { first: null, prints: 0, silent: 0, total: { grams: 0, lost: 0 }, paid: null, steps: [], filaments: [], materials: [] };
+    const second = await start({ 'GET /prints/filament': nothing }, false, {}, 'unused');
+    expect(menu()).not.toContain('Filament');
+    expect(second.wrapper.text()).toContain('Nothing to count yet');
+    second.wrapper.unmount();
     await start({ 'GET /spools': [] });
     expect(menu()).toContain('Filament');
     expect(page.text()).toContain('No spools');
   });
 
-  it('is not for those who only look, and tries again', async () => {
-    const { wrapper } = await start({ 'GET /spools': fail(503, 'integration_failed') }, true, { role: 'viewer' });
-    expect(page.findAll('nav a').map((one) => one.text())).not.toContain('Filament');
+  it('shows no spool to those who only look', async () => {
+    const { requests } = await start({ 'GET /prints/filament': fail(503, 'internal') }, true, { role: 'viewer' }, 'used');
+    expect(page.findAll('nav a').map((one) => one.text())).toContain('Filament');
+    expect(page.find('input[value="spools"]').exists()).toBe(false);
+    expect(requests.map(({ route }) => route)).toEqual(['GET /prints/filament']);
+  });
+
+  it('tries again', async () => {
+    const { wrapper } = await start({ 'GET /spools': fail(503, 'integration_failed') });
     expect(wrapper.find('[role="alert"], .notice').exists()).toBe(true);
     serve({ 'GET /spools': SPOOLS });
     await wrapper.findAll('button').find((one) => one.text() === 'Try again')?.trigger('click');

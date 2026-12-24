@@ -119,10 +119,20 @@ details of a sliced file, with **See what it takes** under its cost, or from the
 
 ![A complete object: how many times each file is printed, the hardware, and what all of it costs](images/complete.webp)
 
-- **Change**, on the line of a file, then **For one complete object** says how many times it takes it. It is once unless you say
-  otherwise. A plate that already holds the four pieces counts once. **Change the file**, in the menu of a file, sets it too.
-- Zero leaves a file out: a test, a jig, or the same plate sliced for another printer. Its line stays, so that you can count it again.
-  A file that only holds objects of a larger plate, to print one of them again, starts at zero.
+**Change**, on the line of a file, asks what this file is to one object. **Change the file**, in the menu of a file, asks it too.
+
+![What a file is to one complete object, in four answers](images/complete-part.webp)
+
+- **It takes one print**, unless you say otherwise. A plate that already holds the four pieces of a lamp is one print.
+- **It takes several prints**: four times the plate of a foot, for a lamp with four feet.
+- **One print makes several**: ten figures on the same plate. Each one takes a tenth of its time, its filament and its cost. When two
+  of them fail, the project counts eight.
+- **It is not a part of it**: a test, a jig, or the same plate sliced for another printer. Its line stays, so that you can count it
+  again. A file that only holds objects of a larger plate, to print one of them again, starts here.
+
+Printing the same file ten times changes nothing to it: that makes ten objects, and Slicebook never takes it for one that needs ten
+prints.
+
 - **Add hardware** writes down what is not printed: screws, magnets, a bulb. Give it a quantity and, if you know it, the price of one.
   A name that you typed in another project is proposed, with its price. There is no stock to keep.
 - With [Cost](integrations.md#cost) switched on, the total says what an object costs and what it sells for. An article without a price says so on

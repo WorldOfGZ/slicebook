@@ -11,7 +11,8 @@ import UiDialog from '@/components/UiDialog.vue';
 import UiField from '@/components/UiField.vue';
 import UiForm from '@/components/UiForm.vue';
 
-import { addsUp, useComplete } from './complete';
+import { addsUp, isSum, objectsOf, type Share, useComplete } from './complete';
+import PartField from './PartField.vue';
 
 /** What it takes to make the object with all its parts: its prints, and what is bought for it. */
 const props = defineProps<{ project: Project; editable: boolean }>();
@@ -25,7 +26,9 @@ const { complete, price, taking, all } = useComplete(() => props.project);
 const files = computed(() => [
   ...complete.value.files.flatMap((one) => {
     const file = props.project.files.find(({ id }) => id === one.file_id);
-    return file ? [{ file, about: taking(one.seconds, one.grams), amount: price(one.total) }] : [];
+    if (!file) return [];
+    const about = [taking(one.seconds, one.grams), file.yields > 1 && t('complete.makes', { n: file.yields })].filter(Boolean);
+    return [{ file, about: about.join('. '), amount: price(one.total) }];
   }),
   ...props.project.files
     .filter(({ role, quantity }) => role === 'sliced' && !quantity)
@@ -48,6 +51,7 @@ const changing = ref(false);
 const removing = ref(false);
 const counted = ref<ProjectFile>();
 const edited = ref<Hardware>();
+const share = ref<Share>({ quantity: 1, yields: 1 });
 const name = ref('');
 const quantity = ref('1');
 const each = ref('');
@@ -57,7 +61,7 @@ const listId = useId();
 
 function count(file: ProjectFile): void {
   counted.value = file;
-  quantity.value = String(file.quantity);
+  share.value = { quantity: file.quantity, yields: file.yields };
   error.value = undefined;
   changing.value = true;
 }
@@ -92,8 +96,7 @@ function save(): Promise<void> {
   const [file, one] = [counted.value, edited.value];
   if (file) {
     const params = { path: { project_id: props.project.id, file_id: file.id } };
-    const body = { quantity: Number(quantity.value) };
-    return change(() => unwrap(api.PATCH('/api/v1/projects/{project_id}/files/{file_id}', { params, body })));
+    return change(() => unwrap(api.PATCH('/api/v1/projects/{project_id}/files/{file_id}', { params, body: share.value })));
   }
   // A field that is empty gives an empty text, and a number once something is typed in it.
   const body = {
@@ -147,7 +150,7 @@ function askToRemove(): void {
           {{ t('common.change') }}
         </UiButton>
       </li>
-      <li v-if="worth && (all || price(complete.total))" class="total">
+      <li v-if="worth && (isSum(project) || price(complete.price)) && (all || price(complete.total))" class="total">
         <span class="text">
           <strong>{{ t('complete.total') }}</strong>
           <span v-if="all" class="muted">{{ all }}</span>
@@ -167,16 +170,7 @@ function askToRemove(): void {
 
   <UiDialog v-model:open="changing" :title="counted?.name ?? t(edited ? 'complete.edit' : 'complete.add')">
     <UiForm v-if="counted" :submit="t('common.save')" :busy="busy" :error="error" @submit="save">
-      <UiField
-        v-model="quantity"
-        :label="t('files.quantity')"
-        :hint="t('files.quantity_hint')"
-        type="number"
-        inputmode="numeric"
-        min="0"
-        max="999"
-        required
-      />
+      <PartField v-model="share" :objects="objectsOf(counted)" />
     </UiForm>
     <UiForm v-else :submit="t('common.save')" :busy="busy" :error="error" @submit="save">
       <UiField

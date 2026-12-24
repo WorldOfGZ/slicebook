@@ -81,6 +81,9 @@ Everything else is grey. The yellow is the application's own: it does not follow
   after them. Quantities are in a column of their own, so that they can be read from top to bottom. It is a window, opened from the
   cost of a sliced file, so that the page stays short. Chosen by the maintainer in December 2026, among three. The menu of the
   project opens it too, because a project that only has meshes shows no cost.
+- What a file is to one object is asked with four answers, one under the other, and not with a number that would have to be zero or a
+  tenth. The two that need a number have it at the end of their line, already filled in, and nothing moves when the answer changes.
+  Chosen by the maintainer in December 2026, among three.
 - The old versions of a note are dates on the left and the text on the right, one above the other on a phone. The text is shown as
   it reads, and not as it was typed. Chosen by the maintainer in December 2026, among three.
 - What is erased for good, or takes an access away, asks too, and says what goes and who can bring it back. The question
@@ -100,8 +103,9 @@ Everything else is grey. The yellow is the application's own: it does not follow
 
 ## Filament
 
-- Spools stand on shelves, one for each place that their manager knows, in its words. The page only exists
-  while an integration knows the spools. Chosen by the maintainer in December 2026, among three.
+- Spools stand on shelves, one for each place that their manager knows, in its words. Without an integration
+  that knows the spools, the page only holds what the prints used, from the first one that is written down. Chosen by the
+  maintainer in December 2026, among three.
 - Not everyone is tidy: a place is the same whatever its accents and capitals, a long shelf goes on under itself,
   and without any place the spools come by colour.
 - What is left is seen on the spool, and written under it. Below 100 g, the weight takes the colour of a
@@ -112,6 +116,8 @@ Everything else is grey. The yellow is the application's own: it does not follow
 - What gave something is in the colour of the text, what was lost is red and hatched: the colour is never the only
   difference. A column is thin, and only the highest one has its number. The others say theirs under the pointer, the finger
   or the keyboard, and always to a screen reader.
+- A filament without a spool is called by its material, and by a word for its colour under it. The drawing of a spool takes that
+  colour. A code such as `#F2B71C` is never shown.
 - The bar of a filament has its colour, with an outline: white filament shows on a pale page, black filament on a dark one.
 - A number that would mislead is not there: how long a spool lasts needs two months of prints, and a cost says for which
   weight it stands when some prints have none.

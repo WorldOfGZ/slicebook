@@ -260,7 +260,12 @@ test('Spoolman and costs are switched on without a restart', async ({ page, chec
     await expect(page.getByRole('switch', { name })).not.toBeChecked();
   };
   await off('Spoolman');
-  await expect(page.getByRole('link', { name: 'Filament', exact: true })).toHaveCount(0);
+  // Without the spools, the page still says what the prints used.
+  await page.getByRole('link', { name: 'Filament', exact: true }).click();
+  await expect(statistics.locator('.figures')).toContainText(/Filament used\s*[\d.,]+ k?g/);
+  await expect(page.getByRole('radio', { name: 'Spools' })).toHaveCount(0);
+  await checkAccessibility();
+  await page.goto('/settings/integrations');
   await page.getByRole('button', { name: 'Set up: Cost' }).click();
   await expect(materials.getByLabel('PETG')).toHaveAccessibleDescription(/^In \d+ of your files\. Empty: the usual price\.$/);
   // On the same lines and columns as the prices above them, and as each other.

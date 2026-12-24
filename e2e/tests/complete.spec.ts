@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 
+import { plateOf } from '../plate';
 import { box, createProject, expect, join, OWNER_STATE, test } from './fixtures';
 
 const STL = 'application/octet-stream';
@@ -56,8 +57,12 @@ test.describe('the owner', () => {
     // Four arms for one lamp.
     await list.getByRole('button', { name: 'Change: arm.gcode' }).click();
     const arm = page.getByRole('dialog', { name: 'arm.gcode' });
-    await expect(arm.getByLabel('For one complete object')).toHaveValue('1');
-    await arm.getByLabel('For one complete object').fill('4');
+    await expect(arm.getByRole('radio', { name: 'It takes one print' })).toBeChecked();
+    // The mouse as well as the keyboard: an arrow goes to the next answer.
+    await arm.getByText('It takes one print').click();
+    await page.keyboard.press('ArrowDown');
+    await expect(arm.getByRole('radio', { name: 'It takes several prints' })).toBeChecked();
+    await arm.getByLabel('Number of prints').fill('4');
     await checkAccessibility();
     await arm.getByRole('button', { name: 'Save' }).click();
     await expect(arm).toBeHidden();
@@ -91,6 +96,35 @@ test.describe('the owner', () => {
     await page.getByRole('button', { name: 'Project actions' }).click();
     await page.getByRole('menuitem', { name: 'One complete object' }).click();
     await expect(list).toBeVisible();
+  });
+
+  test('a print that makes several objects at once', async ({ page, checkAccessibility }) => {
+    const mark = Date.now().toString(36);
+    await createProject(page, `Rings ${mark}`);
+    const rings = Array.from({ length: 6 }, (_, at) => ({ name: `ring ${mark} ${at}`, grams: 5, at: [30 + 30 * at, 100] as const, half: 12 }));
+    await add(page, { 'rings.gcode': plateOf(rings) });
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await page.getByRole('button', { name: 'See what it takes' }).click({ timeout: 20_000 });
+    const list = page.getByRole('dialog', { name: 'One complete object' });
+    await list.getByRole('button', { name: 'Change: rings.gcode' }).click();
+    const rung = page.getByRole('dialog', { name: 'rings.gcode' });
+    const high = async () => (await rung.boundingBox())?.height;
+    const before = await high();
+    await rung.getByRole('radio', { name: 'One print makes several' }).check();
+    // As many as the plate holds. The window stays as it was, and nothing comes out of it.
+    await expect(rung.getByLabel('Number of objects')).toHaveValue('6');
+    expect(await high()).toBe(before);
+    await checkAccessibility();
+    for (const width of [320, 390, 2560]) {
+      await page.setViewportSize({ width, height: 800 });
+      expect(await rung.evaluate((one) => one.scrollWidth - one.clientWidth), `${width} px`).toBe(0);
+    }
+    await rung.getByRole('button', { name: 'Save' }).click();
+    await expect(rung).toBeHidden();
+    // One sixth of an hour, and of 30 g.
+    await expect(list.getByRole('listitem').filter({ hasText: 'rings.gcode' })).toContainText('10 min, 5 g. One print makes 6.');
+    await page.keyboard.press('Escape');
+    await expect(page.getByText('makes 6', { exact: true })).toBeVisible();
   });
 
   test('a note remembers what it said', async ({ page, checkAccessibility }) => {

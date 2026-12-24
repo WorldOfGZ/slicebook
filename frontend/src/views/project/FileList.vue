@@ -69,8 +69,9 @@ function labels(file: ProjectFile): string[] {
   ];
 }
 
-/** How many of it an object takes, when it is not simply one. */
-function counted({ quantity }: ProjectFile): string[] {
+/** How many of it an object takes, or how many objects it makes, when it is not simply one. */
+function counted({ quantity, yields }: ProjectFile): string[] {
+  if (yields > 1) return [t('files.makes', { n: yields })];
   if (quantity === 1) return [];
   return [quantity ? t('files.times', { n: quantity }) : t('files.no_part')];
 }

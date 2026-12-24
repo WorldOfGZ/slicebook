@@ -34,7 +34,7 @@ const details = (...plates: ReturnType<typeof plate>[]) => ({
   slicer: 'OrcaSlicer 2.5', printer: 'Workshop printer', nozzle: 0.4, layer_height: 0.2, plates, bed: [], personal: [], variants: [], photos: 0, slicing: SLICING,
 }) as unknown as Version['details'];
 const file = (id: string, name: string, role: ProjectFile['role'], versions: Version[], good: number | null = null): ProjectFile => ({
-  id, name, role, color: null, cleaned: true, good, quantity: 1, versions,
+  id, name, role, color: null, cleaned: true, good, quantity: 1, yields: 1, versions,
 });
 const from = (number: number) => ({ sources: [{ file_id: 'arm', number }] });
 const ARM = file('arm', 'arm.stl', 'mesh', [version(1), version(2), version(3)]);

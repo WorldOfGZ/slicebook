@@ -21,7 +21,9 @@ import { formatOf } from '@/three/read';
 import { nextSide } from '@/three/turn';
 
 import ColorDialog from './ColorDialog.vue';
+import { objectsOf, type Share } from './complete';
 import { currentOf, madeOf, originsOf, pictureOf, printsOf } from './files';
+import PartField from './PartField.vue';
 import PlateList from './PlateList.vue';
 import PrintedCard from './PrintedCard.vue';
 import SourcesDialog from './SourcesDialog.vue';
@@ -113,7 +115,7 @@ const task = ref<Task>();
 const comment = ref('');
 const name = ref('');
 const role = ref<FileRole>('other');
-const quantity = ref('1');
+const share = ref<Share>({ quantity: 1, yields: 1 });
 /** Only what is printed is a part of the object. */
 const isPart = computed(() => ['mesh', 'sliced'].includes(role.value));
 
@@ -123,7 +125,7 @@ function start(next?: Task): void {
   comment.value = props.version.comment;
   name.value = props.file.name;
   role.value = props.file.role;
-  quantity.value = String(props.file.quantity);
+  share.value = { quantity: props.file.quantity, yields: props.file.yields };
 }
 
 defineExpose({ start });
@@ -163,7 +165,7 @@ const save = () =>
           unwrap(
             api.PATCH(BASE, {
               params: ofFile.value,
-              body: { name: name.value, role: role.value, quantity: isPart.value ? Number(quantity.value) : 1 },
+              body: { name: name.value, role: role.value, ...(isPart.value ? share.value : { quantity: 1, yields: 1 }) },
             }),
           ),
         stay,
@@ -300,17 +302,7 @@ const remove = () =>
         <template v-else>
           <UiField v-model="name" :label="t('files.name')" :hint="t('files.name_hint')" maxlength="255" required autocomplete="off" />
           <UiSelect v-model="role" :label="t('files.role')" :options="roles" />
-          <UiField
-            v-if="isPart"
-            v-model="quantity"
-            :label="t('files.quantity')"
-            :hint="t('files.quantity_hint')"
-            type="number"
-            inputmode="numeric"
-            min="0"
-            max="999"
-            required
-          />
+          <PartField v-if="isPart" v-model="share" :objects="objectsOf(file)" />
         </template>
       </UiForm>
     </UiDialog>

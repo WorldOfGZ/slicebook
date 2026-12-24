@@ -37,7 +37,7 @@ const version = (number: number, more: Partial<Version> = {}): Version => ({
   ...more,
 });
 const ARM: ProjectFile = {
-  id: 'arm', name: 'arm.stl', role: 'mesh', color: null, cleaned: true, good: null, quantity: 1, versions: [version(1), version(2)],
+  id: 'arm', name: 'arm.stl', role: 'mesh', color: null, cleaned: true, good: null, quantity: 1, yields: 1, versions: [version(1), version(2)],
 };
 const plate = (number: number, more = {}) => ({
   number, name: '', seconds: 9360, grams: 41.2, layers: 320, objects: ['Arm.stl'], picture: true, pieces: [],
@@ -53,7 +53,7 @@ const sliced = (number: number, more: Partial<Version> = {}) =>
     ...more,
   });
 const PLATE: ProjectFile = {
-  id: 'plate', name: 'plate.gcode.3mf', role: 'sliced', color: null, cleaned: true, good: null, quantity: 1, versions: [sliced(3)],
+  id: 'plate', name: 'plate.gcode.3mf', role: 'sliced', color: null, cleaned: true, good: null, quantity: 1, yields: 1, versions: [sliced(3)],
 };
 
 const project = (...files: ProjectFile[]): Project => ({
@@ -618,7 +618,7 @@ describe('a sliced file', () => {
       program: 'SolidWorks 2023', material: 'POLYURETHANE', mass: 498.74, variant: 'Runway 09', variants: ['Runway 05', 'Runway 09'], photos: 0,
     };
     const source: ProjectFile = {
-      id: 'cad', name: 'arm.SLDPRT', role: 'source', color: null, cleaned: false, good: null, quantity: 1,
+      id: 'cad', name: 'arm.SLDPRT', role: 'source', color: null, cleaned: false, good: null, quantity: 1, yields: 1,
       versions: [version(1, { details, shape: null, picture: null, created_at: '2026-12-20T18:00:00Z' })],
     };
     const tied = { ...ARM, versions: [version(1), version(2, { sources: [{ file_id: 'cad', number: 1 }] })] };

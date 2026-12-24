@@ -2,11 +2,13 @@
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import { nameOf } from '@/colors';
 import SpoolPicture from '@/components/SpoolPicture.vue';
 import UiButton from '@/components/UiButton.vue';
 import UiEmpty from '@/components/UiEmpty.vue';
 import { useMeasures } from '@/i18n/format';
 import { drawnColor } from '@/spools';
+import { useSession } from '@/stores/session';
 
 import { type Answer, monthsOf } from './use';
 import UseColumns from './UseColumns.vue';
@@ -16,6 +18,7 @@ import UseFigures from './UseFigures.vue';
 const props = defineProps<Answer>();
 const { t } = useI18n();
 const { money, percent, weight } = useMeasures();
+const session = useSession();
 
 /** What nobody knows anything of is not one more. */
 const known = (all: { material: string | null; name?: string | null }[]) =>
@@ -59,6 +62,13 @@ const figures = computed(() => {
   ];
 });
 
+/** Without a spool, a colour tells one PLA from another. Nobody misses a spool where nothing knows them. */
+function described(value: string | null): string | undefined {
+  const color = value ? t(`color.${nameOf(value)}`) : undefined;
+  if (!session.spools) return color;
+  return color ? t('filament.color_no_spool', { color }) : t('filament.no_spool');
+}
+
 /** The most used ones say it all: the rest unfolds. */
 const FIRST = 10;
 const unfolded = ref(false);
@@ -71,7 +81,7 @@ const filaments = computed(() => {
     ...one,
     key: [one.name, one.material, one.color].join(),
     title: one.name ?? one.material ?? t('filament.not_said'),
-    about: one.name ? one.material : t('filament.no_spool'),
+    about: one.name ? one.material : described(one.color),
     share: `${(100 * one.grams) / most}%`,
     spool: { color: one.color, left: null, full: null },
   }));
@@ -109,7 +119,7 @@ const materials = computed(() => {
             <SpoolPicture :spool="one.spool" />
             <span class="title">
               <strong>{{ one.title }}</strong>
-              <span class="muted">{{ one.about }}</span>
+              <span v-if="one.about" class="muted">{{ one.about }}</span>
             </span>
             <span class="track" aria-hidden="true"><span class="own" :style="{ width: one.share, background: drawnColor(one.color) }" /></span>
             <strong class="weight">{{ weight(one.grams) }}</strong>

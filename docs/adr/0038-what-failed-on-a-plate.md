@@ -35,7 +35,8 @@ The other question was the opposite: after ten figures, a project said what it h
 
 - G-code files that are there already are read again once, after the update.
 - Two different parts with the same name are taken for one. Slicers name them after their file, so this is rare.
-- A plate that holds four times the same figure makes one object of four figures: its file is what an object takes, as in ADR 0035.
+- A plate that holds four times the same figure makes one object of four figures, until someone says that a print makes several
+  ([ADR 0039](0039-several-objects-at-once.md)).
 - What the printer stopped while Slicebook was off is known for its last job only.
 
 ## Alternatives

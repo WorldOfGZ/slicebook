@@ -66,9 +66,11 @@ describe('the time that is looked at', () => {
 });
 
 describe('the statistics of the filament', () => {
+  let spoolsKnown = true;
+  beforeEach(() => void (spoolsKnown = true));
   const Page = defineComponent({
     setup() {
-      useSession().features = ['filament_source'];
+      useSession().features = spoolsKnown ? ['filament_source'] : [];
       return () => [h(AppNav), h(RouterView)];
     },
   });
@@ -220,6 +222,24 @@ describe('the statistics of the filament', () => {
     expect(router.currentRoute.value.path).toBe('/filament');
     expect(requests.map(({ route }) => route)).toEqual(['GET /spools', 'GET /prints/filament']);
     expect(page.findAll('nav a').find((one) => one.text() === 'Filament')?.classes()).toContain('router-link-active');
+  });
+
+  it('does without anything that knows the spools', async () => {
+    spoolsKnown = false;
+    const plain = { name: null, material: 'PLA', grams: 20, lost: 0 };
+    const filaments = [{ ...plain, color: '#ffd200' }, { ...plain, color: '#1f4fd0' }, { ...plain, color: null }, { ...plain, material: null, color: null }];
+    const used = useOf(YEAR, { filaments });
+    const { requests } = await start({ 'GET /prints/filament': used }, '/filament');
+    // Nothing else to look at: no choice, and no word of a spool that nobody could choose.
+    expect(page.find('input[value="spools"]').exists()).toBe(false);
+    expect(page.findAll('nav a').map((one) => one.text())).toContain('Filament');
+    const names = () => page.findAll('.filaments .title').map((one) => one.findAll('strong, .muted').map((word) => word.text()).join(' | '));
+    expect(names()).toEqual(['PLA | Yellow', 'PLA | Blue', 'PLA', 'Unknown filament']);
+    expect(requests.map(({ route }) => route)).toEqual(['GET /prints/filament']);
+    page.element.replaceChildren();
+    spoolsKnown = true;
+    await start({ 'GET /prints/filament': used });
+    expect(names()).toEqual(['PLA | Yellow, no spool', 'PLA | Blue, no spool', 'PLA | No spool', 'Unknown filament | No spool']);
   });
 
   it('does not exist without the journal', async () => {

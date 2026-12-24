@@ -24,8 +24,8 @@ import SpoolWatch from './SpoolWatch.vue';
 import { useFilamentUse } from './use';
 
 /**
- * The spools at hand, on their shelves, and beside them what they were used for. Only there when an
- * integration knows the spools.
+ * The spools at hand, on their shelves, and beside them what the prints used. Without an integration
+ * that knows the spools, what the prints used is all there is.
  */
 const props = withDefaults(defineProps<{ view?: 'spools' | 'statistics' }>(), { view: 'spools' });
 const { t } = useI18n();
@@ -35,7 +35,7 @@ const router = useRouter();
 const session = useSession();
 const { busy, error, run } = useAction();
 
-const on = computed(() => session.features.includes('filament_source'));
+const on = computed(() => session.spools);
 const spools = ref<Spool[]>();
 async function load(): Promise<void> {
   if (!on.value) return;
@@ -45,10 +45,10 @@ async function load(): Promise<void> {
 }
 
 /** For those who write their prints down, or could: it is where they learn what it is for. */
-const counts = computed(() => on.value && session.journal !== 'off');
+const counts = computed(() => session.journal !== 'off');
 const views = computed(() => (['spools', 'statistics'] as const).map((value) => ({ value, label: t(`filament.${value}`) })));
 const shown = computed({
-  get: () => (counts.value ? props.view : 'spools'),
+  get: () => (!counts.value ? 'spools' : on.value ? props.view : 'statistics'),
   set: (value) => void router.push(value === 'spools' ? '/filament' : '/filament/statistics'),
 });
 watch(shown, (now) => now === 'spools' && !spools.value && load(), { immediate: true });
@@ -142,11 +142,11 @@ function close(): void {
         <UiSelect v-if="periods.length > 1" v-model="period" :label="t('filament.period')" :options="periodOptions" bare />
       </template>
       <UiSelect v-else-if="spools?.length" v-model="order" :label="t('filament.order')" :options="orders" bare />
-      <UiSegments v-if="counts" v-model="shown" :label="t('filament.view')" :options="views" />
+      <UiSegments v-if="counts && on" v-model="shown" :label="t('filament.view')" :options="views" />
     </div>
   </header>
 
-  <UiEmpty v-if="!on" :title="t('filament.off')" :text="t(session.isAdmin ? 'filament.off_admin' : 'filament.off_text')">
+  <UiEmpty v-if="!on && !counts" :title="t('filament.off')" :text="t(session.isAdmin ? 'filament.off_admin' : 'filament.off_text')">
     <RouterLink v-if="session.isAdmin" to="/settings/integrations">{{ t('integrations.title') }}</RouterLink>
   </UiEmpty>
   <template v-if="shown === 'statistics'">

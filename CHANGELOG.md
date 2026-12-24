@@ -52,7 +52,8 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - When a part of a plate failed, a plan of the plate says which one: touch it, and only its filament counts as lost. What you stopped on
   the screen of a Klipper printer is ticked already. G-code files that are there already are read again after the update.
 - The **Filament** page has **Statistics**: what your prints used, what it cost and what was lost, month by month, by filament and
-  by material. The card of a spool says what it was used for in a year, and how long the rest lasts.
+  by material. The card of a spool says what it was used for in a year, and how long the rest lasts. Without Spoolman, the page is
+  there from the first print that you write down, and names each filament by its material and its colour.
 - Prints of the same file that ended well share one line on the home page: **Write all down** takes them at once.
 - Slicebook can be installed as an application, on a phone and on a computer: its own icon, and no bars of the browser. It takes an
   address in https, and **Settings** say how to do it with your browser.
@@ -62,6 +63,8 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - On Android, a file can be shared with the installed application. It waits under **To sort**.
 - **One complete object**, under the cost of a sliced file and in the menu of a project, says how many times each file is printed for one object, and adds the hardware: screws,
   magnets, a bulb. It gives the time, the filament and, with Cost, what the object costs and sells for.
+- When one print makes several objects, such as ten figures on a plate, say so on its file: **One print makes several**. Each object
+  takes its share of the time, the filament and the cost, and a figure that failed leaves nine.
 - Slicebook copies its database every day while it runs, with its key, in `data/backups/daily`, and keeps the last 7. There is no need to stop
   it for a backup any more: take that folder and the library elsewhere. **Settings > Backup** shows the last copy and makes one at once.
   When a copy is put back, the files that were renamed or deleted since go back to their place.
@@ -87,6 +90,7 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 
 - On a small computer screen, the top bar no longer goes out of the page in French.
 - In French, a line no longer starts with a colon or a question mark that was left alone.
+- A line no longer ends between a number and its unit.
 - The home page and the list of projects no longer fail for a member when a project is created while they load.
 - Everything that is erased for good, or takes an access away, now asks first and says what goes: a printer and its prices, a
   public link, an API token, an invitation, a saved password, a member of a project, an account that is disabled, the

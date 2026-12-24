@@ -120,6 +120,8 @@ read its numbers.
 ![The statistics: the filament used in a year, its cost and what was lost, by month, by filament and by material](images/statistics.webp)
 
 - Only the prints that you wrote down count, with the weight that you gave.
+- It works without Spoolman. The page is there from your first print, and only holds the statistics. No spool is written down with
+  a print, but it keeps the material and the colour of its file: **PLA**, **White**. Colours that look alike share a line.
 - All the filament of a failed print is lost. Of a partial one, it is what the
   [objects that failed](#when-a-part-of-the-plate-failed) weigh, or all of it if you said nothing.
 - The cost is the one of the filament alone, without electricity nor wear. It needs [costs](integrations.md#cost).

@@ -49,10 +49,10 @@ const ARM: ProjectFile = {
   name: 'arm.stl',
   role: 'mesh',
   color: null,
-  cleaned: true, good: null, quantity: 1,
+  cleaned: true, good: null, quantity: 1, yields: 1,
   versions: [version(1), version(2)],
 };
-const PLATE: ProjectFile = { id: 'plate', name: 'plate.gcode', role: 'sliced', color: null, cleaned: true, good: null, quantity: 1, versions: [version(1)] };
+const PLATE: ProjectFile = { id: 'plate', name: 'plate.gcode', role: 'sliced', color: null, cleaned: true, good: null, quantity: 1, yields: 1, versions: [version(1)] };
 const NOTE = {
   id: 'n1',
   title: 'Assembly',
@@ -391,7 +391,7 @@ describe('project', () => {
     expect(requests.at(-2)?.body).toEqual({ comment: 'Stronger' });
     await choose('Actions on arm.stl', 'Change the file');
     await submit('elbow.stl');
-    expect(requests.at(-2)?.body).toEqual({ name: 'elbow.stl', role: 'mesh', quantity: 1 });
+    expect(requests.at(-2)?.body).toEqual({ name: 'elbow.stl', role: 'mesh', quantity: 1, yields: 1 });
 
     await page.findAll('ol button')[0]?.trigger('click');
     await choose('Actions on arm.stl', 'Restore this version');

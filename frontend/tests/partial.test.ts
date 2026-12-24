@@ -31,7 +31,7 @@ const projectOf = (plates: Plate[], prints: Print[] = [], cost: Cost | null = CO
   created_at: '2026-12-21T18:00:00Z', updated_at: '2026-12-21T18:00:00Z', notes: [], links: [], hardware: [], complete: EMPTY,
   made: null, prints, photos: [], members: [],
   files: [{
-    id: 'f1', name: 'figure.gcode', role: 'sliced', color: null, cleaned: true, good: null, quantity: 1,
+    id: 'f1', name: 'figure.gcode', role: 'sliced', color: null, cleaned: true, good: null, quantity: 1, yields: 1,
     versions: [{
       number: 1, size: 10, sha256: 'x', comment: '', sent_as: null, created_at: '2026-12-21T18:00:00Z', author: null,
       analysis: 'done', shape: null, picture: null, light: [], cost, side: 0, sources: [],
