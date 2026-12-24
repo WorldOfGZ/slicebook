@@ -296,7 +296,7 @@ test('the pictures of the documentation', async ({ browser }) => {
   await button(dialog(page), 'Change: arm.gcode').click();
   await expect(dialog(page).last().getByLabel('Number of prints')).toHaveValue('2');
   // With the window that it came from, which is larger.
-  await album.take(page, 'complete-part', await around(dialog(page).first()));
+  await album.take(page, 'complete-part', await around(page.getByRole('dialog', { includeHidden: true }).first()));
 
   // Settings.
   await api.call('POST', '/library/check');
