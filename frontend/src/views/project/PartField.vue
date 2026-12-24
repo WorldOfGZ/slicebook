@@ -39,7 +39,7 @@ watch(
 <template>
   <fieldset :aria-describedby="`${id}-hint`">
     <legend>{{ t('files.part') }}</legend>
-    <div v-for="one in ANSWERS" :key="one" class="answer">
+    <div v-for="one in ANSWERS" :key="one" class="answer" :class="{ asks: asked(one) }">
       <input :id="`${id}-${one}`" v-model="answer" type="radio" :name="id" :value="one" />
       <label :for="`${id}-${one}`">{{ t(`files.part_${one}`) }}</label>
       <UiField
@@ -55,7 +55,11 @@ watch(
         class="count"
       />
     </div>
-    <p :id="`${id}-hint`" class="muted">{{ t(`files.part_${answer}_hint`) }}</p>
+    <div class="hints muted">
+      <p v-for="one in ANSWERS" :id="one === answer ? `${id}-hint` : undefined" :key="one" :aria-hidden="one !== answer">
+        {{ t(`files.part_${one}_hint`) }}
+      </p>
+    </div>
   </fieldset>
 </template>
 
@@ -73,7 +77,10 @@ legend {
   font-weight: var(--weight-strong);
 }
 
-/* As high with a number as without: nothing moves when another answer is chosen. */
+/*
+ * Nothing moves under the finger when another answer is chosen: a line is as high with its number as
+ * without, and the longest of the explanations keeps its room.
+ */
 .answer {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) 5.5rem;
@@ -90,8 +97,20 @@ label {
   cursor: pointer;
 }
 
-.answer:not(:has(.count)) label {
+.answer:not(.asks) label {
   grid-column: 2 / -1;
+}
+
+.hints {
+  display: grid;
+}
+
+.hints > * {
+  grid-area: 1 / 1;
+}
+
+.hints > [aria-hidden='true'] {
+  visibility: hidden;
 }
 
 input[type='radio'] {

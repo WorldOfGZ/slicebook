@@ -108,17 +108,23 @@ test.describe('the owner', () => {
     const list = page.getByRole('dialog', { name: 'One complete object' });
     await list.getByRole('button', { name: 'Change: rings.gcode' }).click();
     const rung = page.getByRole('dialog', { name: 'rings.gcode' });
-    const high = async () => (await rung.boundingBox())?.height;
-    const before = await high();
-    await rung.getByRole('radio', { name: 'One print makes several' }).check();
-    // As many as the plate holds. The window stays as it was, and nothing comes out of it.
-    await expect(rung.getByLabel('Number of objects')).toHaveValue('6');
-    expect(await high()).toBe(before);
-    await checkAccessibility();
+    const several = rung.getByRole('radio', { name: 'One print makes several' });
+    // Nothing moves under the finger, whatever the answer, and nothing comes out of the window.
     for (const width of [320, 390, 2560]) {
       await page.setViewportSize({ width, height: 800 });
+      const places = new Set<string>();
+      for (const name of ['It takes one print', 'It takes several prints', 'It is not a part of it', 'One print makes several']) {
+        await rung.getByRole('radio', { name }).check();
+        const tops = await rung.getByRole('radio').evaluateAll((all) => all.map((one) => Math.round(one.getBoundingClientRect().top)));
+        places.add(tops.join());
+      }
+      expect(places.size, `${width} px`).toBe(1);
       expect(await rung.evaluate((one) => one.scrollWidth - one.clientWidth), `${width} px`).toBe(0);
     }
+    await expect(several).toBeChecked();
+    // As many as the plate holds.
+    await expect(rung.getByLabel('Number of objects')).toHaveValue('6');
+    await checkAccessibility();
     await rung.getByRole('button', { name: 'Save' }).click();
     await expect(rung).toBeHidden();
     // One sixth of an hour, and of 30 g.

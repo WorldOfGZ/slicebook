@@ -91,7 +91,7 @@ const field = (label: string) => {
 const answer = () => {
   const chosen = dialog().findAll<HTMLInputElement>('[type="radio"]').find(({ element }) => element.checked);
   const line = dialog().findAll('.answer').find((one) => one.element.contains(chosen?.element ?? null));
-  return [line?.get('label').text(), line?.find<HTMLInputElement>('[type="number"]').exists() && line.get<HTMLInputElement>('[type="number"]').element.value, dialog().get('fieldset > p').text()].filter(Boolean).join(' | ');
+  return [line?.get('label').text(), line?.find<HTMLInputElement>('[type="number"]').exists() && line.get<HTMLInputElement>('[type="number"]').element.value, dialog().get('.hints > [aria-hidden="false"]').text()].filter(Boolean).join(' | ');
 };
 const reply = (value: string) => dialog().get(`[type="radio"][value="${value}"]`).setValue();
 const save = async () => {
