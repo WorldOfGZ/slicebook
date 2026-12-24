@@ -7,6 +7,20 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 
 ### Features
 
+- None.
+
+### Fixes
+
+- None.
+
+### Breaking changes
+
+- None.
+
+## 0.3.1 (2026-12-24)
+
+### Features
+
 - On a computer, the home page has the last prints and the last files side by side, at the same height. The printers at work have a
   line of their own above them, which is only there while one prints.
 - A print of the home page opens its project at the top, on the file that was printed, and no longer in the middle of the page.
