@@ -97,6 +97,19 @@ def change(
     return entry
 
 
+def price(db: Session, project_id: uuid.UUID) -> None:
+    """Give a cost to the prints that have none, with the prices of today. The others keep theirs.
+
+    They were written down while nothing worked costs out.
+    """
+    check_on(db)
+    shelf = costs.shelf(db)
+    with changes.to(db, project_id) as project:
+        for entry in project.prints:
+            if entry.cost is None:
+                entry.cost = costs.of_print(db, entry, _details(project, entry), shelf)
+
+
 def _fill(entry: Print, written: Written, known: spools.AtHand | None) -> None:
     for field in fields(written):
         if field.name not in {"failed_pieces", "spools"}:

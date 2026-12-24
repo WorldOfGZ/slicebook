@@ -8,32 +8,44 @@ the others are left out: ten bodies and one pair of arms do not make one very ex
 import uuid
 from bisect import bisect_left
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from fractions import Fraction
 from typing import Any
 
-from slicebook.models import Print, Project, ProjectFile, Result
+from slicebook.metadata.pieces import named
+from slicebook.models import FileVersion, Print, Project, ProjectFile, Result
 from slicebook.services import materials, recognition
 
 type Plate = dict[str, Any]
-# The name of an object, or the number of a plate whose objects are not told apart.
-type Name = str | int
-# What a piece counts as: itself, or one of those of a plate, of a file, that are worth each other.
-type Kind = Name | tuple[uuid.UUID, int]
+# What a piece counts as: its name, or a plate of a file. Those of that plate are worth each other,
+# or are not told apart.
+type Kind = str | tuple[uuid.UUID, int]
 # A part, and the file that makes it. None for the files that the object is not made of: what they
 # make takes the place of a part that failed.
 type Part = tuple[uuid.UUID | None, Kind]
 
 
 @dataclass(frozen=True)
+class Missing:
+    """A part that no print made yet: its name, or else its file and its plate."""
+
+    name: str | None
+    file: str
+    # Only when the file has several.
+    plate: int | None
+
+
+@dataclass(frozen=True)
 class Made:
-    """The complete objects, with the prints that have a cost."""
+    """The complete objects, whether their prints have a cost or not."""
 
     objects: int
-    # What one came to. None while there is none.
+    # What one came to, with the prints that have a cost. None when they do not make a whole one.
     each: float | None
     currency: str
+    # What the first object waits for. Empty once there is one.
+    missing: list[Missing]
 
 
 @dataclass
@@ -50,9 +62,18 @@ class _Lot:
 class _Piece:
     """What a good print gives: an object, or a plate whose objects are not told apart."""
 
-    name: Name
+    # Nothing for a plate.
+    name: str
     grams: float
     kind: Kind
+
+
+@dataclass(frozen=True)
+class _Given:
+    """A print that was for the object, and what came out well."""
+
+    entry: Print
+    good: list[tuple[Part, _Piece]]
 
 
 def lost_share(entry: Print) -> float:
@@ -71,62 +92,63 @@ def lost(entry: Print) -> float | None:
 
 def of(project: Project) -> Made | None:
     """What was made. None when nothing says what an object is made of, or what prints cost."""
-    takes, kinds = _takes(project)
-    priced = [entry for entry in project.prints if entry.cost]
-    if not takes or not priced:
+    takes, known = _takes(project)
+    costs = [entry.cost for entry in project.prints if entry.cost]
+    if not takes or not costs:
         return None
-    currency = _cost(priced[-1])["currency"]
-    files = {version.id: file for file in project.files for version in file.versions}
-    lots: defaultdict[Part, _Lot] = defaultdict(_Lot)
-    spent = 0.0
-    for entry in priced:
-        file = files.get(entry.version_id) if entry.version_id else None
-        if file is None or _cost(entry)["currency"] != currency:
-            continue
-        pieces = list(_pieces(file, entry.plate))
-        if not file.quantity and not any(piece.name in kinds for piece in pieces):
-            # Another thing, such as a test.
-            continue
-        spent += _cost(entry)["total"]
-        _stock(lots, entry, file, pieces, kinds)
+    # The one of today: amounts of two currencies do not add up.
+    currency = costs[-1]["currency"]
+    given = list(_given(project, known))
+    lots = _lots(given)
     objects = _complete(takes, lots)
-    if not objects:
-        return Made(0, None, currency)
-    return Made(objects, round((spent - _left(takes, lots, objects)) / objects, 2), currency)
+    priced = [one for one in given if _cost(one.entry).get("currency") == currency]
+    missing = [] if objects else list(_missing(project, takes, lots))
+    return Made(objects, _each(takes, priced), currency, missing)
 
 
 def _cost(entry: Print) -> dict[str, Any]:
     return entry.cost or {}
 
 
-def _takes(project: Project) -> tuple[Mapping[Part, Fraction], Mapping[Name, Kind]]:
-    """What an object is made of, and what each name stands for in it."""
+def _each(takes: Mapping[Part, Fraction], given: Sequence[_Given]) -> float | None:
+    lots = _lots(given)
+    objects = _complete(takes, lots)
+    if not objects:
+        return None
+    spent = sum(_cost(one.entry)["total"] for one in given)
+    return round((spent - _left(takes, lots, objects)) / objects, 2)
+
+
+def _takes(project: Project) -> tuple[Mapping[Part, Fraction], Mapping[str, _Piece]]:
+    """What an object is made of, and the part that each name stands for."""
     parts: defaultdict[Part, Fraction] = defaultdict(Fraction)
-    kinds: dict[Name, Kind] = {}
+    known: dict[str, _Piece] = {}
     for file in project.files:
         for piece in _pieces(file, None) if file.quantity else ():
             parts[file.id, piece.kind] += Fraction(file.quantity, file.yields)
-            kinds.setdefault(piece.name, piece.kind)
-    return parts, kinds
+            if piece.name:
+                known.setdefault(piece.name.casefold(), piece)
+    return parts, known
 
 
 def _pieces(file: ProjectFile, number: int | None) -> Iterator[_Piece]:
-    """What a good print of a file gives.
+    """What a good print of a sliced file gives.
 
     An older version made the same parts of the object, maybe under other names.
     """
     plates = [(plate, _named(plate)) for plate in materials.sliced(file.shown.details)]
     # Ten figures may be ten times the same name, and each object then takes one. Or they are
     # "moon 1" to "moon 10": any of them makes an object, and only how many are good counts.
-    names = Counter(name for _plate, named in plates for name, _grams in named)
+    names = Counter(name for _plate, objects in plates for name, _grams in objects)
     shared = all(count % file.yields == 0 for count in names.values())
-    for plate, named in plates:
+    for plate, objects in plates:
         if number not in {None, plate["number"]}:
             continue
-        for name, grams in named:
-            yield _Piece(name, grams, name if shared else (file.id, plate["number"]))
-        if not named:
-            yield _Piece(plate["number"], materials.weight(plate), plate["number"])
+        whole = (file.id, plate["number"])
+        for name, grams in objects:
+            yield _Piece(name, grams, name if shared else whole)
+        if not objects:
+            yield _Piece("", materials.weight(plate), whole)
 
 
 def _named(plate: Plate) -> list[tuple[str, float]]:
@@ -136,32 +158,114 @@ def _named(plate: Plate) -> list[tuple[str, float]]:
     return [(piece["name"], piece["grams"] or 0) for piece in pieces] if told else []
 
 
-def _stock(
-    lots: defaultdict[Part, _Lot],
+def _given(project: Project, known: Mapping[str, _Piece]) -> Iterator[_Given]:
+    """The prints that were for the object, the first one first. Others are tests, for instance."""
+    files = {version.id: (file, version) for file in project.files for version in file.versions}
+    # What failed and was not printed again yet.
+    due: Counter[Kind] = Counter()
+    for entry in project.prints:
+        if entry.version_id is None or entry.version_id not in files:
+            continue
+        file, version = files[entry.version_id]
+        pieces = list(_pieces(file, entry.plate))
+        own = bool(pieces and file.quantity)
+        pieces = pieces or _again(entry, file, version, known, due)
+        if not own and not any(piece.name.casefold() in known for piece in pieces):
+            continue
+        good: list[tuple[Part, _Piece]] = []
+        for piece in _good(entry, pieces):
+            same = None if own else known.get(piece.name.casefold())
+            good.append(((file.id if own else None, same.kind if same else piece.kind), piece))
+            if same and due[same.kind]:
+                due[same.kind] -= 1
+        for failed in entry.failed_pieces:
+            if same := known.get(failed["name"].casefold()):
+                due[same.kind] += 1
+        yield _Given(entry, good)
+
+
+def _again(
     entry: Print,
     file: ProjectFile,
-    pieces: list[_Piece],
-    kinds: Mapping[Name, Kind],
-) -> None:
-    """Add what came out well."""
+    version: FileVersion,
+    known: Mapping[str, _Piece],
+    due: Counter[Kind],
+) -> list[_Piece]:
+    """What a print of a file that is not sliced made of the object: a mesh, or a project.
+
+    A project names the objects of a plate, and not those that were left out before slicing. After
+    a part failed, people print this one again. What the print weighs tells whether it was that
+    part or all of them.
+    """
+    plates = [
+        plate
+        for plate in (version.details or {}).get("plates", [])
+        if entry.plate in {None, plate["number"]}
+    ]
+    names = [name for plate in plates for name in plate["objects"]] or [file.name]
+    whole = [known[key] for name in names if (key := named(name).casefold()) in known]
+    left = due.copy()
+    wanted: list[_Piece] = []
+    for piece in whole:
+        if left[piece.kind]:
+            left[piece.kind] -= 1
+            wanted.append(piece)
+    least, most = (sum(piece.grams for piece in some) for some in (wanted, whole))
+    if len(whole) == 1 or not (entry.grams and most):
+        return wanted or whole
+    # Settings change a weight, but not by half of what was left out.
+    return whole if entry.grams > (least + most) / 2 else wanted
+
+
+def _good(entry: Print, pieces: Iterable[_Piece]) -> list[_Piece]:
+    """What came out well."""
     if entry.result == Result.FAILED or (
         entry.result == Result.PARTIAL and not entry.failed_pieces
     ):
-        return
-    missing = Counter(piece["name"] for piece in entry.failed_pieces)
+        return []
+    failed = Counter(piece["name"] for piece in entry.failed_pieces)
     good: list[_Piece] = []
     for piece in pieces:
-        if missing[str(piece.name)]:
-            missing[str(piece.name)] -= 1
+        if piece.name and failed[piece.name]:
+            failed[piece.name] -= 1
         else:
             good.append(piece)
-    whole = sum(piece.grams for piece in good)
-    worth = _cost(entry)["total"] - (lost(entry) or 0)
-    for piece in good:
-        part = (file.id, piece.kind) if file.quantity else (None, kinds.get(piece.name, piece.name))
-        lot = lots[part]
-        lot.count += 1
-        lot.worth += worth * (piece.grams / whole if whole else 1 / len(good))
+    # What failed is on a plate whose objects are not told apart: nobody knows what it still gives.
+    return [piece for piece in good if piece.name] if failed.total() else good
+
+
+def _lots(given: Iterable[_Given]) -> defaultdict[Part, _Lot]:
+    """How many of each part there are, and what they are worth."""
+    lots: defaultdict[Part, _Lot] = defaultdict(_Lot)
+    for one in given:
+        worth = _cost(one.entry).get("total", 0) - (lost(one.entry) or 0)
+        whole = sum(piece.grams for _part, piece in one.good)
+        for part, piece in one.good:
+            lots[part].count += 1
+            lots[part].worth += worth * (piece.grams / whole if whole else 1 / len(one.good))
+    return lots
+
+
+def _missing(
+    project: Project, takes: Mapping[Part, Fraction], lots: defaultdict[Part, _Lot]
+) -> Iterator[Missing]:
+    """What a first object still needs, in the order of the files."""
+    files = {file.id: file for file in project.files}
+    spare = {kind: Fraction(lot.count) for (file_id, kind), lot in lots.items() if file_id is None}
+    for part, count in takes.items():
+        file_id, kind = part
+        lacks = count - lots[part].count
+        if file_id is None or lacks <= 0:
+            continue
+        spare[kind] = spare.get(kind, Fraction(0)) - lacks
+        if spare[kind] >= 0:
+            continue
+        file = files[file_id]
+        if isinstance(kind, str):
+            yield Missing(kind, file.name, None)
+        else:
+            several = len(materials.sliced(file.shown.details)) > 1
+            yield Missing(None, file.name, kind[1] if several else None)
 
 
 def _complete(takes: Mapping[Part, Fraction], lots: defaultdict[Part, _Lot]) -> int:
@@ -223,7 +327,7 @@ def _untouched(file: ProjectFile) -> bool:
 
 
 def _objects(file: ProjectFile) -> Counter[str]:
-    return Counter(piece.name for piece in _pieces(file, None) if isinstance(piece.name, str))
+    return Counter(piece.name for piece in _pieces(file, None) if piece.name)
 
 
 def _tell(names: Iterable[str]) -> bool:

@@ -26,7 +26,11 @@ CHEST, LEGS, HIPS, ARMS = (
 @pytest.fixture(autouse=True)
 def costs(admin: Browser) -> None:
     """Only the filament counts: a gram costs 10 cents."""
-    body = {"enabled": True, "settings": {"filament_price": 100}}
+    _count(admin)
+
+
+def _count(admin: Browser, *, enabled: bool = True) -> None:
+    body = {"enabled": enabled, "settings": {"filament_price": 100}}
     assert admin.send("PUT", "/integrations/cost", body).status_code == 200
 
 
@@ -50,7 +54,7 @@ def _write(
     admin: Browser,
     project: dict[str, Any],
     file: dict[str, Any],
-    grams: float,
+    grams: float | None,
     result: str = "success",
     **fields: object,
 ) -> httpx2.Response:
@@ -69,6 +73,29 @@ def _made(admin: Browser, project: dict[str, Any]) -> tuple[int, float | None] |
         return None
     assert made["currency"] == "EUR"
     return made["objects"], made["each"]
+
+
+def _missing(admin: Browser, project: dict[str, Any]) -> list[tuple[str | None, str, int | None]]:
+    made = reload(admin, project)["made"]
+    return [(one["name"], one["file"], one["plate"]) for one in made["missing"]]
+
+
+def _project(*plates: tuple[str, ...]) -> bytes:
+    """The project of a slicer with these objects on each plate, before it is sliced."""
+    names = [name for plate in plates for name in plate]
+    objects = "".join(
+        f'<object id="{at}"><metadata key="name" value="{name}.stl"/></object>'
+        for at, name in enumerate(names, 1)
+    )
+    found, told = "", 0
+    for number, plate in enumerate(plates, 1):
+        ids = range(told + 1, told + len(plate) + 1)
+        found += f'<plate><metadata key="plater_id" value="{number}"/>'
+        for at in ids:
+            found += f'<model_instance><metadata key="object_id" value="{at}"/></model_instance>'
+        found, told = f"{found}</plate>", told + len(plate)
+    config = f"<config>{objects}{found}</config>".encode()
+    return _bambu(**{"Metadata/model_settings.config": config, "Metadata/slice_info.config": None})
 
 
 def _quantities(admin: Browser, project: dict[str, Any]) -> dict[str, int]:
@@ -140,6 +167,110 @@ def test_a_part_that_is_printed_again_completes_the_object(admin: Browser) -> No
     assert _made(admin, project) == (1, 23)
 
 
+def test_a_part_printed_again_from_the_project_of_the_slicer(admin: Browser) -> None:
+    """Which holds the whole plate, and does not say that only one object was sliced.
+
+    Most prints were written down before anything worked costs out.
+    """
+    project = new_project(admin)
+    hips = "Final revision Hips 2.5mm"
+    chest = _sliced(admin, project, "chest.gcode", plate_of(("Chest", 160), (hips, 40)))
+    hands = _sliced(admin, project, "hands.gcode", plate_of(("hand", 32), ("hand", 32)))
+    plates = _project(("hand", "hand"), ("Chest", hips))
+    source = _sliced(admin, project, "gingerbread man.3mf", plates)
+    _count(admin, enabled=False)
+    _write(admin, project, hands, 7.3, "failed", cause="adhesion")
+    _write(admin, project, hands, 64)
+    failed = {"failed_pieces": ["FINAL_REVISION_HIPS_2.5MM.STL_ID_1_COPY_0"], "lost": 24}
+    assert _write(admin, project, chest, 184, "partial", **failed).status_code == 201
+    _count(admin)
+    eyes = _sliced(admin, project, "eyes.gcode", plate_of(("eyes", 23)))
+    _write(admin, project, eyes, 23)
+    assert _made(admin, project) == (0, None)
+    assert _missing(admin, project) == [(hips, "chest.gcode", None)]
+
+    # With supports, which weigh something too.
+    _write(admin, project, source, 52, plate=2, notes="Only the hips")
+    assert (_made(admin, project), _missing(admin, project)) == ((1, None), [])
+    costs = [one["cost"] and one["cost"]["total"] for one in reload(admin, project)["prints"]]
+    assert costs == [None, None, None, 2.3, 5.2]
+
+    # Nobody could say what it came to. The ones that had a cost keep it.
+    admin.send("PUT", "/integrations/cost", {"enabled": True, "settings": {"filament_price": 200}})
+    assert admin.send("POST", f"/projects/{project['id']}/prints/costs").status_code == 204
+    costs = [one["cost"]["total"] for one in reload(admin, project)["prints"]]
+    assert costs == [1.46, 12.8, 36.8, 2.3, 5.2]
+    assert _made(admin, project) == (1, 58.56)
+
+    # The same plate, whole this time: nothing else had failed.
+    _write(admin, project, source, 210, plate=2)
+    _write(admin, project, source, 64, plate=1)
+    assert reload(admin, project)["made"]["objects"] == 1
+    _write(admin, project, eyes, 23)
+    assert reload(admin, project)["made"]["objects"] == 2
+
+
+@pytest.mark.parametrize(
+    ("grams", "objects"), [(50, 1), (None, 1), (190, 2)], ids=["one part", "unknown", "all of it"]
+)
+def test_what_a_plate_that_is_not_sliced_gave(
+    admin: Browser, grams: float | None, objects: int
+) -> None:
+    """After a part failed, people print it alone, unless the weight says otherwise."""
+    project = new_project(admin)
+    chest = _sliced(admin, project, "chest.gcode", plate_of(*BODY))
+    hips = _sliced(admin, project, "hips.gcode", plate_of(("hips", 50)))
+    source = _sliced(admin, project, "man.3mf", _project(tuple(name for name, _grams in BODY)))
+    _write(admin, project, chest, 200, "partial", failed_pieces=[HIPS], lost=40)
+    # One that failed gives nothing, and neither does one that says no more.
+    for result in ("failed", "partial"):
+        _write(admin, project, source, 100, result)
+        assert _made(admin, project) == (0, None)
+    _write(admin, project, source, grams, plate=1)
+    assert reload(admin, project)["made"]["objects"] == 1
+    # With other hips, the rest of that plate makes a second object, if it was printed.
+    _write(admin, project, hips, 50)
+    assert reload(admin, project)["made"]["objects"] == objects
+
+
+def test_a_plate_that_is_not_sliced_and_not_expected(admin: Browser) -> None:
+    """Too light to be all of it, and nothing says which part was made."""
+    project = new_project(admin)
+    _sliced(admin, project, "chest.gcode", plate_of(*BODY))
+    source = _sliced(admin, project, "man.3mf", _project(tuple(name for name, _grams in BODY)))
+    _write(admin, project, source, 50)
+    assert _made(admin, project) == (0, None)
+    assert [name for name, _file, _plate in _missing(admin, project)] == [name for name, _ in BODY]
+    _write(admin, project, source, 170)
+    assert _made(admin, project) == (1, 17)
+
+
+def test_what_failed_on_a_plate_without_names(admin: Browser) -> None:
+    """Something of it is missing, and nobody knows what: it is not whole."""
+    project = new_project(admin)
+    file = _sliced(admin, project, "wheels.gcode", plate_of(("", 10), ("", 10)))
+    label = file["versions"][-1]["details"]["plates"][0]["pieces"][0]["label"]
+    answer = _write(admin, project, file, 20, "partial", failed_pieces=[label], lost=10)
+    assert answer.status_code == 201, answer.text
+    assert _made(admin, project) == (0, None)
+    _write(admin, project, file, 20)
+    assert _made(admin, project) == (1, 4)
+
+
+def test_a_mesh_that_is_printed(admin: Browser) -> None:
+    """Its name says which part it is, and another one is not for the object."""
+    project = new_project(admin)
+    chest = _sliced(admin, project, "chest.gcode", plate_of(*BODY))
+    _write(admin, project, chest, 200, "partial", failed_pieces=[HIPS], lost=40)
+    other = add_version(admin, project, "tower.stl", b"solid tower").json()
+    _write(admin, project, other, 90)
+    assert _made(admin, project) == (0, None)
+    hips = add_version(admin, project, "Hips.stl", b"solid hips").json()
+    _write(admin, project, hips, 50)
+    # 20 for the plate, 5 for the hips, and nothing for the tower.
+    assert _made(admin, project) == (1, 25)
+
+
 def test_ten_objects_do_not_make_an_expensive_one(admin: Browser) -> None:
     """Printed in a row, with one that failed in part."""
     project = new_project(admin)
@@ -180,6 +311,12 @@ def test_an_object_of_several_files(admin: Browser) -> None:
     for _ in range(10):
         _write(admin, project, body, 100)
     assert _made(admin, project) == (0, None)
+    assert _missing(admin, project) == [(None, "wheel.gcode.3mf", None)]
+    # A test whose objects have no name either takes the place of nothing.
+    test = _sliced(admin, project, "test.gcode.3mf", _bambu(), quantity=0)
+    for _ in range(5):
+        _write(admin, project, test, 41.2)
+    assert _made(admin, project) == (0, None)
     for _ in range(5):
         _write(admin, project, wheel, 41.2)
     # The nine other bodies and the fifth wheel wait.
@@ -199,6 +336,7 @@ def test_plates_of_a_single_file(admin: Browser) -> None:
     file = _sliced(admin, project, "box.gcode.3mf", _bambu(**{"Metadata/slice_info.config": two}))
     _write(admin, project, file, 10, plate=1)
     assert _made(admin, project) == (0, None)
+    assert _missing(admin, project) == [(None, "box.gcode.3mf", 2)]
     _write(admin, project, file, 30, plate=2)
     assert _made(admin, project) == (1, 4)
     _write(admin, project, file, 40)
@@ -219,10 +357,16 @@ def test_prints_that_say_nothing_of_the_object(admin: Browser) -> None:
     assert _made(admin, project) is None
     assert {one["lost_cost"] for one in reload(admin, project)["prints"]} == {None}
     # Another currency does not add up with the first one, and the last one is the one of today.
+    # The clips of before are there all the same.
     settings = {"filament_price": 100, "currency": "USD"}
     admin.send("PUT", "/integrations/cost", {"enabled": True, "settings": settings})
     _write(admin, project, clip, 20)
-    assert reload(admin, project)["made"] == {"objects": 1, "each": 2, "currency": "USD"}
+    assert reload(admin, project)["made"] == {
+        "objects": 3,
+        "each": 2,
+        "currency": "USD",
+        "missing": [],
+    }
 
 
 def test_a_new_version_makes_the_same_part(admin: Browser) -> None:

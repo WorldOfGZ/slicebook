@@ -695,17 +695,31 @@ class UndrawnFile(BaseModel):
     light: bool = Field(description="Whether there is a light copy of it")
 
 
+class MissingPart(BaseModel):
+    """A part of an object that no print made yet."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    name: str | None = Field(description="Null when the objects of its plate are not told apart")
+    file: str = Field(description="The name of the file that makes it")
+    plate: int | None = Field(description="For a part without a name, when its file has several")
+
+
 class Made(BaseModel):
-    """What the prints of a project gave, among those that have a cost in the same currency."""
+    """What the prints of a project gave."""
 
     model_config = ConfigDict(from_attributes=True)
 
     objects: int = Field(description="How many are complete, with each of their parts")
     each: float | None = Field(
-        description="What one came to: all that was spent for them, what failed included, without "
-        "the parts that wait for others, nor the hardware. Null while there is none"
+        description="What one came to, among the prints that have a cost in this currency: all "
+        "that was spent for them, what failed included, without the parts that wait for others, "
+        "nor the hardware. Null while those prints do not make a complete one"
     )
     currency: str
+    missing: list[MissingPart] = Field(
+        description="What the first object still needs. Empty once there is one"
+    )
 
 
 class ProjectView(BaseModel):

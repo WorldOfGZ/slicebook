@@ -1394,6 +1394,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/prints/costs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Price Prints
+         * @description Work out what the prints without a cost came to, with the prices of today.
+         */
+        post: operations["pricePrints"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/prints/{print_id}": {
         parameters: {
             query?: never;
@@ -3582,7 +3602,7 @@ export interface components {
         };
         /**
          * Made
-         * @description What the prints of a project gave, among those that have a cost in the same currency.
+         * @description What the prints of a project gave.
          */
         Made: {
             /**
@@ -3592,11 +3612,16 @@ export interface components {
             objects: number;
             /**
              * Each
-             * @description What one came to: all that was spent for them, what failed included, without the parts that wait for others, nor the hardware. Null while there is none
+             * @description What one came to, among the prints that have a cost in this currency: all that was spent for them, what failed included, without the parts that wait for others, nor the hardware. Null while those prints do not make a complete one
              */
             each: number | null;
             /** Currency */
             currency: string;
+            /**
+             * Missing
+             * @description What the first object still needs. Empty once there is one
+             */
+            missing: components["schemas"]["MissingPart"][];
         };
         /**
          * MaterialView
@@ -3657,6 +3682,27 @@ export interface components {
              * Format: date-time
              */
             since: string;
+        };
+        /**
+         * MissingPart
+         * @description A part of an object that no print made yet.
+         */
+        MissingPart: {
+            /**
+             * Name
+             * @description Null when the objects of its plate are not told apart
+             */
+            name: string | null;
+            /**
+             * File
+             * @description The name of the file that makes it
+             */
+            file: string;
+            /**
+             * Plate
+             * @description For a part without a name, when its file has several
+             */
+            plate: number | null;
         };
         /**
          * NamedPrinter
@@ -11013,6 +11059,62 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Print"];
                 };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    pricePrints: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Unauthorized */
             401: {
