@@ -2,6 +2,7 @@
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import { isPlain } from '@/browser';
 import FileName from '@/components/FileName.vue';
 import MarkdownText from '@/components/MarkdownText.vue';
 import UiButton from '@/components/UiButton.vue';
@@ -9,7 +10,7 @@ import { framed } from '@/framing';
 import { useMeasures, useSizes } from '@/i18n/format';
 import { formatOf } from '@/three/read';
 
-import { address, type PublicFile, type PublicView } from './link';
+import { address, download, type PublicFile, type PublicView } from './link';
 
 /** A project without its workshop: objects, files, notes and photos. */
 const props = defineProps<{ view: PublicView }>();
@@ -63,6 +64,23 @@ function describe(file: PublicFile): string {
     .join(', ');
 }
 
+/** What is being asked for, and what could not be had. */
+const asked = ref<string>();
+const refused = ref<string>();
+async function take(path: string, event: MouseEvent): Promise<void> {
+  if (!isPlain(event)) return;
+  event.preventDefault();
+  asked.value = path;
+  refused.value = undefined;
+  try {
+    await download(path);
+  } catch {
+    refused.value = path;
+  } finally {
+    asked.value = undefined;
+  }
+}
+
 /** The whole screen for the object. "Back" leaves it, without storing anything. */
 const large = ref(false);
 function enlarge(value: boolean): void {
@@ -82,8 +100,11 @@ onBeforeUnmount(() => window.removeEventListener('popstate', onBack));
         <h1>{{ view.title }}</h1>
         <p v-if="view.description" class="description">{{ view.description }}</p>
         <div v-if="view.files.length > 1">
-          <UiButton variant="primary" :href="address('all')" download>{{ t('share.download_all') }}</UiButton>
+          <UiButton variant="primary" :href="address('all')" download :busy="asked === 'all'" @click="take('all', $event)">
+            {{ t('share.download_all') }}
+          </UiButton>
         </div>
+        <p v-if="refused === 'all'" class="error" role="alert">{{ t('share.download_failed') }}</p>
       </header>
 
       <div v-if="source || picture" class="object">
@@ -118,9 +139,12 @@ onBeforeUnmount(() => window.removeEventListener('popstate', onBack));
               :href="address(`files/${file.id}`)"
               download
               :aria-label="t('share.download_one', { name: file.name })"
+              :busy="asked === `files/${file.id}`"
+              @click="take(`files/${file.id}`, $event)"
             >
               {{ t('share.download') }}
             </UiButton>
+            <p v-if="refused === `files/${file.id}`" class="error" role="alert">{{ t('share.download_failed') }}</p>
           </li>
         </ul>
       </section>
@@ -243,6 +267,11 @@ ul {
   overflow-wrap: anywhere;
   text-align: left;
   cursor: pointer;
+}
+
+.error {
+  flex: 1 0 100%;
+  color: var(--danger);
 }
 
 .files button[aria-current] {

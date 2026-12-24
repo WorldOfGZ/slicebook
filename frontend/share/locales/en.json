@@ -16,6 +16,7 @@
   "share": {
     "download": "Download",
     "download_all": "Download everything",
+    "download_failed": "This download did not work. Try again later, or tell the person who gave you this link.",
     "download_one": "Download {name}",
     "failed_text": "Check your connection, then try again.",
     "failed_title": "The page does not answer",
@@ -47,6 +48,8 @@
     "gestures": "Drag to turn, pinch or use the wheel to zoom.",
     "label": "{name}, in three dimensions",
     "loading": "Loading the object, {percent} %",
+    "missing": "The file of version {number} is not in the library any more. Someone may have moved or deleted it by hand.",
+    "refused": "The server could not give the file of version {number}. Its logs say why.",
     "reset": "Reset the view",
     "show": "Show the object ({size})"
   }

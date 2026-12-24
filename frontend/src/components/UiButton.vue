@@ -14,7 +14,15 @@ const emit = defineEmits<{ click: [event: MouseEvent] }>();
 </script>
 
 <template>
-  <a v-if="href" class="button" :class="variant" :href="href"><slot /></a>
+  <a
+    v-if="href"
+    class="button"
+    :class="variant"
+    :href="href"
+    :aria-disabled="busy || undefined"
+    :aria-busy="busy || undefined"
+    @click="busy ? $event.preventDefault() : emit('click', $event)"
+  ><slot /></a>
   <button
     v-else
     class="button"

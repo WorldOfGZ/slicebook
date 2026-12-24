@@ -12276,6 +12276,18 @@
               "title": "Key"
             },
             "description": "From unlock"
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Only to know whether it can be had",
+              "default": false,
+              "title": "View"
+            },
+            "description": "Only to know whether it can be had"
           }
         ],
         "responses": {
@@ -12550,7 +12562,8 @@
           "none",
           "pending",
           "done",
-          "failed"
+          "failed",
+          "away"
         ],
         "title": "Analysis",
         "description": "Whether what a file says about itself was read (services/analysis.py)."

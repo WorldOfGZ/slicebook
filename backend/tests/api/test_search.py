@@ -207,6 +207,15 @@ def test_a_damaged_export_says_so(admin: Browser) -> None:
     assert [version["number"] for version in arm["versions"]] == [1, 3]
 
 
+@pytest.mark.parametrize("lost", ["arm.stl/v001_arm.stl", "_attachments/*"])
+def test_an_export_is_whole_or_is_not(admin: Browser, lost: str) -> None:
+    """Some browsers keep an archive that stops in the middle, and nobody sees that it is cut."""
+    project = _rich(admin)
+    next(folder(project).glob(lost)).unlink()
+    answer = admin.send_raw(f"/projects/{project['id']}/export")
+    assert (answer.status_code, answer.json()["code"]) == (404, "file_missing")
+
+
 @pytest.mark.parametrize("kind", ["files", "photos"])
 def test_an_export_keeps_what_stands_for_it(admin: Browser, kind: str) -> None:
     """A file or a photo, which get another identifier."""

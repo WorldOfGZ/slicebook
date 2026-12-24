@@ -64,9 +64,23 @@ test('a file keeps all its versions', async ({ page, isMobile, checkAccessibilit
   }
   const file = await download;
   expect(file.suggestedFilename()).toBe('v001_arm.stl');
+  const here = page.url();
   const chunks: Buffer[] = [];
   for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);
   expect(Buffer.concat(chunks).equals(cube('first'))).toBe(true);
+
+  // The browser would show the answer of the server in the place of the page.
+  const json = { code: 'file_missing', message: 'gone', fields: [] };
+  await page.route('**/versions/1/content', (route) => route.fulfill({ status: 404, json }));
+  if (isMobile) await page.getByRole('link', { name: 'Download' }).click();
+  else {
+    await page.getByRole('button', { name: 'Other ways to open arm.stl' }).click();
+    await page.getByRole('menuitem', { name: 'Download' }).click();
+  }
+  await expect(page.getByRole('alert')).toContainText('This file is not in the library any more.');
+  expect(page.url()).toBe(here);
+  await checkAccessibility();
+  await page.unroute('**/versions/1/content');
 
   await page.getByRole('button', { name: 'Actions on arm.stl' }).click();
   await page.getByRole('menuitem', { name: 'Restore this version' }).click();

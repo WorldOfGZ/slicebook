@@ -11,7 +11,19 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 
 ### Fixes
 
-- None.
+- A file that the disk refuses to give, for example because of the access rights of a NAS, is no longer said to be missing. The
+  logs give the reason, and **Check now** tells both apart. A file that is really missing leaves a warning in the logs.
+- A network share can deny, from memory, a file that is there. Slicebook now lists the folder before it says that a file is
+  missing, and before it leaves one behind when it is deleted.
+- When two versions cannot be compared because the server does not give one of the files, the page names that version, and no
+  longer blames the device.
+- A download that fails no longer replaces the page with a line of code: the page stays, and says why. On a shared page, an
+  iPhone saved the error as if it were the file.
+- **Export (zip)** says when a file is missing. It gave an archive that stopped in the middle, which some browsers kept as if
+  it were whole.
+- An update reads the sliced files again. One that the disk refused at that moment kept what the older version had found, for good.
+  Slicebook now says so, asks for it again by itself, and reads those that were left aside.
+- Objects of more than a million triangles can be compared: the page gave up before the end of the work.
 
 ### Breaking changes
 

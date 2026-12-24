@@ -75,6 +75,37 @@ it('knows within seconds that a worker is gone', async () => {
   expect(await second).toEqual(object());
 });
 
+it('waits for its turn, as long as the worker works for someone else', async () => {
+  const { compare } = await import('@/three/reader');
+  const [before, tell] = [vi.fn(), vi.fn()];
+  void compare(SOURCE, OTHER, before);
+  const id = first().asked[0]?.id;
+  // Someone chose another version meanwhile.
+  const next = compare(SOURCE, { ...OTHER, url: '/3' }, tell);
+  for (let at = 1; at <= 5; at += 1) {
+    await vi.advanceTimersByTimeAsync(8_000);
+    first().say({ id, share: at / 10 });
+  }
+  expect(first().terminate).not.toHaveBeenCalled();
+  expect(before).toHaveBeenCalledTimes(5);
+  // The share of another question is not its own.
+  expect(tell).not.toHaveBeenCalled();
+  first().say({ result: object() });
+  expect(await next).toEqual(object());
+});
+
+it('tells what the server refused from what this device could not do', async () => {
+  const { load } = await import('@/three/reader');
+  const { Refused } = await import('@/three/refused');
+  const lost = load(SOURCE).catch((cause: unknown) => cause);
+  first().say({ error: 'Error: answer 404 file_missing', refused: ['/1', 404, 'file_missing'] });
+  const refused = await lost;
+  expect(refused).toBeInstanceOf(Refused);
+  expect(refused).toMatchObject({ url: '/1', status: 404, code: 'file_missing', message: 'answer 404 file_missing' });
+  // Asking again at once would change nothing.
+  expect(PretendWorker.all).toHaveLength(1);
+});
+
 it('does not count the time spent in the background', async () => {
   const { load } = await import('@/three/reader');
   const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);

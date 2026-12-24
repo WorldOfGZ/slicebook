@@ -5,15 +5,18 @@ const PRECISION = 100;
 /** So that round numbers, the most common ones, are far from where rounding hesitates. */
 const ASIDE = 0.2718;
 const HALF = 2 ** 21;
+/** Triangles between two signs of life. */
+const BREATH = 4096;
 
 /** A number for each triangle, whatever its first corner. Two that differ get two numbers. */
-function namesOf(positions: Float32Array, [x, y, z]: Offset): Float64Array {
+function namesOf(positions: Float32Array, [x, y, z]: Offset, alive: () => void): Float64Array {
   const names = new Float64Array(positions.length / 9);
   const by = [x, y, z];
   const corners = [0, 0, 0];
   const place = (at: number, axis: number) =>
     Math.round(((positions[at + axis] as number) + (by[axis] as number)) * PRECISION + ASIDE);
   for (let triangle = 0; triangle < names.length; triangle += 1) {
+    if (triangle % BREATH === 0) alive();
     for (let corner = 0; corner < 3; corner += 1) {
       const at = triangle * 9 + corner * 3;
       const hash = Math.imul(place(at, 0), 73_856_093) ^ Math.imul(place(at, 1), 19_349_663) ^ Math.imul(place(at, 2), 83_492_791);
@@ -45,23 +48,30 @@ export interface Shared {
 
 /**
  * The triangles that two versions have in common, at the place where they have the most. Most of an
- * object stays as it was from one version to the next, and does not need a longer look.
+ * object stays as it was from one version to the next, and does not need a longer look. `alive` is
+ * called all along: with millions of triangles, it takes longer than the page waits without any news.
  */
 export function shareOf(
   [current, codes]: [Float32Array, Uint32Array?], [previous, others]: [Float32Array, Uint32Array?], places: readonly Offset[],
+  alive: () => void = () => undefined,
 ): Shared {
-  const names = namesOf(current, [0, 0, 0]);
+  const names = namesOf(current, [0, 0, 0], alive);
   const known = new Map<number, number>();
-  for (const [triangle, name] of names.entries()) known.set(name, codes?.[triangle] ?? 0);
+  for (const [triangle, name] of names.entries()) {
+    if (triangle % BREATH === 0) alive();
+    known.set(name, codes?.[triangle] ?? 0);
+  }
   let best: { offset: Offset; found: number; there: Float64Array } | undefined;
   for (const offset of places) {
-    const there = namesOf(previous, offset);
+    const there = namesOf(previous, offset, alive);
     const found = there.reduce((sum, name) => sum + (known.has(name) ? 1 : 0), 0);
     if (!best || found > best.found) best = { offset, found, there };
     if (found === there.length) break;
   }
   const { offset, there } = best ?? { offset: [0, 0, 0] as Offset, there: new Float64Array() };
+  alive();
   const before = new Set(there);
+  alive();
   const mine = Uint8Array.from(names, (name) => (before.has(name) ? 1 : 0));
   const theirs = Uint8Array.from(there, (name) => (known.has(name) ? 1 : 0));
   const kept = mine.reduce((sum, one) => sum + one, 0);

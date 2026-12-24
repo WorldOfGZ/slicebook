@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 from conftest import Browser
-from library import CUBE, TALLER, add_version, folder, new_project, picture, upload
+from library import CUBE, TALLER, add_version, folder, new_project, picture, refused, upload
 
 from slicebook.__main__ import main
 from slicebook.core.config import get_settings
@@ -230,6 +230,14 @@ def test_what_is_missing_or_changed(
     admin.send("DELETE", f"/projects/{project['id']}/files/{arm['id']}")
     left = admin.send("GET", "/library/check").json()["last"]["damaged"]
     assert len(left) == 3
+
+
+def test_a_file_that_is_refused_is_not_missing(admin: Browser) -> None:
+    """Someone would look for it, when only its access rights have to change."""
+    add_version(admin, new_project(admin))
+    with refused("v001_bracket.stl"):
+        damaged = _check(admin)["last"]["damaged"]
+    assert [one["trouble"] for one in damaged] == ["unreadable"]
 
 
 def test_a_share_that_went_away_is_not_a_library_that_lost_everything(admin: Browser) -> None:

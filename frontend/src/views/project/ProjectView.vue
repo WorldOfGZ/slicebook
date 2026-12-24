@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
 import { useAction } from '@/api/action';
-import { api, connection as server, type Offer, type Photo, type Print, type Project, type ProjectFile, unwrap } from '@/api/client';
+import { api, connection as server, type ErrorCode, type Offer, type Photo, type Print, type Project, type ProjectFile, unwrap } from '@/api/client';
 import { connection } from '@/browser';
 import { plain } from '@/api/plain';
 import type { Difference, Shown } from '@/components/ObjectViewer.vue';
@@ -16,21 +16,25 @@ import UiConfirm from '@/components/UiConfirm.vue';
 import UiEmpty from '@/components/UiEmpty.vue';
 import UiIcon from '@/components/UiIcon.vue';
 import UiMenu from '@/components/UiMenu.vue';
+import UiNotice from '@/components/UiNotice.vue';
 import { isCut } from '@/framing';
 import { useSizes } from '@/i18n/format';
 import { canOpen, hasSlicers } from '@/slicers';
 import { useSession } from '@/stores/session';
 import { HEAVY } from '@/three/read';
 import { prepare } from '@/three/reader';
+import { Refused } from '@/three/refused';
 
 import CompareChoice from './CompareChoice.vue';
 import { addsUp } from './complete';
 import CompleteDialog from './CompleteDialog.vue';
 import CoverDialog from './CoverDialog.vue';
 import { printable } from './again';
+import { downloadProject } from './download';
+import DownloadButton from './DownloadButton.vue';
 import FileList from './FileList.vue';
 import FilePanel from './FilePanel.vue';
-import { before, type Chosen, contentOf, currentOf, photosIn, pictureOf, sourceOf, standIns } from './files';
+import { before, type Chosen, currentOf, photosIn, pictureOf, sourceOf, standIns } from './files';
 import LinksSection from './LinksSection.vue';
 import MembersDialog from './MembersDialog.vue';
 import NotesSection from './NotesSection.vue';
@@ -180,12 +184,13 @@ const large = computed({
 
 const shown = shallowRef<Shown>();
 const difference = shallowRef<Difference>();
-const failed = ref(false);
+/** The object is not there, and why when the server said it. */
+const failed = shallowRef<{ code?: ErrorCode }>();
 watch(
   [() => file.value?.id, () => version.value?.number, plate],
   ([nextFile, nextNumber], [oldFile, oldNumber]) => {
     shown.value = difference.value = undefined;
-    failed.value = false;
+    failed.value = undefined;
     if (nextFile === oldFile && nextNumber === oldNumber) return;
     comparing.value = false;
     plate.value = picked.value = undefined;
@@ -283,7 +288,7 @@ async function onLoaded(object: Shown): Promise<void> {
 
 /** The file may be out of reach because a sign-in has ended, which only the server can tell. */
 function onFailed(problem: unknown): void {
-  failed.value = true;
+  failed.value = { code: (problem instanceof Refused && (problem.code as ErrorCode)) || undefined };
   server.onProblem?.(problem);
   void session.load();
 }
@@ -396,10 +401,9 @@ function covered(now: Project): void {
   if (chosen && !chosen.object && !chosen.photoId) select(now.files.find(({ id }) => id === now.cover));
 }
 
-/** The browser saves the archive while the server writes it. */
-function exportAll(): void {
-  window.location.assign(`/api/v1/projects/${id.value}/export`);
-}
+const leaving = useAction();
+const exportAll = () => void leaving.run(() => downloadProject(id.value));
+watch(id, () => (leaving.error.value = undefined));
 
 async function remove(): Promise<void> {
   const done = await removal.run(() =>
@@ -449,6 +453,11 @@ function drop(files: File[]): void {
           <h1>{{ project.title }}</h1>
           <UiMenu :label="t('project.menu')" :items="menu" />
         </div>
+        <UiNotice v-if="leaving.error.value" kind="danger">
+          <span role="alert">
+            {{ t(leaving.error.value === 'file_missing' ? 'project.export_failed' : `errors.${leaving.error.value}`) }}
+          </span>
+        </UiNotice>
       </header>
       <div class="about">
         <p class="muted">{{ t(`status.${project.status}`) }}</p>
@@ -492,7 +501,7 @@ function drop(files: File[]): void {
           <UiButton v-if="source && heavy" @click="accepted = source.url">
             {{ t('viewer.show', { size: size(version?.size ?? 0) }) }}
           </UiButton>
-          <p v-else-if="failed" class="muted">{{ t('viewer.failed') }}</p>
+          <p v-else-if="failed" class="muted">{{ t(failed.code ? `errors.${failed.code}` : 'viewer.failed') }}</p>
         </template>
       </div>
 
@@ -553,12 +562,7 @@ function drop(files: File[]): void {
           {{ t(file ? 'files.add_version' : 'files.add') }}
         </UiButton>
         <UiButton v-if="reprint" @click="reprinting = true">{{ t('reprint.title') }}</UiButton>
-        <UiButton
-          v-if="chosen && !openable"
-          :href="contentOf(project, chosen)"
-        >
-          {{ t('common.download') }}
-        </UiButton>
+        <DownloadButton v-if="chosen && !openable" class="download" :project="project" :chosen="chosen" />
         <UiButton
           v-if="file && isOwner"
           :variant="gated ? 'muted' : 'secondary'"
@@ -701,6 +705,12 @@ h1 {
 
 .actions > .primary {
   flex: 1 0 auto;
+}
+
+/* What went wrong needs the whole line, and the button does not. */
+.download:has([role='alert']) {
+  flex: 1 0 100%;
+  justify-items: start;
 }
 
 /* Edge to edge, like the front of a workbench */

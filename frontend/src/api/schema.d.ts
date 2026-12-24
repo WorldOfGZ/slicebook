@@ -2517,7 +2517,7 @@ export interface components {
          * @description Whether what a file says about itself was read (services/analysis.py).
          * @enum {string}
          */
-        Analysis: "none" | "pending" | "done" | "failed";
+        Analysis: "none" | "pending" | "done" | "failed" | "away";
         /**
          * ApiError
          * @description Body of every error response.
@@ -14245,6 +14245,8 @@ export interface operations {
             query?: {
                 /** @description From unlock */
                 key?: string | null;
+                /** @description Only to know whether it can be had */
+                view?: boolean;
             };
             header?: never;
             path: {

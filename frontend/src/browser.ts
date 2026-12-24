@@ -50,6 +50,23 @@ export function saveText(name: string, text: string, type = 'text/plain'): void 
   URL.revokeObjectURL(link.href);
 }
 
+/** Go to an address as a click on a link does. The page stays when a program or a download takes it. */
+export function follow(address: string): void {
+  const link = document.createElement('a');
+  link.href = address;
+  // In the page: a browser only opens a program for a link that is there.
+  document.body.append(link);
+  link.click();
+  link.remove();
+}
+
+/** Give up the rest of an answer, once its beginning told enough. Nothing waits for that. */
+export const drop = (body?: ReadableStream | null): void => void body?.cancel().catch(() => undefined);
+
+/** Whether a click on a link asks for nothing more. With a key, it opens a tab or saves: the browser knows how. */
+export const isPlain = ({ altKey, ctrlKey, metaKey, shiftKey }: MouseEvent): boolean =>
+  !(altKey || ctrlKey || metaKey || shiftKey);
+
 /** The secret of a one-time link, then out of the address bar and of the history. */
 export function takeSecret(): string {
   const secret = window.location.hash.slice(1);

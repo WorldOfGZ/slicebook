@@ -47,6 +47,8 @@ class Analysis(StrEnum):
     PENDING = "pending"
     DONE = "done"
     FAILED = "failed"
+    # The disk did not give it when it was to be read. It is asked for again later.
+    AWAY = "away"
 
 
 class Result(StrEnum):

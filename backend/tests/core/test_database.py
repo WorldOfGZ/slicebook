@@ -387,6 +387,39 @@ def test_files_that_are_there_make_one_object() -> None:
     command.downgrade(alembic_config(), "0029")
 
 
+def test_files_that_an_update_left_aside_are_read_again() -> None:
+    """Those with what an older version had found, and those that may only have been refused."""
+    _start_from("0030")
+    with get_engine().connect() as connection:
+        _fill(connection)
+    tables = ("file_versions", "waiting_files")
+
+    def state(analysis: str, details: object) -> list[str | None]:
+        values = {"analysis": analysis, "details": details and json.dumps(details)}
+        command.downgrade(alembic_config(), "0030")
+        with get_engine().connect() as connection:
+            for table in tables:
+                query = f"UPDATE {table} SET analysis = :analysis, details = :details"  # noqa: S608
+                connection.execute(text(query), values)
+            connection.commit()
+        command.upgrade(alembic_config(), "0031")
+        return states()
+
+    def states() -> list[str | None]:
+        with get_engine().connect() as connection:
+            queries = (f"SELECT analysis FROM {table}" for table in tables)  # noqa: S608
+            return [connection.scalar(text(query)) for query in queries]
+
+    assert state("done", {"plates": []}) == ["pending"] * 2
+    assert state("done", {"plates": [], "photos": 0}) == ["done"] * 2
+    assert state("failed", None) == ["pending"] * 2
+    assert state("none", None) == ["none"] * 2
+    # An older version does not know those that are out of reach.
+    assert state("away", None) == ["away"] * 2
+    command.downgrade(alembic_config(), "0030")
+    assert states() == ["pending"] * 2
+
+
 def test_notes_that_are_there_start_without_a_history() -> None:
     """Nobody knows what they said before."""
     _start_from("0027")

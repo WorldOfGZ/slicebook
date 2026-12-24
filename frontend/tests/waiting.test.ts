@@ -286,6 +286,7 @@ describe('the picture of a file that waits', () => {
     await start([
       one('plate', { name: 'plate.gcode.3mf', picture: null, plate: 1, analysis: 'done' }),
       one('read', { name: 'read.3mf', picture: null, analysis: 'pending' }),
+      one('refused', { name: 'refused.3mf', picture: null, analysis: 'away' }),
       one('huge', { picture: null, size: 200_000_000 }),
       one('notes', { name: 'notes.pdf', picture: null }),
     ]);

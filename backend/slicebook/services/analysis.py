@@ -2,11 +2,13 @@
 
 Each file is read by a process of its own, with little memory and little time: a file made to
 exhaust a parser only loses its details (metadata/__main__.py).
+
+A file that the disk refuses is not one that says nothing: it is asked for again later.
 """
 
 import tempfile
+import time
 import uuid
-from contextlib import suppress
 from pathlib import Path
 from threading import Event, Thread
 from typing import Any
@@ -15,7 +17,7 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
 from slicebook.core.database import open_database
-from slicebook.core.errors import AppError
+from slicebook.core.errors import AppError, ErrorCode
 from slicebook.core.logging import get_logger
 from slicebook.metadata.__main__ import EXTENSIONS
 from slicebook.metadata.details import Details
@@ -28,6 +30,10 @@ logger = get_logger(__name__)
 _SECONDS = 90
 # In bytes. The details of a file go with every page that shows it.
 _LONGEST = 1024 * 1024
+# What the disk refused is asked for again, soon at first, then less and less often.
+_SOON = 60
+_LATE = 24 * 60 * 60
+_KINDS = (FileVersion, WaitingFile)
 # One in the application. The tests start several.
 _readers: set[Reader] = set()
 
@@ -49,7 +55,7 @@ def catch_up(db: Session) -> None:
     except OSError as exc:
         logger.warning("the pictures cannot be listed", error=type(exc).__name__)
         return
-    for kind in (FileVersion, WaitingFile):
+    for kind in _KINDS:
         # What was read has a folder too, even without any picture.
         drawn = func.json_type(kind.picture) == "object"
         about = select(kind.id).where(or_(drawn, kind.analysis == Analysis.DONE))
@@ -97,17 +103,56 @@ class Reader:
         self._thread.join()
 
     def _run(self) -> None:
+        # When to ask again for what was out of reach. At once for what was before the last stop.
+        due: float | None = time.monotonic()
+        pause = _SOON
         while True:
-            self._something.wait()
+            self._something.wait(None if due is None else max(0, due - time.monotonic()))
             self._something.clear()
-            try:
-                with open_database() as db:
-                    while not self._stopped and read_next(db):
-                        pass
-            except Exception as exc:
-                logger.error("analysis failed", error=type(exc).__name__, exc_info=exc)
             if self._stopped:
                 return
+            again = due is not None and time.monotonic() >= due
+            left = True
+            try:
+                with open_database() as db:
+                    if again:
+                        ask_again(db)
+                    while not self._stopped and read_next(db):
+                        pass
+                    left = _some_are_away(db)
+            except Exception as exc:
+                logger.error("analysis failed", error=type(exc).__name__, exc_info=exc)
+            if not left:
+                due, pause = None, _SOON
+            elif again or due is None:
+                due, pause = time.monotonic() + pause, min(2 * pause, _LATE)
+
+
+def ask_again(db: Session) -> None:
+    """Put back in the queue what the disk did not give."""
+    for kind in _KINDS:
+        away = update(kind).where(kind.analysis == Analysis.AWAY)
+        db.execute(away.values(analysis=Analysis.PENDING))
+    db.commit()
+
+
+def _some_are_away(db: Session) -> bool:
+    found = (select(kind.id).where(kind.analysis == Analysis.AWAY).limit(1) for kind in _KINDS)
+    return any(db.scalar(query) is not None for query in found)
+
+
+def _put_off(db: Session, one: FileVersion | WaitingFile) -> None:
+    """Leave a file for later. When the whole library is away, leave them all at once."""
+    kind, one_id = type(one), one.id
+    try:
+        library.check_present()
+    except AppError:
+        for each in _KINDS:
+            waiting = update(each).where(each.analysis == Analysis.PENDING)
+            db.execute(waiting.values(analysis=Analysis.AWAY))
+    else:
+        db.execute(update(kind).where(kind.id == one_id).values(analysis=Analysis.AWAY))
+    db.commit()
 
 
 def read_next(db: Session) -> bool:
@@ -133,14 +178,12 @@ def _read_a_version(db: Session) -> bool:
         version.analysis = Analysis.NONE
         db.commit()
         return True
-    details: dict[str, Any] | None = None
     try:
-        path = library.existing(project.folder, file.name, version.filename)
-        details = _read(path, names.split(file.name)[1].lower(), version.id)
-    except AppError:
-        # Renamed, deleted or away. The storage layer has logged it.
-        pass
-    _save(db, project.id, version.id, details)
+        details = _read(file.name, version.id, project.folder, file.name, version.filename)
+    except _Away:
+        _put_off(db, version)
+    else:
+        _save(db, project.id, version.id, details)
     return True
 
 
@@ -151,10 +194,11 @@ def _read_a_waiting_file(db: Session) -> bool:
     if waiting is None:
         return False
     waiting_id = waiting.id
-    details: dict[str, Any] | None = None
-    with suppress(AppError):
-        path = library.existing(library.WAITING, waiting.filename)
-        details = _read(path, names.split(waiting.name)[1].lower(), waiting_id)
+    try:
+        details = _read(waiting.name, waiting_id, library.WAITING, waiting.filename)
+    except _Away:
+        _put_off(db, waiting)
+        return True
     with locks.held(waiting_id):
         db.expire_all()
         now = db.get(WaitingFile, waiting_id)
@@ -168,7 +212,27 @@ def _read_a_waiting_file(db: Session) -> bool:
     return True
 
 
-def _read(path: Path, extension: str, version_id: uuid.UUID) -> dict[str, Any] | None:
+class _Away(Exception):
+    """The disk did not give the file. It may do so later."""
+
+
+def _read(name: str, version_id: uuid.UUID, *place: str) -> dict[str, Any] | None:
+    """What a file says, or nothing when it cannot be understood or was deleted by hand."""
+    try:
+        path = library.readable(*place)
+        details = _understand(path, names.split(name)[1].lower(), version_id)
+        if details is None:
+            # It says nothing, unless the disk went away while it was being read.
+            library.readable(*place)
+    except AppError as exc:
+        # The storage layer has logged it.
+        if exc.code == ErrorCode.FILE_MISSING:
+            return None
+        raise _Away from exc
+    return details
+
+
+def _understand(path: Path, extension: str, version_id: uuid.UUID) -> dict[str, Any] | None:
     with tempfile.TemporaryDirectory() as folder:
         try:
             printed = isolated.run(

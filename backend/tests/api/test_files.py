@@ -1,6 +1,7 @@
 """Sending files, and what becomes of them in the library."""
 
 import errno
+import shutil
 import uuid
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -8,15 +9,18 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import structlog
 from conftest import Browser
 from library import (
     CUBE,
     TALLER,
     add_version,
+    denied,
     folder,
     manifest,
     new_project,
     picture,
+    refused,
     reload,
     send_piece,
     sha256,
@@ -248,9 +252,51 @@ def test_downloading_gives_the_file_back(admin: Browser) -> None:
     assert answer.headers["Cache-Control"] == "no-store"
     assert admin.send("GET", _path(project, file, "/versions/2/content")).status_code == 404
 
+
+def test_a_file_that_is_missing_and_one_that_is_refused(admin: Browser) -> None:
+    """Both are told apart, also in the logs: only one of them has to be found again."""
+    project = new_project(admin)
+    file = add_version(admin, project).json()
+    path = _path(project, file, "/versions/1/content")
+    with refused("v001_bracket.stl"), structlog.testing.capture_logs() as logs:
+        answer = admin.send("GET", path)
+    assert (answer.status_code, answer.json()["code"]) == (503, "library_unavailable")
+    assert [one["error"] for one in logs if one["event"] == "the disk failed"] == ["EACCES"]
+    assert admin.send_raw(path).content == CUBE
+
     (folder(project) / "bracket.stl" / "v001_bracket.stl").unlink()
-    gone = admin.send("GET", _path(project, file, "/versions/1/content"))
+    with structlog.testing.capture_logs() as logs:
+        gone = admin.send("GET", path)
     assert (gone.status_code, gone.json()["code"]) == (404, "file_missing")
+    told = [one["event"] for one in logs if one["log_level"] == "warning"]
+    assert told == ["a file is missing from the library"]
+    assert "bracket" not in str(logs)
+
+
+def test_a_share_that_denies_a_file_is_asked_again(admin: Browser) -> None:
+    """Nobody is told that a file is gone while it is in its folder."""
+    project = new_project(admin)
+    file = add_version(admin, project).json()
+    path = _path(project, file, "/versions/1/content")
+    with denied("v001_bracket.stl"), structlog.testing.capture_logs() as logs:
+        assert admin.send_raw(path).content == CUBE
+    told = [one["event"] for one in logs if one["log_level"] == "warning"]
+    assert told == ["the library denied a file that is there"]
+
+    with denied("v001_bracket.stl", for_good=True), structlog.testing.capture_logs() as logs:
+        answer = admin.send("GET", path)
+    assert (answer.status_code, answer.json()["code"]) == (503, "library_unavailable")
+    # Windows has another name for it.
+    stale = errno.errorcode[errno.ESTALE]
+    assert [one["error"] for one in logs if one["event"] == "the disk failed"] == [stale]
+    assert "bracket" not in str(logs)
+
+    # Its folder is gone too, then the whole library: only this last one can come back by itself.
+    shutil.rmtree(folder(project) / "bracket.stl")
+    assert admin.send("GET", path).json()["code"] == "file_missing"
+    for left in get_settings().library_dir.iterdir():
+        shutil.rmtree(left)
+    assert admin.send("GET", path).json()["code"] == "library_unavailable"
 
 
 def test_restoring_adds_a_version(admin: Browser) -> None:

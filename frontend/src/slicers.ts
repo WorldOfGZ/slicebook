@@ -1,4 +1,5 @@
 import { api, type Project, unwrap } from '@/api/client';
+import { follow } from '@/browser';
 import type { Chosen } from '@/views/project/files';
 
 /**
@@ -68,10 +69,5 @@ export async function openIn(slicer: Slicer, project: Project, { file, version }
       params: { path: { project_id: project.id, file_id: file.id, number: version.number } },
     }),
   );
-  const link = document.createElement('a');
-  link.href = slicer.link(`${window.location.origin}${path}`);
-  // In the page: a browser only opens a program for a link that is there.
-  document.body.append(link);
-  link.click();
-  link.remove();
+  follow(slicer.link(`${window.location.origin}${path}`));
 }

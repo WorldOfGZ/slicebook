@@ -6,6 +6,7 @@ import { boundsOf, centring, measure, move } from '@/three/mesh';
 import { readObj } from '@/three/obj';
 import { unpaint } from '@/three/paint';
 import { formatOf, read } from '@/three/read';
+import { Refused } from '@/three/refused';
 import { readStl } from '@/three/stl';
 import { lightsOf, normalsOf, paint } from '@/three/surface';
 import { readThreeMf } from '@/three/threemf';
@@ -374,6 +375,21 @@ describe('comparing', () => {
     }
   });
 
+  it('gives signs of life all along, and never goes back', () => {
+    // The page stops a worker that says nothing for ten seconds: each step has to say something.
+    // Many small boxes, of which the last one grows.
+    const parts = (last: number) => new Float32Array(Array.from({ length: 150 }, (_, i) => box([1, 1, i === 149 ? last : 1], [i * 2, 0, 0])).flat());
+    const tell = vi.fn();
+    const shares = () => tell.mock.calls.map(([share]) => share as number);
+    expect(compare(parts(1), parts(1), tell).same).toBe(true);
+    expect(shares().length).toBeGreaterThan(3);
+    tell.mockClear();
+    expect(compare(parts(2), parts(1), tell).added).toBeGreaterThan(0);
+    // Two trees, their edges, and the triangles that both have: all of it before anything is marked.
+    expect(shares().findIndex((share) => share > 0)).toBeGreaterThan(50);
+    expect(shares()).toEqual(shares().toSorted((a, b) => a - b));
+  });
+
   it('is not fooled by a part that was saved elsewhere', () => {
     const moved = new Float32Array(box([20, 20, 10], [200, -50, 3]));
     const result = compare(old, moved);
@@ -425,7 +441,9 @@ describe('the worker', () => {
 
   it('prepares objects, and reads each file once', async () => {
     const fetch = vi.fn(async (url: string) => {
-      if (url === '/lost') return new Response('', { status: 404 });
+      if (url === '/lost') return Response.json({ code: 'file_missing', message: '' }, { status: 404 });
+      if (url === '/proxy') return new Response('<h1>Not found</h1>', { status: 404 });
+      if (url === '/odd') return Response.json(null, { status: 404 });
       return new Response(binaryStl(url === '/empty' ? [] : box([10, 10, url === '/2' ? 8 : 5])));
     });
     vi.stubGlobal('fetch', fetch);
@@ -440,8 +458,12 @@ describe('the worker', () => {
     expect(compared.added).toBeCloseTo(300, -2);
     expect(compared.marks).toHaveLength(compared.current.positions.length / 9);
     expect(fetch).toHaveBeenCalledTimes(2);
-    for (const url of ['/lost', '/empty']) {
-      await expect(answer({ kind: 'load', source: { url, format: 'stl' } })).rejects.toThrow();
+    await expect(answer({ kind: 'load', source: { url: '/empty', format: 'stl' } })).rejects.toThrow('nothing to show');
+    // Whoever answers, and whatever it says.
+    for (const [url, code] of [['/lost', 'file_missing'], ['/proxy', ''], ['/odd', '']] as const) {
+      const lost = answer({ kind: 'compare', source: second, previous: { url, format: 'stl' } });
+      await expect(lost).rejects.toEqual(new Refused(url, 404, code));
+      await expect(lost).rejects.toMatchObject({ url, status: 404, code });
     }
   });
 });

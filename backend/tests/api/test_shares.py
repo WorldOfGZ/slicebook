@@ -13,7 +13,7 @@ import httpx2
 import pytest
 from conftest import PASSWORD, Browser
 from fastapi.testclient import TestClient
-from library import CUBE, TALLER, add_version, light, new_project, picture, reload, upload
+from library import CUBE, TALLER, add_version, folder, light, new_project, picture, reload, upload
 from metadata.test_clean import personal_project
 from metadata.test_readers import FIXTURES
 
@@ -280,11 +280,25 @@ def test_downloads_are_counted_once(admin: Browser, visitor: TestClient) -> None
     path = _share(admin, project)
     file = f"{path}/files/{_data(visitor, path).json()['files'][0]['id']}"
     visitor.get(f"{file}?view=1")
+    asked = visitor.get(f"{path}/all?view=1")
+    assert (asked.status_code, asked.content) == (204, b"")
     visitor.get(file, headers={"Range": "bytes=0-"})
     visitor.get(file, headers={"Range": "bytes=10-"})
     visitor.get(f"{path}/all")
     (share,) = admin.send("GET", f"/projects/{project['id']}/shares").json()
     assert share["downloads"] == 2
+
+
+def test_an_archive_is_whole_or_is_not(admin: Browser, visitor: TestClient) -> None:
+    """The page asks first: a phone would keep the error as if it were the archive."""
+    project = _full(admin)
+    path = _share(admin, project)
+    next(folder(project).rglob("v002_bracket.stl")).unlink()
+    for query in ("?view=1", ""):
+        answer = visitor.get(f"{path}/all{query}")
+        assert (answer.status_code, answer.json()["code"]) == (404, "file_missing")
+    (share,) = admin.send("GET", f"/projects/{project['id']}/shares").json()
+    assert share["downloads"] == 0
 
 
 def test_only_owners_share(admin: Browser, invite: Callable[..., Browser]) -> None:

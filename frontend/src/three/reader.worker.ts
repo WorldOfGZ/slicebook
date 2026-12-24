@@ -1,3 +1,4 @@
+import { Refused } from './refused';
 import type { Surface } from './surface';
 import { answer, type Question } from './worker';
 
@@ -29,7 +30,9 @@ self.addEventListener('message', async (event: MessageEvent<{ id: number; questi
     const result = await answer(question, tell);
     self.postMessage({ id, result }, { transfer: buffersOf(result) });
   } catch (cause) {
-    self.postMessage({ id, error: String(cause) });
+    // An error loses its kind on the way to the page.
+    const refused = cause instanceof Refused ? [cause.url, cause.status, cause.code] : undefined;
+    self.postMessage({ id, error: String(cause), refused });
   } finally {
     clearInterval(pulse);
   }

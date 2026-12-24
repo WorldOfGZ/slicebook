@@ -16,7 +16,7 @@ import SearchView from '@/views/SearchView.vue';
 import ImportPage from '@/views/settings/ImportPage.vue';
 import SharesPage from '@/views/settings/SharesPage.vue';
 
-import { agree, fail, open, serve } from './server';
+import { agree, fail, followed, open, serve } from './server';
 
 // Drawing needs a graphics card: tests/objects.test.ts and the end-to-end tests cover it.
 vi.mock('@/components/ObjectViewer.vue', async () => {
@@ -134,6 +134,32 @@ describe('public page', () => {
     vi.resetModules();
     const { wrapper: other } = await visit({ 'GET /s/s3cret/data': heavy([0]) });
     expect(other.get('.viewer').attributes('data-light')).toBe('/s/s3cret/light/f2?plate=0');
+  });
+
+  it.each([
+    ['one file', 'Download arm.stl', 'files/f2'],
+    ['everything', 'Download everything', 'all'],
+  ])('downloads %s once the server said that it can be had', async (_, name, path) => {
+    const addresses = followed();
+    let there = false;
+    const { wrapper, requests } = await visit({
+      'GET /s/s3cret/data': VIEW,
+      [`GET /s/s3cret/${path}`]: () => (there ? undefined : fail(404, 'file_missing')),
+    });
+    const link = wrapper.findAll('a').find((one) => (one.attributes('aria-label') ?? one.text()) === name);
+    await link?.trigger('click');
+    await flushPromises();
+    expect(wrapper.get('[role="alert"]').text()).toContain('This download did not work.');
+    expect(addresses).toEqual([]);
+    there = true;
+    await link?.trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    expect(addresses).toEqual([`/s/s3cret/${path}`]);
+    // Asking is not a download, which the owner of the link may have limited.
+    expect(requests.slice(1).map(({ query }) => query.get('view'))).toEqual(['1', '1']);
+    await link?.trigger('click', { metaKey: true });
+    expect(requests).toHaveLength(3);
   });
 
   it('leaves the whole screen with the way back of the phone', async () => {
