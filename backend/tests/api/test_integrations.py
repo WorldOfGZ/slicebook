@@ -2,6 +2,7 @@
 
 import time
 from collections.abc import Callable, Iterator
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -10,14 +11,14 @@ from integrations.spoolman import GALAXY, ORANGE, FakeSpoolman, fake_spoolman
 from library import add_version, folder, manifest, new_project, reload
 from metadata.test_readers import _bambu
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from slicebook.core.database import open_database
 from slicebook.integrations import catalogue
 from slicebook.integrations.contract import Capability, FilamentSource, Manifest, Spool
 from slicebook.integrations.spoolman.integration import Spoolman
 from slicebook.models import IntegrationConfig, Print
-from slicebook.services import upkeep
+from slicebook.services import spools, upkeep
 
 SECRET = "s3cret-word"
 
@@ -238,9 +239,9 @@ def _used(*ids: str) -> list[str]:
         return [used["id"] for used in entry.spools]
 
 
-def _clean_up() -> None:
+def _settle() -> bool:
     with open_database() as db:
-        upkeep.run(db)
+        return spools.settle(db)
 
 
 def test_older_prints_find_their_spools_again(admin: Browser, spoolman: FakeSpoolman) -> None:
@@ -251,17 +252,35 @@ def test_older_prints_find_their_spools_again(admin: Browser, spoolman: FakeSpoo
     spoolman.spools[2]["registered"] = "2099-01-01T00:00:00Z"
     _used("1", "2")
     spoolman.mood = 500
-    _clean_up()
+    assert not _settle()
     assert _used() == ["1", "2"]
     spoolman.mood = None
     for _day in range(2):
-        _clean_up()
+        assert _settle()
         assert _used() == [ORANGE, "2"]
     # Without an integration that knows them, they stay as they are.
     _used("1", "2")
     _switch(admin, "spoolman", enabled=False)
-    _clean_up()
+    assert not _settle()
     assert _used() == ["1", "2"]
+
+
+def test_an_older_print_keeps_its_date(admin: Browser, spoolman: FakeSpoolman) -> None:
+    """Its other spool, whose number was given again since, would be taken for the new one."""
+    _switch(admin, "spoolman", address=spoolman.address)
+    chosen = [{"id": ORANGE, "grams": 41.2}, {"id": GALAXY, "grams": 5}]
+    _write(admin, new_project(admin), spools=chosen)
+    _used("1", "2")
+    written = datetime(2026, 12, 10, tzinfo=UTC)
+    with open_database() as db:
+        db.execute(update(Print).values(updated_at=written))
+        db.commit()
+    spoolman.spools[2]["registered"] = "2026-12-20T00:00:00Z"
+    for _day in range(2):
+        assert _settle()
+        assert _used() == [ORANGE, "2"]
+    with open_database() as db:
+        assert db.scalars(select(Print.updated_at)).all() == [written]
 
 
 class _Nothing(BaseModel):

@@ -11,7 +11,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from slicebook.core.errors import AppError, ErrorCode
@@ -104,40 +104,49 @@ def _describe(source: str, spool_id: str, spool: Spool | None) -> Used:
     }
 
 
-def settle(db: Session) -> None:
+def settle(db: Session) -> bool:
     """Tell the spools of older prints from the ones that got their number since.
 
     Prints only had this number before 0.3. A spool that was added after someone last touched the
-    print is another one. One that is not there, or not any more, stays as it is.
+    print is another one. One that is not there, or not any more, stays as it is. False while
+    nothing that knows the spools answers.
     """
     source = integrations.switched_on(db, FilamentSource)
     if source is None:
-        return
+        return False
 
     def alone(used: Used) -> bool:
         return used["source"] == source[0] and number_of(used["id"]) == used["id"]
 
     older = [entry for entry in db.scalars(select(Print)) if any(map(alone, entry.spools))]
     if not older:
-        return
+        return True
     try:
         there = {
             number_of(one.id): one for one in integrations.ask(source, lambda one: one.spools())
         }
     except IntegrationError:
-        # The next time.
-        return
+        return False
     for entry in older:
         ids = {
             number: spool.id
             for number, spool in there.items()
             if spool.added_at is None or spool.added_at <= entry.updated_at
         }
-        entry.spools = [
+        found = [
             {**used, "id": ids.get(used["id"], used["id"])} if alone(used) else used
             for used in entry.spools
         ]
+        # Nobody touched it: its date stays, for the spools that are still to be told apart. What
+        # someone wrote while the answer was on its way stays too.
+        db.execute(
+            update(Print)
+            .where(Print.id == entry.id, Print.updated_at == entry.updated_at)
+            .values(spools=found, updated_at=entry.updated_at)
+            .execution_options(synchronize_session=False)
+        )
     db.commit()
+    return True
 
 
 def imported(about: dict[str, Any]) -> Used:

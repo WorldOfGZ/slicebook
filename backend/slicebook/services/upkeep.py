@@ -15,7 +15,6 @@ from slicebook.services import (
     realign,
     sessions,
     shares,
-    spools,
     trash,
     uploads,
 )
@@ -39,4 +38,3 @@ def run(db: Session) -> None:
         file.purge()
     analysis.catch_up(db)
     changes.catch_up(db)
-    spools.settle(db)

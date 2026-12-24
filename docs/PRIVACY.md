@@ -165,7 +165,7 @@ Settings > Integrations:
 
 | Integration | What it sends | When |
 | --- | --- | --- |
-| Spoolman | Questions about its spools, with nothing of yours in them. It is never changed | When spools or their prices are shown, and when a print is written down |
+| Spoolman | Questions about its spools, with nothing of yours in them. It is never changed | When spools or their prices are shown, when a print is written down, and after an update from 0.2, to find the spools of its prints again |
 | Cost | Nothing: it is worked out by the server | |
 | Printers (Moonraker) | Questions about what the printer is doing, what is in its heads, its last jobs and, when one has the size of a known file, its content. Never a command | Every 5 seconds to every minute, and when someone fills a print in from the printer |
 
