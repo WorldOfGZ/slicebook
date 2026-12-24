@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from slicebook.core.errors import AppError, ErrorCode
 from slicebook.models import AccountLink, AuditAction, Role, User, WebSession
-from slicebook.services import audit, passwords, sessions, shares
+from slicebook.services import audit, passwords, sessions, shares, waiting
 from slicebook.storage import locks
 
 
@@ -106,13 +106,17 @@ def change(db: Session, user: User, actor: User, role: Role | None, active: bool
 
 
 def delete(db: Session, user: User, actor: User) -> None:
-    """Delete an account with its sessions, tokens and links, and its traces in the log."""
+    """Delete an account with its sessions, tokens and links, and its traces in the log.
+
+    So do the files that it left without a project: nobody else sees them.
+    """
     with _alone(db):
         _keep_an_admin(db, user)
         audit.forget_account(db, user)
         audit.record(db, AuditAction.ACCOUNT_DELETED, None if actor is user else actor)
         _withdraw_links(db, user)
         shares.forget_account(db, user)
+        waiting.forget_account(db, user)
         db.flush()
         db.delete(user)
         db.commit()

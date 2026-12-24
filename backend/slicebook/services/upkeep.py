@@ -6,11 +6,13 @@ from slicebook.core import backups
 from slicebook.core.config import get_settings
 from slicebook.core.logging import log_file
 from slicebook.services import (
+    analysis,
     audit,
     changes,
     instance,
     links,
     printers,
+    realign,
     sessions,
     shares,
     spools,
@@ -26,6 +28,8 @@ def run(db: Session) -> None:
     links.purge(db)
     uploads.purge(db)
     db.commit()
+    # Before what follows looks for files.
+    realign.run(db)
     trash.purge(db)
     printers.purge(db)
     db.commit()
@@ -33,5 +37,6 @@ def run(db: Session) -> None:
     backups.purge(get_settings().backups_dir)
     if file := log_file():
         file.purge()
+    analysis.catch_up(db)
     changes.catch_up(db)
     spools.settle(db)

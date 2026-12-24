@@ -2,7 +2,7 @@ import { randomInt } from 'node:crypto';
 
 import type { Browser, Page } from '@playwright/test';
 
-import { box, createProject, expect, inside, OWNER_STATE, test } from './fixtures';
+import { answerCopies, box, createProject, expect, inside, OWNER_STATE, test } from './fixtures';
 
 const AUTHOR = 'exported by Jane Doe';
 
@@ -28,7 +28,9 @@ async function leavesNothing(page: Page): Promise<void> {
 async function asOwner<T>(browser: Browser, work: (page: Page) => Promise<T>): Promise<T> {
   const context = await browser.newContext({ storageState: OWNER_STATE });
   try {
-    return await work(await context.newPage());
+    const page = await context.newPage();
+    await answerCopies(page);
+    return await work(page);
   } finally {
     await context.close();
   }

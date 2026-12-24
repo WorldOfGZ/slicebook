@@ -10,7 +10,7 @@ import { Stage } from '@/three/stage';
 import LibraryView from '@/views/LibraryView.vue';
 import ProjectView from '@/views/project/ProjectView.vue';
 
-import { fail, open, serve, signedIn } from './server';
+import { EMPTY, fail, open, serve, signedIn } from './server';
 
 // What draws needs a graphics card: the end-to-end tests cover it.
 vi.mock('@/three/reader', () => ({ load: vi.fn(), compare: vi.fn(), prepare: vi.fn() }));
@@ -37,7 +37,7 @@ const version = (number: number, more: Partial<Version> = {}): Version => ({
   ...more,
 });
 const ARM: ProjectFile = {
-  id: 'arm', name: 'arm.stl', role: 'mesh', color: null, cleaned: true, good: null, versions: [version(1), version(2)],
+  id: 'arm', name: 'arm.stl', role: 'mesh', color: null, cleaned: true, good: null, quantity: 1, versions: [version(1), version(2)],
 };
 const plate = (number: number, more = {}) => ({
   number, name: '', seconds: 9360, grams: 41.2, layers: 320, objects: ['Arm.stl'], picture: true,
@@ -53,13 +53,13 @@ const sliced = (number: number, more: Partial<Version> = {}) =>
     ...more,
   });
 const PLATE: ProjectFile = {
-  id: 'plate', name: 'plate.gcode.3mf', role: 'sliced', color: null, cleaned: true, good: null, versions: [sliced(3)],
+  id: 'plate', name: 'plate.gcode.3mf', role: 'sliced', color: null, cleaned: true, good: null, quantity: 1, versions: [sliced(3)],
 };
 
 const project = (...files: ProjectFile[]): Project => ({
   id: 'p1', title: 'Camera mount', description: '', status: 'active', role: 'owner', tags: [],
   cover: null, folder: 'camera-mount', created_at: '2026-12-21T18:00:00Z', updated_at: '2026-12-21T18:00:00Z',
-  files, notes: [], photos: [], links: [], prints: [],
+  files, notes: [], photos: [], links: [], hardware: [], complete: EMPTY, prints: [],
   members: [{ user_id: 'owner-id', username: 'owner', role: 'owner' }],
 });
 
@@ -618,7 +618,7 @@ describe('a sliced file', () => {
       program: 'SolidWorks 2023', material: 'POLYURETHANE', mass: 498.74, variant: 'Runway 09', variants: ['Runway 05', 'Runway 09'], photos: 0,
     };
     const source: ProjectFile = {
-      id: 'cad', name: 'arm.SLDPRT', role: 'source', color: null, cleaned: false, good: null,
+      id: 'cad', name: 'arm.SLDPRT', role: 'source', color: null, cleaned: false, good: null, quantity: 1,
       versions: [version(1, { details, shape: null, picture: null, created_at: '2026-12-20T18:00:00Z' })],
     };
     const tied = { ...ARM, versions: [version(1), version(2, { sources: [{ file_id: 'cad', number: 1 }] })] };

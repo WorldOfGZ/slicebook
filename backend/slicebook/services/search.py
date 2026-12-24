@@ -1,4 +1,4 @@
-"""Search in titles, descriptions, tags, file names, comments, notes and links.
+"""Search in titles, descriptions, tags, hardware, file names, comments, notes and links.
 
 A home library is small: reading its texts is fast enough, and there is no index to keep right.
 """
@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from slicebook.models import (
     FileVersion,
+    Hardware,
     Note,
     Project,
     ProjectFile,
@@ -59,6 +60,7 @@ class _Content:
     files: list[tuple[uuid.UUID, str, list[str]]] = field(default_factory=list)
     notes: list[tuple[str, str]] = field(default_factory=list)
     links: list[tuple[str, str]] = field(default_factory=list)
+    hardware: list[str] = field(default_factory=list)
 
 
 def plain(text: str) -> str:
@@ -130,12 +132,21 @@ def _read(db: Session) -> defaultdict[uuid.UUID, _Content]:
         select(ProjectLink.project_id, ProjectLink.title, ProjectLink.url).order_by(ProjectLink.id)
     ):
         contents[project_id].links.append((title, url))
+    for project_id, name in db.execute(
+        select(Hardware.project_id, Hardware.name).order_by(Hardware.id)
+    ):
+        contents[project_id].hardware.append(name)
     return contents
 
 
 def _in_project(project: Project, content: _Content, words: list[str]) -> Iterator[Hit]:
-    if _holds(" ".join((project.title, project.description, *project.tags)), words):
-        excerpt = _excerpt(project.description, words) or ", ".join(project.tags)
+    texts = (project.title, project.description, *project.tags, *content.hardware)
+    if _holds(" ".join(texts), words):
+        excerpt = (
+            _excerpt(project.description, words)
+            or _excerpt(", ".join(content.hardware), words)
+            or ", ".join(project.tags)
+        )
         yield Hit(HitKind.PROJECT, project, project.title, excerpt)
     # "lamp arm" finds the arm of the lamp: one word may be in the title of the project.
     named = plain(" ".join((project.title, *project.tags)))

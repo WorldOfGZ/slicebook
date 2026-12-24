@@ -18,6 +18,7 @@ const pages = computed(() => [
         { to: '/settings/printers', name: 'printers' },
         { to: '/settings/integrations', name: 'integrations' },
         { to: '/settings/import', name: 'import' },
+        { to: '/settings/backup', name: 'backup' },
         { to: '/settings/server', name: 'server' },
         { to: '/settings/activity', name: 'activity' },
         { to: '/settings/logs', name: 'logs' },

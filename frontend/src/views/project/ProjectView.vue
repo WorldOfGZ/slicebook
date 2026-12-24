@@ -6,6 +6,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useAction } from '@/api/action';
 import { api, connection as server, type Offer, type Photo, type Print, type Project, type ProjectFile, unwrap } from '@/api/client';
 import { connection } from '@/browser';
+import { plain } from '@/api/plain';
 import type { Difference, Shown } from '@/components/ObjectViewer.vue';
 import DropZone from '@/components/DropZone.vue';
 import ProjectPicture from '@/components/ProjectPicture.vue';
@@ -19,9 +20,11 @@ import { isCut } from '@/framing';
 import { useSizes } from '@/i18n/format';
 import { canOpen, hasSlicers } from '@/slicers';
 import { useSession } from '@/stores/session';
+import { HEAVY } from '@/three/read';
 import { prepare } from '@/three/reader';
 
 import CompareChoice from './CompareChoice.vue';
+import CompleteSection from './CompleteSection.vue';
 import CoverDialog from './CoverDialog.vue';
 import { printable } from './again';
 import FileList from './FileList.vue';
@@ -145,8 +148,7 @@ const source = computed(
     sourceOf(project.value, chosen.value, several.value ? (plate.value ?? 1) : undefined),
 );
 
-/** Beyond this size, the object waits for a click: on a phone, it could cost money. */
-const HEAVY = 60_000_000;
+/** The largest files wait for a click. */
 const accepted = ref<string>();
 const heavy = computed(
   () =>
@@ -227,10 +229,7 @@ async function keepLight(now: Chosen, at: number | undefined, copy: Uint8Array):
           path: { project_id: of.id, file_id: now.file.id, number: now.version.number },
           query: { plate: number },
         },
-        // Described as text by the API, sent as it is.
-        body: content as unknown as string,
-        bodySerializer: (body) => body as unknown as Blob,
-        headers: { 'Content-Type': 'application/octet-stream' },
+        ...plain(content),
       }),
     );
     drew(kept, now.version.number, 'light');
@@ -272,10 +271,7 @@ async function onLoaded(object: Shown): Promise<void> {
           path: at,
           query: { ...object.shape, scale, color: object.color, side: object.side },
         },
-        // Described as text by the API, sent as it is.
-        body: image as unknown as string,
-        bodySerializer: (body) => body as unknown as Blob,
-        headers: { 'Content-Type': 'application/octet-stream' },
+        ...plain(image),
       }),
     );
     drew(kept, now.version.number, 'picture');
@@ -582,6 +578,7 @@ function drop(files: File[]): void {
           :editable="canWrite"
           @changed="load"
         />
+        <CompleteSection :project="project" :editable="canEdit" @changed="load" @count="act($event, 'file')" />
         <NotesSection :project="project" :editable="canEdit" @changed="load" />
       </div>
       <div>

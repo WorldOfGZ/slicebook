@@ -3,7 +3,7 @@ import { computed, ref, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { useAction } from '@/api/action';
-import { api, type Project, type ProjectFile, unwrap } from '@/api/client';
+import { api, type Place, type Project, type ProjectFile, unwrap } from '@/api/client';
 import { patiently, sendFile } from '@/api/upload';
 import FileName from '@/components/FileName.vue';
 import UiButton from '@/components/UiButton.vue';
@@ -13,6 +13,7 @@ import UiForm from '@/components/UiForm.vue';
 import UiIcon from '@/components/UiIcon.vue';
 import UiProgress from '@/components/UiProgress.vue';
 import UiSelect from '@/components/UiSelect.vue';
+import UiStatus from '@/components/UiStatus.vue';
 import UiTextArea from '@/components/UiTextArea.vue';
 import { useSizes } from '@/i18n/format';
 import { useLeaving } from '@/leaving';
@@ -52,6 +53,7 @@ useLeaving(busy);
 watch(open, (now) => {
   if (!now) {
     sending?.abort();
+    files.value.forEach(giveUp);
     return;
   }
   error.value = undefined;
@@ -87,7 +89,22 @@ function pick(event: Event): void {
   input.value = '';
 }
 
-const forget = (file: File) => (files.value = files.value.filter((one) => one !== file));
+function forget(file: File): void {
+  files.value = files.value.filter((one) => one !== file);
+  giveUp(file);
+}
+
+/** What arrived, but is in a project already: it waits for a yes, and is not sent twice. */
+const copies = ref(new Map<File, { uploadId: string; place: Place }>());
+const onlyCopies = computed(() => files.value.length > 0 && files.value.every((file) => copies.value.has(file)));
+function giveUp(file: File): void {
+  const uploadId = copies.value.get(file)?.uploadId;
+  if (!uploadId) return;
+  copies.value.delete(file);
+  const params = { path: { project_id: props.project.id, upload_id: uploadId } };
+  // Forgotten by the server after a day anyway.
+  void unwrap(api.DELETE('/api/v1/projects/{project_id}/uploads/{upload_id}', { params })).catch(() => undefined);
+}
 
 /** What can become of a file, said before it is sent: a new version often has a name of its own. */
 const rows = computed(() =>
@@ -97,7 +114,7 @@ const rows = computed(() =>
     // Two files cannot have the same name.
     if (!same) fates.unshift({ value: NEW, label: t('files.becomes_file') });
     const misfit = props.target && !fitting.some(({ id }) => id === props.target?.id);
-    return { file, fates, misfit };
+    return { file, fates, misfit, place: copies.value.get(file)?.place };
   }),
 );
 
@@ -107,6 +124,22 @@ function propose(file: File): string {
   return (wanted ?? likely)?.id ?? NEW;
 }
 
+/** Send a file, unless it is here already. Returns nothing when someone has to say what becomes of it. */
+async function bring(file: File, anyway: boolean, onProgress: (share: number) => void, signal: AbortSignal) {
+  const arrived = copies.value.get(file)?.uploadId;
+  if (arrived) return anyway ? arrived : undefined;
+  const uploadId = await sendFile(props.project.id, file, onProgress, signal);
+  const params = { path: { project_id: props.project.id, upload_id: uploadId } };
+  const place = await patiently(
+    () => unwrap(api.GET('/api/v1/projects/{project_id}/uploads/{upload_id}/copy', { params, signal })),
+    signal,
+    // It only informs: a failure here must not keep the file out.
+  ).catch(() => null);
+  if (!place) return uploadId;
+  copies.value.set(file, { uploadId, place });
+  return undefined;
+}
+
 async function send(): Promise<void> {
   const controller = new AbortController();
   sending = controller;
@@ -114,15 +147,16 @@ async function send(): Promise<void> {
   const total = files.value.reduce((sum, file) => sum + file.size, 0);
   let last: ProjectFile | undefined;
   let sent = 0;
+  const anyway = onlyCopies.value;
   progress.value = 0;
   const done = await run(async () => {
     for (const file of [...files.value]) {
-      const uploadId = await sendFile(
-        props.project.id,
-        file,
-        (share) => (progress.value = (sent + share * file.size) / total),
-        signal,
-      );
+      const onProgress = (share: number) => (progress.value = (sent + share * file.size) / total);
+      const uploadId = await bring(file, anyway, onProgress, signal);
+      if (!uploadId) {
+        sent += file.size;
+        continue;
+      }
       const body = {
         upload_id: uploadId,
         name: file.name,
@@ -137,16 +171,17 @@ async function send(): Promise<void> {
       sent += file.size;
       // After a failure, only what did not arrive is left to send again.
       files.value = files.value.filter((one) => one !== file);
+      copies.value.delete(file);
     }
   });
   if (last) emit('added', last);
-  if (done) open.value = false;
+  if (done && !files.value.length) open.value = false;
 }
 </script>
 
 <template>
   <UiDialog :open="open" :title="t(target ? 'files.add_version' : 'files.add')" @update:open="close">
-    <UiForm :submit="t('files.send')" :busy="busy || !files.length" :error="error" @submit="send">
+    <UiForm :submit="t(onlyCopies ? 'files.send_anyway' : 'files.send')" :busy="busy || !files.length" :error="error" @submit="send">
       <input
         ref="picker"
         type="file"
@@ -157,10 +192,21 @@ async function send(): Promise<void> {
         @change="pick"
       />
       <ul v-if="files.length">
-        <li v-for="{ file, fates, misfit } in rows" :key="file.name">
+        <li v-for="{ file, fates, misfit, place } in rows" :key="file.name">
           <div class="file">
             <strong><FileName :name="file.name" /></strong>
             <span class="muted">{{ size(file.size) }}</span>
+            <UiStatus v-if="place" kind="warning" role="status">
+              <span>
+                {{ t('waiting.known') }}
+                <template v-if="busy">{{ t('waiting.place', { ...place }) }}</template>
+                <RouterLink
+                  v-else
+                  :to="{ path: `/projects/${place.project_id}`, query: { file: place.file_id } }"
+                  @click="open = false"
+                >{{ t('waiting.place', { ...place }) }}</RouterLink>
+              </span>
+            </UiStatus>
             <span v-if="misfit" class="muted">{{ t('files.other_format', { name: target?.name }) }}</span>
             <UiSelect
               :model-value="goes.get(file) ?? NEW"

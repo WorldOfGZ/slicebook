@@ -33,8 +33,10 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
   spool that Spoolman saw used around that print, and from the colour of the file last. The window says which, and when there is
   a doubt the likeliest spools come first in the list.
 - **Prints** corrects or deletes a print, without a detour by its project, and shows what was printed.
-- The last prints of the home page take one line each, with their picture and the colours of their spools. On a computer, they are
-  under the projects. A click leads to the print.
+- On a computer, the home page starts with the projects in progress, on one line. What waits for an answer is under them, next to
+  the printers and the last files.
+- The last prints of the home page take one line each, with their picture and the colours of their spools. A click leads to
+  the print.
 - When a printer works on something that Slicebook does not recognise, **Choose its project** says where it comes from. The print
   is then followed, and proposed at the end. Only administrators see the name of its file.
 - A sliced file shows how it was sliced: layer, walls, infill and supports at a glance, and **See all the settings** for the
@@ -48,6 +50,21 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - A project says what its prints cost together, and how much of it went into those that did not come out well.
 - Slicebook can be installed as an application, on a phone and on a computer: its own icon, and no bars of the browser. It takes an
   address in https, and **Settings** say how to do it with your browser.
+- Files can be sent without choosing a project first: drop them on the home page, or use **Add files**. They wait under **To sort**,
+  where Slicebook proposes the project, the version or the new project that their name leads to, and says when you already have
+  them. Only you see them.
+- On Android, a file can be shared with the installed application. It waits under **To sort**.
+- **One complete object**, on the page of a project, says how many times each file is printed for one object, and adds the hardware: screws,
+  magnets, a bulb. It gives the time, the filament and, with Cost, what the object costs and sells for.
+- Slicebook copies its database every day while it runs, with its key, in `data/backups/daily`, and keeps the last 7. There is no need to stop
+  it for a backup any more: take that folder and the library elsewhere. **Settings > Backup** shows the last copy and makes one at once.
+  When a copy is put back, the files that were renamed or deleted since go back to their place.
+- **Check now**, in **Settings > Backup**, reads every file of the library again and names those that are missing or damaged. Two commands
+  do the same for scripts: `backup` and `check-library`.
+- **Projects** says how many files have no picture yet, and **Draw their pictures** makes them all, for example after an import.
+- The list of projects can be limited to a tag, and put in order: last changed, last created, or from A to Z.
+- Old versions of a note are kept. **Old versions**, in its menu, shows them, brings one back, or empties the history.
+- When a file that you add to a project is there already, or in another project of yours, the window says where before it adds it.
 - When the server cannot be reached, the page says **Offline** instead of showing what may have changed, and comes back by itself.
   Nothing that was being typed is lost, and nothing of the library is kept on the device.
 - The plates of a project that is not sliced yet show their filaments, by material and by colour, painted ones included. When
@@ -61,6 +78,9 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 
 ### Fixes
 
+- On a small computer screen, the top bar no longer goes out of the page in French.
+- In French, a line no longer starts with a colon or a question mark that was left alone.
+- The home page and the list of projects no longer fail for a member when a project is created while they load.
 - Everything that is erased for good, or takes an access away, now asks first and says what goes: a printer and its prices, a
   public link, an API token, an invitation, a saved password, a member of a project, an account that is disabled, the
   two-step sign-in of someone. Prints, photos and links of a project ask too, and say that the trash keeps them.

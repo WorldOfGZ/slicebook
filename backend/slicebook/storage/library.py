@@ -22,6 +22,8 @@ PHOTOS = "_attachments"
 MANIFEST = "_slicebook.json"
 # What was deleted, until it is erased (services/trash.py).
 TRASH = ".trash"
+# Files that have no project yet (services/waiting.py). No project can take this name.
+WAITING = "_waiting"
 # Files being copied. On the same disk as the projects, so that the last step is a rename. It is
 # there from the first project on, so a library in use is never empty.
 _INCOMING = ".incoming"
@@ -54,6 +56,27 @@ def exists(*parts: str) -> bool:
         return os.path.lexists(locate(*parts))
 
 
+def folders() -> list[str]:
+    """The folders at the top of the library, but those of the application."""
+    with disk.reported():
+        return sorted(
+            entry.name
+            for entry in os.scandir(get_settings().library_dir)
+            if entry.is_dir(follow_symlinks=False) and not entry.name.startswith((".", "_"))
+        )
+
+
+def walk() -> Iterator[tuple[tuple[str, ...], int]]:
+    """The files of the projects and of the trash, each with its size."""
+    root = get_settings().library_dir.resolve()
+    with disk.reported():
+        for top in (*folders(), TRASH):
+            for folder, _folders, files in (root / top).walk():
+                for name in files:
+                    path = folder / name
+                    yield path.relative_to(root).parts, path.stat().st_size
+
+
 def check_present() -> None:
     """Refuse to go on with an empty library: the share is not mounted.
 
@@ -69,6 +92,13 @@ def create_folder(name: str, *, again: bool = False) -> None:
     with disk.reported():
         locate(_INCOMING).mkdir(parents=True, exist_ok=True)
         locate(name).mkdir(exist_ok=again)
+
+
+def make_room_to_wait() -> None:
+    """Make the folder of the files without a project, which may come before any project."""
+    with disk.reported():
+        for name in (_INCOMING, WAITING):
+            locate(name).mkdir(parents=True, exist_ok=True)
 
 
 def move(old: tuple[str, ...], new: tuple[str, ...]) -> None:

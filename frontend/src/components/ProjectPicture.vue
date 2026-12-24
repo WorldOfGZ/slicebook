@@ -18,7 +18,9 @@ export interface FilePhoto {
  * stand on. Decorative: the title is always next to it.
  */
 const props = defineProps<{
-  projectId: string;
+  projectId?: string;
+  /** The whole address, for an object that is in no project yet. */
+  src?: string;
   object?: ObjectPicture | null;
   photoId?: string | null;
   /** What is shown of a photo of another shape, from 0 to 100. */
@@ -30,6 +32,7 @@ const props = defineProps<{
 }>();
 
 const address = computed(() => {
+  if (props.src) return props.src;
   const project = `/api/v1/projects/${props.projectId}`;
   const { object, photoId, filePhoto } = props;
   if (object) {
@@ -50,7 +53,7 @@ const look = computed(() => {
 </script>
 
 <template>
-  <div class="picture" :class="{ full, photo: !object && (photoId || filePhoto), drawn: object }">
+  <div class="picture" :class="{ full, photo: !object && (photoId || filePhoto), drawn: object || src }">
     <img v-if="address" :src="address" alt="" :style="look" :loading="full ? 'eager' : 'lazy'" draggable="false" />
     <UiPlate v-else />
   </div>

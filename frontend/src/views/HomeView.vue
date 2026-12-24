@@ -1,30 +1,35 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue';
+import { computed, onBeforeUnmount, ref, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRoute, useRouter } from 'vue-router';
 
 import { useAction } from '@/api/action';
 import { api, type Offer, type Printer, type PrintInProject, type ProjectSummary, type RecentFile, unwrap } from '@/api/client';
-import PictureLink from '@/components/PictureLink.vue';
-import ProjectTiles from '@/components/ProjectTiles.vue';
+import DropZone from '@/components/DropZone.vue';
 import UiButton from '@/components/UiButton.vue';
 import UiNotice from '@/components/UiNotice.vue';
-import UiSection from '@/components/UiSection.vue';
-import { useDates, useMeasures } from '@/i18n/format';
+import { useScreen } from '@/screen';
+import { takeShared } from '@/shared';
 import { useSession } from '@/stores/session';
+import { useWaiting } from '@/stores/waiting';
 
 import EmptyLibrary from './EmptyLibrary.vue';
+import ActiveProjects from './home/ActiveProjects.vue';
+import ClaimDialog from './home/ClaimDialog.vue';
+import LastFiles from './home/LastFiles.vue';
 import LastPrints from './home/LastPrints.vue';
 import OfferList from './home/OfferList.vue';
 import PrinterStrip from './home/PrinterStrip.vue';
+import SortSection from './home/SortSection.vue';
 import UpdateQuestion from './home/UpdateQuestion.vue';
 import ProjectDialog from './project/ProjectDialog.vue';
 
 /** Where work goes on: projects in progress, then the last files. Prints only for who has some. */
 const SHOWN = 6;
+/** From how many projects on they have a line of their own on a computer. */
+const ROW = 4;
 
 const { t } = useI18n();
-const { day } = useDates();
-const { money } = useMeasures();
 const session = useSession();
 const { error, run } = useAction();
 
@@ -38,8 +43,10 @@ const active = computed(
 );
 const canCreate = computed(() => session.account?.role !== 'viewer');
 const canWrite = computed(() => session.journal !== 'off');
+/** Two columns on a computer. Their order in the page is the one on the screen: a keyboard follows it. */
+const wide = useScreen('(width >= 64rem)');
 
-void run(async () => {
+const load = () => run(async () => {
   const [found, recent, last] = await Promise.all([
     unwrap(api.GET('/api/v1/projects')),
     unwrap(api.GET('/api/v1/recent-files', { params: { query: { limit: SHOWN } } })),
@@ -51,6 +58,27 @@ void run(async () => {
   files.value = recent;
   prints.value = last;
 });
+void load();
+
+/** Files that come before anyone says which project they are for. */
+const waiting = useWaiting();
+/** What a phone shared with the application (docs/adr/0034). */
+const nothingShared = ref(false);
+const route = useRoute();
+const router = useRouter();
+if ('shared' in route.query) void router.replace({ query: { ...route.query, shared: undefined } });
+void takeShared().then((files) => {
+  nothingShared.value = files?.length === 0;
+  if (files?.length && canCreate.value) void waiting.send(files);
+});
+const places = computed(() => projects.value?.filter(({ role }) => role !== 'viewer') ?? []);
+const picker = useTemplateRef<HTMLInputElement>('picker');
+function pick(event: Event): void {
+  const input = event.target as HTMLInputElement;
+  void waiting.send([...(input.files ?? [])]);
+  // So that the same file can be chosen again.
+  input.value = '';
+}
 
 /**
  * Printers, and what they propose to write down. Asked again while the page is in sight. A
@@ -71,6 +99,8 @@ async function look(): Promise<void> {
   }
 }
 const forget = (offer: Offer) => (offers.value = offers.value.filter((one) => one !== offer));
+/** Someone says where the job of a printer comes from. */
+const claimed = ref<Printer>();
 /** Where someone may say that a print comes from. */
 const writable = computed(
   () => (canWrite.value && projects.value?.filter(({ role, files }) => role !== 'viewer' && files > 0)) || [],
@@ -85,73 +115,60 @@ onBeforeUnmount(() => {
   clearInterval(pace);
   document.removeEventListener('visibilitychange', look);
 });
-
-/** The cost of a sliced file, for those who follow it. */
-const about = ({ project, created_at, cost }: RecentFile) =>
-  [project, day(created_at), cost && t('cost.short', { price: money(cost.total, cost.currency) })].filter(Boolean).join(', ');
-/** Whether the caller may write in the project of a file. */
-const editable = (file: RecentFile) =>
-  projects.value?.some(({ id, role }) => id === file.project_id && role !== 'viewer');
-const addressOf = ({ project_id, file_id }: RecentFile) => ({
-  path: `/projects/${project_id}`,
-  query: { file: file_id },
-});
 </script>
 
 <template>
   <header>
     <h1>{{ t('nav.home') }}</h1>
-    <UiButton v-if="canCreate && projects?.length" variant="primary" @click="creating = true">
-      {{ t('library.new') }}
-    </UiButton>
+    <div v-if="canCreate && projects" class="add">
+      <UiButton @click="picker?.click()">{{ t('files.add') }}</UiButton>
+      <!-- The button opens it: nobody meets it otherwise. -->
+      <input ref="picker" type="file" :aria-label="t('files.add')" hidden multiple @change="pick" />
+      <UiButton v-if="projects.length" variant="primary" @click="creating = true">
+        {{ t('library.new') }}
+      </UiButton>
+    </div>
   </header>
   <UiNotice v-if="error" kind="danger">{{ t(`errors.${error}`) }}</UiNotice>
+  <UiNotice v-if="nothingShared" kind="warning">{{ t('waiting.nothing_shared') }}</UiNotice>
   <UpdateQuestion v-if="projects && session.version && !session.version.asked" />
   <EmptyLibrary v-if="projects?.length === 0" @create="creating = true" />
 
-  <PrinterStrip v-if="printers.length" :printers="printers" :projects="writable" @claimed="look" />
-  <OfferList v-if="offers.length" :offers="offers" class="offers" @declined="forget" />
+  <div class="home" :class="{ few: active.length < ROW }">
+    <template v-if="wide">
+      <ActiveProjects v-if="projects?.length" class="active" :projects="active" />
+    </template>
+    <PrinterStrip v-else-if="printers.length" :printers="printers" :claimable="writable.length > 0" @claim="claimed = $event" />
 
-  <div v-if="projects?.length" class="columns">
-    <UiSection :title="t('home.active')">
-      <template #action>
-        <RouterLink to="/projects">{{ t('home.all') }}</RouterLink>
-      </template>
-      <ProjectTiles v-if="active.length" class="tiles" :projects="active" />
-      <p v-else class="muted">{{ t('home.no_active') }}</p>
-    </UiSection>
+    <!-- What waits for an answer. It keeps its place when the screen turns, and what was chosen there. -->
+    <div class="tasks">
+      <OfferList v-if="offers.length" :offers="offers" @declined="forget" />
+      <SortSection v-if="canCreate && projects" :projects="places" @sorted="load" />
+      <LastPrints v-if="wide && prints.length && canWrite" :prints="prints" />
+    </div>
 
-    <UiSection v-if="files.length" class="files" :title="t('home.files')">
-      <ul>
-        <li v-for="file in files" :key="file.file_id">
-          <PictureLink
-            class="file"
-            :to="addressOf(file)"
-            :name="t('files.name_version', { name: file.name, number: file.number })"
-            :project-id="file.project_id"
-            :object="file.object"
-          >
-            {{ about(file) }}
-          </PictureLink>
-          <UiButton
-            v-if="canWrite && file.role === 'sliced' && editable(file)"
-            :aria-label="t('common.action_on', { action: t('prints.write'), subject: file.name })"
-            @click="$router.push({ ...addressOf(file), query: { file: file.file_id, print: 'new' } })"
-          >
-            {{ t('prints.write') }}
-          </UiButton>
-        </li>
-      </ul>
-    </UiSection>
-
-    <UiSection v-if="prints.length && canWrite" :title="t('home.prints')">
-      <template #action>
-        <RouterLink to="/prints">{{ t('home.all') }}</RouterLink>
-      </template>
-      <LastPrints :prints="prints" />
-    </UiSection>
+    <div v-if="wide" class="side">
+      <PrinterStrip v-if="printers.length" :printers="printers" :claimable="writable.length > 0" @claim="claimed = $event" />
+      <LastFiles v-if="files.length && projects" :files="files" :projects="projects" />
+    </div>
+    <div v-else-if="projects?.length" class="rest">
+      <ActiveProjects :projects="active" />
+      <LastFiles v-if="files.length" :files="files" :projects="projects" />
+      <LastPrints v-if="prints.length && canWrite" :prints="prints" />
+    </div>
   </div>
 
+  <!-- Apart from the printers: it stays open when a tablet turns, and they change places. -->
+  <ClaimDialog
+    v-if="claimed"
+    :key="claimed.id"
+    :open="true"
+    :printer="claimed"
+    :projects="writable"
+    @update:open="claimed = undefined"
+    @claimed="look"
+  />
+  <DropZone v-if="canCreate" :text="t('waiting.drop')" @files="waiting.send" />
   <ProjectDialog v-model:open="creating" @saved="$router.push(`/projects/${$event.id}`)" />
 </template>
 
@@ -164,57 +181,76 @@ header {
   gap: var(--space-3);
 }
 
-/* As wide as what it says: its buttons stay next to it. */
-.offers {
-  max-width: 44rem;
+.add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
-.columns {
+.home,
+.tasks,
+.side,
+.rest {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  align-items: start;
+  gap: var(--space-6);
+}
+
+.rest {
   gap: var(--space-10);
 }
 
-ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.tasks:empty,
+.side:empty {
+  display: none;
 }
 
-li {
-  --button-side: var(--space-4);
-
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  border-top: 1px solid var(--line);
-}
-
-li:last-child {
-  border-bottom: 1px solid var(--line);
-}
-
-.file {
-  flex: 1;
-}
-
+/* On a computer: the projects on one line, then what waits for an answer, and next to it the workshop. */
 @media (width >= 64rem) {
-  .columns {
+  .home {
     grid-template-rows: auto 1fr;
     grid-template-columns: minmax(0, 1.6fr) minmax(20rem, 1fr);
-    column-gap: var(--space-12);
+    gap: var(--space-10) var(--space-12);
   }
 
-  /* The prints come under the projects, whatever the length of this list. */
-  .files {
+  .tasks,
+  .side {
+    gap: var(--space-8);
+  }
+
+  .active,
+  .side {
+    grid-column: 1 / -1;
+  }
+
+  /* Apart: grouped with the others, it would give them its weight. */
+  .tasks:has(+ .side:empty) {
+    grid-column: 1 / -1;
+  }
+
+  .tasks:not(:empty) + .side {
+    grid-column: 2;
+  }
+
+  /* A full line goes up to the edge of a very wide screen. */
+  .home:not(.few) .active {
+    --tile-most: 26rem;
+  }
+
+  /* Too few projects for a line: the workshop comes up next to them, where nothing would be. */
+  .few .active {
+    grid-column: 1;
+  }
+
+  .few .active ~ .side {
     grid-row: 1 / span 2;
     grid-column: 2;
   }
 
-  .tiles {
-    --tile: 13rem;
+  /* With a button or without, the titles of the two columns are on the same line. */
+  .home :deep(section > header) {
+    min-height: var(--touch);
   }
 }
 </style>

@@ -5,6 +5,9 @@ import { type Reading, readThreeMf } from './threemf';
 
 export type Format = 'stl' | 'obj' | '3mf';
 
+/** Beyond this size, in bytes, a file only comes once someone asks: on a phone, it could cost money. */
+export const HEAVY = 60_000_000;
+
 /** The format of a file that can be shown, from its name. */
 export function formatOf(name: string): Format | undefined {
   const [, extension] = /\.(stl|obj|3mf)$/i.exec(name) ?? [];

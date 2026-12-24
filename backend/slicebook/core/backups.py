@@ -2,7 +2,8 @@
 
 They are only there to undo an update that went wrong. Files, photos and pictures are not in the
 database, so a copy is small, and it is compressed. Their number, their age and the room they may
-take are bounded: an update must never fill the disk of someone.
+take are bounded: an update must never fill the disk of someone. Those of every day are made by
+services/backups.py.
 """
 
 import gzip
@@ -36,9 +37,8 @@ def make(database: Path, folder: Path, revision: str) -> Path | None:
         folder.mkdir(mode=0o700, parents=True, exist_ok=True)
         for left in folder.glob("*.part"):
             left.unlink()
-        size = sum(path.stat().st_size for path in database.parent.glob(f"{database.name}*"))
         # The copy, then the same one compressed next to it.
-        if shutil.disk_usage(folder).free < 2 * size + _RESERVE:
+        if shutil.disk_usage(folder).free < 2 * weigh(database) + _RESERVE:
             logger.warning("no copy of the database before the update", reason="disk almost full")
             return None
         path = _write(database, folder, revision)
@@ -50,17 +50,26 @@ def make(database: Path, folder: Path, revision: str) -> Path | None:
     return path
 
 
+def weigh(database: Path) -> int:
+    """How much room a database takes, with its journal."""
+    return sum(path.stat().st_size for path in database.parent.glob(f"{database.name}*"))
+
+
+def snapshot(database: Path, target: Path) -> None:
+    """A whole copy at one point, with what is still in the journal, while others write."""
+    connection = sqlite3.connect(database)
+    try:
+        connection.execute("VACUUM INTO ?", (str(target),))
+    finally:
+        connection.close()
+
+
 def _write(database: Path, folder: Path, revision: str) -> Path:
     now = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
     path = folder / f"slicebook-{now}-{revision}.db.gz"
     plain, packed = folder / "plain.part", folder / "packed.part"
     try:
-        connection = sqlite3.connect(database)
-        try:
-            # A whole copy at one point, with what is still in the journal of the database.
-            connection.execute("VACUUM INTO ?", (str(plain),))
-        finally:
-            connection.close()
+        snapshot(database, plain)
         # It holds accounts: nobody else on the host may read it.
         packed.touch(mode=0o600)
         with plain.open("rb") as source, gzip.open(packed, "wb", compresslevel=6) as target:

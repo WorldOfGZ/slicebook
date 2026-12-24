@@ -14,8 +14,11 @@ from slicebook.storage import locks, staging
 _MB = 1024 * 1024
 
 
-def start(db: Session, project_id: uuid.UUID, user: User, size: int) -> Upload:
-    """Announce a file, and learn at once whether it can be taken."""
+def start(db: Session, project_id: uuid.UUID | None, user: User, size: int) -> Upload:
+    """Announce a file, and learn at once whether it can be taken.
+
+    Without a project, it is for a file that will wait for one (services/waiting.py).
+    """
     if size > instance.read(db).max_upload_mb * _MB:
         raise AppError(ErrorCode.TOO_LARGE, "Larger than the limit set for this server", 413)
     upload = Upload(
@@ -27,7 +30,7 @@ def start(db: Session, project_id: uuid.UUID, user: User, size: int) -> Upload:
     return upload
 
 
-def find(db: Session, project_id: uuid.UUID, user: User, upload_id: uuid.UUID) -> Upload:
+def find(db: Session, project_id: uuid.UUID | None, user: User, upload_id: uuid.UUID) -> Upload:
     """One's own upload. Nobody else can touch it."""
     upload = db.get(Upload, upload_id)
     if (
@@ -56,7 +59,7 @@ def append(upload: Upload, offset: int, piece: bytes) -> None:
 
 
 def complete(
-    db: Session, project_id: uuid.UUID, user: User, upload_id: uuid.UUID
+    db: Session, project_id: uuid.UUID | None, user: User, upload_id: uuid.UUID
 ) -> tuple[Upload, Path]:
     """An upload whose every byte is here."""
     upload = find(db, project_id, user, upload_id)

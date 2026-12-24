@@ -1,4 +1,5 @@
-import { api, ApiFailure, unwrap } from './client';
+import { api, ApiFailure, type UploadState, unwrap } from './client';
+import { plain } from './plain';
 
 const MB = 1024 * 1024;
 const FIRST_PIECE = 8 * MB;
@@ -22,45 +23,57 @@ export async function patiently<T>(request: () => Promise<T>, signal?: AbortSign
   }
 }
 
+/** Where a file goes: the same three requests, for a project or for what has none yet. */
+interface Way {
+  start: (size: number, signal?: AbortSignal) => Promise<UploadState>;
+  send: (upload_id: string, offset: number, piece: Blob, signal?: AbortSignal) => Promise<UploadState>;
+  cancel: (upload_id: string) => Promise<unknown>;
+}
+
+const toProject = (project_id: string): Way => ({
+  start: (size, signal) =>
+    unwrap(api.POST('/api/v1/projects/{project_id}/uploads', { params: { path: { project_id } }, body: { size }, signal })),
+  send: (upload_id, offset, piece, signal) =>
+    unwrap(
+      api.PUT('/api/v1/projects/{project_id}/uploads/{upload_id}', {
+        params: { path: { project_id, upload_id }, query: { offset } }, ...plain(piece), signal,
+      }),
+    ),
+  cancel: (upload_id) =>
+    unwrap(api.DELETE('/api/v1/projects/{project_id}/uploads/{upload_id}', { params: { path: { project_id, upload_id } } })),
+});
+
+const toWait: Way = {
+  start: (size, signal) => unwrap(api.POST('/api/v1/waiting/uploads', { body: { size }, signal })),
+  send: (upload_id, offset, piece, signal) =>
+    unwrap(
+      api.PUT('/api/v1/waiting/uploads/{upload_id}', {
+        params: { path: { upload_id }, query: { offset } }, ...plain(piece), signal,
+      }),
+    ),
+  cancel: (upload_id) =>
+    unwrap(api.DELETE('/api/v1/waiting/uploads/{upload_id}', { params: { path: { upload_id } } })),
+};
+
 /**
  * Send a file in pieces and return the identifier of the upload. The pieces get smaller when a
- * proxy refuses them, so nobody has to know its limit.
+ * proxy refuses them, so nobody has to know its limit. Without a project, the file will wait for one.
  */
 export async function sendFile(
-  projectId: string,
+  projectId: string | undefined,
   content: Blob,
   onProgress: (share: number) => void = () => undefined,
   signal?: AbortSignal,
 ): Promise<string> {
-  const project = { project_id: projectId };
-  const upload = await unwrap(
-    api.POST('/api/v1/projects/{project_id}/uploads', {
-      params: { path: project },
-      body: { size: content.size },
-      signal,
-    }),
-  );
-  const path = { ...project, upload_id: upload.id };
+  const way = projectId === undefined ? toWait : toProject(projectId);
+  const upload = await way.start(content.size, signal);
   let { received } = upload;
   let size = FIRST_PIECE;
   try {
     while (received < content.size) {
       const piece = content.slice(received, received + size);
       try {
-        const state = await patiently(
-          () =>
-            unwrap(
-              api.PUT('/api/v1/projects/{project_id}/uploads/{upload_id}', {
-                params: { path, query: { offset: received } },
-                // Described as text by the API, sent as it is.
-                body: piece as unknown as string,
-                bodySerializer: (body) => body as unknown as Blob,
-                headers: { 'Content-Type': 'application/octet-stream' },
-                signal,
-              }),
-            ),
-          signal,
-        );
+        const state = await patiently(() => way.send(upload.id, received, piece, signal), signal);
         ({ received } = state);
         onProgress(received / content.size);
       } catch (cause) {
@@ -71,12 +84,7 @@ export async function sendFile(
     }
   } catch (cause) {
     // Forgotten by the server after a day anyway.
-    if (signal?.aborted) {
-      const cancel = api.DELETE('/api/v1/projects/{project_id}/uploads/{upload_id}', {
-        params: { path },
-      });
-      await unwrap(cancel).catch(() => undefined);
-    }
+    if (signal?.aborted) await way.cancel(upload.id).catch(() => undefined);
     throw cause;
   }
   return upload.id;

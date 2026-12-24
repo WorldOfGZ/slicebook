@@ -5,6 +5,9 @@ them. A sliced file names its printer in the words of the slicer, and a print in
 a printer answers to both names.
 
 Each filament has its own price (docs/adr/0027). The spools come first, whatever is typed.
+
+A complete object is several prints, and what is bought for it (docs/adr/0035): what its parts cost
+is added up here, each one at the price of its own printer.
 """
 
 from collections.abc import Callable, Sequence
@@ -27,7 +30,7 @@ from slicebook.integrations.contract import (
     Work,
     material_name,
 )
-from slicebook.models import FileVersion, Print, Printer
+from slicebook.models import FileVersion, Print, Printer, Project, ProjectFile
 from slicebook.services import integration_settings, integrations, materials
 from slicebook.services.integration_settings import FormField, Values
 from slicebook.services.materials import Filament, Shelf
@@ -37,6 +40,7 @@ type Estimate = Callable[[FileVersion], Cost | None]
 
 # Neither filament nor preparation: only what the printer costs while it works.
 _AN_HOUR: Final = Work(3600, [], plates=0, printed=True)
+_NOTHING: Final = Work(None, [], plates=0, printed=True)
 
 
 def shown(db: Session) -> bool:
@@ -213,6 +217,8 @@ def _of_files(
     # Not asked before a file needs it: most projects have nothing sliced.
     spools = cache(lambda: materials.shelf(db))
 
+    # Once each: the same version counts alone, then in the complete object.
+    @cache
     def estimate(version: FileVersion) -> Cost | None:
         plates = materials.sliced(version.details)
         if not plates:
@@ -223,6 +229,85 @@ def _of_files(
         return price(work, filaments, printers.of_file(version.details))
 
     return estimate
+
+
+# A complete object
+
+
+@dataclass(frozen=True)
+class Counted:
+    """A sliced file, as many times as an object takes it."""
+
+    file: ProjectFile
+    version: FileVersion
+    seconds: int
+    grams: float
+    # None when nobody can say.
+    total: float | None
+
+
+@dataclass(frozen=True)
+class Complete:
+    """What it takes to make an object with all its parts."""
+
+    files: list[Counted]
+    # What is bought ready made. None when nothing has a price.
+    hardware: float | None
+    # The rest is None while no integration works costs out.
+    total: float | None
+    # What it would sell for, tax included. None as well when nothing is set for it.
+    price: float | None
+    currency: str | None
+
+
+def complete(db: Session, project: Project, estimate: Estimate) -> Complete:
+    """All the sliced files that an object is made of, each with its good version, and the rest."""
+    files: list[Counted] = []
+    costs: list[tuple[Cost, int]] = []
+    for file in project.files:
+        plates = materials.sliced(file.shown.details)
+        if not plates or not file.quantity:
+            continue
+        cost = estimate(file.shown)
+        if cost:
+            costs.append((cost, file.quantity))
+        files.append(
+            Counted(
+                file,
+                file.shown,
+                seconds=file.quantity * sum(plate["seconds"] or 0 for plate in plates),
+                grams=round(file.quantity * sum(map(materials.weight, plates)), 2),
+                total=round(cost["total"] * file.quantity, 2) if cost else None,
+            )
+        )
+    prices = [one.price * one.quantity for one in project.hardware if one.price is not None]
+    bought = round(sum(prices), 2) if prices else None
+    extra = _bought(db, bought or 0)
+    if extra is None:
+        return Complete(files, bought, None, None, None)
+    if bought:
+        costs.append((extra, 1))
+    sales = [(cost["sale"]["price"], times) for cost, times in costs if cost["sale"]]
+    return Complete(
+        files,
+        bought,
+        total=round(sum(cost["total"] * times for cost, times in costs), 2) if costs else None,
+        price=round(sum(price * times for price, times in sales), 2) if sales else None,
+        currency=extra["currency"],
+    )
+
+
+def _bought(db: Session, price: float) -> Cost | None:
+    """What the integration makes of the hardware, or None while there is none."""
+    provider = integrations.switched_on(db, CostProvider)
+    if provider is None:
+        return None
+    # Asked even for nothing: it knows the currency.
+    work = replace(_NOTHING, hardware=price or 1)
+    try:
+        return integrations.ask(provider, lambda one: _priced(one, work, [], None))
+    except IntegrationError:
+        return None
 
 
 # What is typed for each printer

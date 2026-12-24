@@ -28,6 +28,8 @@ All of it is in `/data`, in the database unless stated otherwise. Files, notes a
 | The name a file had when it was sent as a version of another one | Find it again under the name it has on a computer. Not shown on public pages. | Until the version is deleted |
 | Who sent a version | Tell a team who to ask. Shown with the username of the moment. An identifier without a name is left when the account is deleted. | Until the version is deleted |
 | Files, notes, links | What Slicebook is for. Kept as they were sent: a 3MF may name its author. | Until they are deleted, then in the trash |
+| What a note said before each change, and when. **Not who changed it.** Shown to those who can change the note, and never on a public page, in an export or in `/library` | Bring back a paragraph that was deleted | Until the note is erased, or someone empties its history |
+| Hardware of a project: name, quantity, price. The names and the last prices are proposed to the people of that project in their other ones. Never on a public page | Know what a complete object takes, and costs | Until it is deleted, then in the trash |
 | What a sliced file says: time, filament, printer, and **which kinds of personal data it holds** (account, author, dates, folders, names of profiles). That data is not copied, except the next line. | Show it, and warn before sharing | Until the version is deleted |
 | The settings of a print, with the **names of the profiles** it was sliced with, which people sometimes name after themselves. Only the people of the project read them | Print again, and tell what changed | Until the version is deleted |
 | Pictures, sizes and light copies of objects, in `/data/pictures`. A light copy holds a shape and colours, nothing else. | Show the library, and large objects on small devices | Until the version is erased |
@@ -40,6 +42,9 @@ All of it is in `/data`, in the database unless stated otherwise. Files, notes a
 | Photos | Show the result. Only the picture is kept, see below. A small copy is in `/data/previews`. | Until they are deleted, then in the trash |
 | Trash: what was deleted, by whom and when. Its files are in `/library/.trash`. | Undo a mistake | 30 days, adjustable in Settings > Server, or until someone erases it |
 | Copies of the database, in `/data/backups`. They hold everything this list says is in the database. | Undo an update that went wrong. Made only before an update that changes the database. | The last 3, for 30 days at most. What is deleted meanwhile, an account for example, stays in them until then |
+| Daily copies of the database **with its key**, in `/data/backups/daily`. They hold everything this list says is in the database, and what it takes to read it | Get everything back after a mistake or a disk that dies. On by default, switched off in Settings > Backup | The last 7. What is deleted, an account for example, stays in them until 7 newer ones are made: a week, when Slicebook runs every day. The copies that you take elsewhere are yours to delete |
+| The last check of the library: its date, and which versions or photos were missing or damaged, without their names | Say it again when the page is opened | Until the next check |
+| Files sent without a project: their name, their size, a fingerprint, the date, what the file says and its picture, in `/library/_waiting` and `/data/pictures` | Say later where they go. **Only who sent them sees them**, administrators do not. Whoever can read the disk of the server can open them, as every file | Until they are sorted, taken away, or the account is deleted |
 | Files being sent, in `/data/uploads` | Survive a lost connection | Until they are complete, one day at most |
 | Setup code, in `/data/setup-code` | Prove who owns a new instance | Until the first account is created |
 
@@ -80,7 +85,7 @@ descriptions is shown as it was written: reread it before sharing.
 ### Export and deletion
 
 In Settings > Account, each person can download everything the instance knows about them, and
-delete their account. Deletion removes the account, its sessions, tokens and links. Entries of the
+delete their account. Deletion removes the account, its sessions, tokens and links, and the files that have no project yet. Entries of the
 activity log lose the name, the address and the details, and only say that something happened.
 Projects stay, in the hands of the administrators: whoever does not want that deletes them first.
 
@@ -111,6 +116,8 @@ Comparing two versions reads all their settings, in both files, when someone ask
 | Open pages | `slicebook.open` | Sign out when the last one is closed, without **Stay signed in**. Random numbers and times, never sent to the server. | Until the browser data is cleared |
 | Theme | `slicebook.theme` | Remember the choice. Never sent to the server. | Until changed back to automatic |
 | Scale of the library | `slicebook.scale` | Remember the choice. Never sent to the server. | Until the browser data is cleared |
+| Order of the projects | `slicebook.order` | Remember the choice. Never sent to the server. | Until the browser data is cleared |
+| Files that this browser could not draw | `slicebook.undrawable` | Not offer them at every visit. Identifiers without names, 200 at most, never sent to the server. | Until the browser data is cleared |
 | Language | `slicebook.locale` | Remember the choice. Never sent to the server. | Until the browser data is cleared |
 | Slicers of this computer | `slicebook.slicers` | Open files in them. Never sent to the server. | Until none is chosen |
 | Last version whose changes were read, for administrators | `slicebook.news` | Tell them once. Never sent to the server. | Until the browser data is cleared |
@@ -118,6 +125,9 @@ Comparing two versions reads all their settings, in both files, when someone ask
 Over HTTPS, the browser also keeps the page that says **Offline**: its scripts, its styles, its fonts and its texts, about half a
 megabyte. **No project, no picture and no name is in it**, and nothing of the library is ever kept to be shown later. It goes away
 with the browser data.
+
+A file that a phone shares with the installed application goes to your server. The browser holds it in memory until the home page
+is open, two minutes at most, and writes nothing on the device. A page that is not the installed application takes none.
 
 The cookie is only set by signing in. The public pages under `/s/` store nothing at all.
 

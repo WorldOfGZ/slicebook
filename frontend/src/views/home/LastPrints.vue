@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n';
 import type { PrintInProject } from '@/api/client';
 import PictureLink from '@/components/PictureLink.vue';
 import PrintResult from '@/components/PrintResult.vue';
+import UiSection from '@/components/UiSection.vue';
 import UiSwatch from '@/components/UiSwatch.vue';
 import { useDates, useMeasures } from '@/i18n/format';
 
@@ -33,25 +34,30 @@ const addressOf = ({ project_id, print }: PrintInProject) => ({
 </script>
 
 <template>
-  <ul>
-    <li v-for="one in prints" :key="one.print.id">
-      <PictureLink
-        :to="addressOf(one)"
-        :name="nameOf(one)"
-        :project-id="one.project_id"
-        :object="one.object"
-        :photo-id="one.print.photos[0]"
-      >
-        <PrintResult :result="one.print.result" class="result" />
-        {{ about(one) }}<span class="measured">{{ measured(one) }}</span>
-        <template v-if="one.print.spools.length" #end>
-          <span class="colors" role="img" :aria-label="colors(one)" :title="colors(one)">
-            <UiSwatch v-for="(spool, index) in one.print.spools" :key="index" :color="spool.color" />
-          </span>
-        </template>
-      </PictureLink>
-    </li>
-  </ul>
+  <UiSection :title="t('home.prints')">
+    <template #action>
+      <RouterLink to="/prints">{{ t('home.all') }}</RouterLink>
+    </template>
+    <ul>
+      <li v-for="one in prints" :key="one.print.id">
+        <PictureLink
+          :to="addressOf(one)"
+          :name="nameOf(one)"
+          :project-id="one.project_id"
+          :object="one.object"
+          :photo-id="one.print.photos[0]"
+        >
+          <PrintResult :result="one.print.result" class="result" />
+          {{ about(one) }}<span class="measured">{{ measured(one) }}</span>
+          <template v-if="one.print.spools.length" #end>
+            <span class="colors" role="img" :aria-label="colors(one)" :title="colors(one)">
+              <UiSwatch v-for="(spool, index) in one.print.spools" :key="index" :color="spool.color" />
+            </span>
+          </template>
+        </PictureLink>
+      </li>
+    </ul>
+  </UiSection>
 </template>
 
 <style scoped>

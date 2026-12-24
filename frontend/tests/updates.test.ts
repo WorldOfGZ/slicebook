@@ -153,7 +153,7 @@ describe('asking GitHub', () => {
   it('is a question, once', async () => {
     let asked = false;
     const requests = serve({
-      'GET /projects': [], 'GET /recent-files': [], 'GET /session': () => session(asked),
+      'GET /projects': [], 'GET /recent-files': [], 'GET /waiting': [], 'GET /session': () => session(asked),
       'PUT /updates': () => ((asked = true), LATE),
     });
     await open(HomeView);

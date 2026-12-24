@@ -69,6 +69,17 @@ Everything else is grey. The yellow is the application's own: it does not follow
   bands. Chosen by the maintainer in December 2026, among three.
 - What is not done often is behind three dots, next to what it is about. Deleting asks, and says
   that the trash keeps it.
+- The list of projects is limited and put in order by three small lists on one line under the title, two by two on a phone. The scale
+  stays at the end of that line. A list with nothing to choose is not there.
+- Work that takes a while is one line: what it is about, how far it is, the button that stops it, and a thin bar under them. The
+  same for files on their way, missing pictures and the check of the library.
+- Files without a picture are one sentence and one button above the projects, and nothing when none misses.
+- A file that is there already keeps its line in the window that sends it, with where the other one is. The button then says
+  **Add anyway**. No question comes on top of the window.
+- A complete object is a list like the one of a kit: how many, what, how much, then the total. Printed parts first, what is bought
+  after them. Quantities are in a column of their own, so that they can be read from top to bottom.
+- The old versions of a note are dates on the left and the text on the right, one above the other on a phone. The text is shown as
+  it reads, and not as it was typed.
 - What is erased for good, or takes an access away, asks too, and says what goes and who can bring it back. The question
   names the thing, comes over the window it was asked from, and that window keeps what was typed. Its red button repeats the
   action, never "Yes" or "OK".
@@ -101,16 +112,32 @@ Everything else is grey. The yellow is the application's own: it does not follow
 
 ## Home
 
-- Printers at work come above everything, for as long as they work, then the prints that they propose to
-  write down. Those that wait, or do not answer, share one quiet line. Asked for by the maintainer in
-  December 2026.
+- On a computer, the projects in progress come first, six on one line that has the whole width. Many people leave everything in
+  progress: it is the part that is always there, and nothing that comes and goes pushes it down. Under it, what waits for an
+  answer is on the left, then the last prints. The printers and the last files are on the right. Chosen by the maintainer in
+  December 2026, among four, drawn with four printers, one and none.
+- With less than four projects, that line would be half empty: the right column comes up next to them. A column that holds
+  nothing leaves its room to the other.
+- The titles at the top of the two columns are on the same line, with a button next to them or without.
+- The order in the page is the order on the screen, on a phone as on a computer: a keyboard follows what is seen. What was chosen
+  in a list stays when a tablet turns.
+- On a phone, printers at work come above everything, for as long as they work, then the prints that they propose to
+  write down. Those that wait, or do not answer, share one quiet line, which closes the right column of a computer. Asked for by
+  the maintainer in December 2026.
 - A job that nobody recognises has one button next to it, to say which project it comes from. It asks nothing by itself, and
   only administrators read its name. Approved by the maintainer in December 2026.
-- Projects in progress first, then the last files. Prints come last, and only for those who write
-  them down: nothing in the interface mentions them otherwise, except one button next to an object.
+- The files that wait for a project come after the prints to write down, one line each: what it is, where it would go, and one
+  button. The place is chosen already, so that most lines take one click. **Sort all** is only there when every line is in
+  sight: nobody sorts what they do not see. Three lines at most, and a button for the others. Without any file, the section is not there. Chosen by the
+  maintainer in December 2026, among three.
+- A line that was sorted stays, with a link to where the file went, until someone leaves the page.
+- On a phone, the list of places has the whole width: what it says is long, and must be read. Where there is a little more room,
+  the list and its button are together under the name.
+- Next to a long name, the picture, the list and the button stay on its first lines. Nothing is centred on a text of several lines.
+- On a phone, projects in progress come after that, then the last files. Prints come last. They are only there for those who
+  write them down: nothing in the interface mentions them otherwise, except one button next to an object.
 - A print takes one line there, like a file: its picture, how it went, when, and the colours of its spools. On a computer they
-  stand under the projects, where there is room, and the files keep the other column. The journal has the same picture, and all the
-  rest. Chosen by the maintainer in December 2026, among three.
+  stand in the left column, where there is room. The journal has the same picture, and all the rest. Chosen by the maintainer in December 2026, among three.
 - A file that was printed says it in a card above its details: how it went, what was measured, how far that is from what the
   slicer expected, and the way to the journal. The card only exists for those files. Chosen by the maintainer in December
   2026, among three.

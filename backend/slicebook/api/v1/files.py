@@ -8,7 +8,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, Body, Query, status
 from fastapi.responses import FileResponse
 
-from slicebook.api.access import Db, EditorDep, ViewerDep
+from slicebook.api.access import CallerDep, Db, EditorDep, ViewerDep
 from slicebook.core.http import MAX_PIECE
 from slicebook.metadata.details import Comparison, Details
 from slicebook.models import FileVersion, ProjectFile, Upload
@@ -23,23 +23,41 @@ from slicebook.schemas.projects import (
     NewVersion,
     ObjectPicture,
     Photo,
+    Place,
     Source,
     Sources,
+    UndrawnFile,
     UploadState,
     Version,
     VersionSide,
     VersionUpdate,
 )
 from slicebook.schemas.shapes import Drawing, Picture, Shape
-from slicebook.services import accounts, comparison, costs, files, handovers, shares, uploads
+from slicebook.services import (
+    accounts,
+    comparison,
+    copies,
+    costs,
+    files,
+    handovers,
+    projects,
+    shares,
+    uploads,
+)
 from slicebook.storage import names, pictures
 
 router = APIRouter(prefix="/projects/{project_id}", tags=["files"])
+everywhere = APIRouter(tags=["files"])
 _CREATED = status.HTTP_201_CREATED
 _DONE = status.HTTP_204_NO_CONTENT
 _BYTES = "application/octet-stream"
 _VERSION = "/files/{file_id}/versions/{number}"
 _PlateOr0 = Annotated[int, Query(ge=0, description="A plate, or 0 for the whole object")]
+PIECES = (
+    f"Send the next piece, up to {MAX_PIECE // 1024 // 1024} MiB. A piece that does not start "
+    "where the last one ended is ignored: go on from `received`. If something in between answers "
+    "413, send smaller pieces."
+)
 # Kept for a while: showing a library again must be immediate. Asked again after signing out.
 PICTURE_HEADERS = {"Cache-Control": "private, max-age=3600"}
 
@@ -52,12 +70,14 @@ def disposition(name: str) -> str:
     return f"attachment; filename=\"{names.ascii_only(name)}\"; filename*=utf-8''{quote(name)}"
 
 
-def describe_files(db: Db, found: Sequence[ProjectFile]) -> list[File]:
+def describe_files(
+    db: Db, found: Sequence[ProjectFile], estimate: costs.Estimate | None = None
+) -> list[File]:
     """Files with their versions and the names of who sent them."""
     senders = {version.created_by for file in found for version in file.versions}
     authors = accounts.names(db, senders)
     origins = files.locate(db, found)
-    estimate = costs.estimator(db)
+    estimate = estimate or costs.estimator(db)
     return [
         File(
             id=file.id,
@@ -66,6 +86,7 @@ def describe_files(db: Db, found: Sequence[ProjectFile]) -> list[File]:
             color=file.color,
             cleaned=shares.cleaned(file.name),
             good=file.chosen.number if file.chosen else None,
+            quantity=file.quantity,
             versions=[
                 Version(
                     number=version.number,
@@ -120,29 +141,40 @@ def picture_of_plate(version: FileVersion, plate: int | None) -> ObjectPicture |
     return picture_of(version)
 
 
-def _state(upload: Upload) -> UploadState:
+def describe_place(found: copies.Place) -> Place:
+    """Where a file is, or could go."""
+    file = found.file
+    return Place(
+        project_id=found.project.id,
+        project=found.project.title,
+        file_id=file.id if file else None,
+        file=file.name if file else None,
+        number=found.number,
+    )
+
+
+def upload_state(upload: Upload) -> UploadState:
+    """How far an upload is."""
     return UploadState(id=upload.id, size=upload.size, received=uploads.received(upload))
 
 
 @router.post("/uploads", operation_id="startUpload", status_code=_CREATED)
 def start_upload(db: Db, access: EditorDep, body: NewUpload) -> UploadState:
     """Announce a file or a photo. It is refused now if it is too large or if the disk is full."""
-    return _state(uploads.start(db, access.project.id, access.user, body.size))
+    return upload_state(uploads.start(db, access.project.id, access.user, body.size))
 
 
 @router.get("/uploads/{upload_id}", operation_id="getUpload")
 def get_upload(db: Db, access: EditorDep, upload_id: uuid.UUID) -> UploadState:
     """How far an upload is, to go on after a lost connection."""
-    return _state(uploads.find(db, access.project.id, access.user, upload_id))
+    return upload_state(uploads.find(db, access.project.id, access.user, upload_id))
 
 
 @router.put(
     "/uploads/{upload_id}",
     operation_id="sendPiece",
     max_body_size=MAX_PIECE,
-    description=f"Send the next piece, up to {MAX_PIECE // 1024 // 1024} MiB. A piece that does "
-    "not start where the last one ended is ignored: go on from `received`. If something in "
-    "between answers 413, send smaller pieces.",
+    description=PIECES,
 )
 def send_piece(
     db: Db,
@@ -154,7 +186,17 @@ def send_piece(
     """Send the next piece."""
     upload = uploads.find(db, access.project.id, access.user, upload_id)
     uploads.append(upload, offset, body)
-    return _state(upload)
+    return upload_state(upload)
+
+
+@router.get("/uploads/{upload_id}/copy", operation_id="findCopy")
+def find_copy(db: Db, access: EditorDep, upload_id: uuid.UUID) -> Place | None:
+    """Where the content of a complete upload is already, in a project that the caller can see.
+
+    Null when it is new. This only informs: the upload can be added all the same.
+    """
+    found = copies.of_upload(db, access.project.id, access.user, upload_id)
+    return describe_place(found) if found else None
 
 
 @router.delete("/uploads/{upload_id}", operation_id="cancelUpload", status_code=_DONE)
@@ -173,8 +215,15 @@ def add_version(db: Db, access: EditorDep, body: NewVersion) -> File:
 
 @router.patch("/files/{file_id}", operation_id="updateFile")
 def update_file(db: Db, access: EditorDep, file_id: uuid.UUID, body: FileUpdate) -> File:
-    """Rename a file, or correct its role."""
-    file = files.change(db, access.project.id, file_id, body.name, body.role)
+    """Rename a file, correct its role, or say how many of it an object takes."""
+    file = files.change(
+        db,
+        access.project.id,
+        file_id,
+        name=body.name,
+        role=body.role,
+        quantity=body.quantity,
+    )
     return describe_files(db, [file])[0]
 
 
@@ -281,6 +330,30 @@ def draw_version(  # noqa: PLR0913, PLR0917 - one object, and what the browser s
     """
     file = files.draw(db, access.project, file_id, number, body, drawing)
     return describe_files(db, [file])[0]
+
+
+@everywhere.get("/undrawn-files", operation_id="listUndrawnFiles")
+def list_undrawn_files(db: Db, caller: CallerDep) -> list[UndrawnFile]:
+    """The files without a picture, in the projects that the caller may change.
+
+    An import or a program brings files that nobody looked at. The interface draws them one after
+    the other, and sends their pictures.
+    """
+    return [
+        UndrawnFile(
+            project_id=project.id,
+            project=project.title,
+            file_id=file.id,
+            name=file.name,
+            number=version.number,
+            size=version.size,
+            color=file.color,
+            side=version.side,
+            plate=(plate := 1 if len((version.details or {}).get("plates", [])) > 1 else None),
+            light=(plate or 0) in pictures.lights(version.id),
+        )
+        for version, file, project in projects.undrawn(db, caller.user)
+    ]
 
 
 @router.get(f"{_VERSION}/picture", operation_id="getVersionPicture", response_class=FileResponse)

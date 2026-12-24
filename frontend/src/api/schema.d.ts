@@ -564,7 +564,7 @@ export interface paths {
         get?: never;
         /**
          * Update Note
-         * @description Replace a note, unless it changed since it was read.
+         * @description Replace a note, unless it changed since it was read. What it said joins its history.
          */
         put: operations["updateNote"];
         post?: never;
@@ -573,6 +573,50 @@ export interface paths {
          * @description Move a note to the trash.
          */
         delete: operations["deleteNote"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/notes/{note_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Note History
+         * @description What a note said before each change, the last one first.
+         */
+        get: operations["getNoteHistory"];
+        put?: never;
+        post?: never;
+        /**
+         * Clear Note History
+         * @description Erase for good what a note said before. What it says now stays.
+         */
+        delete: operations["clearNoteHistory"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/notes/{note_id}/history/{old_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore Old Note
+         * @description Make a note say again what it said. What it says now joins its history.
+         */
+        post: operations["restoreOldNote"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -617,6 +661,70 @@ export interface paths {
          * @description Move a link to the trash.
          */
         delete: operations["deleteProjectLink"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/hardware": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Hardware
+         * @description Add something bought ready made, such as screws.
+         */
+        post: operations["addHardware"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/hardware/{hardware_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Hardware
+         * @description Correct it.
+         */
+        put: operations["updateHardware"];
+        post?: never;
+        /**
+         * Delete Hardware
+         * @description Move it to the trash.
+         */
+        delete: operations["deleteHardware"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hardware": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Articles
+         * @description The hardware of the projects that the caller can see, each name once with its last price.
+         */
+        get: operations["listArticles"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -670,6 +778,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/uploads/{upload_id}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find Copy
+         * @description Where the content of a complete upload is already, in a project that the caller can see.
+         *
+         *     Null when it is new. This only informs: the upload can be added all the same.
+         */
+        get: operations["findCopy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/files": {
         parameters: {
             query?: never;
@@ -709,7 +839,7 @@ export interface paths {
         head?: never;
         /**
          * Update File
-         * @description Rename a file, or correct its role.
+         * @description Rename a file, correct its role, or say how many of it an object takes.
          */
         patch: operations["updateFile"];
         trace?: never;
@@ -967,6 +1097,189 @@ export interface paths {
          *     The interface makes it the first time it shows the object (docs/adr/0019).
          */
         put: operations["lightenVersion"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/undrawn-files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Undrawn Files
+         * @description The files without a picture, in the projects that the caller may change.
+         *
+         *     An import or a program brings files that nobody looked at. The interface draws them one after
+         *     the other, and sends their pictures.
+         */
+        get: operations["listUndrawnFiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Waiting Files
+         * @description The files that the caller sent without a project, the last one first.
+         */
+        get: operations["listWaitingFiles"];
+        put?: never;
+        /**
+         * Add Waiting File
+         * @description Keep a complete upload until it gets a project. Asking twice adds it once.
+         *
+         *     The same file sent again takes the place of the one that waits.
+         */
+        post: operations["addWaitingFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/waiting/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Upload
+         * @description Announce a file that has no project yet. It is then sent like any other.
+         */
+        post: operations["startWaitingUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/waiting/uploads/{upload_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Upload
+         * @description How far an upload is, to go on after a lost connection.
+         */
+        get: operations["getWaitingUpload"];
+        /**
+         * Send Piece
+         * @description Send the next piece, up to 16 MiB. A piece that does not start where the last one ended is ignored: go on from `received`. If something in between answers 413, send smaller pieces.
+         */
+        put: operations["sendWaitingPiece"];
+        post?: never;
+        /**
+         * Cancel Upload
+         * @description Give up on an upload. Otherwise it is forgotten after a day.
+         */
+        delete: operations["cancelWaitingUpload"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/waiting/{waiting_id}/sort": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sort Waiting File
+         * @description Give a file its project, where it becomes a version. Returns where it went.
+         *
+         *     Asking twice does it once.
+         */
+        post: operations["sortWaitingFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/waiting/{waiting_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Waiting File
+         * @description Delete a file for good. It was in no project, so the trash does not get it.
+         */
+        delete: operations["removeWaitingFile"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/waiting/{waiting_id}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Waiting File
+         * @description The file itself, as it was sent.
+         */
+        get: operations["downloadWaitingFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/waiting/{waiting_id}/picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Waiting Picture
+         * @description The picture of an object or of a plate.
+         */
+        get: operations["getWaitingPicture"];
+        /**
+         * Draw Waiting File
+         * @description Keep the picture of an object, as WebP or PNG, and its size. The version gets them later.
+         */
+        put: operations["drawWaitingFile"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1444,6 +1757,58 @@ export interface paths {
         put: operations["updateSettings"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Backups
+         * @description The copies of the database that Slicebook makes. They do not hold the files.
+         */
+        get: operations["listBackups"];
+        put?: never;
+        /**
+         * Make Backup
+         * @description Copy the database and its key now, in `data/backups/daily`.
+         */
+        post: operations["makeBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Library Check
+         * @description How far the check of the library is, and what the last one found.
+         */
+        get: operations["getLibraryCheck"];
+        put?: never;
+        /**
+         * Check Library
+         * @description Read every file again and compare it with what was sent. It goes on in the background.
+         */
+        post: operations["checkLibrary"];
+        /**
+         * Stop Library Check
+         * @description Give up a check. The result of the one before stays.
+         */
+        delete: operations["stopLibraryCheck"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2072,6 +2437,8 @@ export interface components {
             projects: components["schemas"]["Membership"][];
             /** Shares */
             shares: components["schemas"]["SharedProject"][];
+            /** Waiting */
+            waiting: components["schemas"]["LeftFile"][];
             /** Activity */
             activity: components["schemas"]["Activity"][];
         };
@@ -2136,11 +2503,57 @@ export interface components {
             fields: components["schemas"]["FieldError"][];
         };
         /**
+         * Article
+         * @description Hardware of another project, to type it again in one go.
+         */
+        Article: {
+            /** Name */
+            name: string;
+            /**
+             * Price
+             * @description The last one that it got
+             */
+            price: number | null;
+        };
+        /**
          * AuditAction
          * @description Every recorded action. The interface translates it: ``activity.actions.<action>``.
          * @enum {string}
          */
         AuditAction: "access_given" | "access_removed" | "account_created" | "account_deleted" | "account_disabled" | "account_enabled" | "instance_set_up" | "integration_changed" | "item_deleted" | "item_erased" | "item_restored" | "link_created" | "link_revoked" | "logs_cleared" | "password_changed" | "password_reset" | "project_deleted" | "recovery_code_used" | "role_changed" | "session_copied" | "settings_changed" | "share_created" | "share_revoked" | "signed_in" | "sign_in_failed" | "token_created" | "token_revoked" | "two_step_off" | "two_step_on";
+        /**
+         * BackupCopy
+         * @description A copy of the database and of its key.
+         */
+        BackupCopy: {
+            /** Name */
+            name: string;
+            /**
+             * Made At
+             * Format: date-time
+             */
+            made_at: string;
+            /** Size */
+            size: number;
+        };
+        /**
+         * Backups
+         * @description The copies that are on the server.
+         */
+        Backups: {
+            /**
+             * Daily
+             * @description Whether one is made every day (`daily_copy` in the settings)
+             */
+            daily: boolean;
+            /**
+             * Copies
+             * @description The last one first. 7 are kept
+             */
+            copies: components["schemas"]["BackupCopy"][];
+            /** @description Why the last one could not be made */
+            problem: components["schemas"]["ErrorCode"] | null;
+        };
         /**
          * BrowserProblem
          * @description What went wrong in the interface. What a message quotes is not kept, nor any address.
@@ -2187,6 +2600,46 @@ export interface components {
          */
         Cause: "adhesion" | "supports" | "clog" | "shift" | "filament" | "power" | "model" | "other";
         /**
+         * CheckProgress
+         * @description How far a check is.
+         */
+        CheckProgress: {
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Files */
+            files: number;
+            /** Total Files */
+            total_files: number;
+            /**
+             * Size
+             * @description Bytes that were read
+             */
+            size: number;
+            /** Total Size */
+            total_size: number;
+        };
+        /**
+         * CheckResult
+         * @description The last check that went to its end.
+         */
+        CheckResult: {
+            /**
+             * Ended At
+             * Format: date-time
+             */
+            ended_at: string;
+            /** Files */
+            files: number;
+            /**
+             * Damaged
+             * @description Without what was deleted since
+             */
+            damaged: components["schemas"]["DamagedFile"][];
+        };
+        /**
          * ChosenSpool
          * @description A spool that a print used.
          */
@@ -2217,6 +2670,34 @@ export interface components {
              * @default 0
              */
             more: number;
+        };
+        /**
+         * Complete
+         * @description What it takes to make an object with all its parts.
+         */
+        Complete: {
+            /** Files */
+            files: components["schemas"]["CountedFile"][];
+            /**
+             * Hardware
+             * @description What the hardware costs. Null when nothing has a price
+             */
+            hardware: number | null;
+            /**
+             * Total
+             * @description What all of it costs. Null while no integration works costs out
+             */
+            total: number | null;
+            /**
+             * Price
+             * @description What it would sell for, tax included. Null when neither a margin nor a tax is set
+             */
+            price: number | null;
+            /**
+             * Currency
+             * @description Null while no integration works costs out: nobody asks for a price then
+             */
+            currency: string | null;
         };
         /**
          * Cost
@@ -2257,6 +2738,57 @@ export interface components {
              * @description The printer whose own prices were used, if any
              */
             printer?: string | null;
+        };
+        /**
+         * CountedFile
+         * @description A sliced file, as many times as an object takes it.
+         */
+        CountedFile: {
+            /**
+             * File Id
+             * Format: uuid
+             */
+            file_id: string;
+            /**
+             * Number
+             * @description The version that counts: the good one, or the last
+             */
+            number: number;
+            /** Seconds */
+            seconds: number;
+            /** Grams */
+            grams: number;
+            /**
+             * Total
+             * @description What it costs. Null when nobody can say
+             */
+            total: number | null;
+        };
+        /**
+         * DamagedFile
+         * @description A file of the library that is not as it was.
+         */
+        DamagedFile: {
+            trouble: components["schemas"]["Trouble"];
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Project */
+            project: string;
+            /**
+             * Path
+             * @description In the folder of the library
+             */
+            path: string;
+            /**
+             * File Id
+             * @description Nothing for a photo
+             */
+            file_id: string | null;
+            /** Number */
+            number: number | null;
         };
         /**
          * Details
@@ -2326,7 +2858,7 @@ export interface components {
          * @description Every code the API can return.
          * @enum {string}
          */
-        ErrorCode: "already_set_up" | "changed_meanwhile" | "code_required" | "confirm_password" | "csrf_failed" | "disk_full" | "file_damaged" | "file_missing" | "forbidden" | "integration_failed" | "internal" | "invalid_request" | "job_gone" | "journal_off" | "last_admin" | "last_owner" | "library_unavailable" | "link_unknown" | "method_not_allowed" | "name_taken" | "not_found" | "password_required" | "signed_out" | "too_large" | "too_many_attempts" | "unavailable" | "unknown_account" | "unreadable_photo" | "username_taken" | "wrong_code" | "wrong_content" | "wrong_credentials" | "wrong_extension" | "wrong_password" | "wrong_settings" | "wrong_setup_code";
+        ErrorCode: "already_set_up" | "changed_meanwhile" | "code_required" | "confirm_password" | "copy_failed" | "csrf_failed" | "disk_full" | "file_damaged" | "file_missing" | "forbidden" | "integration_failed" | "internal" | "invalid_request" | "job_gone" | "journal_off" | "last_admin" | "last_owner" | "library_unavailable" | "link_unknown" | "method_not_allowed" | "name_taken" | "not_found" | "password_required" | "signed_out" | "too_large" | "too_many_attempts" | "unavailable" | "unknown_account" | "unreadable_photo" | "username_taken" | "wrong_code" | "wrong_content" | "wrong_credentials" | "wrong_extension" | "wrong_password" | "wrong_settings" | "wrong_setup_code";
         /**
          * FieldError
          * @description One invalid field. The rejected value is never repeated back.
@@ -2423,6 +2955,11 @@ export interface components {
              * @description The version that someone chose to share and to print. Null: the last one
              */
             good: number | null;
+            /**
+             * Quantity
+             * @description How many of it make one complete object. 0: it is not a part of it
+             */
+            quantity: number;
             /** Versions */
             versions: components["schemas"]["Version"][];
         };
@@ -2442,12 +2979,13 @@ export interface components {
         FileRole: "source" | "mesh" | "sliced" | "other";
         /**
          * FileUpdate
-         * @description Rename a file, or correct its role.
+         * @description Rename a file, correct its role, or say how many of it an object takes.
          */
         FileUpdate: {
             /** Name */
             name?: string | null;
             role?: components["schemas"]["FileRole"] | null;
+            quantity?: components["schemas"]["Quantity"] | null;
         };
         /**
          * FittingFile
@@ -2496,6 +3034,26 @@ export interface components {
              * Format: date-time
              */
             until: string;
+        };
+        /**
+         * Hardware
+         * @description One line of the hardware of an object.
+         */
+        Hardware: {
+            /** Name */
+            name: string;
+            /** Quantity */
+            quantity: number;
+            /**
+             * Price
+             * @description Of one, in the currency of the costs
+             */
+            price?: number | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
         };
         /**
          * Health
@@ -2653,6 +3211,12 @@ export interface components {
              */
             check_updates?: boolean | null;
             /**
+             * Daily Copy
+             * @description Whether the database is copied every day, with its key
+             * @default true
+             */
+            daily_copy: boolean;
+            /**
              * @description How much the logs say
              * @default info
              */
@@ -2765,11 +3329,39 @@ export interface components {
          */
         Kind: "text" | "url" | "secret" | "number" | "materials";
         /**
+         * LeftFile
+         * @description A file that an account sent, and that has no project yet.
+         */
+        LeftFile: {
+            /** Name */
+            name: string;
+            /**
+             * Size
+             * @description In bytes
+             */
+            size: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
          * Level
          * @description How much is written: what a level says, and what the ones before it say.
          * @enum {string}
          */
         Level: "error" | "warning" | "info" | "debug";
+        /**
+         * LibraryCheck
+         * @description The check of the library.
+         */
+        LibraryCheck: {
+            running: components["schemas"]["CheckProgress"] | null;
+            last: components["schemas"]["CheckResult"] | null;
+            /** @description What stopped one before its end */
+            problem: components["schemas"]["ErrorCode"] | null;
+        };
         /**
          * Link
          * @description A one-time link that was not used yet.
@@ -2945,6 +3537,21 @@ export interface components {
             name: string;
             /** Files */
             files: number;
+        };
+        /**
+         * NewHardware
+         * @description Something bought ready made for the object, such as its screws.
+         */
+        NewHardware: {
+            /** Name */
+            name: string;
+            /** Quantity */
+            quantity: number;
+            /**
+             * Price
+             * @description Of one, in the currency of the costs
+             */
+            price?: number | null;
         };
         /**
          * NewImport
@@ -3181,6 +3788,22 @@ export interface components {
             comment: string;
         };
         /**
+         * NewWaitingFile
+         * @description Keep a complete upload until it gets a project.
+         */
+        NewWaitingFile: {
+            /**
+             * Upload Id
+             * Format: uuid
+             */
+            upload_id: string;
+            /**
+             * Name
+             * @description Characters that some systems refuse are replaced
+             */
+            name: string;
+        };
+        /**
          * Note
          * @description A Markdown note.
          */
@@ -3201,6 +3824,12 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /**
+             * Older
+             * @description How many older texts are kept
+             * @default 0
+             */
+            older: number;
         };
         /**
          * NoteUpdate
@@ -3322,6 +3951,26 @@ export interface components {
             loaded: boolean;
         };
         /**
+         * OldNote
+         * @description What a note said before a change.
+         */
+        OldNote: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Content */
+            content: string;
+            /**
+             * Written At
+             * Format: date-time
+             */
+            written_at: string;
+        };
+        /**
          * PasswordChange
          * @description Replace one's password.
          */
@@ -3414,6 +4063,37 @@ export interface components {
              * @description Changes with the picture
              */
             tag: string;
+        };
+        /**
+         * Place
+         * @description A project, and a file of it.
+         */
+        Place: {
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /**
+             * Project
+             * @description Its title
+             */
+            project: string;
+            /**
+             * File Id
+             * @description Null for a file that would be a new one
+             */
+            file_id: string | null;
+            /**
+             * File
+             * @description The name of that file
+             */
+            file: string | null;
+            /**
+             * Number
+             * @description The version, or the one that it would become
+             */
+            number: number | null;
         };
         /**
          * Plate
@@ -3796,6 +4476,11 @@ export interface components {
             /** Tags */
             tags: string[];
             /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
              * Updated At
              * Format: date-time
              */
@@ -3877,6 +4562,9 @@ export interface components {
             photos: components["schemas"]["Photo"][];
             /** Links */
             links: components["schemas"]["ProjectLink"][];
+            /** Hardware */
+            hardware: components["schemas"]["Hardware"][];
+            complete: components["schemas"]["Complete"];
             /**
              * Prints
              * @description Empty when the journal is switched off
@@ -3999,6 +4687,7 @@ export interface components {
             /** Links */
             links: components["schemas"]["PublicLink"][];
         };
+        Quantity: number;
         /**
          * RecentFile
          * @description The last version of a file that changed lately.
@@ -4532,6 +5221,27 @@ export interface components {
             objects: components["schemas"]["ObjectSettings"][];
         };
         /**
+         * Sorting
+         * @description Say where a waiting file goes: in a project that is there, or in a new one.
+         */
+        Sorting: {
+            /**
+             * Project Id
+             * @description Null for a new project, which gets ``title``
+             */
+            project_id?: string | null;
+            /**
+             * File Id
+             * @description File that gets it as a version. Without it, the one with the same name, or a new file
+             */
+            file_id?: string | null;
+            /**
+             * Title
+             * @description Of the new project. Without it, the name of the file gives one
+             */
+            title?: string | null;
+        };
+        /**
          * Source
          * @description A version that another one was made from.
          */
@@ -4746,7 +5456,7 @@ export interface components {
          * @description What an entry was.
          * @enum {string}
          */
-        TrashKind: "project" | "file" | "version" | "note" | "photo" | "link" | "print";
+        TrashKind: "project" | "file" | "version" | "note" | "photo" | "link" | "print" | "hardware";
         /**
          * TriedPrices
          * @description The prices of a printer, to try without saving them.
@@ -4771,6 +5481,12 @@ export interface components {
             };
         };
         /**
+         * Trouble
+         * @description What can happen to a file.
+         * @enum {string}
+         */
+        Trouble: "missing" | "changed" | "unreadable";
+        /**
          * TwoStepActivation
          * @description Prove that the application has the secret.
          */
@@ -4794,6 +5510,47 @@ export interface components {
              * @description otpauth:// address, shown as a QR code
              */
             address: string;
+        };
+        /**
+         * UndrawnFile
+         * @description A file that has a shape and no picture: what a browser needs to draw it.
+         */
+        UndrawnFile: {
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Project */
+            project: string;
+            /**
+             * File Id
+             * Format: uuid
+             */
+            file_id: string;
+            /** Name */
+            name: string;
+            /**
+             * Number
+             * @description The version that stands for the file
+             */
+            number: number;
+            /** Size */
+            size: number;
+            /** Color */
+            color: string | null;
+            /** Side */
+            side: number;
+            /**
+             * Plate
+             * @description The first plate, when the file has several
+             */
+            plate: number | null;
+            /**
+             * Light
+             * @description Whether there is a light copy of it
+             */
+            light: boolean;
         };
         /**
          * Unlock
@@ -4994,6 +5751,49 @@ export interface components {
         VersionUpdate: {
             /** Comment */
             comment: string;
+        };
+        /**
+         * WaitingFileView
+         * @description A file that has no project yet. Only who sent it sees it.
+         */
+        WaitingFileView: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Size
+             * @description In bytes
+             */
+            size: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            analysis: components["schemas"]["Analysis"];
+            /** @description Null until a browser drew the object */
+            picture: components["schemas"]["Picture"] | null;
+            /**
+             * Plate
+             * @description For a sliced file, the first plate with a picture
+             */
+            plate: number | null;
+            /** @description Where the same content is already */
+            known: components["schemas"]["Place"] | null;
+            /**
+             * Places
+             * @description Where its name leads. With several, none is more likely than the others
+             */
+            places: components["schemas"]["Place"][];
+            /**
+             * Title
+             * @description For a new project that would start with it
+             */
+            title: string;
         };
     };
     responses: never;
@@ -6914,6 +7714,182 @@ export interface operations {
             };
         };
     };
+    getNoteHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OldNote"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    clearNoteHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    restoreOldNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: string;
+                old_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Note"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     createProjectLink: {
         parameters: {
             query?: never;
@@ -7083,6 +8059,235 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    addHardware: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewHardware"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Hardware"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    updateHardware: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hardware_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewHardware"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Hardware"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    deleteHardware: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hardware_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listArticles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Article"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
             /** @description Too Many Requests */
@@ -7301,6 +8506,65 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    findCopy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Place"] | null;
+                };
             };
             /** @description Unauthorized */
             401: {
@@ -8425,6 +9689,705 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["File"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listUndrawnFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UndrawnFile"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listWaitingFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaitingFileView"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    addWaitingFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewWaitingFile"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaitingFileView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    startWaitingUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewUpload"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadState"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getWaitingUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadState"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    sendWaitingPiece: {
+        parameters: {
+            query: {
+                /** @description Where this piece starts in the file */
+                offset: number;
+            };
+            header?: never;
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadState"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    cancelWaitingUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    sortWaitingFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                waiting_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Sorting"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Place"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    removeWaitingFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                waiting_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    downloadWaitingFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                waiting_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getWaitingPicture: {
+        parameters: {
+            query?: {
+                /** @description A plate of a sliced file */
+                plate?: number | null;
+            };
+            header?: never;
+            path: {
+                waiting_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    drawWaitingFile: {
+        parameters: {
+            query: {
+                /** @description In mm, like the others */
+                x: number;
+                y: number;
+                z: number;
+                /** @description In mm3 */
+                volume: number;
+                /** @description Size of a pixel, in mm */
+                scale: number;
+                color: string;
+                side?: number;
+            };
+            header?: never;
+            path: {
+                waiting_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaitingFileView"];
                 };
             };
             /** @description Unauthorized */
@@ -10141,6 +12104,241 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listBackups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Backups"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    makeBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Backups"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getLibraryCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryCheck"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    checkLibrary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryCheck"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    stopLibraryCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryCheck"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
             /** @description Too Many Requests */

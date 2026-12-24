@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef } from 'vue';
+import { computed, nextTick, ref, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { useAction } from '@/api/action';
@@ -10,6 +10,7 @@ import UiEmpty from '@/components/UiEmpty.vue';
 import UiNotice from '@/components/UiNotice.vue';
 import UiSegments from '@/components/UiSegments.vue';
 import { useMeasures } from '@/i18n/format';
+import { useScreen } from '@/screen';
 import { byColor, byPlace, byWeight, havePlaces, shortNames } from '@/spools';
 import { useSession } from '@/stores/session';
 
@@ -74,11 +75,7 @@ const about = (spool: Spool) =>
   [materials.value.length > 1 && spool.material, order.value !== 'place' && spool.location].filter((one) => !!one) as string[];
 
 /** On a wide screen the card stands next to the shelves. */
-const room = window.matchMedia('(width >= 112rem)');
-const beside = ref(room.matches);
-const measure = () => (beside.value = room.matches);
-room.addEventListener('change', measure);
-onBeforeUnmount(() => room.removeEventListener('change', measure));
+const beside = useScreen('(width >= 112rem)');
 
 /** Nothing is chosen for people: what runs out is said in words until they click. */
 const chosen = ref<Spool>();

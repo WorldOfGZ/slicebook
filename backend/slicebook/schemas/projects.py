@@ -2,9 +2,16 @@
 
 import uuid
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_validator,
+)
 
 from slicebook.metadata.details import Details
 from slicebook.models import (
@@ -83,6 +90,7 @@ class ProjectSummary(BaseModel):
     status: ProjectStatus
     role: ProjectRole = Field(description="What the caller may do in it")
     tags: list[str]
+    created_at: datetime
     updated_at: datetime
     files: int
     version: int | None = Field(
@@ -154,6 +162,9 @@ class Sources(BaseModel):
     sources: list[Source] = Field(max_length=200)
 
 
+type Quantity = Annotated[int, Field(ge=0, le=999)]
+
+
 class File(BaseModel):
     """A file and its versions, the oldest first."""
 
@@ -165,14 +176,18 @@ class File(BaseModel):
     good: int | None = Field(
         description="The version that someone chose to share and to print. Null: the last one"
     )
+    quantity: int = Field(
+        description="How many of it make one complete object. 0: it is not a part of it"
+    )
     versions: list[Version]
 
 
 class FileUpdate(BaseModel):
-    """Rename a file, or correct its role."""
+    """Rename a file, correct its role, or say how many of it an object takes."""
 
     name: FileName | None = None
     role: FileRole | None = None
+    quantity: Quantity | None = None
 
 
 class FileColor(BaseModel):
@@ -227,6 +242,64 @@ class NewVersion(BaseModel):
         "new file",
     )
     comment: Comment = ""
+
+
+class NewWaitingFile(BaseModel):
+    """Keep a complete upload until it gets a project."""
+
+    upload_id: uuid.UUID
+    name: FileName = Field(description="Characters that some systems refuse are replaced")
+
+
+class Place(BaseModel):
+    """A project, and a file of it."""
+
+    project_id: uuid.UUID
+    project: str = Field(description="Its title")
+    file_id: uuid.UUID | None = Field(description="Null for a file that would be a new one")
+    file: str | None = Field(description="The name of that file")
+    number: int | None = Field(description="The version, or the one that it would become")
+
+
+class WaitingFileView(BaseModel):
+    """A file that has no project yet. Only who sent it sees it."""
+
+    id: uuid.UUID
+    name: str
+    size: int = Field(description="In bytes")
+    created_at: datetime
+    analysis: Analysis
+    picture: Picture | None = Field(description="Null until a browser drew the object")
+    plate: int | None = Field(description="For a sliced file, the first plate with a picture")
+    known: Place | None = Field(description="Where the same content is already")
+    places: list[Place] = Field(
+        description="Where its name leads. With several, none is more likely than the others"
+    )
+    title: str = Field(description="For a new project that would start with it")
+
+
+class Sorting(BaseModel):
+    """Say where a waiting file goes: in a project that is there, or in a new one."""
+
+    project_id: uuid.UUID | None = Field(
+        default=None, description="Null for a new project, which gets ``title``"
+    )
+    file_id: uuid.UUID | None = Field(
+        default=None,
+        description="File that gets it as a version. Without it, the one with the same name, or a "
+        "new file",
+    )
+    title: Title | None = Field(
+        default=None, description="Of the new project. Without it, the name of the file gives one"
+    )
+
+    @model_validator(mode="after")
+    def _one_place(self) -> Self:
+        if self.project_id is None and self.file_id is not None:
+            raise ValueError("A file is in a project: say which one")
+        if self.project_id is not None and self.title is not None:
+            raise ValueError("The title is for a new project")
+        return self
 
 
 class VersionUpdate(BaseModel):
@@ -286,6 +359,18 @@ class Note(BaseModel):
     content: str
     revision: int
     updated_at: datetime
+    older: int = Field(default=0, description="How many older texts are kept")
+
+
+class OldNote(BaseModel):
+    """What a note said before a change."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    title: str
+    content: str
+    written_at: datetime
 
 
 class NewProjectLink(BaseModel):
@@ -303,6 +388,62 @@ class ProjectLink(BaseModel):
     id: uuid.UUID
     title: str
     url: str
+
+
+class NewHardware(BaseModel):
+    """Something bought ready made for the object, such as its screws."""
+
+    name: Title
+    quantity: int = Field(ge=1, le=9999)
+    price: float | None = Field(
+        default=None, ge=0, le=100_000, description="Of one, in the currency of the costs"
+    )
+
+
+class Hardware(NewHardware):
+    """One line of the hardware of an object."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+
+
+class Article(BaseModel):
+    """Hardware of another project, to type it again in one go."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    name: str
+    price: float | None = Field(description="The last one that it got")
+
+
+class CountedFile(BaseModel):
+    """A sliced file, as many times as an object takes it."""
+
+    file_id: uuid.UUID
+    number: int = Field(description="The version that counts: the good one, or the last")
+    seconds: int
+    grams: float
+    total: float | None = Field(description="What it costs. Null when nobody can say")
+
+
+class Complete(BaseModel):
+    """What it takes to make an object with all its parts."""
+
+    files: list[CountedFile]
+    hardware: float | None = Field(
+        description="What the hardware costs. Null when nothing has a price"
+    )
+    total: float | None = Field(
+        description="What all of it costs. Null while no integration works costs out"
+    )
+    price: float | None = Field(
+        description="What it would sell for, tax included. Null when neither a margin nor a tax is "
+        "set"
+    )
+    currency: str | None = Field(
+        description="Null while no integration works costs out: nobody asks for a price then"
+    )
 
 
 class ChosenSpool(BaseModel):
@@ -446,6 +587,21 @@ class RecentFile(BaseModel):
     cost: Cost | None = Field(description="For a sliced file, when the integration is on")
 
 
+class UndrawnFile(BaseModel):
+    """A file that has a shape and no picture: what a browser needs to draw it."""
+
+    project_id: uuid.UUID
+    project: str
+    file_id: uuid.UUID
+    name: str
+    number: int = Field(description="The version that stands for the file")
+    size: int
+    color: str | None
+    side: int
+    plate: int | None = Field(description="The first plate, when the file has several")
+    light: bool = Field(description="Whether there is a light copy of it")
+
+
 class ProjectView(BaseModel):
     """A project with everything it contains."""
 
@@ -465,6 +621,8 @@ class ProjectView(BaseModel):
     notes: list[Note]
     photos: list[Photo]
     links: list[ProjectLink]
+    hardware: list[Hardware]
+    complete: Complete
     prints: list[Print] = Field(description="Empty when the journal is switched off")
     members: list[Member]
 

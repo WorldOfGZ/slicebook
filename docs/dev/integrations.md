@@ -150,6 +150,9 @@ when a spool says it, its price. Answer with as many `FilamentCost` in `Cost.fil
 each one costs. To ask for the price of each material, give a setting the type `MaterialPrices`: Slicebook makes one field for each
 material of the sliced files, except those whose spools have a price. Its keys are written like `Used.material`.
 
+A complete object is priced too ([ADR 0035](../adr/0035-a-complete-object.md)). `Work.hardware` is then the price of what is bought ready made for it,
+such as screws, in the same currency as your total: add it to the total as it is, as a part of its own. It is 0 for a single file.
+
 A printer may have its own prices ([ADR 0026](../adr/0026-prices-of-each-printer.md)). `printer_type` is a Pydantic model
 of what you want to know of each one, where every field is `float | None` with `None` by default: empty means as in your settings.
 Slicebook asks for it in **Settings > Printers**, with your texts, and gives it back in `Work.printer` when something was typed.

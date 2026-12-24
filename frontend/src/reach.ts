@@ -18,6 +18,8 @@ const PACE = 5_000;
 const isSilent = (status: number) => [502, 503, 504].includes(status) || status >= 520;
 
 export const away = ref(false);
+/** Whether someone left this page. Its requests are given up then, which says nothing about the server. */
+let left = false;
 
 async function answers(): Promise<boolean> {
   try {
@@ -51,6 +53,7 @@ let timer = 0;
 export function ask(): Promise<void> {
   asking ??= isThere().then((there) => {
     asking = undefined;
+    if (left) return;
     away.value = !there;
     wait();
   });
@@ -67,11 +70,22 @@ export function wait(): void {
 
 /** Ask whenever there is a doubt. Returns how to stop. */
 export function watchReach(): () => void {
+  const leave = () => (left = true);
+  // "Back" shows the page as it was: it has to ask again.
+  const comeBack = () => {
+    if (!left) return;
+    left = false;
+    look();
+  };
+  window.addEventListener('pagehide', leave);
+  window.addEventListener('pageshow', comeBack);
   window.addEventListener('online', look);
   window.addEventListener('offline', look);
   document.addEventListener('visibilitychange', look);
   connection.onLost = look;
   return () => {
+    window.removeEventListener('pagehide', leave);
+    window.removeEventListener('pageshow', comeBack);
     window.removeEventListener('online', look);
     window.removeEventListener('offline', look);
     document.removeEventListener('visibilitychange', look);

@@ -21,6 +21,7 @@ class TrashKind(StrEnum):
     PHOTO = "photo"
     LINK = "link"
     PRINT = "print"
+    HARDWARE = "hardware"
 
 
 class TrashEntry(Base):

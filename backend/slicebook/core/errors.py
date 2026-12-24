@@ -15,6 +15,7 @@ class ErrorCode(StrEnum):
     CHANGED_MEANWHILE = "changed_meanwhile"
     CODE_REQUIRED = "code_required"
     CONFIRM_PASSWORD = "confirm_password"  # noqa: S105 - the name of an error
+    COPY_FAILED = "copy_failed"
     CSRF_FAILED = "csrf_failed"
     DISK_FULL = "disk_full"
     FILE_DAMAGED = "file_damaged"

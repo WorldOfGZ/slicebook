@@ -11,7 +11,7 @@ from contextlib import suppress
 from pathlib import Path
 
 from fastapi import APIRouter, FastAPI
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 from starlette.types import Scope
@@ -80,6 +80,12 @@ def install_frontends(app: FastAPI, static_dir: Path) -> None:
         except AppError:
             status = 404
         return FileResponse(share_dir / "index.html", status_code=status, headers=_REVALIDATE)
+
+    @pages.post("/shared")
+    def shared() -> RedirectResponse:
+        # The browser takes what a phone shares before it leaves (docs/adr/0034). It may have lost
+        # the script that does it: the home page then says to share again. Nothing is read here.
+        return RedirectResponse("/?shared", status_code=303)
 
     @pages.api_route("/{path:path}", methods=["GET", "HEAD"])
     def interface(path: str) -> FileResponse:

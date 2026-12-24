@@ -322,6 +322,9 @@ def test_the_application_looks_by_itself(
     # Adding it looked at once, and that is forgotten: only the thread can look from here.
     printers._watched.clear()
     monkeypatch.undo()
+    # The one of the other application would read a database that this one closes.
+    for watcher in list(printers._watchers):
+        watcher.stop()
 
     def seen(count: int) -> bool:
         for _ in range(200):

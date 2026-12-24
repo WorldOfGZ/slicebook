@@ -332,6 +332,7 @@ input::placeholder {
     inset: auto;
     display: flex;
     flex: 1;
+    min-width: 0;
     max-width: 30rem;
     margin-left: auto;
     padding: 0;

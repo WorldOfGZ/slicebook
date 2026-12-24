@@ -96,6 +96,14 @@ def test_the_installed_application_follows_updates(
     assert response.headers["cache-control"] == "no-cache"
 
 
+def test_a_shared_file_that_the_browser_did_not_take(web_client: TestClient) -> None:
+    """People get a page that tells them, and not an error of the server."""
+    files = {"files": ("arm.stl", b"solid arm")}
+    response = web_client.post("/shared", files=files, follow_redirects=False)
+    assert (response.status_code, response.headers["location"]) == (303, "/?shared")
+    assert web_client.get("/shared").status_code == 200
+
+
 @pytest.mark.parametrize(
     "path",
     [

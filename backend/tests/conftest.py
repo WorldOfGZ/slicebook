@@ -14,7 +14,7 @@ from slicebook.core import crypto, http, limits
 from slicebook.core.config import get_settings
 from slicebook.core.database import get_engine
 from slicebook.main import create_app
-from slicebook.services import handovers, integrations, passwords, updates
+from slicebook.services import backups, checkup, handovers, integrations, passwords, updates
 
 PASSWORD = "correct horse battery"
 
@@ -26,6 +26,8 @@ def _forget() -> None:
     crypto._key.cache_clear()
     limits.reset_all()
     http.trust_proxies(())
+    backups.forget()
+    checkup.forget()
     handovers.forget()
     integrations.forget()
     updates.forget()

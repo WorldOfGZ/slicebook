@@ -1,23 +1,22 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import type { Printer, ProjectSummary } from '@/api/client';
+import type { Printer } from '@/api/client';
 import ProjectPicture from '@/components/ProjectPicture.vue';
 import UiButton from '@/components/UiButton.vue';
 import UiProgress from '@/components/UiProgress.vue';
 import UiStatus from '@/components/UiStatus.vue';
 import { useMeasures } from '@/i18n/format';
 
-import ClaimDialog from './ClaimDialog.vue';
 
 /** Printers at work, then a quiet line for the others: it says that they are followed. */
 const props = defineProps<{
   printers: Printer[];
-  /** Where a job may come from, when nobody recognises it. */
-  projects: ProjectSummary[];
+  /** Whether someone may say where a job comes from, when nobody recognises it. */
+  claimable: boolean;
 }>();
-const emit = defineEmits<{ claimed: [] }>();
+defineEmits<{ claim: [printer: Printer] }>();
 const { t } = useI18n();
 const { duration } = useMeasures();
 
@@ -25,8 +24,6 @@ const waits = ({ activity }: Printer) => activity === 'idle' || activity === 'aw
 const atWork = computed(() => props.printers.filter((one) => !waits(one)));
 const waiting = computed(() => props.printers.filter(waits));
 
-/** Someone says where its job comes from. */
-const claimed = ref<Printer>();
 
 const addressOf = ({ job }: Printer) =>
   job && { path: `/projects/${job.project_id}`, query: { file: job.version.file_id } };
@@ -55,9 +52,9 @@ const progressOf = ({ progress, left }: Printer) =>
           </span>
         </component>
         <UiButton
-          v-if="printer.unknown && projects.length"
+          v-if="printer.unknown && claimable"
           :aria-label="t('common.action_on', { action: t('printers.claim'), subject: printer.name })"
-          @click="claimed = printer"
+          @click="$emit('claim', printer)"
         >
           {{ t('printers.claim') }}
         </UiButton>
@@ -65,15 +62,6 @@ const progressOf = ({ progress, left }: Printer) =>
       <UiProgress v-if="printer.progress !== null" :label="t('printers.progress_of', { name: printer.name })" :value="printer.progress" />
     </li>
   </ul>
-  <ClaimDialog
-    v-if="claimed"
-    :key="claimed.id"
-    :open="true"
-    :printer="claimed"
-    :projects="projects"
-    @update:open="claimed = undefined"
-    @claimed="emit('claimed')"
-  />
   <p v-if="waiting.length" class="muted waiting">
     <span v-for="printer in waiting" :key="printer.id">{{ t(`printers.${printer.activity}`, { name: printer.name }) }}</span>
   </p>
@@ -94,7 +82,8 @@ li {
   grid-template-columns: minmax(0, 1fr);
   align-content: end;
   gap: var(--space-2);
-  max-width: 36rem;
+  /* A bar as long as a very wide screen says nothing more. */
+  max-width: 60rem;
 }
 
 /* The button goes under the text where there is no room next to it. */
@@ -143,5 +132,12 @@ strong {
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-6);
   margin: 0;
+}
+
+/* On a computer it closes its column: the lists of the two columns start on the same line. */
+@media (width >= 64rem) {
+  .waiting {
+    order: 1;
+  }
 }
 </style>

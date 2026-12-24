@@ -102,7 +102,9 @@ test('a slip next to the window stops nothing, and someone chooses what stands f
   await page.getByRole('button', { name: 'Add files' }).first().click();
   const dialog = page.getByRole('dialog', { name: 'Add files' });
   const stl = (name: string, buffer: Buffer) => ({ name, mimeType: 'model/stl', buffer });
-  await dialog.getByLabel('Choose').first().setInputFiles([stl('base.stl', box(40, 30, 10)), stl('lid.stl', box(40, 30, 3))]);
+  // Unlike those of the other tests: a file that is there already would come after the rest.
+  const mark = Date.now().toString(36);
+  await dialog.getByLabel('Choose').first().setInputFiles([stl('base.stl', box(40, 30, 10, mark)), stl('lid.stl', box(40, 30, 3, mark))]);
   // The form takes the whole window.
   const [form, frame] = [await dialog.locator('form').boundingBox(), await dialog.boundingBox()];
   if (!form || !frame) throw new Error('no window');

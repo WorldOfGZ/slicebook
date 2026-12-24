@@ -19,7 +19,9 @@ from slicebook.models.project import (
     Cause,
     FileRole,
     FileVersion,
+    Hardware,
     Note,
+    OldNote,
     Photo,
     Print,
     Project,
@@ -31,6 +33,7 @@ from slicebook.models.project import (
     Result,
     Share,
     Upload,
+    WaitingFile,
 )
 from slicebook.models.setting import Setting
 from slicebook.models.trash import TrashEntry, TrashKind
@@ -46,10 +49,12 @@ __all__ = [
     "Cause",
     "FileRole",
     "FileVersion",
+    "Hardware",
     "IntegrationConfig",
     "LinkPurpose",
     "Note",
     "Offer",
+    "OldNote",
     "Photo",
     "Print",
     "Printer",
@@ -68,5 +73,6 @@ __all__ = [
     "TrashKind",
     "Upload",
     "User",
+    "WaitingFile",
     "WebSession",
 ]

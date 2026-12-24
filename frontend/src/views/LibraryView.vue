@@ -15,9 +15,10 @@ import { useMeasures } from '@/i18n/format';
 import { useSession } from '@/stores/session';
 
 import EmptyLibrary from './EmptyLibrary.vue';
+import MissingPictures from './MissingPictures.vue';
 import ProjectDialog from './project/ProjectDialog.vue';
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const session = useSession();
 const { error, run } = useAction();
 
@@ -32,28 +33,63 @@ const filters = computed(() =>
     label: t(`library.filter_${value}`),
   })),
 );
+const standing = computed(
+  () => projects.value?.filter(({ status }) => (filter.value === 'current' ? status !== 'archived' : status === filter.value)) ?? [],
+);
+
 /** In the address, so that a tag can be linked to. */
 const route = useRoute();
-const tag = computed(() => route.query.tag?.toString());
-const shown = computed(() =>
-  projects.value?.filter(
-    ({ status, tags }) =>
-      (!tag.value || tags.includes(tag.value)) &&
-      (filter.value === 'current' ? status !== 'archived' : status === filter.value),
-  ),
+const router = useRouter();
+const tag = computed({
+  get: () => route.query.tag?.toString() ?? '',
+  set: (value) => void router.replace({ query: { ...route.query, tag: value || undefined } }),
+});
+/** Those of the projects in sight, and how many have each. The one that is chosen stays in the list. */
+const tags = computed(() => {
+  const counts = new Map(tag.value ? [[tag.value, 0]] : []);
+  for (const one of standing.value.flatMap((project) => project.tags)) counts.set(one, (counts.get(one) ?? 0) + 1);
+  const names = [...counts].sort(([a], [b]) => a.localeCompare(b, locale.value));
+  return [
+    { value: '', label: t('library.every_tag') },
+    ...names.map(([value, count]) => ({ value, label: t('library.tag_count', { tag: value, count }) })),
+  ];
+});
+
+/** The last changed first, unless this browser remembers another order. */
+const ORDER = 'slicebook.order';
+const ORDERS = ['changed', 'created', 'name'] as const;
+type Order = (typeof ORDERS)[number];
+const order = ref<Order>(ORDERS.find((one) => one === localStorage.getItem(ORDER)) ?? 'changed');
+watch(order, (value) => localStorage.setItem(ORDER, value));
+const orders = computed(() => ORDERS.map((value) => ({ value, label: t(`library.order_${value}`) })));
+const COMPARE: Record<Order, (a: ProjectSummary, b: ProjectSummary) => number> = {
+  changed: (a, b) => b.updated_at.localeCompare(a.updated_at),
+  created: (a, b) => b.created_at.localeCompare(a.created_at),
+  // "Part 2" comes before "Part 10".
+  name: (a, b) => a.title.localeCompare(b.title, locale.value, { numeric: true }),
+};
+const shown = computed(
+  () =>
+    projects.value &&
+    standing.value.filter(({ tags: own }) => !tag.value || own.includes(tag.value)).sort(COMPARE[order.value]),
 );
+function seeAll(): void {
+  filter.value = 'current';
+  tag.value = '';
+}
 const canCreate = computed(() => session.account?.role !== 'viewer');
 
 /** What one rarely needs. As on the page of a project, whose menu also leads to the trash. */
-const router = useRouter();
 const menu = computed(() => [
   ...(session.isAdmin ? [{ label: t('library.import'), act: () => void router.push('/settings/import') }] : []),
   ...(canCreate.value ? [{ label: t('trash.title'), act: () => void router.push('/trash') }] : []),
 ]);
 
-void run(async () => {
-  projects.value = await unwrap(api.GET('/api/v1/projects'));
-});
+const load = () =>
+  run(async () => {
+    projects.value = await unwrap(api.GET('/api/v1/projects'));
+  });
+void load();
 
 /** Objects at the same scale by default, as they would stand side by side. */
 const SCALE = 'slicebook.scale';
@@ -94,32 +130,29 @@ onBeforeUnmount(() => window.removeEventListener('resize', measure));
       <h1>{{ t('library.title') }}</h1>
       <UiMenu v-if="projects && menu.length" :label="t('library.menu')" :items="menu" />
     </div>
-    <UiSelect
-      v-if="projects?.length"
-      v-model="filter"
-      class="filter"
-      :label="t('library.filter')"
-      :options="filters"
-      bare
-    />
+    <UiButton v-if="canCreate && projects?.length" variant="primary" @click="creating = true">
+      {{ t('library.new') }}
+    </UiButton>
+  </header>
+
+  <div v-if="projects?.length" class="tools">
+    <UiSelect v-model="filter" class="choice" :label="t('library.filter')" :options="filters" bare />
+    <UiSelect v-if="tags.length > 1" v-model="tag" class="choice" :label="t('library.tag')" :options="tags" bare />
+    <UiSelect v-model="order" class="choice" :label="t('library.order')" :options="orders" bare />
     <div v-if="widest" class="scale">
       <span v-if="ruler" class="ruler">
         <span class="line" :style="{ width: `${ruler.width}px` }" />{{ millimetres(ruler.length) }}
       </span>
       <UiSegments v-model="scale" :label="t('library.scale')" :options="scales" />
     </div>
-    <UiButton v-if="canCreate && projects?.length" variant="primary" @click="creating = true">
-      {{ t('library.new') }}
-    </UiButton>
-  </header>
-
-  <p v-if="tag" class="tag">
-    <span>{{ t('library.tagged', { tag }) }}</span>
-    <RouterLink to="/projects">{{ t('library.untag') }}</RouterLink>
-  </p>
+  </div>
+  <MissingPictures v-if="canCreate && projects?.length" @drawn="load" />
   <UiNotice v-if="error" kind="danger">{{ t(`errors.${error}`) }}</UiNotice>
   <EmptyLibrary v-if="projects?.length === 0" @create="creating = true" />
-  <p v-else-if="shown?.length === 0" class="muted">{{ t('library.none') }}</p>
+  <p v-else-if="shown?.length === 0" class="nothing">
+    <span class="muted">{{ t('library.none') }}</span>
+    <button v-if="tag || filter !== 'current'" type="button" class="link" @click="seeAll">{{ t('library.see_all') }}</button>
+  </p>
   <div v-else-if="shown" ref="list">
     <ProjectTiles :projects="shown" :share-of="shareOf" />
   </div>
@@ -128,7 +161,8 @@ onBeforeUnmount(() => window.removeEventListener('resize', measure));
 </template>
 
 <style scoped>
-header {
+header,
+.tools {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -137,21 +171,20 @@ header {
 
 .title {
   display: flex;
-  flex: 1 1 100%;
+  flex: 1;
   align-items: center;
   gap: var(--space-2);
 }
 
-.filter {
+/* On a phone, two on a line */
+.choice {
   flex: 1 1 9rem;
 }
 
-/* On a phone, under the filter and the button */
 .scale {
   display: flex;
   flex: 1 1 100%;
   flex-wrap: wrap;
-  order: 1;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
@@ -178,21 +211,30 @@ header {
   content: '';
 }
 
-.tag {
+.nothing {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-4);
 }
 
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
 @media (width >= 40rem) {
-  .title {
-    flex: 1;
+  .choice {
+    flex: none;
+    max-width: 16rem;
   }
 
-  .filter,
   .scale {
     flex: none;
-    order: 0;
+    margin-left: auto;
   }
 }
 </style>

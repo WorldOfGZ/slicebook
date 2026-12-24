@@ -11,7 +11,7 @@ import PrintsView from '@/views/PrintsView.vue';
 import ProjectView from '@/views/project/ProjectView.vue';
 import ServerPage from '@/views/settings/ServerPage.vue';
 
-import { agree, fail, open, serve, signedIn } from './server';
+import { EMPTY, agree, fail, open, serve, signedIn } from './server';
 
 vi.mock('@/three/read', () => ({ formatOf: () => undefined }));
 vi.mock('@/photo', () => ({ redraw: vi.fn() }));
@@ -32,12 +32,12 @@ const plate = (number: number, seconds: number, grams: number) => ({
 const PROJECT: Project = {
   id: 'p1', title: 'Camera mount', description: '', status: 'active', role: 'owner', tags: [],
   cover: null, folder: 'camera-mount', created_at: '2026-12-21T18:00:00Z', updated_at: '2026-12-21T18:00:00Z',
-  notes: [], links: [], prints: [PRINT],
+  notes: [], links: [], hardware: [], complete: EMPTY, prints: [PRINT],
   photos: [{ id: 'ph1', caption: '', width: 8, height: 6, framing: 50, print_id: 'pr1' }],
   members: [{ user_id: 'owner-id', username: 'owner', role: 'owner' }],
   files: [
     {
-      id: 'plate', name: 'plate.gcode.3mf', role: 'sliced', color: null, cleaned: true, good: null,
+      id: 'plate', name: 'plate.gcode.3mf', role: 'sliced', color: null, cleaned: true, good: null, quantity: 1,
       versions: [
         {
           number: 1, size: 1000, sha256: 'x', comment: '', sent_as: null, created_at: '2026-12-21T18:00:00Z',
@@ -421,6 +421,7 @@ describe('home', () => {
     'GET /projects': [summary('Lamp', 'active'), summary('Vase', 'done')],
     'GET /recent-files': [{ ...recent('sliced'), cost: { total: 0.89, currency: 'EUR', parts: {}, basis: {}, sale: null } }, recent('mesh')],
     'GET /prints': [last({})],
+    'GET /waiting': [],
   };
 
   it('shows where work goes on', async () => {
@@ -430,7 +431,8 @@ describe('home', () => {
     expect(wrapper.text()).toContain('Lampv1, in progress');
     expect(wrapper.text()).not.toContain('Vase');
     expect(wrapper.text()).toContain('mesh.x, v2');
-    expect(wrapper.findAll('.files .muted').map((one) => one.text())).toEqual(['Lamp, Dec 21, 2026, cost €0.89', 'Lamp, Dec 21, 2026']);
+    const files = wrapper.findAll('section').find((one) => one.get('h2').text() === 'Last files');
+    expect(files?.findAll('.muted').map((one) => one.text())).toEqual(['Lamp, Dec 21, 2026, cost €0.89', 'Lamp, Dec 21, 2026']);
     expect(wrapper.text()).toContain('Last prints');
     await click('Write down: sliced.x');
     expect(push).toHaveBeenCalledWith({ path: '/projects/Lamp', query: { file: 'sliced', print: 'new' } });
@@ -467,12 +469,12 @@ describe('home', () => {
     const requests = serve(routes);
     const wrapper = await open(HomeView, {}, 'off');
     expect(wrapper.text()).not.toContain('Last prints');
-    expect(wrapper.findAll('button').map((one) => one.text())).toEqual(['New project']);
+    expect(wrapper.findAll('button').map((one) => one.text())).toEqual(['Add files', 'New project']);
     expect(requests.map(({ route }) => route)).not.toContain('GET /prints');
   });
 
   it('helps to start', async () => {
-    serve({ 'GET /projects': [], 'GET /recent-files': [] });
+    serve({ 'GET /projects': [], 'GET /recent-files': [], 'GET /waiting': [] });
     expect((await open(HomeView)).text()).toContain('No project yet');
   });
 });

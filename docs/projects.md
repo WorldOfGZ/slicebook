@@ -7,11 +7,26 @@ A project holds the files of an object, all their versions, your notes and your 
 ![Eight projects, their objects drawn at the same scale](images/library.webp)
 
 **Projects** lists those that you can see. Objects are drawn at the same scale, so that a clip looks smaller than a
-lamp: **Fitted** makes them all as large as their frame. **Projects shown** filters by status.
+lamp: **Fitted** makes them all as large as their frame.
+
+Under the title, three lists limit the projects to a status or a tag, and put them in order: the last changed first, the last created,
+or from A to Z. The order is remembered by your browser. The tag is in the address of the page: keep it as a bookmark.
 
 The first object stands for its project. When it says little, open the menu of the project, then **Choose its picture**:
 any object, plate or photo will do. An object that is chosen also opens first on the page of the project and on its
 public links. An object that nobody opened yet has no picture: it is drawn once you choose it.
+
+### Draw the missing pictures
+
+After an import, many files have no picture yet, because nobody opened them. **Projects** then says how many, and **Draw their
+pictures** makes them all, one after the other. Stay on the page while it works. **Stop** keeps those that are done.
+
+- A file that cannot be drawn is named, with a link to its project. It may be damaged. Your browser does not try it again by
+  itself.
+- A phone leaves files of more than 60 MB to a computer.
+- Whoever only views projects has nothing to draw.
+
+### Small pictures
 
 A 3MF from a site of models often brings its cover and photos of the finished object. They are proposed there too, under
 the name of the file. The one you choose joins the photos of the project.
@@ -20,7 +35,7 @@ Small pictures are all of the same shape, so a photo that stands upright, or a v
 slide the frame over what you want to show. It opens by itself when you choose such a photo for the project. Lists, the search
 and public links follow. **Centre** goes back to the middle.
 
-The search bar, at the top of every page, looks in titles, tags, files, comments, notes and links. All the words
+The search bar, at the top of every page, looks in titles, tags, files, hardware, comments, notes and links. All the words
 must be there, in any order, with or without accents: `lamp arm` finds the arm of the lamp.
 
 ## Files
@@ -40,6 +55,9 @@ Closing the window while files are on their way stops them, after a question. Th
 A file is refused when its content does not match its extension: it is often one that was cut short. The largest
 size accepted, 500 MB, can be changed in **Settings > Server**.
 
+**You already have it:** says that the very same content is in one of your projects, and where. Take it out of the list, or choose
+**Add anyway**.
+
 Each plate shows its filaments, by their material and their colour. The 3MF of Bambu Studio, OrcaSlicer and Snapmaker Orca
 tell them before slicing too, painted ones included. What each one weighs is only known once the plate is sliced.
 
@@ -52,6 +70,24 @@ or give SolidWorks an output coordinate system whose Z goes up, in the options o
 
 An export can be tied to the CAD file that it comes from: **Say which**, on the line **Made from**. You then know which one
 to open to change the object. Slicebook cannot turn a SolidWorks file around nor convert it: only SolidWorks can.
+
+### Files without a project
+
+You do not have to know where a file goes to keep it. On the home page, **Add files**, or drop them anywhere: they
+wait under **To sort**.
+
+![The files to sort on the home page: a new version of a file, a new project, and one that is there already](images/to-sort.webp)
+
+- Slicebook proposes a place from the name: `arm_v4.stl` becomes a version of `arm.stl`, and a name that it does not know
+  starts a project. Correct it in the list if needed, then **Sort**, or **Sort all**. Nothing is sorted by itself.
+- When a name leads to several places, the list says **Choose where it goes**.
+- **You already have it:** says where the very same file is. Take the copy away.
+- Nobody else sees them, administrators included. They wait as long as you like.
+
+On Android, the installed application is in the menu that shares a file: see
+[Share files from a phone](#share-files-from-a-phone).
+
+### Roles and names
 
 Next to the number of files, a small list limits them to one role: the sources, for example, or the sliced files. It is
 there as soon as a project has two roles.
@@ -74,6 +110,23 @@ settings** opens the others: the profile, the seam, the brim, the temperatures, 
 
 They are read in the files of OrcaSlicer, Bambu Studio, Snapmaker Orca, PrusaSlicer and the slicers made from them. A G-code of
 Cura only gives the height of its layers. A 3MF that you save in PrusaSlicer has them too, before it is sliced.
+
+## A complete object
+
+A lamp takes four times one plate, once another, and eight screws. **One complete object**, on the page of the project, adds it
+all up.
+
+![A complete object: how many times each file is printed, the hardware, and what all of it costs](images/complete.webp)
+
+- In the menu of a file, **Change the file**, then **For one complete object** says how many times it takes it. It is once unless you say
+  otherwise. A plate that already holds the four pieces counts once.
+- Zero leaves a file out: a test, a jig, or the same plate sliced for another printer.
+- **Add hardware** writes down what is not printed: screws, magnets, a bulb. Give it a quantity and, if you know it, the price of one.
+  A name that you typed in another project is proposed, with its price. There is no stock to keep.
+- With [Cost](integrations.md#cost) switched on, the total says what an object costs and what it sells for. An article without a price says so on
+  its line, and is not counted.
+
+Only sliced files have a time, a weight and a cost. Public links show neither quantities nor hardware.
 
 ## Versions
 
@@ -113,7 +166,9 @@ The slicer gets an address that works for 5 minutes, for that file only.
 ## Notes, photos and links
 
 - **Notes** are written in Markdown, with buttons for those who do not know it. What they become shows next to the text,
-  or behind **Preview** on a small screen. They are also files of your [library](library.md).
+  or behind **Preview** on a small screen. They are also files of your [library](library.md). What a note said before each change is
+  kept: **Old versions**, in its menu, shows them, brings one back, or empties the history for good. Only those who can change the
+  note see them.
 - **Photos** are drawn again by your browser before they leave it: the position, the date and the model of your phone
   stay on the device.
 - **Links** keep the page a model comes from. Slicebook never visits them.
@@ -140,6 +195,16 @@ Browsers ask for an address in `https://`: [Proxy and HTTPS](proxy.md) says how 
 | Chrome or Edge | **Install** |
 | An iPhone or an iPad | The Share menu of the browser, then Add to Home Screen. You sign in there once more |
 | Firefox on Android | The menu of the browser, then Add to Home screen |
+
+### Share files from a phone
+
+Once Slicebook is installed with Chrome on Android, it is among the applications that a file can be shared with. The file then
+waits under **To sort**, on the home page.
+
+- Several files at once are fine. Photos are not taken here: add them on the page of their project.
+- An application that shares a link instead of the file, as sites of models often do, cannot be taken: download the file, then
+  share it from **Files**.
+- An iPhone does not offer this to web applications. Use **Add files** on the home page, which opens your files.
 
 ### When Slicebook cannot be reached
 

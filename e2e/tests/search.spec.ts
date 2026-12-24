@@ -5,6 +5,8 @@ import { expect, inside, OWNER_STATE, test } from './fixtures';
 test.use({ storageState: OWNER_STATE });
 
 test('folders are imported, found, and come back from an export', async ({ page, checkAccessibility }) => {
+  // A long way, up to three pages in five widths at the end.
+  test.slow();
   const name = `Lamp ${Date.now().toString(36)}${randomInt(1000)}`;
   inside(
     `

@@ -112,6 +112,21 @@ describe('whether Slicebook can be reached', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
+  it('is not judged by a page that someone leaves, and is asked when it is shown again', async () => {
+    const fetch = cut();
+    const show = async () => {
+      window.dispatchEvent(new Event('pageshow'));
+      await vi.advanceTimersByTimeAsync(500);
+    };
+    await show();
+    expect(fetch).not.toHaveBeenCalled();
+    window.dispatchEvent(new Event('pagehide'));
+    await asked();
+    expect(away.value).toBe(false);
+    await show();
+    expect(away.value).toBe(true);
+  });
+
   it.each(['online', 'offline'])('is asked when the device says that it is %s', async (event) => {
     const requests = serve({ 'HEAD /health': undefined });
     window.dispatchEvent(new Event(event));
@@ -122,7 +137,7 @@ describe('whether Slicebook can be reached', () => {
 });
 
 describe('an open page', () => {
-  const routes = { 'GET /session': signedIn(), 'GET /projects': [], 'GET /recent-files': [], 'HEAD /health': undefined };
+  const routes = { 'GET /session': signedIn(), 'GET /projects': [], 'GET /recent-files': [], 'GET /waiting': [], 'HEAD /health': undefined };
   const body = new DOMWrapper(document.body);
   const cover = () => body.find('dialog');
   const start = async () => {
@@ -333,9 +348,63 @@ describe('the script that keeps the offline page', () => {
     ['other scripts', '/assets/index-one.js', 'cors', 'GET'],
     ['changes', '/offline.html', 'cors', 'POST'],
     ['other sites', 'https://elsewhere.example/offline.html', 'cors', 'GET'],
+    ['a form that another part sends', '/shared', 'cors', 'POST'],
   ])('leaves %s to the browser', (_, path, mode, method) => {
     expect(get(path, mode, method)).toBeUndefined();
   });
+
+  describe('when a phone shares files', () => {
+    const share = async (...files: File[]) => {
+      const form = new FormData();
+      for (const file of files) form.append('files', file);
+      form.append('files', 'some text');
+      let answer: Promise<Response> | undefined;
+      let held: Promise<unknown> | undefined;
+      const request = { url: `${ORIGIN}/shared`, mode: 'navigate', method: 'POST', formData: async () => form };
+      listeners.fetch?.({
+        request, respondWith: (one: Promise<Response>) => (answer = one), waitUntil: (one: Promise<unknown>) => (held = one),
+      });
+      return { answer: await answer, held };
+    };
+    const take = (data = 'shared') => {
+      const postMessage = vi.fn();
+      listeners.message?.({ data, ports: [{ postMessage }] });
+      return postMessage.mock.calls[0]?.[0] as File[] | undefined;
+    };
+    // The one of Node wants a whole address.
+    beforeEach(() => void vi.spyOn(Response, 'redirect').mockImplementation(
+      (url, status) => new Response(null, { status, headers: { Location: String(url) } }),
+    ));
+
+    it('opens the home page and gives them once, keeping nothing on the device', async () => {
+      const { answer: opened, held } = await share(new File(['solid'], 'arm.stl'), new File([], 'empty.stl'));
+      expect([opened?.status, opened?.headers.get('Location')]).toEqual([303, '/?shared']);
+      expect(network).not.toHaveBeenCalled();
+      expect(take('something else')).toBeUndefined();
+      expect(take()?.map(({ name }) => name)).toEqual(['arm.stl']);
+      await held;
+      expect(take()).toEqual([]);
+      expect([...kept.keys()]).toEqual(FILES);
+    });
+
+    it('does not hold them for ever', async () => {
+      vi.useFakeTimers();
+      const { held } = await share(new File(['solid'], 'arm.stl'));
+      await vi.advanceTimersByTimeAsync(120_000);
+      await held;
+    });
+  });
+});
+
+it('tells phones what can be shared with the application', () => {
+  const { action, method, params } = (JSON.parse(manifest) as {
+    share_target: { action: string; method: string; params: { files: { name: string; accept: string[] }[] } };
+  }).share_target;
+  // The address and the name that the script waits for.
+  expect(worker).toContain(`'${action}'`);
+  expect([method, params.files.map(({ name }) => name)]).toEqual(['POST', ['files']]);
+  // Phones do not know the type of most of these files.
+  expect(params.files[0]?.accept).toEqual(expect.arrayContaining(['application/octet-stream', '.stl', '.3mf', '.gcode']));
 });
 
 describe('the bars of a phone', async () => {

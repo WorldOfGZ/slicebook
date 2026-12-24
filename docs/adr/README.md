@@ -39,3 +39,7 @@ decision that changes gets a new file that replaces the old one, which stays, ma
 | [0031](0031-spools-of-a-print.md) | The printer says what it had loaded, before the file does |
 | [0032](0032-the-good-version.md) | The good version is chosen, and never guessed |
 | [0033](0033-offline-says-so.md) | Offline, Slicebook says so and shows nothing old |
+| [0034](0034-files-that-wait.md) | A file can wait for its project |
+| [0035](0035-a-complete-object.md) | A complete object is counted from its files |
+| [0036](0036-old-notes.md) | A note keeps what it said before |
+| [0037](0037-copies-and-checks.md) | The database is copied every day, and the library checked on demand |

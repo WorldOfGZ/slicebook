@@ -14,6 +14,8 @@ import UiForm from '@/components/UiForm.vue';
 import UiMenu from '@/components/UiMenu.vue';
 import UiSection from '@/components/UiSection.vue';
 
+import NoteHistory from './NoteHistory.vue';
+
 const props = defineProps<{ project: Project; editable: boolean }>();
 const emit = defineEmits<{ changed: [] }>();
 const { t } = useI18n();
@@ -74,8 +76,13 @@ async function remove(): Promise<void> {
   emit('changed');
 }
 
+/** The note whose old versions are open. */
+const past = ref<Note>();
+
 const actions = (note: Note) => [
   { label: t('common.change'), act: () => write(note) },
+  // Only once there is one: most notes are written in one go.
+  ...(note.older ? [{ label: t('notes.history'), act: () => (past.value = note) }] : []),
   {
     label: t('common.delete'),
     danger: true,
@@ -122,6 +129,8 @@ const actions = (note: Note) => [
       </template>
     </UiForm>
   </UiDialog>
+
+  <NoteHistory v-model="past" :project-id="project.id" @changed="emit('changed')" />
 
   <UiConfirm
     :open="!!condemned"

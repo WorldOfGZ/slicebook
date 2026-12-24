@@ -97,10 +97,11 @@ def shelf(db: Session) -> Shelf:
 def sliced(details: dict[str, Any] | None) -> list[Plate]:
     """The plates that say what they take."""
     plates = (details or {}).get("plates", [])
-    return [plate for plate in plates if plate["seconds"] or _weight(plate)]
+    return [plate for plate in plates if plate["seconds"] or weight(plate)]
 
 
-def _weight(plate: Plate) -> float:
+def weight(plate: Plate) -> float:
+    """In grams, from its filaments when it does not say it."""
     return plate["grams"] or sum(one["grams"] or 0 for one in plate["filaments"])
 
 
@@ -116,7 +117,7 @@ def of_plates(plates: Iterable[Plate]) -> list[Filament]:
 
 
 def _of_plate(plate: Plate) -> list[Filament]:
-    grams = _weight(plate)
+    grams = weight(plate)
     known = [Filament(one["grams"] or 0, one["type"], one["color"]) for one in plate["filaments"]]
     if used := [one for one in known if one.grams]:
         return share(grams, used)

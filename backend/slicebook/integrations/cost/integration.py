@@ -78,7 +78,7 @@ class Costs(CostProvider):
     def cost(self, work: Work) -> Cost | None:
         """What is known of the printer and of each filament counts before what is usual."""
         known = self._settings
-        if not work.seconds and not work.filament:
+        if not work.seconds and not work.filament and not work.hardware:
             return None
         hours = (work.seconds or 0) / _HOUR
         grams = sum(used.grams for used in work.filament)
@@ -119,6 +119,8 @@ class Costs(CostProvider):
             # When one print in ten fails, the nine others pay for it.
             parts["failures"] = sum(parts.values()) * known.failures / (100 - known.failures)
             basis["failures"] = known.failures
+        # Bought once, whatever happens to the prints.
+        parts["hardware"] = work.hardware
         # Rounded first: the parts that people read must add up to the total they read.
         rounded = {name: round(value, 2) for name, value in parts.items()}
         rounded["filament"] = round(sum(one.price for one in filaments), 2)

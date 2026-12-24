@@ -10,7 +10,7 @@ import PrintersPage from '@/views/settings/PrintersPage.vue';
 
 import en from '@/locales/en.json';
 
-import { agree, fail, open, serve, signedIn } from './server';
+import { EMPTY, agree, fail, open, serve, signedIn } from './server';
 
 vi.mock('@/three/read', () => ({ formatOf: () => undefined }));
 
@@ -53,7 +53,7 @@ const version = {
   details: { slicer: null, printer: 'Another', nozzle: null, layer_height: null, personal: [], plates: [plate(1), plate(2)] },
 };
 const PROJECT = {
-  ...SUMMARY, description: '', cover: null, folder: 'game', created_at: SUMMARY.updated_at, notes: [], photos: [], links: [], prints: [],
+  ...SUMMARY, description: '', cover: null, folder: 'game', created_at: SUMMARY.updated_at, notes: [], photos: [], links: [], hardware: [], complete: EMPTY, prints: [],
   members: [], files: [{ id: 'f1', name: 'game.3mf', role: 'mesh', color: null, cleaned: true, versions: [version] }],
 } as unknown as Project;
 const OFFER: Offer = {
@@ -72,7 +72,7 @@ describe('the home page', () => {
   /** Every page is mounted by `open`, which has its own session. */
   const start = async (printers: () => Printer[], offers: () => Offer[] = () => [], account = {}, routes = {}) => {
     const requests = serve({
-      'GET /projects': [SUMMARY], 'GET /recent-files': [],
+      'GET /projects': [SUMMARY], 'GET /recent-files': [], 'GET /waiting': [],
       'GET /printers': () => printers(), 'GET /offers': () => offers(),
       'DELETE /offers/o1': undefined, ...routes,
     });

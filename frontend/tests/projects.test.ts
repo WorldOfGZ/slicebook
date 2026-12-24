@@ -2,7 +2,7 @@
 // @ts-expect-error - the types of Node are not loaded, so that the interface never uses them
 import { Blob as SendableBlob } from 'node:buffer';
 
-import { DOMWrapper, flushPromises, mount } from '@vue/test-utils';
+import { DOMWrapper, flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiFailure, type Project, type ProjectFile } from '@/api/client';
@@ -17,7 +17,7 @@ import TrashView from '@/views/TrashView.vue';
 import FileList from '@/views/project/FileList.vue';
 import ProjectView from '@/views/project/ProjectView.vue';
 
-import { agree, fail, open, serve, signedIn } from './server';
+import { EMPTY, agree, fail, open, serve, signedIn } from './server';
 
 const Blob = SendableBlob as typeof globalThis.Blob;
 const file = (name: string) => Object.assign(new Blob(['solid']), { name }) as File;
@@ -49,16 +49,17 @@ const ARM: ProjectFile = {
   name: 'arm.stl',
   role: 'mesh',
   color: null,
-  cleaned: true, good: null,
+  cleaned: true, good: null, quantity: 1,
   versions: [version(1), version(2)],
 };
-const PLATE: ProjectFile = { id: 'plate', name: 'plate.gcode', role: 'sliced', color: null, cleaned: true, good: null, versions: [version(1)] };
+const PLATE: ProjectFile = { id: 'plate', name: 'plate.gcode', role: 'sliced', color: null, cleaned: true, good: null, quantity: 1, versions: [version(1)] };
 const NOTE = {
   id: 'n1',
   title: 'Assembly',
   content: 'Glue it',
   revision: 3,
   updated_at: '2026-12-21T18:00:00Z',
+  older: 0,
 };
 const PROJECT: Project = {
   id: 'p1',
@@ -74,7 +75,7 @@ const PROJECT: Project = {
   files: [ARM, PLATE],
   notes: [NOTE],
   photos: [{ id: 'ph1', caption: 'Front', width: 800, height: 600, framing: 50, print_id: null }],
-  links: [{ id: 'l1', title: 'Screw', url: 'https://example.com/screw' }],
+  links: [{ id: 'l1', title: 'Screw', url: 'https://example.com/screw' }], hardware: [], complete: EMPTY,
   prints: [],
   members: [
     { user_id: 'owner-id', username: 'owner', role: 'owner' },
@@ -86,6 +87,7 @@ const summary = (id: string, more = {}) => ({
   title: id,
   status: 'active',
   role: 'owner',
+  created_at: '2026-12-21T18:00:00Z',
   updated_at: '2026-12-21T18:00:00Z',
   tags: [],
   files: 0,
@@ -134,13 +136,23 @@ async function pick(input: Pick<DOMWrapper<Element>, 'element' | 'trigger'>, ...
 }
 
 async function openProject(routes = {}, project: Partial<Project> = {}, account = {}) {
-  const requests = serve({ 'GET /projects/p1': { ...PROJECT, ...project }, ...routes });
+  const requests = serve({
+    'GET /projects/p1': { ...PROJECT, ...project },
+    // Nothing that is sent is there already.
+    'GET /projects/p1/uploads/u1/copy': null,
+    ...routes,
+  });
   await router.push('/projects/p1');
   const wrapper = await open(ProjectView, account);
   return { wrapper, requests };
 }
 
 describe('library', () => {
+  const list = (wrapper: VueWrapper, label: string) => {
+    const found = wrapper.findAll('label').find((one) => one.text() === label);
+    return wrapper.get<HTMLSelectElement>(`#${found?.attributes('for')}`);
+  };
+
   it('shows every project but the archived ones', async () => {
     serve({
       'GET /projects': [
@@ -165,10 +177,57 @@ describe('library', () => {
     await router.push('/projects?tag=camera');
     const wrapper = await open(LibraryView);
     expect(wrapper.findAll('li').map((card) => card.text())).toEqual(['Mountno file, in progress']);
-    expect(wrapper.text()).toContain('Projects with the tag "camera"');
+    expect(list(wrapper, 'Tag').element.value).toBe('camera');
     await router.push('/projects');
     await flushPromises();
     expect(wrapper.findAll('li')).toHaveLength(2);
+    expect(list(wrapper, 'Tag').element.value).toBe('');
+  });
+
+  it('proposes the tags of the projects in sight', async () => {
+    serve({
+      'GET /projects': [
+        summary('Mount', { tags: ['petg', 'camera'] }), summary('Drawer', { tags: ['petg'] }),
+        summary('Old', { status: 'archived', tags: ['lamp'] }),
+      ],
+    });
+    await router.push('/projects');
+    const wrapper = await open(LibraryView);
+    const names = () => list(wrapper, 'Tag').findAll('option').map((one) => one.text());
+    expect(names()).toEqual(['All tags', 'camera (1)', 'petg (2)']);
+    await list(wrapper, 'Tag').setValue('camera');
+    await flushPromises();
+    expect(router.currentRoute.value.query).toEqual({ tag: 'camera' });
+    expect(wrapper.findAll('li')).toHaveLength(1);
+    // Nothing is archived with it: the way out is next to the answer.
+    await list(wrapper, 'Projects shown').setValue('archived');
+    expect(names()).toEqual(['All tags', 'camera (0)', 'lamp (1)']);
+    expect(wrapper.text()).toContain('No project here.');
+    await click('See all projects');
+    expect(wrapper.findAll('li')).toHaveLength(2);
+    expect(router.currentRoute.value.query).toEqual({});
+  });
+
+  it('keeps the order that someone chose', async () => {
+    serve({
+      'GET /projects': [
+        summary('Part 10', { created_at: '2026-12-01T10:00:00Z', updated_at: '2026-12-20T10:00:00Z' }),
+        summary('Part 2', { created_at: '2026-12-03T10:00:00Z', updated_at: '2026-12-10T10:00:00Z' }),
+        summary('eclair', { created_at: '2026-12-02T10:00:00Z', updated_at: '2026-12-15T10:00:00Z' }),
+      ],
+    });
+    await router.push('/projects');
+    const first = await open(LibraryView);
+    const titles = (wrapper: typeof first) => wrapper.findAll('li strong').map((one) => one.text());
+    expect(titles(first)).toEqual(['Part 10', 'eclair', 'Part 2']);
+    // Nobody wrote a tag: there is no list of them.
+    expect(first.findAll('select')).toHaveLength(2);
+    await list(first, 'Order').setValue('created');
+    expect(titles(first)).toEqual(['Part 2', 'eclair', 'Part 10']);
+    await list(first, 'Order').setValue('name');
+    expect(titles(first)).toEqual(['eclair', 'Part 2', 'Part 10']);
+    first.unmount();
+    expect(titles(await open(LibraryView))).toEqual(['eclair', 'Part 2', 'Part 10']);
   });
 
   it('starts with a project, then opens it', async () => {
@@ -332,7 +391,7 @@ describe('project', () => {
     expect(requests.at(-2)?.body).toEqual({ comment: 'Stronger' });
     await choose('Actions on arm.stl', 'Change the file');
     await submit('elbow.stl');
-    expect(requests.at(-2)?.body).toEqual({ name: 'elbow.stl', role: 'mesh' });
+    expect(requests.at(-2)?.body).toEqual({ name: 'elbow.stl', role: 'mesh', quantity: 1 });
 
     await page.findAll('ol button')[0]?.trigger('click');
     await choose('Actions on arm.stl', 'Restore this version');
@@ -639,6 +698,72 @@ describe('sending files', () => {
     });
   });
 
+  describe('that are there already', () => {
+    const PLACE = { project_id: 'p1', project: 'Desk lamp', file_id: 'arm', file: 'arm.stl', number: 2 };
+    const start = async (more: Parameters<typeof openProject>[0] = {}) => {
+      let begun = 0;
+      const { requests } = await openProject({
+        'POST /projects/p1/uploads': () => ({ ...UPLOAD, id: (begun += 1) === 1 ? 'u1' : 'u2' }),
+        'PUT /projects/p1/uploads/u1': { ...UPLOAD, received: 5 },
+        'PUT /projects/p1/uploads/u2': { ...UPLOAD, id: 'u2', received: 5 },
+        'GET /projects/p1/uploads/u1/copy': PLACE,
+        'GET /projects/p1/uploads/u2/copy': null,
+        'DELETE /projects/p1/uploads/u1': undefined,
+        'POST /projects/p1/files': ARM,
+        ...more,
+      });
+      await drop(file('copy.stl'), file('new.stl'));
+      await submit();
+      await vi.waitFor(() => expect(dialog().get('button[type="submit"]').attributes('aria-busy')).not.toBe('true'), PATIENCE);
+      const added = () =>
+        requests.filter(({ route }) => route === 'POST /projects/p1/files').map(({ body }) => (body as { upload_id: string }).upload_id);
+      const given = () => requests.filter(({ route }) => route.startsWith('DELETE')).map(({ route }) => route);
+      return { added, given, begun: () => begun };
+    };
+
+    it('wait for a yes, while the others are added', async () => {
+      const { added, given, begun } = await start();
+      expect(listed()).toEqual(['copy.stl']);
+      expect(dialog().get('[role="status"]').text()).toBe('You already have it: Desk lamp, arm.stl, v2');
+      expect(added()).toEqual(['u2']);
+      // It arrived already: it is not sent a second time.
+      await click('Add anyway', dialog());
+      await vi.waitFor(() => expect(page.find('[role="dialog"]').exists()).toBe(false), PATIENCE);
+      expect([added(), given(), begun()]).toEqual([['u2', 'u1'], [], 2]);
+    });
+
+    it('are told again when others are sent after them', async () => {
+      const { added } = await start();
+      await drop(file('new.stl'));
+      expect(dialog().get('button[type="submit"]').text()).toBe('Send');
+      await submit();
+      await vi.waitFor(() => expect(listed()).toEqual(['copy.stl']), PATIENCE);
+      expect(added()).toEqual(['u2', 'u2']);
+    });
+
+    it('are given up when they are taken off the list, or when the window closes', async () => {
+      const { added, given } = await start();
+      await click('Take copy.stl off the list', dialog());
+      expect([listed(), given()]).toEqual([[], ['DELETE /projects/p1/uploads/u1']]);
+      expect(added()).toEqual(['u2']);
+    });
+
+    it('lead to the one that is there', async () => {
+      const { given } = await start();
+      const link = dialog().get('[role="status"] a');
+      expect(link.attributes('href')).toBe('/projects/p1?file=arm');
+      await link.trigger('click');
+      await flushPromises();
+      expect(page.find('[role="dialog"]').exists()).toBe(false);
+      expect(given()).toEqual(['DELETE /projects/p1/uploads/u1']);
+    });
+
+    it('do not keep a file out when nobody can say it', async () => {
+      const { added } = await start({ 'GET /projects/p1/uploads/u2/copy': fail(503, 'library_unavailable') });
+      expect(added()).toEqual(['u2']);
+    });
+  });
+
   it('keeps only what did not arrive after a failure', async () => {
     let sent = 0;
     await openProject({
@@ -887,6 +1012,57 @@ describe('notes', () => {
     await flushPromises();
     await choose('Actions on the note Assembly', 'Change');
     expect(dialog().get('textarea').element.value).toBe('Screw it');
+  });
+
+  describe('that were changed', () => {
+    const OLD = [
+      { id: 'o2', title: 'Assembly', content: 'Screw it', written_at: '2026-12-20T18:00:00Z' },
+      { id: 'o1', title: 'Gluing', content: '', written_at: '2026-12-19T18:00:00Z' },
+    ];
+    const HISTORY = '/projects/p1/notes/n1/history';
+    const look = async (routes = {}, more: Partial<Project> = {}) => {
+      const { requests } = await openProject({ [`GET ${HISTORY}`]: OLD, ...routes }, { notes: [{ ...NOTE, older: 2 }], ...more });
+      await choose('Actions on the note Assembly', 'Old versions');
+      return requests;
+    };
+
+    it('show what they said, the last change first', async () => {
+      await look();
+      const said = () => dialog().get('article').text();
+      const versions = dialog().findAll('li button');
+      expect(versions.map((one) => one.text().includes('Gluing'))).toEqual([false, true]);
+      await vi.waitFor(() => expect(said()).toBe('Screw it'), PATIENCE);
+      await versions[1]?.trigger('click');
+      expect(said()).toBe('This version was empty.');
+      expect(versions.map((one) => one.attributes('aria-current'))).toEqual([undefined, 'true']);
+    });
+
+    it('go back to one of them', async () => {
+      const requests = await look({ [`POST ${HISTORY}/o1/restore`]: NOTE });
+      await dialog().findAll('li button')[1]?.trigger('click');
+      await click('Restore this version', dialog());
+      expect(requests.at(-2)?.route).toBe(`POST ${HISTORY}/o1/restore`);
+      expect(requests.at(-1)?.route).toBe('GET /projects/p1');
+      expect(page.find('[role="dialog"]').exists()).toBe(false);
+    });
+
+    it('forget them after a question', async () => {
+      const requests = await look({ [`DELETE ${HISTORY}`]: undefined });
+      await agree(requests, () => click('Empty the history', dialog()), 'Empty the history of Assembly?', 'Empty the history');
+      expect(requests.at(-2)?.route).toBe(`DELETE ${HISTORY}`);
+      expect(page.find('[role="dialog"]').exists()).toBe(false);
+    });
+
+    it('say it when nothing comes', async () => {
+      await look({ [`GET ${HISTORY}`]: fail(503, 'library_unavailable') });
+      expect(dialog().find('ul').exists()).toBe(false);
+      expect(dialog().text()).toContain('library');
+    });
+
+    it('are not proposed when they never changed', async () => {
+      await openProject();
+      await expect(choose('Actions on the note Assembly', 'Old versions')).rejects.toThrow('no button');
+    });
   });
 
   it('cannot run anything, nor load a picture from elsewhere', () => {

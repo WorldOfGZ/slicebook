@@ -4,7 +4,7 @@ import { type LocaleFiles, localeName, pickLocale, setupI18n } from '@/i18n';
 
 const files: LocaleFiles = {
   './locales/en.json': async () => ({ default: { a: { hello: 'Hello', only_en: 'Only' } } }),
-  './locales/fr.json': async () => ({ default: { a: { hello: 'Bonjour' } } }),
+  './locales/fr.json': async () => ({ default: { a: { hello: 'Bonjour', sure: 'Pour {who} : {n} %, vraiment ?' } } }),
 };
 
 describe('pickLocale', () => {
@@ -37,6 +37,11 @@ describe('setupI18n', () => {
   it('falls back to the reference language for a missing key', async () => {
     const { i18n } = await setupI18n(files, ['fr']);
     expect(i18n.global.t('a.only_en')).toBe('Only');
+  });
+
+  it('never starts a line with a sign that French sets apart', async () => {
+    const { i18n } = await setupI18n(files, ['fr']);
+    expect(i18n.global.t('a.sure', { who: 'moi', n: 5 })).toBe('Pour moi\u00a0: 5\u00a0%, vraiment\u00a0?');
   });
 
   it('changes language on demand', async () => {

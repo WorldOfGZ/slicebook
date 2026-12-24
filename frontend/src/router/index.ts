@@ -70,6 +70,11 @@ const routes: RouteRecordRaw[] = [
         meta: { access: 'admin' },
       },
       {
+        path: 'backup',
+        component: () => import('@/views/settings/BackupPage.vue'),
+        meta: { access: 'admin' },
+      },
+      {
         path: 'server',
         component: () => import('@/views/settings/ServerPage.vue'),
         meta: { access: 'admin' },

@@ -21,6 +21,7 @@ from slicebook.models import (
     TrashKind,
     Upload,
     User,
+    WaitingFile,
 )
 from slicebook.models.base import utc_now
 from slicebook.schemas.shapes import Drawing, Picture, Shape
@@ -69,7 +70,7 @@ def add_version(
         _target(_project(db, project_id), label)
         kinds.check(source, label.name)
         with library.parcel(source, upload_id) as sent:
-            file = _add(db, project_id, user, sent, label)
+            file = join(db, project_id, user, sent, label)
         staging.delete(upload_id)
     return file
 
@@ -81,7 +82,7 @@ def adopt(
     label = replace(label, name=names.clean(label.name, _FALLBACK))
     kinds.check(source, label.name)
     with library.parcel(source, uuid.uuid7()) as sent:
-        return _add(db, project_id, user, sent, label)
+        return join(db, project_id, user, sent, label)
 
 
 def restore(
@@ -94,16 +95,17 @@ def restore(
     with library.parcel(source, uuid.uuid7()) as sent:
         if sent.sha256 != version.sha256:
             raise AppError(ErrorCode.FILE_DAMAGED, "The file changed since it was sent", 409)
-        return _add(db, project_id, user, sent, _again(file, version))
+        return join(db, project_id, user, sent, _again(file, version))
 
 
-def _add(
+def join(
     db: Session,
     project_id: uuid.UUID,
     user: User,
     sent: library.Parcel,
     label: Label,
 ) -> ProjectFile:
+    """Make a version from a parcel."""
     with changes.to(db, project_id) as project:
         file = _target(project, label)
         if file is None:
@@ -138,11 +140,21 @@ def _add(
                 created_at=label.created_at or utc_now(),
             )
         )
+        waited = db.get(WaitingFile, sent.key)
+        if waited is not None:
+            _take_over(file.versions[-1], waited)
+            db.delete(waited)
         upload = db.get(Upload, sent.key)
         if upload is not None:
             db.delete(upload)
     analysis.wake()
     return file
+
+
+def _take_over(version: FileVersion, waited: WaitingFile) -> None:
+    """Keep what was read and drawn while the file waited. The pictures have the same place."""
+    version.analysis, version.details = waited.analysis, waited.details
+    version.shape, version.picture = waited.shape, waited.picture
 
 
 def _again(file: ProjectFile, version: FileVersion) -> Label:
@@ -180,20 +192,27 @@ def _same_extension(old: str, new: str) -> None:
         raise AppError(ErrorCode.WRONG_EXTENSION, "The extension of a file cannot change", 409)
 
 
-def change(
+def change(  # noqa: PLR0913 - the fields of a file
     db: Session,
     project_id: uuid.UUID,
     file_id: uuid.UUID,
-    name: str | None,
-    role: FileRole | None,
+    *,
+    name: str | None = None,
+    role: FileRole | None = None,
+    quantity: int | None = None,
 ) -> ProjectFile:
-    """Rename a file, or correct its role. The versions keep the name they were sent with."""
+    """Rename a file, correct its role, or say how many of it an object takes.
+
+    The versions keep the name they were sent with.
+    """
     with changes.to(db, project_id) as project:
         file = changes.child(project.files, file_id)
         if name is not None:
             _rename(db, project, file, names.clean(name, _FALLBACK))
         if role is not None:
             file.role = role
+        if quantity is not None:
+            file.quantity = quantity
     return file
 
 
@@ -308,20 +327,24 @@ def draw(  # noqa: PLR0913, PLR0917 - one object, and what the browser says of i
 ) -> ProjectFile:
     """Keep the picture that a browser made of an object, and what it measured."""
     file, version = _version(project, file_id, number)
-    width, height = photos.save_drawing(image, pictures.prepare(version.id) / "object.webp")
-    version.shape = Shape.model_validate(drawing, from_attributes=True).model_dump()
-    tag = hashlib.sha256(image).hexdigest()[:16]
-    version.picture = Picture(
+    keep_drawing(version, image, drawing)
+    # Nothing that someone changed: neither the date of the project nor its copies move.
+    db.commit()
+    return file
+
+
+def keep_drawing(one: FileVersion | WaitingFile, image: bytes, drawing: Drawing) -> None:
+    """Write the picture of an object, and describe it."""
+    width, height = photos.save_drawing(image, pictures.prepare(one.id) / "object.webp")
+    one.shape = Shape.model_validate(drawing, from_attributes=True).model_dump()
+    one.picture = Picture(
         width=width,
         height=height,
         scale=drawing.scale,
         color=drawing.color,
         side=drawing.side,
-        tag=tag,
+        tag=hashlib.sha256(image).hexdigest()[:16],
     ).model_dump()
-    # Nothing that someone changed: neither the date of the project nor its copies move.
-    db.commit()
-    return file
 
 
 def picture(

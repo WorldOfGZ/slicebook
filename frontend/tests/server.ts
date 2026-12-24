@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { expect, vi } from 'vitest';
 import type { Component } from 'vue';
 
-import type { Account, SessionState } from '@/api/client';
+import type { Account, Project, SessionState } from '@/api/client';
 import { router } from '@/router';
 import { useSession } from '@/stores/session';
 
@@ -40,6 +40,9 @@ export function serve(routes: Record<string, Answer>) {
   });
   return requests;
 }
+
+/** What a project says of a complete object while nothing is sliced nor bought. */
+export const EMPTY: Project['complete'] = { files: [], hardware: null, total: null, price: null, currency: null };
 
 export const OWNER: Account = {
   id: 'owner-id',

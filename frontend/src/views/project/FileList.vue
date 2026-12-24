@@ -61,11 +61,18 @@ const describe = (file: ProjectFile) =>
 function labels(file: ProjectFile): string[] {
   const plates = currentOf(file)?.details?.plates ?? [];
   const objects = plates.reduce((sum, plate) => sum + plate.objects.length, 0);
-  if (!objects && plates.length < 2) return [];
+  if (!objects && plates.length < 2) return counted(file);
   return [
     t('files.plates_count', plates.length),
     ...(objects ? [t('files.objects_count', objects)] : []),
+    ...counted(file),
   ];
+}
+
+/** How many of it an object takes, when it is not simply one. */
+function counted({ quantity }: ProjectFile): string[] {
+  if (quantity === 1) return [];
+  return [quantity ? t('files.times', { n: quantity }) : t('files.no_part')];
 }
 
 const menuOf = (file: ProjectFile) => [

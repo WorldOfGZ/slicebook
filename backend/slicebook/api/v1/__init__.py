@@ -16,6 +16,7 @@ from slicebook.api.v1 import (
     printers,
     prints,
     projects,
+    safety,
     search,
     session,
     settings,
@@ -23,6 +24,7 @@ from slicebook.api.v1 import (
     trash,
     updates,
     users,
+    waiting,
 )
 from slicebook.schemas.common import ApiError
 
@@ -38,7 +40,10 @@ for part in (
     session.private,
     me.router,
     projects.router,
+    projects.articles,
     files.router,
+    files.everywhere,
+    waiting.router,
     photos.router,
     prints.in_project,
     prints.router,
@@ -47,6 +52,7 @@ for part in (
     search.router,
     users.router,
     settings.router,
+    safety.router,
     updates.router,
     integrations.router,
     printers.router,

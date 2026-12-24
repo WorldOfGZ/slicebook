@@ -148,13 +148,14 @@ def _describe(project: Project) -> dict[str, Any]:
             ),
             None,
         ),
-        "created_at": _date(project.created_at),
+        "created_at": date(project.created_at),
         "files": [
             {
                 "name": file.name,
                 "role": file.role,
                 "color": file.color,
                 "good": file.chosen.number if file.chosen else None,
+                "quantity": file.quantity,
                 "versions": [
                     {
                         "number": version.number,
@@ -166,7 +167,7 @@ def _describe(project: Project) -> dict[str, Any]:
                         "comment": version.comment,
                         "sources": [numbers[one] for one in version.sources if one in numbers],
                         "details": version.details,
-                        "created_at": _date(version.created_at),
+                        "created_at": date(version.created_at),
                     }
                     for version in file.versions
                 ],
@@ -174,7 +175,7 @@ def _describe(project: Project) -> dict[str, Any]:
             for file in project.files
         ],
         "notes": [
-            {"title": note.title, "file": note.filename, "created_at": _date(note.created_at)}
+            {"title": note.title, "file": note.filename, "created_at": date(note.created_at)}
             for note in project.notes
         ],
         "photos": [
@@ -183,7 +184,7 @@ def _describe(project: Project) -> dict[str, Any]:
         ],
         "prints": [
             {
-                "printed_at": _date(entry.printed_at),
+                "printed_at": date(entry.printed_at),
                 "result": entry.result,
                 "cause": entry.cause,
                 "file": entry.file_name,
@@ -206,8 +207,13 @@ def _describe(project: Project) -> dict[str, Any]:
             for entry in project.prints
         ],
         "links": [{"title": link.title, "url": link.url} for link in project.links],
+        "hardware": [
+            {"name": one.name, "quantity": one.quantity, "price": one.price}
+            for one in project.hardware
+        ],
     }
 
 
-def _date(value: datetime) -> str:
+def date(value: datetime) -> str:
+    """A date as the library writes it."""
     return value.isoformat(timespec="seconds")

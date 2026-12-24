@@ -1,26 +1,38 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { type BrowserContext, expect, type Locator, type Page, test } from '@playwright/test';
 
 import { takeBanners } from './banner';
-import { Api, HERE, inside, OWNER, pretend, sql } from './instance';
+import { Api, HERE, inside, OWNER, pretend, ROOT, sql } from './instance';
 import { Album } from './picture';
 
 /** What is in the address bar of a visitor. The answers come from the container. */
 const ADDRESS = 'https://prints.example.com';
 const NOW = new Date('2026-12-22T14:30:00Z');
 
+/** What the server did at an hour of its own, at the hour of the pictures. */
+type Answer = Record<string, unknown>;
+const AT_THAT_TIME: Record<string, (answer: never) => unknown> = {
+  // The printer ended a moment ago.
+  '/api/v1/offers': (offers: Answer[]) => offers.map((one) => ({ ...one, printed_at: '2026-12-22T14:10:00Z' })),
+  // Slicebook has been there for a while.
+  '/api/v1/backups': (known: Answer) => ({
+    ...known,
+    copies: Array.from({ length: 7 }, (_, day) => ({ name: `${day}`, made_at: `2026-12-${22 - day}T03:12:00Z`, size: 1_240_000 })),
+  }),
+  '/api/v1/library/check': ({ last, ...rest }: { last: Answer }) => ({ ...rest, last: { ...last, ended_at: '2026-12-20T09:41:00Z' } }),
+};
+
 /** Open the instance at a public address, as if a proxy was in front of it. */
 async function publish(context: BrowserContext): Promise<void> {
   await context.route(`${ADDRESS}/**`, async (route) => {
     const { pathname, search } = new URL(route.request().url());
     const headers = { ...(await route.request().allHeaders()), 'x-forwarded-proto': 'https' };
-    // The printer ended at the hour of the pictures, and not of today.
-    if (pathname === '/api/v1/offers') {
-      const offers = (await (await route.fetch({ url: `${HERE}${pathname}`, headers, maxRetries: 3 })).json()) as object[];
-      await route.fulfill({ json: offers.map((one) => ({ ...one, printed_at: '2026-12-22T14:10:00Z' })) });
-      return;
-    }
     const response = await route.fetch({ url: `${HERE}${pathname}${search}`, headers, maxRedirects: 0, maxRetries: 3 });
-    await route.fulfill({ response });
+    const moved = AT_THAT_TIME[pathname];
+    if (moved) await route.fulfill({ json: moved((await response.json()) as never) });
+    else await route.fulfill({ response });
   });
 }
 
@@ -201,11 +213,25 @@ test('the pictures of the documentation', async ({ browser }) => {
   await field.evaluate((input: HTMLTextAreaElement, text) => (input.value = text), `${ADDRESS}/s/Qm4tN7xVbR2kLw9sYc6HfJd8ZpA3uEgT5oXiWn1vKrM`);
   await album.take(page, 'link', await around(dialog(page)));
 
+  // What the whole mount takes: two arms, and what is not printed.
+  const sliced = camera.files.find((one) => one.name === 'arm.gcode');
+  await api.call('PATCH', `/projects/${camera.id}/files/${sliced?.id}`, { quantity: 2 });
+  for (const [name, quantity, price] of [['M3 x 12 screw', 4, 0.06], ['M3 threaded insert', 4, 0.09], ['Ball head', 1, 7.5]]) {
+    await api.call('POST', `/projects/${camera.id}/hardware`, { name, quantity, price });
+  }
+  await page.goto(mount);
+  const complete = page.locator('section').filter({ has: page.getByRole('heading', { name: 'One complete object' }) });
+  await expect(complete.getByText('Ball head')).toBeVisible();
+  await complete.evaluate((section) => section.scrollIntoView({ block: 'center' }));
+  await album.take(page, 'complete', await around(complete, 24));
+
   // Settings.
+  await api.call('POST', '/library/check');
+  await expect.poll(async () => (await api.call<{ last: object | null }>('GET', '/library/check')).last, { timeout: 30_000 }).not.toBeNull();
   const { settings } = await api.call<{ settings: object }>('GET', '/settings');
   await api.call('PUT', '/settings', { ...settings, public_address: ADDRESS, trusted_proxies: ['172.18.0.0/16'] });
   await page.setViewportSize({ width: 1060, height: 1000 });
-  for (const name of ['integrations', 'people', 'printers', 'server'] as const) {
+  for (const name of ['integrations', 'people', 'printers', 'backup', 'server'] as const) {
     await page.goto(`${ADDRESS}/settings/${name}`);
     await expect(page.locator('.sections h2').first()).toBeVisible();
     await album.take(page, `settings-${name}`, await downTo(page.locator('.settings')));
@@ -223,6 +249,28 @@ test('the pictures of the documentation', async ({ browser }) => {
   await button(page, 'Set up: Workshop printer').click();
   await expect(dialog(page).locator('dl')).toBeVisible();
   await album.take(page, 'printer-costs', await around(dialog(page)));
+
+  // Files that nobody sorted yet: a version that changed a little, one that is new, and one that is there already.
+  const example = (path: string) => readFileSync(join(ROOT, 'docs/examples/library', path));
+  const changed = example('camera-mount/arm.stl/v003_arm.stl');
+  changed.write('changed', 0, 'latin1');
+  const box = example('drawer-tray/tray.stl/v001_tray.stl');
+  box.write('changed', 0, 'latin1');
+  const files = { 'hook.stl': example('wall-hook/hook.stl/v001_hook.stl'), 'screw_box.stl': box, 'arm_v4.stl': changed };
+  // Wide enough for a file and its place on one line.
+  await page.setViewportSize({ width: 1680, height: 1400 });
+  await page.goto(`${ADDRESS}/`);
+  await expect(button(page, 'Add files')).toBeVisible();
+  await page.locator('input[type="file"]').setInputFiles(
+    Object.entries(files).map(([name, buffer]) => ({ name, mimeType: 'model/stl', buffer })),
+  );
+  const toSort = page.locator('section').filter({ has: page.getByRole('heading', { name: 'To sort' }) });
+  await expect(toSort.getByRole('listitem').locator('img')).toHaveCount(3);
+  sql("UPDATE waiting_files SET created_at = '2026-12-22 14:20:00'");
+  await page.goto(`${ADDRESS}/`);
+  await expect(toSort.getByRole('listitem').locator('img')).toHaveCount(3);
+  await album.take(page, 'to-sort', await around(toSort, 24));
+  for (const { id } of await api.call<{ id: string }[]>('GET', '/waiting')) await api.call('DELETE', `/waiting/${id}`);
 
   // A visitor, on a computer and on a phone, then the owner on a phone.
   const visitor = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'light' });

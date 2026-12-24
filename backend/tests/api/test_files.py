@@ -73,6 +73,50 @@ def test_the_same_name_adds_a_version(admin: Browser) -> None:
     assert names == ["v001_bracket.stl", "v002_bracket.stl"]
 
 
+def test_a_content_that_is_there_already_is_told_before_it_is_added(
+    admin: Browser, invite: Callable[..., Browser]
+) -> None:
+    """Only told: nobody is kept from having it twice, nor learns what they cannot see."""
+
+    def copy(browser: Browser, project: dict[str, Any], content: bytes) -> dict[str, Any] | None:
+        base = f"/projects/{project['id']}/uploads"
+        answer = browser.send("GET", f"{base}/{upload(browser, project, content)}/copy")
+        assert answer.status_code == 200, answer.text
+        return answer.json()
+
+    lamp, hook = new_project(admin), new_project(admin, "Wall hook")
+    assert copy(admin, lamp, CUBE) is None
+    first = add_version(admin, hook, "hook.stl").json()
+    assert copy(admin, lamp, CUBE) == {
+        "project_id": hook["id"],
+        "project": "Wall hook",
+        "file_id": first["id"],
+        "file": "hook.stl",
+        "number": 1,
+    }
+    # As long, and still something else.
+    assert copy(admin, lamp, CUBE.replace(b"cube", b"tube")) is None
+    # The one of the same project says more.
+    assert add_version(admin, lamp).status_code == 201
+    for project, title in ((lamp, "Desk lamp"), (hook, "Wall hook")):
+        found = copy(admin, project, CUBE)
+        assert found is not None
+        assert found["project"] == title
+
+    guest = invite("guest")
+    assert copy(guest, new_project(guest, "Mine"), CUBE) is None
+    half = guest.send("GET", f"/projects/{lamp['id']}/uploads/{uuid.uuid7()}/copy")
+    assert half.status_code == 404
+
+
+def test_a_copy_is_only_looked_for_once_all_of_it_is_here(admin: Browser) -> None:
+    """Half a file is no copy of anything."""
+    project = new_project(admin)
+    base = f"/projects/{project['id']}/uploads"
+    begun = admin.send("POST", base, {"size": len(CUBE)}).json()
+    assert admin.send("GET", f"{base}/{begun['id']}/copy").status_code == 422
+
+
 def test_a_version_of_a_chosen_file_may_have_another_name(admin: Browser) -> None:
     """Slicers and CAD programs add their own words to names."""
     project = new_project(admin)

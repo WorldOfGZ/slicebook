@@ -331,6 +331,62 @@ def test_cad_files_that_are_there_are_read_again() -> None:
     assert state("plate.gcode", "done") == "done"
 
 
+def test_uploads_without_a_project_do_not_survive_a_step_back() -> None:
+    """The version before cannot finish them. The ones of a project go on."""
+    _start_from("0025")
+    with get_engine().connect() as connection:
+        _fill(connection)
+        connection.commit()
+    command.upgrade(alembic_config(), "0026")
+    with get_engine().connect() as connection:
+        for name in ("alone", "again"):
+            connection.execute(
+                text(
+                    "INSERT INTO uploads (id, project_id, user_id, size, created_at, updated_at) "
+                    "SELECT :id, NULL, user_id, size, created_at, updated_at FROM uploads "
+                    "WHERE project_id IS NOT NULL"
+                ),
+                {"id": name},
+            )
+        connection.commit()
+        assert connection.scalar(text("SELECT count(*) FROM uploads")) == 3
+    command.downgrade(alembic_config(), "0025")
+    with get_engine().connect() as connection:
+        assert connection.scalars(text("SELECT id FROM uploads")).all() == [ONE]
+
+
+def test_a_step_back_leaves_no_hardware_in_the_trash() -> None:
+    """The version before cannot say what it is, nor bring it back."""
+    _start_from("0026")
+    with get_engine().connect() as connection:
+        _fill(connection)
+    command.upgrade(alembic_config(), "0027")
+    with get_engine().connect() as connection:
+        assert connection.scalar(text("SELECT quantity FROM files")) == 1
+        connection.execute(
+            text(
+                "INSERT INTO trash (id, project_id, kind, title, size, content, moving, "
+                "created_at, updated_at) SELECT 'screw', project_id, 'hardware', title, 0, "
+                "content, 0, created_at, updated_at FROM trash"
+            )
+        )
+        connection.commit()
+    command.downgrade(alembic_config(), "0026")
+    with get_engine().connect() as connection:
+        assert connection.scalars(text("SELECT id FROM trash")).all() == [ONE]
+
+
+def test_notes_that_are_there_start_without_a_history() -> None:
+    """Nobody knows what they said before."""
+    _start_from("0027")
+    with get_engine().connect() as connection:
+        _fill(connection)
+    command.upgrade(alembic_config(), "head")
+    with get_engine().connect() as connection:
+        assert connection.scalar(text("SELECT count(*) FROM notes")) == 1
+        assert connection.scalar(text("SELECT count(*) FROM old_notes")) == 0
+
+
 def test_a_migration_that_fails_changes_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
     """The next start finds the database as it was, not half changed."""
     # The next one rebuilds a table that others refer to.

@@ -261,6 +261,16 @@ class SharedProject(BaseModel):
     expires_at: datetime | None
 
 
+class LeftFile(BaseModel):
+    """A file that an account sent, and that has no project yet."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    name: str
+    size: int = Field(description="In bytes")
+    created_at: datetime
+
+
 class SignedInBrowser(BaseModel):
     """A browser where someone is signed in. Only dates are known about it."""
 
@@ -279,4 +289,5 @@ class AccountExport(BaseModel):
     tokens: list[Token]
     projects: list[Membership]
     shares: list[SharedProject]
+    waiting: list[LeftFile]
     activity: list[Activity]

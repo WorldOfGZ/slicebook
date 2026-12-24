@@ -1,6 +1,7 @@
 """Details, pictures, colours and origins of files."""
 
 import gzip
+import shutil
 import time
 import uuid
 from collections.abc import Callable
@@ -253,6 +254,102 @@ def test_the_browser_gives_the_picture_of_an_object(
     assert _draw(guest, project, file).status_code == 403
     for wrong in ({"x": 0}, {"color": "red"}, {"scale": -1}):
         assert _draw(admin, project, file, **wrong).status_code == 422
+
+
+def test_the_files_that_nobody_looked_at(admin: Browser, invite: Callable[..., Browser]) -> None:
+    """A browser draws them: only those that it can read, in the projects one may change."""
+
+    def undrawn(browser: Browser = admin) -> list[tuple[str, int]]:
+        answer = browser.send("GET", "/undrawn-files")
+        assert answer.status_code == 200, answer.text
+        return [(one["name"], one["number"]) for one in answer.json()]
+
+    project = new_project(admin)
+    arm = add_version(admin, project, "Arm.STL").json()
+    add_version(admin, project, "readme.txt", b"PLA")
+    add_version(admin, project, "body.step", b"ISO-10303-21;")
+    # Its slicer gave a picture of the first plate. The same project without any has to be drawn.
+    add_version(admin, project, "plates.3mf", _bambu())
+    add_version(admin, project, "plate.gcode.3mf", _bambu(**{"Metadata/plate_1.png": None}))
+    bare = _bambu(**{"Metadata/plate_1.png": None})
+    add_version(admin, project, "bare.3mf", bare)
+    for position in (3, 4, 5):
+        assert _read(admin, project, position)["analysis"] == "done"
+    assert undrawn() == [("Arm.STL", 1), ("bare.3mf", 1)]
+    first, second = admin.send("GET", "/undrawn-files").json()
+    assert first == {
+        "project_id": project["id"],
+        "project": "Desk lamp",
+        "file_id": arm["id"],
+        "name": "Arm.STL",
+        "number": 1,
+        "size": len(CUBE),
+        "color": None,
+        "side": 0,
+        "plate": None,
+        "light": False,
+    }
+    # The first of its two plates stands for it, and may have a light copy.
+    assert (second["plate"], second["light"]) == (1, False)
+    path = f"/projects/{project['id']}/files/{second['file_id']}/versions/1/light?plate=1"
+    assert _put(admin, path, light()).status_code == 200
+    assert admin.send("GET", "/undrawn-files").json()[1]["light"] is True
+
+    # The picture of an older version does not show the one that stands for the file.
+    assert _draw(admin, project, arm).status_code == 200
+    assert undrawn() == [("bare.3mf", 1)]
+    add_version(admin, project, "Arm.STL", CUBE + b" ")
+    assert undrawn() == [("Arm.STL", 2), ("bare.3mf", 1)]
+    admin.send("PUT", f"/projects/{project['id']}/files/{arm['id']}/good", {"number": 1})
+    assert undrawn() == [("bare.3mf", 1)]
+
+    # Those who cannot send a picture have nothing to draw.
+    member, viewer = invite("member"), invite("viewer", "viewer")
+    assert undrawn(member) == []
+    for role, expected in (("viewer", 0), ("editor", 1)):
+        for username in ("member", "viewer"):
+            body = {"username": username, "role": role}
+            admin.send("PUT", f"/projects/{project['id']}/members", body)
+        assert len(undrawn(member)) == expected
+        assert undrawn(viewer) == []
+
+
+def test_pictures_that_are_gone_are_made_again(
+    admin: Browser, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A copy of the database that was put back says that they exist, and does not hold them."""
+    project = new_project(admin)
+    arm = add_version(admin, project, "arm.stl").json()
+    add_version(admin, project, "plate.gcode.3mf", _bambu())
+    kept = add_version(admin, project, "kept.stl").json()
+    _read(admin, project, 1)
+    assert _draw(admin, project, arm).status_code == 200
+    assert _draw(admin, project, kept).status_code == 200
+    versions = [one["versions"][0] for one in reload(admin, project)["files"]]
+    root = get_settings().pictures_dir
+    with open_database() as db:
+        for file in reload(admin, project)["files"][:2]:
+            found = db.query(FileVersion).filter_by(file_id=uuid.UUID(file["id"])).one()
+            shutil.rmtree(root / found.id.hex)
+        (root / "not a version").mkdir()
+        with monkeypatch.context() as patch:
+            # Nobody knows: nothing is forgotten.
+            patch.setattr(Path, "iterdir", _refuse)
+            analysis.catch_up(db)
+        assert reload(admin, project)["files"][0]["versions"] == [versions[0]]
+        analysis.catch_up(db)
+    analysis.wake()
+    _read(admin, project, 1)
+    now = [one["versions"][0] for one in reload(admin, project)["files"]]
+    # A browser draws the first one, the server read the second one, and the third one was there.
+    assert now == [{**versions[0], "picture": None}, versions[1], versions[2]]
+    assert [one["name"] for one in admin.send("GET", "/undrawn-files").json()] == ["arm.stl"]
+    path = f"/projects/{project['id']}/files/{reload(admin, project)['files'][1]['id']}"
+    assert admin.send_raw(f"{path}/versions/1/picture?plate=1").status_code == 200
+
+
+def _refuse(_path: Path) -> None:
+    raise PermissionError
 
 
 def test_the_file_of_a_cad_program_shows_its_preview(admin: Browser) -> None:

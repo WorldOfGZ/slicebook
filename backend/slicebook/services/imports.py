@@ -36,6 +36,7 @@ from slicebook.models import (
     Cause,
     FileRole,
     FileVersion,
+    Hardware,
     ProjectFile,
     ProjectStatus,
     Result,
@@ -165,6 +166,7 @@ class _File(_Known):
     role: FileRole | None = None
     color: str | None = None
     good: int | None = None
+    quantity: Annotated[int, Field(ge=0, le=999)] = 1
     versions: list[_Version] = []
 
 
@@ -178,6 +180,12 @@ class _Document(_Known):
 class _Link(_Known):
     title: Annotated[str, StringConstraints(max_length=120)]
     url: Annotated[str, StringConstraints(max_length=2000, pattern=r"^https?://\S+$")]
+
+
+class _Hardware(_Known):
+    name: Annotated[str, StringConstraints(min_length=1, max_length=120)]
+    quantity: Annotated[int, Field(ge=1, le=9999)] = 1
+    price: Annotated[float, Field(ge=0, le=100_000)] | None = None
 
 
 type _Color = Annotated[str, StringConstraints(pattern=r"^#[0-9a-f]{6}$")]
@@ -263,6 +271,7 @@ class _Manifest(_Known):
     notes: list[_Document] = []
     photos: list[_Document] = []
     links: list[_Link] = []
+    hardware: list[_Hardware] = []
     prints: list[_Print] = []
 
 
@@ -552,12 +561,16 @@ def _bring_history(
                 file.color = described.color
             good = _version(found, file.name, described.good)
             file.good = good.number if good else None
+            file.quantity = described.quantity
             for version in described.versions:
                 _trace(found, file, version)
             if about.cover and about.cover.file == described.name:
                 project.cover = file.id
         if about.cover and about.cover.photo:
             project.cover = kept.get(about.cover.photo)
+        project.hardware = [
+            Hardware(**one.model_dump(), created_by=user.id) for one in about.hardware
+        ]
         for one in about.prints:
             printed = _version(found, one.file, one.number)
             entry = prints.restore(

@@ -18,7 +18,8 @@ days.
 A new member sees no project of the others. Each [project](projects.md#work-with-others) chooses its people.
 
 **Manage** changes a role, or disables an account: it then keeps what it has, but cannot get in. When an account is
-deleted, its projects stay, in the hands of the administrators.
+deleted, its projects stay, in the hands of the administrators. The files that it did not sort yet are deleted with it: nobody
+else could see them.
 
 If you only want to show a project, a [public link](sharing.md) needs no account.
 

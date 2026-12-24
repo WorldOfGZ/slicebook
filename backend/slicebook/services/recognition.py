@@ -72,8 +72,8 @@ _KNOWN = (
 )
 
 
-def core(name: str) -> str:
-    """What is left of a name without what slicers and people add to it."""
+def bare(name: str) -> str:
+    """What is left of a name without what slicers and people add to it, as it is written."""
     name = unicodedata.normalize("NFC", name.rpartition("/")[2])
     stem, extension = names.split(name)
     # "arm.stl" inside of "arm.stl_plate_1.gcode" is a name too.
@@ -83,7 +83,17 @@ def core(name: str) -> str:
         if not extension or extension.lower() not in {".gcode", ".3mf", ".stl", ".step", ".stp"}:
             break
         stem = shorter
-    return _BETWEEN.sub(" ", _VERSION.sub("", stem)).strip().casefold()
+    return _BETWEEN.sub(" ", _VERSION.sub("", stem)).strip()
+
+
+def core(name: str) -> str:
+    """The same, to compare it with another."""
+    return bare(name).casefold()
+
+
+def tells(wanted: str) -> bool:
+    """Whether what is left of a name says something of what the file is."""
+    return len(wanted) >= _SHORTEST and wanted not in _NOBODY
 
 
 def recognise(db: Session, job: Job, digest: Callable[[], str]) -> Match | None:
@@ -114,7 +124,7 @@ def last_versions(db: Session, project_id: uuid.UUID | None = None) -> list[Row]
 def fitting(rows: Iterable[Row], job: Job) -> list[Match]:
     """What the name of a job fits: the most likely version of each project."""
     wanted = core(job.file)
-    if len(wanted) < _SHORTEST or wanted in _NOBODY:
+    if not tells(wanted):
         return []
     found: defaultdict[uuid.UUID, list[tuple[ProjectFile, FileVersion, int | None]]]
     found = defaultdict(list)

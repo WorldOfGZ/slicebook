@@ -166,6 +166,8 @@ class Work:
     printed: bool = False
     # What was typed for the printer, as a ``printer_type``. None when nothing was.
     printer: BaseModel | None = None
+    # The price of what is bought ready made for it, such as screws (docs/adr/0035).
+    hardware: float = 0
 
 
 @dataclass(frozen=True)

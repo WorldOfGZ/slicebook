@@ -10,6 +10,11 @@ const PATIENCE = 8_000;
 /** What a proxy says in the place of a server that is not there, or Cloudflare with numbers of its own. */
 const isSilent = (status) => [502, 503, 504].includes(status) || status >= 520;
 
+/** Where a phone sends the files that someone shares with Slicebook (manifest.webmanifest). */
+const SHARED = '/shared';
+/** How long they wait for the page that opens. */
+const HOLD = 120_000;
+
 /** Whatever the request looks like: a file has the same content for everyone. */
 const kept = (file) => caches.match(file, { ignoreVary: true });
 
@@ -33,12 +38,43 @@ async function open(request) {
   return (await kept(PAGE)) ?? asked;
 }
 
+/** The shared files, in memory only: nothing is written on the device. */
+let shared = [];
+let given = () => undefined;
+
+async function receive(request) {
+  const form = await request.formData();
+  shared = form.getAll('files').filter((file) => file instanceof File && file.size);
+  return Response.redirect(`/?${SHARED.slice(1)}`, 303);
+}
+
+/** The browser may stop this script at any time, unless it knows that something is not over. */
+const hold = () =>
+  new Promise((resolve) => {
+    given = resolve;
+    setTimeout(resolve, HOLD);
+  });
+
+function give({ data, ports }) {
+  if (data !== 'shared') return;
+  ports[0].postMessage(shared);
+  shared = [];
+  given();
+}
+
+self.addEventListener('message', give);
 self.addEventListener('install', (event) => event.waitUntil(keep()));
 self.addEventListener('activate', (event) => event.waitUntil(takeOver()));
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   const { origin, pathname } = new URL(request.url);
-  if (request.method !== 'GET' || origin !== self.location.origin) return;
+  if (origin !== self.location.origin) return;
+  if (request.method === 'POST' && pathname === SHARED && request.mode === 'navigate') {
+    event.waitUntil(hold());
+    event.respondWith(receive(request));
+    return;
+  }
+  if (request.method !== 'GET') return;
   if (request.mode === 'navigate') {
     // Downloads come from the API. Public pages are for visitors, whose device keeps nothing.
     if (!/^\/(api|s)\//.test(pathname)) event.respondWith(open(request));

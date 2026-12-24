@@ -69,6 +69,7 @@ a {
 
 /* The text, not the button around it, lines up with the edge of the page. */
 .leave {
+  flex: none;
   margin-right: calc(var(--space-3) * -1);
   padding-inline: var(--space-3);
 }
@@ -155,6 +156,14 @@ nav a.router-link-active .icon {
 
   .update {
     display: block;
+  }
+}
+
+/* The label of a new version takes the room that the search field has on the smallest computers. */
+@media (64rem <= width < 80rem) {
+  header:has(> .update button),
+  header:has(> .update button) nav {
+    gap: var(--space-4);
   }
 }
 </style>

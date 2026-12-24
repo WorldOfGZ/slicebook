@@ -10,9 +10,11 @@ import { localesKey } from './i18n/locales';
 import { keepAwayPage, watchInstall } from './install';
 import { tell, watchProblems } from './problems';
 import { heading, router } from './router';
+import { watchShared } from './shared';
 import { usePreferences } from './stores/preferences';
 
 watchInstall();
+watchShared();
 const app = createApp(App).use(createPinia());
 watchProblems(app, () => router.currentRoute.value.matched.at(-1)?.path ?? '');
 // A page that cannot be loaded, unless the server was updated since.

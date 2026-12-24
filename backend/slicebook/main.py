@@ -20,7 +20,7 @@ from slicebook.core.http import (
     SecurityHeadersMiddleware,
 )
 from slicebook.core.logging import configure_logging, get_logger
-from slicebook.services import instance, setup, updates, upkeep
+from slicebook.services import backups, checkup, instance, setup, updates, upkeep
 from slicebook.services.analysis import Reader
 from slicebook.services.printers import Watcher
 from slicebook.storage import library
@@ -75,6 +75,21 @@ async def _look_for_updates_daily() -> None:
         await asyncio.sleep(_HOUR)
 
 
+def _copy() -> None:
+    with open_database() as db:
+        backups.make_daily(db)
+
+
+async def _copy_daily() -> None:
+    while True:
+        try:
+            await _to_the_end(_copy)
+        except Exception as exc:
+            logger.error("no copy of the database", error=type(exc).__name__, exc_info=exc)
+        # Once a day, and every hour while it fails: a server may sleep at night.
+        await asyncio.sleep(_HOUR)
+
+
 @contextmanager
 def _said_if_it_fails() -> Iterator[None]:
     """The log then holds the reason, which people read after the next start."""
@@ -98,6 +113,7 @@ async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
     daily = [
         asyncio.create_task(_clean_up_daily()),
         asyncio.create_task(_look_for_updates_daily()),
+        asyncio.create_task(_copy_daily()),
     ]
     reader = Reader()
     watcher = Watcher()
@@ -109,6 +125,7 @@ async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
             await task
     await asyncio.to_thread(reader.stop)
     await asyncio.to_thread(watcher.stop)
+    await asyncio.to_thread(checkup.stop)
     get_engine().dispose()
     logger.info("stopped")
 

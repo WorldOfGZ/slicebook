@@ -6,11 +6,12 @@ exhaust a parser only loses its details (metadata/__main__.py).
 
 import tempfile
 import uuid
+from contextlib import suppress
 from pathlib import Path
 from threading import Event, Thread
 from typing import Any
 
-from sqlalchemy import select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
 from slicebook.core.database import open_database
@@ -18,9 +19,9 @@ from slicebook.core.errors import AppError
 from slicebook.core.logging import get_logger
 from slicebook.metadata.__main__ import EXTENSIONS
 from slicebook.metadata.details import Details
-from slicebook.models import Analysis, FileVersion, Project, ProjectFile
+from slicebook.models import Analysis, FileVersion, Project, ProjectFile, WaitingFile
 from slicebook.services import changes, isolated
-from slicebook.storage import library, names, pictures
+from slicebook.storage import library, locks, names, pictures
 
 logger = get_logger(__name__)
 
@@ -35,6 +36,35 @@ def needed(name: str) -> Analysis:
     """What a new version starts with."""
     readable = names.split(name)[1].lower() in EXTENSIONS
     return Analysis.PENDING if readable else Analysis.NONE
+
+
+def catch_up(db: Session) -> None:
+    """Make again the pictures that are gone, after a copy of the database was put back.
+
+    A copy says that they exist and does not hold them. Those of sliced files are read again, and
+    a browser draws the objects (docs/adr/0037).
+    """
+    try:
+        there = pictures.kept()
+    except OSError as exc:
+        logger.warning("the pictures cannot be listed", error=type(exc).__name__)
+        return
+    for kind in (FileVersion, WaitingFile):
+        # What was read has a folder too, even without any picture.
+        drawn = func.json_type(kind.picture) == "object"
+        about = select(kind.id).where(or_(drawn, kind.analysis == Analysis.DONE))
+        for lost in set(db.scalars(about)) - there:
+            one = db.get(kind, lost)
+            if one is None:
+                continue
+            one.picture = None
+            if needed(_name(one)) == Analysis.PENDING:
+                one.analysis = Analysis.PENDING
+    db.commit()
+
+
+def _name(one: FileVersion | WaitingFile) -> str:
+    return one.name if isinstance(one, WaitingFile) else one.filename
 
 
 def wake() -> None:
@@ -81,8 +111,12 @@ class Reader:
 
 
 def read_next(db: Session) -> bool:
-    """Read one file that waits. Returns whether there was one."""
+    """Read one file. Returns whether there was one to read."""
     db.expire_all()
+    return _read_a_version(db) or _read_a_waiting_file(db)
+
+
+def _read_a_version(db: Session) -> bool:
     found = db.execute(
         select(FileVersion, ProjectFile, Project)
         .join(ProjectFile, FileVersion.file_id == ProjectFile.id)
@@ -107,6 +141,30 @@ def read_next(db: Session) -> bool:
         # Renamed, deleted or away. The storage layer has logged it.
         pass
     _save(db, project.id, version.id, details)
+    return True
+
+
+def _read_a_waiting_file(db: Session) -> bool:
+    """The same for a file that has no project yet: what it says comes with it."""
+    pending = select(WaitingFile).where(WaitingFile.analysis == Analysis.PENDING)
+    waiting = db.scalar(pending.order_by(WaitingFile.id.desc()).limit(1))
+    if waiting is None:
+        return False
+    waiting_id = waiting.id
+    details: dict[str, Any] | None = None
+    with suppress(AppError):
+        path = library.existing(library.WAITING, waiting.filename)
+        details = _read(path, names.split(waiting.name)[1].lower(), waiting_id)
+    with locks.held(waiting_id):
+        db.expire_all()
+        now = db.get(WaitingFile, waiting_id)
+        if now is not None:
+            now.details = details
+            now.analysis = Analysis.DONE if details else Analysis.FAILED
+            db.commit()
+        elif db.get(FileVersion, waiting_id) is None:
+            # Taken away meanwhile. One that got a project is read again there.
+            pictures.forget(waiting_id)
     return True
 
 

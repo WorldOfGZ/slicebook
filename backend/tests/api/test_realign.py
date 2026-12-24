@@ -1,0 +1,263 @@
+"""An older copy of the database is put back, while the library went on."""
+
+import tarfile
+import uuid
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import pytest
+from conftest import Browser
+from library import (
+    CUBE,
+    TALLER,
+    add_version,
+    folder,
+    new_project,
+    picture,
+    reload,
+    send_piece,
+    upload,
+)
+from sqlalchemy import select
+
+from slicebook.core.config import get_settings
+from slicebook.core.database import get_engine, open_database, upgrade_database
+from slicebook.models import Setting
+from slicebook.services import backups, realign, upkeep
+
+
+@pytest.fixture
+def go_back(admin: Browser) -> Callable[[], None]:
+    """Make a copy now. Called later, it puts it back as docs/backup.md says, and starts."""
+    copy = backups.folder()
+
+    def put_back() -> None:
+        (name,) = [one.name for one in backups.known()]
+        get_engine().dispose()
+        settings = get_settings()
+        for left in settings.data_dir.glob("slicebook.db-*"):
+            left.unlink()
+        with tarfile.open(copy / name) as archive:
+            archive.extractall(settings.data_dir, filter="data")
+        start()
+
+    return put_back
+
+
+def start() -> None:
+    """What the application does when it starts."""
+    upgrade_database()
+    with open_database() as db:
+        upkeep.run(db)
+
+
+def _copy(admin: Browser) -> None:
+    assert admin.send("POST", "/backups").status_code == 201
+
+
+def _photo(admin: Browser, project: dict[str, Any], size: tuple[int, int] = (64, 48)) -> str:
+    body = {"upload_id": upload(admin, project, picture(size))}
+    answer = admin.send("POST", f"/projects/{project['id']}/photos", body)
+    assert answer.status_code == 201, answer.text
+    return answer.json()["id"]
+
+
+def _content(admin: Browser, project: dict[str, Any], rank: int = 0, number: int = 1) -> bytes:
+    file = reload(admin, project)["files"][rank]
+    path = f"/projects/{project['id']}/files/{file['id']}/versions/{number}/content"
+    answer = admin.send_raw(path)
+    assert answer.status_code == 200, answer.text
+    return answer.content
+
+
+def _sees(admin: Browser, project: dict[str, Any], photo: str) -> int:
+    return admin.send_raw(f"/projects/{project['id']}/photos/{photo}/content").status_code
+
+
+def _marked() -> bool:
+    with open_database() as db:
+        return db.scalar(select(Setting).where(Setting.key == backups.PUT_BACK)) is not None
+
+
+def _trash() -> list[Path]:
+    return [path for path in (get_settings().library_dir / ".trash").rglob("*") if path.is_file()]
+
+
+def test_a_project_deleted_since_comes_back_whole(
+    admin: Browser, go_back: Callable[[], None]
+) -> None:
+    """With its files, its photos and its notes, although all of it was in the trash."""
+    project = new_project(admin)
+    add_version(admin, project)
+    add_version(admin, project, content=TALLER)
+    photo = _photo(admin, project)
+    admin.send("POST", f"/projects/{project['id']}/notes", {"title": "Glue", "content": "Epoxy"})
+    _copy(admin)
+    assert not _marked()
+    # Another photo like it, of someone else: only the one that was with the files is taken.
+    other = new_project(admin, "Vase")
+    _photo(admin, other)
+    admin.send("DELETE", f"/projects/{project['id']}")
+    admin.send("DELETE", f"/projects/{other['id']}")
+    go_back()
+    assert (_content(admin, project), _content(admin, project, number=2)) == (CUBE, TALLER)
+    assert _sees(admin, project, photo) == 200
+    assert (folder(project) / "_notes" / "glue.md").read_text() == "Epoxy"
+    assert (folder(project) / "_slicebook.json").is_file()
+    # What was made since stays where it is, and the mark is gone.
+    assert len(_trash()) == 1
+    assert not _marked()
+
+
+def test_a_project_renamed_since_has_its_folder_back(
+    admin: Browser, go_back: Callable[[], None]
+) -> None:
+    """What was added to it since stays next to the rest, and blocks nothing."""
+    project, empty = new_project(admin), new_project(admin, "Idea")
+    add_version(admin, project)
+    # This one keeps its title, and its folder.
+    add_version(admin, new_project(admin, "Arm"))
+    photo = _photo(admin, project)
+    _copy(admin)
+    for one, title in ((project, "Reading lamp"), (empty, "Better idea")):
+        assert admin.send("PATCH", f"/projects/{one['id']}", {"title": title}).status_code == 200
+    add_version(admin, project, content=TALLER)
+    go_back()
+    assert reload(admin, project)["title"] == "Desk lamp"
+    assert _content(admin, project) == CUBE
+    assert _sees(admin, project, photo) == 200
+    library = get_settings().library_dir
+    assert not (library / "reading-lamp").exists()
+    assert (folder(project) / "bracket.stl" / "v002_bracket.stl").read_bytes() == TALLER
+    # A new version does not take the number of the one that nobody knows any more.
+    assert add_version(admin, project, content=CUBE + b"\n").status_code == 201
+    assert [one["number"] for one in reload(admin, project)["files"][0]["versions"]] == [1, 3]
+    # A project without files has nothing to recognise it by: it only needs a folder.
+    assert add_version(admin, empty).status_code == 201
+
+
+def test_files_renamed_deleted_or_restored_since(
+    admin: Browser, go_back: Callable[[], None]
+) -> None:
+    """Each one goes where the database looks for it, its own trash included."""
+    project = new_project(admin)
+    renamed = add_version(admin, project, "arm.stl").json()["id"]
+    deleted = add_version(admin, project, "base.stl", TALLER).json()["id"]
+    third = CUBE.replace(b"cube", b"other")
+    restored = add_version(admin, project, "lid.stl", third).json()["id"]
+    path = f"/projects/{project['id']}/files"
+    photo = _photo(admin, project, (60, 40))
+    admin.send("DELETE", f"/projects/{project['id']}/photos/{photo}")
+    admin.send("DELETE", f"{path}/{restored}")
+    _copy(admin)
+    for entry in admin.send("GET", "/trash").json():
+        assert admin.send("POST", f"/trash/{entry['id']}/restore").status_code == 200
+    admin.send("PATCH", f"{path}/{renamed}", {"name": "elbow.stl"})
+    admin.send("DELETE", f"{path}/{deleted}")
+    go_back()
+    files = [file["name"] for file in reload(admin, project)["files"]]
+    assert files == ["arm.stl", "base.stl"]
+    assert [_content(admin, project, rank) for rank in (0, 1)] == [CUBE, TALLER]
+    assert not (folder(project) / "elbow.stl").exists()
+    assert sorted(path.name for path in _trash()) == ["photo.jpg", "v001_lid.stl"]
+    for entry in admin.send("GET", "/trash").json():
+        assert admin.send("POST", f"/trash/{entry['id']}/restore").status_code == 200
+    assert _content(admin, project, 2) == third
+    assert _sees(admin, project, photo) == 200
+
+
+def test_a_file_sorted_since_waits_again(admin: Browser, go_back: Callable[[], None]) -> None:
+    """The project that it started is not known any more."""
+    upload_id = admin.send("POST", "/waiting/uploads", {"size": len(CUBE)}).json()["id"]
+    assert send_piece(admin, f"/waiting/uploads/{upload_id}", 0, CUBE).status_code == 200
+    body = {"upload_id": upload_id, "name": "hook.stl"}
+    file = admin.send("POST", "/waiting", body).json()
+    _copy(admin)
+    sorted_ = admin.send("POST", f"/waiting/{file['id']}/sort", {"title": "Hook"})
+    assert sorted_.status_code in {200, 201}, sorted_.text
+    go_back()
+    assert admin.send("GET", "/projects").json() == []
+    assert [one["name"] for one in admin.send("GET", "/waiting").json()] == ["hook.stl"]
+    assert (get_settings().library_dir / "_waiting" / "hook.stl").read_bytes() == CUBE
+
+
+def test_what_is_nowhere_is_left_to_the_check(admin: Browser, go_back: Callable[[], None]) -> None:
+    """And a photo that could be the one of someone else is not taken."""
+    project = new_project(admin)
+    add_version(admin, project)
+    photo = _photo(admin, project)
+    _copy(admin)
+    # The same size as the file that is gone, but not the same content.
+    others = [new_project(admin, title) for title in ("Vase", "Hook")]
+    add_version(admin, others[0], content=CUBE.replace(b"cube", b"tube"))
+    for other in others:
+        _photo(admin, other)
+    strange = folder(others[1]).with_name("odd") / "_attachments"
+    strange.mkdir(parents=True)
+    (strange / "photo.jpg").write_text("not a picture")
+    admin.send("DELETE", f"/projects/{project['id']}")
+    admin.send("DELETE", "/trash")
+    go_back()
+    file = reload(admin, project)["files"][0]
+    path = f"/projects/{project['id']}/files/{file['id']}/versions/1/content"
+    assert admin.send("GET", path).json()["code"] == "file_missing"
+    assert _sees(admin, project, photo) == 404
+    assert not _marked()
+
+
+def test_nothing_moves_while_the_library_is_away(
+    admin: Browser, go_back: Callable[[], None]
+) -> None:
+    """It is done once the share is back."""
+    project = new_project(admin)
+    add_version(admin, project)
+    _copy(admin)
+    admin.send("PATCH", f"/projects/{project['id']}", {"title": "Reading lamp"})
+    library = get_settings().library_dir
+    away = library.with_name(f"away-{uuid.uuid4().hex}")
+    library.rename(away)
+    library.mkdir()
+    go_back()
+    assert _marked()
+    library.rmdir()
+    away.rename(library)
+    # A copy made in the meantime has the mark as well, once.
+    _copy(admin)
+    start()
+    assert _content(admin, project) == CUBE
+    assert not _marked()
+
+
+def test_a_library_that_did_not_move_is_left_alone(
+    admin: Browser, go_back: Callable[[], None], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Nothing is searched, and what is not from Slicebook does not matter."""
+    project = new_project(admin)
+    add_version(admin, project)
+    _copy(admin)
+    monkeypatch.setattr(realign.library, "walk", lambda: pytest.fail("searched"))
+    go_back()
+    assert _content(admin, project) == CUBE
+
+
+def test_strange_folders_are_ignored(admin: Browser, go_back: Callable[[], None]) -> None:
+    """A folder without a history, or with one that nobody can read, is not a project."""
+    project = new_project(admin)
+    add_version(admin, project)
+    _copy(admin)
+    library = get_settings().library_dir
+    for name, told in (("@tools", None), ("broken", "{"), ("odd", "[]"), ("other", '{"files": 3}')):
+        (library / name).mkdir()
+        if told:
+            (library / name / "_slicebook.json").write_text(told)
+    admin.send("PATCH", f"/projects/{project['id']}", {"title": "Reading lamp"})
+    go_back()
+    assert _content(admin, project) == CUBE
+    assert sorted(path.name for path in library.iterdir() if path.name[0] not in "._") == [
+        "@tools",
+        "broken",
+        "desk-lamp",
+        "odd",
+        "other",
+    ]

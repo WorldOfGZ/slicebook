@@ -7,6 +7,7 @@ const WITHOUT_A_QUESTION: Record<string, string> = {
   'api/upload.ts': 'It only cleans up after an upload that was already stopped, with a question.',
   'stores/session.ts': 'One signs out by oneself, and signs in again.',
   'views/home/OfferList.vue': 'The numbers of a print that is declined stay in its file.',
+  'views/settings/BackupPage.vue': 'A check that is stopped erases nothing, and starts again.',
   'views/settings/BrowsersDialog.vue': 'A browser that is signed out loses nothing.',
 };
 
