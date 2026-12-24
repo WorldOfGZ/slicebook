@@ -7,6 +7,20 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 
 ### Features
 
+- None.
+
+### Fixes
+
+- None.
+
+### Breaking changes
+
+- None.
+
+## 0.3.0 (2026-12-24)
+
+### Features
+
 - The files of a project can be limited to one role, such as the sources or the sliced files. An icon and a label tell the
   role of each one.
 - What a print costs and what it sells for are two things. A sliced file shows its cost and, if you set a margin or a tax,
