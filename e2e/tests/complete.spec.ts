@@ -58,9 +58,10 @@ test.describe('the owner', () => {
     await list.getByRole('button', { name: 'Change: arm.gcode' }).click();
     const arm = page.getByRole('dialog', { name: 'arm.gcode' });
     await expect(arm.getByRole('radio', { name: 'It takes one print' })).toBeChecked();
-    // The mouse as well as the keyboard: an arrow goes to the next answer.
+    // With the words of an answer, or with the keyboard: an arrow goes to the next one.
+    await arm.getByText('It is not a part of it').click();
     await arm.getByText('It takes one print').click();
-    await page.keyboard.press('ArrowDown');
+    await arm.getByRole('radio', { name: 'It takes one print' }).press('ArrowDown');
     await expect(arm.getByRole('radio', { name: 'It takes several prints' })).toBeChecked();
     await arm.getByLabel('Number of prints').fill('4');
     await checkAccessibility();
