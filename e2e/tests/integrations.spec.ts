@@ -208,7 +208,7 @@ test('Spoolman and costs are switched on without a restart', async ({ page, chec
   await expect(card).toContainText('80 g');
   await expect(card).toContainText('hinge.gcode');
   await expect(card.getByRole('heading', { name: 'Use over 12 months' })).toBeVisible();
-  await expect(card).toContainText(/Used\s*80 g\s*Lost\s*40 g/);
+  await expect(card).toContainText(/Used\s*80\sg\s*Lost\s*40\sg/);
   await expect(card.getByRole('link', { name: 'Open in Spoolman' })).toHaveAttribute('href', 'http://127.0.0.1:7999/spool/show/1');
   await checkAccessibility();
   await page.keyboard.press('Escape');
@@ -217,7 +217,7 @@ test('Spoolman and costs are switched on without a restart', async ({ page, chec
   await page.getByRole('radio', { name: 'Statistics' }).check();
   await expect(page).toHaveURL(/\/filament\/statistics$/);
   const statistics = page.getByRole('main');
-  await expect(statistics.locator('.figures')).toContainText(/Filament used\s*[\d.,]+ k?g/);
+  await expect(statistics.locator('.figures')).toContainText(/Filament used\s*[\d.,]+\sk?g/);
   await expect(statistics.getByRole('listitem').filter({ hasText: 'Orange' })).toContainText('40 g lost');
   // The keyboard gets the numbers of a column, and they stay on the screen.
   await statistics.locator('ol').getByRole('button').nth(-2).focus();
@@ -262,7 +262,7 @@ test('Spoolman and costs are switched on without a restart', async ({ page, chec
   await off('Spoolman');
   // Without the spools, the page still says what the prints used.
   await page.getByRole('link', { name: 'Filament', exact: true }).click();
-  await expect(statistics.locator('.figures')).toContainText(/Filament used\s*[\d.,]+ k?g/);
+  await expect(statistics.locator('.figures')).toContainText(/Filament used\s*[\d.,]+\sk?g/);
   await expect(page.getByRole('radio', { name: 'Spools' })).toHaveCount(0);
   await checkAccessibility();
   await page.goto('/settings/integrations');

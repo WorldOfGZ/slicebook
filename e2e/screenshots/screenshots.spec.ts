@@ -295,7 +295,8 @@ test('the pictures of the documentation', async ({ browser }) => {
   await album.take(page, 'complete', await around(dialog(page)));
   await button(dialog(page), 'Change: arm.gcode').click();
   await expect(dialog(page).last().getByLabel('Number of prints')).toHaveValue('2');
-  await album.take(page, 'complete-part', await around(dialog(page).last()));
+  // With the window that it came from, which is larger.
+  await album.take(page, 'complete-part', await around(dialog(page).first()));
 
   // Settings.
   await api.call('POST', '/library/check');
