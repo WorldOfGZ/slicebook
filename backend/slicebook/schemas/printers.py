@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from slicebook.integrations.contract import PrinterActivity, Problem
-from slicebook.models import Result
+from slicebook.models import Clue, Result
 from slicebook.schemas.integrations import SettingField
 from slicebook.schemas.projects import Cost, ObjectPicture, Source
 
@@ -22,9 +22,8 @@ class PrinterJob(BaseModel):
     version: Source
     file_name: str
     plate: int | None
-    sure: bool = Field(
-        description="The same content, or someone said so. Otherwise, only a name that fits"
-    )
+    sure: bool = Field(description="The same content, or someone said so. Otherwise, see ``clue``")
+    clue: Clue | None = Field(description="What it was recognised by, when it is only probable")
     object: ObjectPicture | None
 
 
@@ -46,7 +45,7 @@ class PrinterView(BaseModel):
 
 
 class FittingFile(BaseModel):
-    """A file whose name fits what a printer works on."""
+    """A file that what a printer works on may come from."""
 
     project_id: uuid.UUID
     version: Source
@@ -161,7 +160,7 @@ class RememberedJob(BaseModel):
     grams: float | None
     filament: list[OfferedFilament]
     file: str | None = Field(description="Only for administrators")
-    version: Source | None = Field(description="The one of this project that its name fits")
+    version: Source | None = Field(description="The one of this project that it may come from")
     plate: int | None
     offer: uuid.UUID | None = Field(description="What was proposed of it, to answer with the print")
 
@@ -185,11 +184,13 @@ class OfferView(BaseModel):
     file_name: str
     number: int
     plate: int | None
-    sure: bool = Field(
-        description="The same content, or someone said so. Otherwise, only a name that fits"
-    )
+    sure: bool = Field(description="The same content, or someone said so. Otherwise, see ``clue``")
+    clue: Clue | None = Field(description="What it was recognised by, when it is only probable")
     printer: str
     printed_at: datetime
+    dated: bool = Field(
+        description="False when nobody saw it end: ``printed_at`` is then when it was found"
+    )
     result: Result
     seconds: int | None
     grams: float | None

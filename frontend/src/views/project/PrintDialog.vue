@@ -160,13 +160,17 @@ function setTime(seconds?: number | null): void {
   minutes.value = total ? String(total % 60) : '';
 }
 
+/** Nobody saw it end: someone has to look at the date. */
+const undated = computed(() => props.offer?.dated === false);
+
 /** What really happened, in place of what the file announced. */
 function follow(offer: Offer | RememberedJob): void {
   result.value = offer.result;
   when.value = local(new Date(offer.printed_at));
   printer.value = offer.printer;
   if (offer.plate && plates.value.length > 1) plate.value = String(offer.plate);
-  setTime(offer.seconds);
+  // When a printer does not know, what the file announces is the best guess. One that stopped took less.
+  if (offer.seconds || offer.result !== 'success') setTime(offer.seconds);
   ended.value = endedOf(offer);
   if (offer.filament.length) rows.value = guess(rowsOf(offer));
 }
@@ -394,7 +398,7 @@ async function save(): Promise<void> {
       <FilamentRows v-if="withSpools && !spoolsAway" v-model="rows" :spools="spools" :job="ended" />
       <p v-if="spoolsAway" class="muted" role="status">{{ t('spools.away') }}</p>
 
-      <details :open="!!print">
+      <details :open="!!print || undated">
         <summary>
           <span>{{ t('prints.details') }}</span>
           <span class="muted">{{ summary }}</span>
@@ -412,7 +416,13 @@ async function save(): Promise<void> {
           <datalist :id="printerList">
             <option v-for="name in printers" :key="name" :value="name" />
           </datalist>
-          <UiField v-model="when" :label="t('prints.when')" type="datetime-local" required />
+          <UiField
+            v-model="when"
+            :label="t('prints.when')"
+            :hint="undated ? t('printers.no_date_hint') : undefined"
+            type="datetime-local"
+            required
+          />
           <div class="numbers">
             <UiField v-model="hours" :label="t('prints.hours')" type="number" inputmode="numeric" min="0" max="2000" />
             <UiField v-model="minutes" :label="t('prints.minutes')" type="number" inputmode="numeric" min="0" max="59" />

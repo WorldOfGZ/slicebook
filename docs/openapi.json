@@ -10754,7 +10754,7 @@
           "printers"
         ],
         "summary": "List Fitting Files",
-        "description": "What the name of a job that nobody recognises fits, in the projects of the caller.",
+        "description": "What a job that nobody recognises may come from, in the projects of the caller.",
         "operationId": "listFittingFiles",
         "security": [
           {
@@ -13037,6 +13037,15 @@
         "title": "ChosenSpool",
         "description": "A spool that a print used."
       },
+      "Clue": {
+        "type": "string",
+        "enum": [
+          "name",
+          "picture"
+        ],
+        "title": "Clue",
+        "description": "What a job was recognised by, when it is only probable."
+      },
       "Comparison": {
         "properties": {
           "comparable": {
@@ -13974,7 +13983,7 @@
           "plate"
         ],
         "title": "FittingFile",
-        "description": "A file whose name fits what a printer works on."
+        "description": "A file that what a printer works on may come from."
       },
       "Framing": {
         "type": "integer",
@@ -15930,7 +15939,18 @@
           "sure": {
             "type": "boolean",
             "title": "Sure",
-            "description": "The same content, or someone said so. Otherwise, only a name that fits"
+            "description": "The same content, or someone said so. Otherwise, see ``clue``"
+          },
+          "clue": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Clue"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it was recognised by, when it is only probable"
           },
           "printer": {
             "type": "string",
@@ -15940,6 +15960,11 @@
             "type": "string",
             "format": "date-time",
             "title": "Printed At"
+          },
+          "dated": {
+            "type": "boolean",
+            "title": "Dated",
+            "description": "False when nobody saw it end: ``printed_at`` is then when it was found"
           },
           "result": {
             "$ref": "#/components/schemas/Result"
@@ -16019,8 +16044,10 @@
           "number",
           "plate",
           "sure",
+          "clue",
           "printer",
           "printed_at",
+          "dated",
           "result",
           "seconds",
           "grams",
@@ -16822,7 +16849,18 @@
           "sure": {
             "type": "boolean",
             "title": "Sure",
-            "description": "The same content, or someone said so. Otherwise, only a name that fits"
+            "description": "The same content, or someone said so. Otherwise, see ``clue``"
+          },
+          "clue": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Clue"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it was recognised by, when it is only probable"
           },
           "object": {
             "anyOf": [
@@ -16843,6 +16881,7 @@
           "file_name",
           "plate",
           "sure",
+          "clue",
           "object"
         ],
         "title": "PrinterJob",
@@ -17232,6 +17271,7 @@
           "refused",
           "not_ready",
           "unexpected",
+          "another",
           "settings",
           "internal"
         ],
@@ -18101,7 +18141,7 @@
                 "type": "null"
               }
             ],
-            "description": "The one of this project that its name fits"
+            "description": "The one of this project that it may come from"
           },
           "plate": {
             "anyOf": [

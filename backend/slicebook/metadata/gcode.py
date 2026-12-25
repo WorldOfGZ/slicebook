@@ -22,6 +22,9 @@ _BY = re.compile(r"^;\s*generated (?:by|with) (\S.*?)(?: on (\d{4}-.*))?$", re.M
 # Bambu Studio only gives its name, on the second line.
 _BAMBU = re.compile(r"\A; HEADER_BLOCK_START\n; (BambuStudio [\d.]+)$", re.MULTILINE)
 
+# Bambu Studio writes its settings first, before any movement.
+_SAID = "; CONFIG_BLOCK_END"
+
 type Pictures = dict[int, bytes]
 
 
@@ -43,6 +46,15 @@ def read(path: Path) -> tuple[Details, Pictures]:
     if plate.pieces:
         details.bed = pieces.bed(settings.lines(content))
     return details, {1: picture} if picture else {}
+
+
+def beginning(content: bytes) -> Plate | None:
+    """What Bambu Studio says before the first movement. None when it was cut before that."""
+    text = content.decode(errors="replace")
+    if _SAID not in text:
+        return None
+    (plate,) = describe(_pairs(text.partition(_SAID)[0]), {}).plates
+    return plate
 
 
 def options(path: Path) -> settings.Settings:

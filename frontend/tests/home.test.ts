@@ -27,7 +27,7 @@ const PRINTER = {
 };
 const OFFER = {
   id: 'o1', project_id: 'lamp', project: 'Lamp', version: { file_id: 'f1', number: 1 }, file_name: 'arm.gcode', number: 1,
-  plate: null, sure: true, printer: 'U1', printed_at: '2026-12-21T17:19:00Z', result: 'success', seconds: 60, grams: 4,
+  plate: null, sure: true, clue: null, dated: true, printer: 'U1', printed_at: '2026-12-21T17:19:00Z', result: 'success', seconds: 60, grams: 4,
   object: null, filament: [], stopped: [], plates: 1, pieces: null,
 };
 const WAITING = {

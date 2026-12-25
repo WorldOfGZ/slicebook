@@ -23,7 +23,7 @@ you need to print them again months later.
 - **Share** a project or a version with a link that you can withdraw. Visitors need no account.
 - **Open a file in your slicer** in one click, from a computer.
 - **Write down a print** when it is worth it: result, spool, cost, photo. Nothing is recorded behind your back.
-- **Connect**, if you want to, Klipper printers and Spoolman. Bambu Lab comes next.
+- **Connect**, if you want to, Bambu Lab and Klipper printers, and Spoolman.
 
 It works on a phone, a tablet and a computer, in English and French. Compare the versions of an object on
 [slicebook.eu](https://slicebook.eu). [The documentation](docs/README.md) shows the rest.

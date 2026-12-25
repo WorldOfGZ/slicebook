@@ -32,9 +32,9 @@ const session = useSession();
 const { busy, error, run } = useAction();
 
 /** The same thing, that nobody has to look at before it is written down. */
-function sameAs({ id, project_id, version, plate, plates, result, stopped, sure }: Offer): string {
-  const plain = result === 'success' && !stopped.length && version && (plate !== null || plates < 2);
-  return plain ? [project_id, version.file_id, version.number, plate, sure].join(' ') : id;
+function sameAs({ id, project_id, version, plate, plates, result, stopped, clue, dated }: Offer): string {
+  const plain = result === 'success' && dated && !stopped.length && version && (plate !== null || plates < 2);
+  return plain ? [project_id, version.file_id, version.number, plate, clue].join(' ') : id;
 }
 const groups = computed(() => {
   const found = new Map<string, Offer[]>();
@@ -68,7 +68,7 @@ const describe = (offer: Offer) =>
   [
     outcome(offer),
     offer.printer,
-    moment(offer.printed_at),
+    offer.dated ? moment(offer.printed_at) : t('printers.no_date'),
     offer.seconds && duration(offer.seconds),
     offer.grams && grams(offer.grams),
   ]
@@ -145,7 +145,7 @@ async function writeAll(key: string, offers: readonly Offer[]): Promise<void> {
         <div class="text">
           <strong>{{ titleOf(offer) }}</strong>
           <span class="muted">{{ all.length > 1 ? describeAll(all) : describe(offer) }}</span>
-          <span v-if="!offer.sure" class="muted">{{ t('printers.by_name', { name: offer.file_name }) }}</span>
+          <span v-if="offer.clue" class="muted">{{ t(`printers.by_${offer.clue}`, { name: offer.file_name }) }}</span>
           <button v-if="all.length > 1" type="button" class="link" :aria-expanded="opened" @click="show(key)">
             {{ t(opened ? 'printers.together' : 'printers.one_by_one') }}
           </button>

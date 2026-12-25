@@ -76,8 +76,14 @@ def accepted(model: type[BaseModel], old: Values, new: Values) -> Values:
     return settings
 
 
+def retyped(name: str, old: Values, new: Values) -> bool:
+    """Whether a secret was typed, be it the same as before."""
+    typed = catalogue.load(name).settings_type.model_fields.items()
+    return any(_kind(field) == Kind.SECRET and new.get(key) != old.get(key) for key, field in typed)
+
+
 def _kind(field: FieldInfo) -> Kind:
-    if field.annotation == SecretStr | None:
+    if field.annotation in {SecretStr, SecretStr | None}:
         return Kind.SECRET
     if field.annotation in {int, float, float | None}:
         return Kind.NUMBER

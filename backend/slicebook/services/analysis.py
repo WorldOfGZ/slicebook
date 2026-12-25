@@ -20,7 +20,7 @@ from slicebook.core.database import open_database
 from slicebook.core.errors import AppError, ErrorCode
 from slicebook.core.logging import get_logger
 from slicebook.metadata.__main__ import EXTENSIONS
-from slicebook.metadata.details import Details
+from slicebook.metadata.details import Read
 from slicebook.models import Analysis, FileVersion, Project, ProjectFile, WaitingFile
 from slicebook.services import changes, isolated, made
 from slicebook.storage import library, locks, names, pictures
@@ -240,7 +240,7 @@ def _understand(path: Path, extension: str, version_id: uuid.UUID) -> dict[str, 
             )
             if len(printed) > _LONGEST:
                 raise ValueError("too much to say")
-            details = Details.model_validate_json(printed)
+            details = Read.model_validate_json(printed)
         except isolated.Failed:
             return None
         except ValueError:

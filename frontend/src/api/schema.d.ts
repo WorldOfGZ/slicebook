@@ -2060,7 +2060,7 @@ export interface paths {
         };
         /**
          * List Fitting Files
-         * @description What the name of a job that nobody recognises fits, in the projects of the caller.
+         * @description What a job that nobody recognises may come from, in the projects of the caller.
          */
         get: operations["listFittingFiles"];
         put?: never;
@@ -2728,6 +2728,12 @@ export interface components {
             grams: number;
         };
         /**
+         * Clue
+         * @description What a job was recognised by, when it is only probable.
+         * @enum {string}
+         */
+        Clue: "name" | "picture";
+        /**
          * Comparison
          * @description What changes between the settings of two files.
          */
@@ -3146,7 +3152,7 @@ export interface components {
         };
         /**
          * FittingFile
-         * @description A file whose name fits what a printer works on.
+         * @description A file that what a printer works on may come from.
          */
         FittingFile: {
             /**
@@ -4120,9 +4126,11 @@ export interface components {
             plate: number | null;
             /**
              * Sure
-             * @description The same content, or someone said so. Otherwise, only a name that fits
+             * @description The same content, or someone said so. Otherwise, see ``clue``
              */
             sure: boolean;
+            /** @description What it was recognised by, when it is only probable */
+            clue: components["schemas"]["Clue"] | null;
             /** Printer */
             printer: string;
             /**
@@ -4130,6 +4138,11 @@ export interface components {
              * Format: date-time
              */
             printed_at: string;
+            /**
+             * Dated
+             * @description False when nobody saw it end: ``printed_at`` is then when it was found
+             */
+            dated: boolean;
             result: components["schemas"]["Result"];
             /** Seconds */
             seconds: number | null;
@@ -4512,9 +4525,11 @@ export interface components {
             plate: number | null;
             /**
              * Sure
-             * @description The same content, or someone said so. Otherwise, only a name that fits
+             * @description The same content, or someone said so. Otherwise, see ``clue``
              */
             sure: boolean;
+            /** @description What it was recognised by, when it is only probable */
+            clue: components["schemas"]["Clue"] | null;
             object: components["schemas"]["ObjectPicture"] | null;
         };
         /**
@@ -4695,7 +4710,7 @@ export interface components {
          * @description Why an integration does not work. The interface translates it.
          * @enum {string}
          */
-        Problem: "unreachable" | "refused" | "not_ready" | "unexpected" | "settings" | "internal";
+        Problem: "unreachable" | "refused" | "not_ready" | "unexpected" | "another" | "settings" | "internal";
         /**
          * ProjectCover
          * @description Choose what stands for a project in lists.
@@ -5050,7 +5065,7 @@ export interface components {
              * @description Only for administrators
              */
             file: string | null;
-            /** @description The one of this project that its name fits */
+            /** @description The one of this project that it may come from */
             version: components["schemas"]["Source"] | null;
             /** Plate */
             plate: number | null;

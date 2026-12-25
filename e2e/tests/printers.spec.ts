@@ -92,6 +92,12 @@ test('a printer is followed from the server, and proposes to write its prints do
   // asks anything elsewhere is checked by every test (fixtures.ts).
   await page.goto('/settings/printers');
   await page.getByRole('button', { name: 'Add a printer' }).click();
+  // Each kind has its own fields.
+  await page.getByLabel('Kind').selectOption('Bambu Lab');
+  await expect(page.getByLabel('Access code')).toHaveAttribute('required');
+  await fitsEverywhere(page, page.getByRole('dialog'));
+  await checkAccessibility();
+  await page.getByLabel('Kind').selectOption('Klipper / Moonraker');
   await page.getByLabel('Name').fill('U1');
   await page.getByLabel('Address').fill('http://127.0.0.1:7997');
   await checkAccessibility();

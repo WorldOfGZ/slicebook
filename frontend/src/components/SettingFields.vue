@@ -30,6 +30,9 @@ type Kind = SettingField['kind'];
 const TYPES: Partial<Record<Kind, string>> = { secret: 'password', url: 'url' };
 const KEYBOARDS: Partial<Record<Kind, 'url' | 'decimal'>> = { url: 'url', number: 'decimal' };
 
+/** A password that is saved is never shown: an empty field leaves it as it is. */
+const kept = ({ kind, known }: SettingField) => kind === 'secret' && known;
+
 /** The password that is about to be erased. */
 const condemned = ref<string>();
 function forget(): void {
@@ -57,8 +60,8 @@ function proposed({ name, suggestion }: SettingField) {
       :type="TYPES[field.kind] ?? 'text'"
       :inputmode="KEYBOARDS[field.kind]"
       :pattern="field.kind === 'number' ? '[0-9]*[.,]?[0-9]*' : undefined"
-      :placeholder="field.kind === 'secret' && field.known ? t('integrations.kept') : undefined"
-      :required="field.required"
+      :placeholder="kept(field) ? t('integrations.kept') : undefined"
+      :required="field.required && !kept(field)"
       :autocomplete="field.kind === 'secret' ? 'new-password' : 'off'"
       spellcheck="false"
       maxlength="300"
@@ -73,7 +76,7 @@ function proposed({ name, suggestion }: SettingField) {
         </p>
       </template>
     </UiField>
-    <UiButton v-if="field.kind === 'secret' && field.known" class="forget" :busy="busy" @click="condemned = field.name">
+    <UiButton v-if="kept(field) && !field.required" class="forget" :busy="busy" @click="condemned = field.name">
       {{ t('integrations.forget') }}
     </UiButton>
   </template>

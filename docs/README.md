@@ -23,7 +23,7 @@ nothing to a project that someone else can open.
 | [Prints](printing.md) | The print journal, printers, spools and costs, all of it optional |
 | [Library](library.md) | Your files on the disk, importing folders, exporting a project |
 | [Accounts](accounts.md) | People, roles, two-step sign-in, forgotten passwords |
-| [Integrations](integrations.md) | Spoolman, costs, Klipper printers |
+| [Integrations](integrations.md) | Spoolman, costs, Bambu Lab and Klipper printers |
 | [Examples](examples/README.md) | Eight projects to import, for a first look |
 
 ## Go further

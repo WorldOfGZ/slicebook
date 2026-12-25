@@ -69,16 +69,19 @@ It then gives the file, or opens it in your slicer. **Write a print down** is th
 
 ## Printers
 
-Slicebook reads what a printer is doing. It never sends it anything: no file, no start, no stop.
+Slicebook reads what a printer is doing. It never gives it an order: no file, no start, no stop.
 
-Klipper printers work, through Moonraker: Snapmaker U1, Voron, Sovol and others. In **Settings > Printers**, choose
-**Add a printer**, then give it a name and its address on your network, with the port of Moonraker, usually 7125.
+Printers of Bambu Lab work, without their cloud and without LAN mode. So do Klipper printers, through Moonraker: Snapmaker U1, Voron,
+Sovol and others. In **Settings > Printers**, choose **Add a printer**: [Integrations](integrations.md#printers) says what each kind
+needs.
 
 The home page then shows the printers at work, with the project when the file comes from one:
 
 - The file is the same as one in Slicebook: it is certain.
-- Only its name fits: the page says "Recognised by its name".
-- Slicebook does not know it, or several projects have a file of this name: the page says that the printer "prints something
+- Only the picture that the slicer drew of the plate is the same, with a Bambu Lab printer: the offer to write it down says "Recognised by
+  the picture of its plate". Its name does not matter.
+- Only its name fits: the offer says "Recognised by its name".
+- Slicebook does not know it, or it could come from several projects: the page says that the printer "prints something
   else". **Choose its project** tells where it comes from, and the print is followed like the others. If you add the file to a
   project while it prints, it is recognised by itself within half a minute.
 
@@ -89,6 +92,9 @@ Only administrators see the name of a print that Slicebook does not know. It is 
 When a print of a project ends, the home page offers to write it down, already filled in with what really happened.
 Prints of the same file that went well share one line: **Write all down**, or **See them one by one**. A print where the printer stopped an
 object always has a line of its own.
+
+A Bambu Lab printer keeps no list of its prints, nor of their dates. If Slicebook was off when the last one ended, the offer says "date not
+known". **Write a print down** then opens on the date, with the moment when Slicebook found it: correct it if you remember.
 
 You never have to answer. A print that is not written down counts nowhere, and its offer goes away after 7 days. If it is not the right project, choose **Do not write down**, then
 fill the print in from the printer in the right one.

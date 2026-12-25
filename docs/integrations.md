@@ -71,21 +71,39 @@ A file with four filaments has four prices. For each one, Slicebook takes the fi
 
 ## Printers
 
-Printers have their own page, **Settings > Printers**, since you can have several. Those that run Klipper can be read.
-
-1. Choose **Add a printer**, and give the name that you want.
-2. In **Address**, give the one of the printer on your network with the port of Moonraker, for example
-   `http://192.168.1.20:7125`.
-3. **API key** is only needed if Moonraker asks for one.
+Printers have their own page, **Settings > Printers**, since you can have several. Those of Bambu Lab and those that run Klipper
+can be read. Choose **Add a printer**, then its **Kind**, and give the name that you want.
 
 ![A printer that works, in the settings](images/settings-printers.webp)
+
+Slicebook only reads. [Prints](printing.md#printers) says what it does with it. Installed away from home, it cannot reach a printer at
+home, unless a private network links them.
+
+### Bambu Lab
+
+1. On the screen of the printer, open the settings, then the page of the LAN mode. It shows an address and an access code. If there is no
+   code, or only zeros, switch LAN mode on for a moment, then off again: the code stays.
+2. In **Address**, give the one of the printer, for example `192.168.1.20`.
+3. In **Access code**, give the code.
+
+- **LAN mode and developer mode can stay off.** The application on your phone and the cloud of Bambu Lab keep working next to Slicebook,
+  which uses neither.
+- Slicebook finds the project by the pictures of its plate. Keep in Slicebook the 3MF that you print, saved by Bambu Studio or OrcaSlicer
+  after you placed the objects.
+- The printer keeps no list of its prints. Slicebook knows those that it saw. If it was off when one ended, it proposes the last one, and
+  asks you for the date.
+- **Tried with** an A1 mini, firmware 01.09, without an AMS. Other models speak the same way, and nobody tried them. With an AMS, the
+  prints are followed, but Slicebook does not say which spools it holds. [Tell us](https://github.com/WorldOfGZ/slicebook/issues/new/choose) how yours does.
+
+### Klipper
+
+1. In **Address**, give the one of the printer on your network with the port of Moonraker, for example
+   `http://192.168.1.20:7125`.
+2. **API key** is only needed if Moonraker asks for one.
 
 - Access is refused? Moonraker only answers to the addresses that it trusts. Add the network of Slicebook to
   `trusted_clients` in `moonraker.conf`, or give an API key.
 - On a Snapmaker U1, it works as it comes.
-- Slicebook only reads. [Prints](printing.md#printers) says what it does with it.
-
-Slicebook installed away from home cannot reach a printer at home, unless a private network links them.
 
 ### What each printer costs
 
@@ -113,9 +131,12 @@ The settings say why, next to the integration.
 | Message | What to do |
 | --- | --- |
 | Nothing answers at this address | Check the address and the port, from the server and not from your computer |
-| Access is refused | Check the username, the password or the key |
+| Access is refused | Check the username, the password, the key or the access code. A Bambu Lab printer gives itself another code when someone asks for it on its screen |
 | It answers, but the printer is not ready | Switch the printer on, and wait for Klipper |
-| This is not the expected answer | Something else answers there: check the port |
+| This is not the expected answer | Something else answers there: check the port, or the kind of printer |
+| Another printer answers at this address | For Bambu Lab: the printer there is not the one that took the access code, and it did not get it. Give the new address of yours. If you replaced it, or its main board, type the code again |
 | The saved settings do not fit any more | Save them again |
 
-Passwords and keys are encrypted, never shown again, and forgotten when you change the address: type them again.
+Passwords and keys are encrypted, never shown again, and forgotten when you change the address: type them again. The access code of a
+Bambu Lab printer stays: Slicebook only gives it to the printer that took it the first time, which proves who it is. To give it to
+another one, type it again.

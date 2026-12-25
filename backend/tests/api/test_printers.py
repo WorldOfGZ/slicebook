@@ -29,8 +29,15 @@ PETG = {"material": "PETG", "color": "#f0b010", "grams": 5}
 def forget_printers(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """What printers do lives as long as the application. The tests look when they want to."""
     monkeypatch.setattr(printers, "wake", lambda: None)
-    printers._watched.clear()
+    start_again()
     yield
+    start_again()
+
+
+def start_again() -> None:
+    """Forget what printers said, as when the application starts again."""
+    for watched in printers._watched.values():
+        watched.source.close()
     printers._watched.clear()
 
 
@@ -136,7 +143,7 @@ def test_a_file_of_slicebook_is_recognised(admin: Browser, u1: FakePrinter) -> N
     assert offer["filament"][1] == {**PETG, "brand": None, "loaded": False}
     assert reload(admin, project)["prints"] == []
     # Never twice, also after a restart.
-    printers._watched.clear()
+    start_again()
     _look(5)
     assert len(_offers(admin)) == 1
     body = {"result": "success", "offer": offer["id"], "version": offer["version"]}
@@ -178,7 +185,7 @@ def test_a_name_tells_the_plate(admin: Browser, u1: FakePrinter) -> None:
     assert (job["project"], job["plate"], job["sure"]) == ("Mount", 1, False)
     # Two projects have it now: nobody can tell.
     add_version(admin, new_project(admin, "Other"), f"{stem}.stl")
-    printers._watched.clear()
+    start_again()
     _look()
     assert admin.send("GET", "/printers").json()[0]["job"] is None
 
@@ -205,7 +212,7 @@ def test_what_ended_while_slicebook_was_away(admin: Browser, u1: FakePrinter) ->
     # Too old to remember what it was like.
     u1.start("shade_PLA_1h.gcode")
     u1.end(at=time.time() - 30 * 86400)
-    printers._watched.clear()
+    start_again()
     _look()
     assert sorted(offer["result"] for offer in _offers(admin)) == ["failed", "success"]
     assert {offer["grams"] for offer in _offers(admin)} == {3}
@@ -279,7 +286,7 @@ def test_printers_are_set_up(
 ) -> None:
     """Added, renamed, forgotten. A key is never shown again."""
     setup = admin.send("GET", "/printers/setup").json()
-    assert [kind["id"] for kind in setup["kinds"]] == ["moonraker"]
+    assert [kind["id"] for kind in setup["kinds"]] == ["bambulab", "moonraker"]
     assert setup["printers"] == []
     assert "moonraker" not in {one["id"] for one in admin.send("GET", "/integrations").json()}
     added = _add(admin, u1, key=SECRET)
@@ -320,7 +327,7 @@ def test_the_application_looks_by_itself(
     """From the start, and as soon as a printer is added."""
     _add(admin, u1)
     # Adding it looked at once, and that is forgotten: only the thread can look from here.
-    printers._watched.clear()
+    start_again()
     monkeypatch.undo()
     # The one of the other application would read a database that this one closes.
     for watcher in list(printers._watchers):
@@ -426,7 +433,7 @@ def test_someone_says_where_a_job_comes_from(admin: Browser, u1: FakePrinter) ->
     # Nothing is left to choose.
     assert admin.send("GET", f"/printers/{printer['id']}/fits").json() == []
     assert _claim(admin, one, reload(admin, one)["files"][0]) == (409, "job_gone")
-    printers._watched.clear()
+    start_again()
     _look()
     assert _live(admin)["job"]["project"] == "Two"
     # The name of the job is not kept, only the choice.
@@ -531,6 +538,9 @@ def test_a_print_is_filled_in_from_the_printer(admin: Browser, u1: FakePrinter) 
     _look()
     (shade, gift), away = _memory(admin, project)["jobs"], _memory(admin, project)["away"]
     assert away == []
+    # Also before the first look, once Slicebook starts again.
+    start_again()
+    assert _memory(admin, project) == {"jobs": [shade, gift], "away": []}
     assert (gift["file"], gift["result"], gift["grams"]) == (
         "gift for my sister_PLA_1h.gcode",
         "failed",
@@ -661,7 +671,7 @@ def test_objects_that_were_stopped_while_slicebook_was_away(
     project = new_project(admin, "Figure")
     add_version(admin, project, "chest.stl")
     _add(admin, u1)
-    printers._watched.clear()
+    start_again()
     for _ in range(2):
         u1.start("chest_PLA_8h.gcode")
         u1.end(at=time.time())

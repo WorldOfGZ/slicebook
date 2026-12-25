@@ -15,6 +15,7 @@ from threading import Event, Lock, Thread
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from slicebook.core import crypto
 from slicebook.core.database import open_database
 from slicebook.core.errors import AppError, ErrorCode
 from slicebook.core.logging import get_logger
@@ -199,6 +200,9 @@ def _describe(db: Session, printer: Printer, described: Described) -> None:
         if settings != printer.settings:
             # Maybe another printer now, which works on something else.
             printer.claimed = None
+        if kind != printer.integration or integration_settings.retyped(kind, old, settings):
+            # Whoever types a secret gives it to what answers at the address, whatever was there.
+            printer.identity = None
         printer.settings = settings
         printer.integration = kind
     printer.name = described.name
@@ -212,7 +216,7 @@ def remove(db: Session, actor: User, printer_id: uuid.UUID) -> None:
     db.delete(_find(db, printer_id))
     audit.record(db, AuditAction.INTEGRATION_CHANGED, actor, detail="printer: off")
     db.commit()
-    _watched.pop(printer_id, None)
+    _let_go(printer_id)
 
 
 def _find(db: Session, printer_id: uuid.UUID) -> Printer:
@@ -225,12 +229,19 @@ def _find(db: Session, printer_id: uuid.UUID) -> Printer:
 def _saved(db: Session, actor: User, printer: Printer) -> Printer:
     audit.record(db, AuditAction.INTEGRATION_CHANGED, actor, detail="printer: on")
     db.commit()
-    _watched.pop(printer.id, None)
+    _let_go(printer.id)
     if printer.integration:
         # At once, so that the form says whether it works.
         look(db, printer)
         wake()
     return printer
+
+
+def _let_go(printer_id: uuid.UUID) -> None:
+    """Forget what a printer said, and hang up."""
+    with _one_by_one:
+        if watched := _watched.pop(printer_id, None):
+            watched.source.close()
 
 
 # Looking
@@ -286,8 +297,10 @@ def _look(db: Session, printer: Printer) -> None:
         source = integration_settings.start(printer.integration, printer.settings)
         if not isinstance(source, PrinterSource):
             raise IntegrationError(Problem.SETTINGS)
+        if watched:
+            watched.source.close()
         watched = _watched[printer.id] = _Watched(dict(printer.settings), source)
-    state = watched.source.state()
+    state = _asked(db, printer, watched.source)
     before = watched.live
     if before.problem:
         logger.info("a printer answers again", integration=printer.integration)
@@ -310,6 +323,23 @@ def _look(db: Session, printer: Printer) -> None:
         watched.remember(state.job, state.loaded)
         watched.left_out = state.left_out
     watched.job = state.job
+
+
+def _asked(db: Session, printer: Printer, source: PrinterSource) -> PrinterState:
+    """What a printer is doing, if it is the one that took the secret the first time."""
+    known = printer.identity
+    source.expect(lambda proof: known is None or _identity(proof) == known)
+    state = source.state()
+    if known is None and (proof := source.proof()):
+        # Only now: one that refuses the secret may not be the right one.
+        printer.identity = _identity(proof)
+        db.commit()
+    return state
+
+
+def _identity(proof: str) -> str:
+    """A serial number is not kept as it is: it leads to who bought the printer."""
+    return crypto.fingerprint("printer", proof)
 
 
 def _match(
@@ -340,7 +370,7 @@ def _claimed(db: Session, printer: Printer) -> recognition.Match | None:
     file = db.get(ProjectFile, version.file_id) if version else None
     if version is None or file is None:
         return None
-    return recognition.described(file, version, printer.claimed["plate"], sure=True)
+    return recognition.described(file, version, printer.claimed["plate"])
 
 
 def _collect(db: Session, printer: Printer, watched: _Watched) -> None:
@@ -355,7 +385,8 @@ def _collect(db: Session, printer: Printer, watched: _Watched) -> None:
         stopped = watched.stopped(done) if done is ended[-1] else []
         # Forgotten with the job, also when it comes from no project.
         filament = watched.used(done)
-        if instance.read(db).print_journal and done.ended_at > utc_now() - OFFERED:
+        lately = done.ended_at is None or done.ended_at > utc_now() - OFFERED
+        if instance.read(db).print_journal and lately:
             _propose(db, printer, watched, replace(done, filament=filament), stopped)
         # With the offer, in one step: it is never made twice.
         printer.last_job = done.id
@@ -378,7 +409,8 @@ def _propose(
         Offer(
             **known,
             printer=printer.name,
-            printed_at=done.ended_at,
+            printed_at=done.ended_at or utc_now(),
+            dated=done.ended_at is not None,
             result=_result(done, stopped),
             seconds=done.seconds,
             grams=grams(done),
@@ -404,11 +436,11 @@ def grams(done: Finished) -> float | None:
 
 
 def fits(db: Session, user: User, printer_id: uuid.UUID) -> list[recognition.Match]:
-    """What the name of a job that nobody recognises fits, in the projects of an account."""
+    """Where a job that nobody recognises may come from, in the projects of an account."""
     watched = _watched.get(_find(db, printer_id).id)
     if watched is None or watched.job is None or watched.live.match:
         return []
-    found = recognition.fitting(recognition.last_versions(db), watched.job)
+    found = recognition.closest(recognition.last_versions(db), watched.job)
     return [match for match in found if _editable(db, user, match.project_id)]
 
 
@@ -446,7 +478,7 @@ def claim(db: Session, user: User, printer_id: uuid.UUID, said: Claim) -> None:
             raise AppError(ErrorCode.JOB_GONE, "This job has ended, or is known by now", 409)
         printer.claimed = {"version_id": str(version.id), "plate": said.plate}
         db.commit()
-        match = recognition.described(file, version, said.plate, sure=True)
+        match = recognition.described(file, version, said.plate)
         watched.live = replace(watched.live, match=match)
 
 
@@ -456,6 +488,7 @@ class Remembered:
 
     printer: str
     done: Finished
+    ended_at: datetime
     # In the project where it would be written down.
     match: recognition.Match | None
     # What the printer already proposed of it.
@@ -469,19 +502,20 @@ def remembered(
 
     Read from the printers for whoever asks, and not kept.
     """
-    found: list[tuple[str, Finished]] = []
+    found: list[tuple[str, Finished, datetime]] = []
     away = []
     for printer in linked(db):
         now = live(printer)
         try:
             if now and now.problem:
                 raise IntegrationError(now.problem)
-            source = integration_settings.start(printer.integration or "", printer.settings)
-            if isinstance(source, PrinterSource):
-                found += [(printer.name, done) for done in source.finished()]
+            # Without a date, nobody could tell it from one that was written down.
+            found += [
+                (printer.name, done, done.ended_at) for done in _finished(printer) if done.ended_at
+            ]
         except IntegrationError:
             away.append(printer.name)
-    found.sort(key=lambda one: one[1].ended_at, reverse=True)
+    found.sort(key=lambda one: one[2], reverse=True)
     rows = recognition.last_versions(db, project_id)
     proposed = {(offer.printer, offer.printed_at): offer for offer, _in in offers(db, user)}
     written = {
@@ -492,13 +526,26 @@ def remembered(
         Remembered(
             name,
             done,
-            match=next(iter(recognition.fitting(rows, done.job)), None),
-            offer=proposed.get((name, done.ended_at)),
+            ended_at,
+            match=next(iter(recognition.closest(rows, done.job)), None),
+            offer=proposed.get((name, ended_at)),
         )
-        for name, done in found
-        if (name, _minute(done.ended_at)) not in written
+        for name, done, ended_at in found
+        if (name, _minute(ended_at)) not in written
     ]
     return jobs[:_REMEMBERED], away
+
+
+def _finished(printer: Printer) -> list[Finished]:
+    """What a printer remembers, or what was seen of it when it remembers little."""
+    watched = _watched.get(printer.id)
+    if watched and watched.settings == printer.settings:
+        return watched.source.finished()
+    source = integration_settings.start(printer.integration or "", printer.settings)
+    try:
+        return source.finished() if isinstance(source, PrinterSource) else []
+    finally:
+        source.close()
 
 
 def _minute(moment: datetime) -> datetime:
@@ -585,6 +632,9 @@ class Watcher:
         _watchers.discard(self)
         self.wake()
         self._thread.join()
+        with _one_by_one:
+            for watched in _watched.values():
+                watched.source.close()
 
     def _run(self) -> None:
         pause: float | None = 0

@@ -2,10 +2,11 @@ import type { NewPrint, Offer, RememberedJob, Spool } from '@/api/client';
 
 import { type Ended, type Row, total, traced } from './filament';
 
-export const endedOf = ({ printed_at, seconds }: Offer | RememberedJob): Ended => ({
-  at: new Date(printed_at),
-  seconds: seconds ?? 0,
-});
+/** When it ended, unless nobody saw it: the spools that were used around then would say nothing. */
+export function endedOf(one: Offer | RememberedJob): Ended | undefined {
+  if ('dated' in one && !one.dated) return undefined;
+  return { at: new Date(one.printed_at), seconds: one.seconds ?? 0 };
+}
 
 /** The filament of a print, as its printer says. */
 export const rowsOf = ({ filament }: Offer | RememberedJob): Row[] =>

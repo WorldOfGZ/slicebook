@@ -1,8 +1,9 @@
 """Finding which file of a project a printer works on (docs/adr/0021).
 
 The same content leaves no doubt, but few people keep the G-code: they slice, and send it straight
-to the printer. Slicers name it after the project, or after the first object of the plate. When a
-name fits a single project, it is probably that one. When two projects have it, nothing is said:
+to the printer. Some slicers send the pictures of the plate with it, which the project has too
+(docs/adr/0042). They name the rest after the project, or after the first object of the plate. When
+this fits a single project, it is probably that one. When two projects have it, nothing is said:
 people choose (docs/adr/0029).
 """
 
@@ -10,14 +11,15 @@ import re
 import unicodedata
 import uuid
 from collections import defaultdict
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
+from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import String, cast, func, or_, select
 from sqlalchemy.orm import Session
 
-from slicebook.integrations.contract import IntegrationError, Job
-from slicebook.models import FileVersion, ProjectFile
+from slicebook.integrations.contract import IntegrationError, Job, Traces
+from slicebook.models import Clue, FileVersion, ProjectFile
 from slicebook.storage import names
 
 # What slicers add to a name: "_PLA_1h7m", "_0.4n_0.2mm_PETG_MK4S_2h3m", "_plate_2".
@@ -59,8 +61,8 @@ class Match:
     file_name: str
     number: int
     plate: int | None
-    # The same content, or someone said so. Otherwise, only a name that fits.
-    sure: bool
+    # None when it is certain: the same content, or someone said so.
+    clue: Clue | None = None
 
 
 type Row = tuple[ProjectFile, FileVersion]
@@ -98,6 +100,17 @@ def tells(wanted: str) -> bool:
 
 def recognise(db: Session, job: Job, digest: Callable[[], str]) -> Match | None:
     """The version that a job comes from, if any. ``digest`` reads the file of the printer."""
+    if job.traces:
+        rows = _alike(db, job.traces)
+        for file, version in rows:
+            for drawn in _drawn(version):
+                if job.traces.md5 and drawn["md5"] == job.traces.md5:
+                    return described(file, version, drawn["plate"])
+        if same := pictured(rows, job.traces):
+            # The same cube in two projects: its name may still tell.
+            named = {one.project_id for one in fitting(rows, job)} if len(same) > 1 else set()
+            found = [one for one in same if one.project_id in named] or same
+            return found[0] if len(found) == 1 else None
     same_size = db.execute(_KNOWN.where(FileVersion.size == job.size)).all() if job.size else []
     if same_size:
         try:
@@ -107,7 +120,7 @@ def recognise(db: Session, job: Job, digest: Callable[[], str]) -> Match | None:
             found = ""
         for file, version in same_size:
             if version.sha256 == found:
-                return described(file, version, None, sure=True)
+                return described(file, version, None)
     found = fitting(last_versions(db), job)
     return found[0] if len(found) == 1 else None
 
@@ -119,6 +132,49 @@ def last_versions(db: Session, project_id: uuid.UUID | None = None) -> list[Row]
     if project_id:
         query = query.where(ProjectFile.project_id == project_id)
     return [(file, version) for file, version in db.execute(query)]
+
+
+def _alike(db: Session, traces: Traces) -> list[Row]:
+    """The versions, old ones too, that hold a picture or a G-code of the plate."""
+    details = cast(FileVersion.details, String)
+    wanted = [*traces.drawings, *([traces.md5] if traces.md5 else [])]
+    if not wanted:
+        return []
+    held = or_(*(func.instr(details, one) > 0 for one in wanted))
+    return [(file, version) for file, version in db.execute(_KNOWN.where(held))]
+
+
+def closest(rows: Sequence[Row], job: Job) -> list[Match]:
+    """What a job may come from, the most likely version of each project: its picture first."""
+    found = pictured(rows, job.traces) if job.traces else []
+    known = {one.project_id for one in found}
+    return found + [one for one in fitting(rows, job) if one.project_id not in known]
+
+
+def pictured(rows: Iterable[Row], traces: Traces) -> list[Match]:
+    """The projects whose pictures are the most alike: the newest version of each one.
+
+    A picture from above only shows where the objects are. With the other one, which shows them as
+    they are, there are two in common.
+    """
+    best: dict[uuid.UUID, tuple[tuple[int, uuid.UUID], Match]] = {}
+    for file, version in rows:
+        for drawn in _drawn(version):
+            common = len(set(traces.drawings) & set(drawn["drawings"]))
+            rank = (common, version.id)
+            if common and (file.project_id not in best or rank > best[file.project_id][0]):
+                match = described(file, version, drawn["plate"], Clue.PICTURE)
+                best[file.project_id] = rank, match
+    most = max((common for (common, _version), _match in best.values()), default=0)
+    return [match for (common, _version), match in best.values() if common == most]
+
+
+def _plates(version: FileVersion) -> list[dict[str, Any]]:
+    return (version.details or {}).get("plates", [])
+
+
+def _drawn(version: FileVersion) -> list[dict[str, Any]]:
+    return (version.details or {}).get("drawn", [])
 
 
 def fitting(rows: Iterable[Row], job: Job) -> list[Match]:
@@ -147,7 +203,7 @@ def fitting(rows: Iterable[Row], job: Job) -> list[Match]:
         )
 
     best = (max(ones, key=likely) for ones in found.values())
-    return [described(file, version, plate, sure=False) for file, version, plate in best]
+    return [described(file, version, plate, Clue.NAME) for file, version, plate in best]
 
 
 def _names(file: ProjectFile, version: FileVersion) -> Iterator[tuple[str, int | None]]:
@@ -155,7 +211,7 @@ def _names(file: ProjectFile, version: FileVersion) -> Iterator[tuple[str, int |
     yield names.split(file.name)[0], None
     if version.sent_as:
         yield names.split(version.sent_as)[0], None
-    for plate in (version.details or {}).get("plates", []):
+    for plate in _plates(version):
         yield from ((name, plate["number"]) for name in [plate["name"], *plate["objects"]] if name)
 
 
@@ -163,7 +219,9 @@ def _letters(text: str | None) -> str:
     return "".join(character for character in (text or "").lower() if character.isalpha())
 
 
-def described(file: ProjectFile, version: FileVersion, plate: int | None, *, sure: bool) -> Match:
+def described(
+    file: ProjectFile, version: FileVersion, plate: int | None, clue: Clue | None = None
+) -> Match:
     """A version, as what a job comes from."""
     return Match(
         project_id=file.project_id,
@@ -172,5 +230,5 @@ def described(file: ProjectFile, version: FileVersion, plate: int | None, *, sur
         file_name=file.name,
         number=version.number,
         plate=plate,
-        sure=sure,
+        clue=clue,
     )

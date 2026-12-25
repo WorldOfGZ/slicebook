@@ -12,7 +12,7 @@ from slicebook.models.account import (
 from slicebook.models.audit import AuditAction, AuditEntry
 from slicebook.models.base import Base
 from slicebook.models.integration import IntegrationConfig
-from slicebook.models.printer import Offer, Printer
+from slicebook.models.printer import Clue, Offer, Printer
 from slicebook.models.project import (
     CENTRED,
     Analysis,
@@ -47,6 +47,7 @@ __all__ = [
     "AuditEntry",
     "Base",
     "Cause",
+    "Clue",
     "FileRole",
     "FileVersion",
     "Hardware",

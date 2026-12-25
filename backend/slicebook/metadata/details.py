@@ -186,3 +186,19 @@ class Details(BaseModel):
     slicing: Slicing | None = Field(
         default=None, description="Missing when the slicer is not known, or says too little"
     )
+
+
+class Drawn(BaseModel):
+    """What a plate has in common with the file that a slicer sends to a printer (sent.py)."""
+
+    plate: int
+    # Fingerprints of the pictures that the slicer drew of it.
+    drawings: list[str] = []
+    # Of its G-code, as the slicer wrote it.
+    md5: str | None = None
+
+
+class Read(Details):
+    """All that is kept of a file. The API only gives ``Details``: nobody else needs the rest."""
+
+    drawn: list[Drawn] = []

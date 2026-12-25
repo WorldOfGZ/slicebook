@@ -51,7 +51,8 @@ def _job(db: Db, user: User, match: Match | None) -> PrinterJob | None:
         version=Source(file_id=match.file_id, number=match.number),
         file_name=match.file_name,
         plate=match.plate,
-        sure=match.sure,
+        sure=match.clue is None,
+        clue=match.clue,
         object=_drawn(db.get(FileVersion, match.version_id), match.plate),
     )
 
@@ -93,7 +94,7 @@ def _name(path: str) -> str:
 
 @router.get("/printers/{printer_id}/fits", operation_id="listFittingFiles")
 def list_fitting_files(db: Db, caller: CallerDep, printer_id: uuid.UUID) -> list[FittingFile]:
-    """What the name of a job that nobody recognises fits, in the projects of the caller."""
+    """What a job that nobody recognises may come from, in the projects of the caller."""
     return [
         FittingFile(
             project_id=match.project_id,
@@ -121,7 +122,7 @@ def list_printer_jobs(db: Db, access: EditorDep, caller: CallerDep) -> PrinterMe
         jobs=[
             RememberedJob(
                 printer=one.printer,
-                printed_at=one.done.ended_at,
+                printed_at=one.ended_at,
                 result=Result.SUCCESS if one.done.worked else Result.FAILED,
                 seconds=one.done.seconds,
                 grams=printers.grams(one.done),
@@ -263,9 +264,11 @@ def list_offers(db: Db, caller: CallerDep) -> list[OfferView]:
                 file_name=offer.file_name,
                 number=offer.number,
                 plate=offer.plate,
-                sure=offer.sure,
+                sure=offer.clue is None,
+                clue=offer.clue,
                 printer=offer.printer,
                 printed_at=offer.printed_at,
+                dated=offer.dated,
                 result=offer.result,
                 seconds=offer.seconds,
                 grams=offer.grams,

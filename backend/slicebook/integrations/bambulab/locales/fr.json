@@ -1,0 +1,9 @@
+{
+  "code": "Code d'accès",
+  "code_hint": "À la même page de son écran. Le mode LAN n'a pas à rester activé. Chiffré ici, et jamais réaffiché.",
+  "help": "Slicebook lit ce que fait l'imprimante sur votre réseau, sans le cloud de Bambu Lab. Le mode LAN et le mode développeur peuvent rester désactivés, l'application Bambu Handy continue donc de fonctionner. La seule chose qu'il demande à l'imprimante est ce qu'elle est en train de faire. C'est le serveur qui l'interroge, pas votre navigateur : l'imprimante n'a pas à être accessible depuis Internet.",
+  "host": "Adresse",
+  "host_hint": "Celle de l'imprimante sur votre réseau, par exemple 192.168.1.20. Son écran la montre dans les réglages, à la page du mode LAN.",
+  "name": "Bambu Lab",
+  "summary": "Essayée avec une A1 mini, sans AMS"
+}

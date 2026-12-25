@@ -14,7 +14,7 @@ from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
 from slicebook.metadata import pieces, planned, profiles, slicing, values
-from slicebook.metadata.details import Details, Filament, Personal, Plate
+from slicebook.metadata.details import Details, Drawn, Filament, Personal, Plate, Read
 from slicebook.metadata.gcode import Pictures, metres
 from slicebook.metadata.planned import Standing
 from slicebook.metadata.settings import LONGEST_NAME, Settings, lines, texts
@@ -25,9 +25,12 @@ _PROJECT = "Metadata/project_settings.config"
 _PARTS = "Metadata/model_settings.config"
 _PRUSA_PROJECT = "Metadata/Slic3r_PE.config"
 _PRUSA_PARTS = "Metadata/Slic3r_PE_model.config"
-_SLICED = "Metadata/slice_info.config"
+SLICED = "Metadata/slice_info.config"
 _GCODE = "Metadata/plate_{}.gcode"
 _PICTURE = re.compile(r"Metadata/plate_(\d+)\.png")
+# From an angle, with its colours, then from above, where only the place of each object counts.
+DRAWING = re.compile(r"Metadata/(?:plate|pick)_(\d+)\.png")
+MD5 = re.compile(r"Metadata/plate_(\d+)\.gcode\.md5")
 _OTHER_PICTURES = ("Metadata/thumbnail.png", "Thumbnails/thumbnail.png")
 # Its cover, as sites and slicers cut it. The same in three sizes: the largest first.
 _COVERS = [f"Auxiliaries/.thumbnails/thumbnail_{size}.png" for size in ("middle", "3mf", "small")]
@@ -36,6 +39,7 @@ _ALBUMS = tuple(
     re.compile(rf"Auxiliaries/{album} Pictures/[^/]+\.(?:jpe?g|png|webp)", re.IGNORECASE)
     for album in ("Model", "Profile")
 )
+_DIGEST = re.compile(r"[0-9a-f]{32}")
 # An archive can hold a file that fills the memory once unpacked.
 _LIMIT = 64 * 1024 * 1024
 
@@ -49,7 +53,7 @@ _PERSONAL = {
 }
 
 
-def read(path: Path) -> tuple[Details, Pictures]:
+def read(path: Path) -> tuple[Read, Pictures]:
     """Read the plates, sliced or not."""
     with ZipFile(path) as archive:
         names = set(archive.namelist())
@@ -58,7 +62,7 @@ def read(path: Path) -> tuple[Details, Pictures]:
         personal = _read_model(archive, details) if _MODEL in names else set[Personal]()
         if _PARTS in names:
             personal |= _read_parts(archive, details, settings)
-        used = _read_slices(archive, details, names) if _SLICED in names else set[int]()
+        used = _read_slices(archive, details, names) if SLICED in names else set[int]()
         if any(plate.pieces for plate in details.plates):
             details.bed = pieces.bed(settings)
         details.slicing = slicing.describe(settings, used)
@@ -68,6 +72,7 @@ def read(path: Path) -> tuple[Details, Pictures]:
         if profiles.personal(settings):
             personal.add(Personal.PROFILES)
         pictures = _pictures(archive, names)
+        details.drawn = _drawn(archive)
     if pictures and not details.plates:
         details.plates = [Plate(number=number) for number in sorted(pictures)]
     for plate in details.plates:
@@ -116,6 +121,29 @@ def take(archive: ZipFile, name: str) -> bytes:
     return content
 
 
+def fingerprint(crc: int, size: int) -> str:
+    """What tells a picture from another, as every archive already says it."""
+    return f"{crc:08x}-{size}"
+
+
+def digest(content: bytes) -> str | None:
+    """What a slicer writes next to a G-code, in capitals or not."""
+    text = content.decode(errors="replace").strip().lower()
+    return text if _DIGEST.fullmatch(text) else None
+
+
+def _drawn(archive: ZipFile) -> list[Drawn]:
+    found: dict[int, Drawn] = {}
+    for entry in archive.infolist():
+        if match := DRAWING.fullmatch(entry.filename) or MD5.fullmatch(entry.filename):
+            plate = found.setdefault(int(match[1]), Drawn(plate=int(match[1])))
+            if match.re is DRAWING:
+                plate.drawings.append(fingerprint(entry.CRC, entry.file_size))
+            else:
+                plate.md5 = digest(take(archive, entry.filename))
+    return list(found.values())
+
+
 def _settings(archive: ZipFile, names: set[str]) -> Settings:
     if _PROJECT in names:
         return written(take(archive, _PROJECT))
@@ -157,8 +185,8 @@ def _of_objects(archive: ZipFile, names: set[str]) -> list[tuple[str, dict[str, 
     return found
 
 
-def _project(settings: Settings) -> Details:
-    return Details(
+def _project(settings: Settings) -> Read:
+    return Read(
         printer=values.words(settings.get("printer_model", "")),
         nozzle=values.number(settings.get("nozzle_diameter", "")),
         layer_height=values.number(settings.get("layer_height", "")),
@@ -259,6 +287,21 @@ def _describe_plate(plate: Plate, key: str, value: str) -> None:
 def _read_slices(archive: ZipFile, details: Details, names: set[str]) -> set[int]:
     """Times and weights, once sliced. Returns the filaments that are used, from 0."""
     known = {plate.number: plate for plate in details.plates}
+    used, labels = slices(take(archive, SLICED), known)
+    details.plates = list(known.values())
+    # All the plates together: one of a hundred has as little time as a single one.
+    until = time.monotonic() + pieces.PATIENCE
+    for one in details.plates:
+        if (name := _GCODE.format(one.number)) in names:
+            with archive.open(name) as file:
+                one.pieces = pieces.read(
+                    file, grams=one.grams, metres=metres(one), names=labels, until=until
+                )
+    return used
+
+
+def slices(content: bytes, known: dict[int, Plate]) -> tuple[set[int], dict[str, str]]:
+    """Describe the plates that are sliced. Returns their filaments, and the names of objects."""
     used: set[int] = set()
     labels: dict[str, str] = {}
     plate = Plate(number=0)
@@ -291,17 +334,8 @@ def _read_slices(archive: ZipFile, details: Details, names: set[str]) -> set[int
                 )
             )
 
-    parse(take(archive, _SLICED), start)
-    details.plates = list(known.values())
-    # All the plates together: one of a hundred has as little time as a single one.
-    until = time.monotonic() + pieces.PATIENCE
-    for one in details.plates:
-        if (name := _GCODE.format(one.number)) in names:
-            with archive.open(name) as file:
-                one.pieces = pieces.read(
-                    file, grams=one.grams, metres=metres(one), names=labels, until=until
-                )
-    return used
+    parse(content, start)
+    return used, labels
 
 
 def _pictures(archive: ZipFile, names: set[str]) -> Pictures:

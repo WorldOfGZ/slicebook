@@ -37,7 +37,7 @@ const SUMMARY = {
 };
 const JOB: Printer['job'] = {
   project_id: 'p1', project: 'Game', version: { file_id: 'f1', number: 1 }, file_name: 'game.3mf',
-  plate: 3, sure: false, object: null,
+  plate: 3, sure: false, clue: 'name', object: null,
 };
 const PRINTING: Printer = {
   id: 'u1', name: 'U1', activity: 'printing', progress: 0.456, left: 7500, job: JOB, unknown: false, file: null,
@@ -58,7 +58,7 @@ const PROJECT = {
 } as unknown as Project;
 const OFFER: Offer = {
   id: 'o1', project_id: 'p1', project: 'Game', version: { file_id: 'f1', number: 1 }, file_name: 'game.3mf',
-  number: 1, plate: 2, sure: false, printer: 'U1', printed_at: '2026-12-21T17:19:00Z', result: 'failed',
+  number: 1, plate: 2, sure: false, clue: 'name', printer: 'U1', printed_at: '2026-12-21T17:19:00Z', dated: true, result: 'failed',
   seconds: 5400, grams: 12.5, object: null, stopped: [], plates: 2, pieces: null,
   filament: [
     { material: 'PLA', color: '#111111', grams: 12, loaded: false }, { material: 'PLA', color: '#ffffff', grams: 0.5, loaded: false },
@@ -127,10 +127,18 @@ describe('the home page', () => {
     expect(asked('GET /printers')).toBe(2);
   });
 
+  it('says what a print was recognised by', async () => {
+    const { wrapper } = await start(() => [], () => [{ ...OFFER, clue: 'picture' }]);
+    expect(wrapper.text()).toContain('Recognised by the picture of its plate, from game.3mf.');
+    wrapper.unmount();
+    const certain = await start(() => [], () => [{ ...OFFER, sure: true, clue: null }]);
+    expect(certain.wrapper.text()).not.toContain('Recognised');
+  });
+
   describe('with several prints of a file', () => {
     const FILAMENT = [{ material: 'PLA', color: '#111111', grams: 200, loaded: true }];
     const ended = (id: string, printed_at: string, more: Partial<Offer> = {}): Offer => ({
-      ...OFFER, id, printed_at, result: 'success', sure: true, plate: null, plates: 1, seconds: 3600, grams: 200, filament: FILAMENT, ...more,
+      ...OFFER, id, printed_at, result: 'success', sure: true, clue: null, plate: null, plates: 1, seconds: 3600, grams: 200, filament: FILAMENT, ...more,
     });
     const THREE = [ended('o3', '2026-12-23T10:00:00Z'), ended('o2', '2026-12-22T10:00:00Z'), ended('o1', '2026-12-19T10:00:00Z')];
     const lines = (wrapper: { findAll: (selector: string) => { text: () => string }[] }) =>
@@ -223,12 +231,17 @@ describe('the home page', () => {
         // Two printers, the same day.
         ended('g', '2026-12-21T10:00:00Z', { plate: 2, plates: 3, printer: 'Voron' }),
         ended('h', '2026-12-21T09:00:00Z', { plate: 2, plates: 3, seconds: null, grams: null }),
+        // Nobody saw them end: each one needs its date.
+        ended('i', '2026-12-21T08:00:00Z', { dated: false }),
+        ended('j', '2026-12-21T07:00:00Z', { dated: false }),
       ]);
       expect(lines(wrapper).map((one) => one.replace(/, U1.*/, ''))).toEqual([
         'Game1 object of 4 stopped by the printer', 'Game2 objects stopped by the printer', 'GameStopped', 'GameFinished', 'GameFinished', 'GameFinished',
         'Game, Plate 22 finished prints, Voron and U1, Dec 21, 1 h 00 min, 200 gSee them one by one'.replace(/, U1.*/, ''),
+        'GameFinished', 'GameFinished',
       ]);
-      expect(lines(wrapper).at(-1)).toContain('2 finished prints, Voron and U1, Dec 21, 1 h 00 min, 200 g');
+      expect(lines(wrapper).at(-1)).toBe('GameFinished, U1, date not known, 1 h 00 min, 200 g');
+      expect(lines(wrapper).at(-3)).toContain('2 finished prints, Voron and U1, Dec 21, 1 h 00 min, 200 g');
     });
   });
 
@@ -271,13 +284,13 @@ describe('the home page', () => {
       expect(asked('GET /printers')).toBe(2);
     });
 
-    it('proposes those that have a file of this name first', async () => {
+    it('proposes those that it fits first', async () => {
       const { bodies } = await ask([
         { project_id: 'p2', version: { file_id: 'f2', number: 1 }, plate: 2 },
         { project_id: 'p1', version: { file_id: 'f1', number: 1 }, plate: null },
       ]);
       await click('Choose its project: U1');
-      expect(dialog().text()).toContain('Several projects have a file of this name.');
+      expect(dialog().text()).toContain('It could come from several projects.');
       expect(field('Project').element.value).toBe('p2');
       expect(field('File').element.value).toBe('f2/1');
       expect(field('Plate').element.value).toBe('2');
@@ -348,6 +361,28 @@ describe('writing down what a printer proposes', () => {
     const sent = requests.filter(({ route }) => route === 'POST /projects/p1/prints').at(-1)?.body;
     expect(sent).toMatchObject({ result: 'success', printer: 'Another' });
     expect(sent).not.toHaveProperty('offer');
+  });
+
+  it('asks for the date when nobody saw it end', async () => {
+    const offer: Offer = { ...OFFER, clue: 'picture', dated: false, result: 'success', seconds: null };
+    const spool = { id: '7', source: 'Spoolman', name: 'Black', material: 'PLA', color: '#111111', left: 500, used_at: '2026-12-21T17:00:00Z' };
+    const twin = { ...spool, id: '8', used_at: '2026-12-01T10:00:00Z' };
+    const requests = serve({
+      'GET /projects/p1': PROJECT, 'GET /offers': [offer], 'GET /prints': [], 'GET /spools': [spool, twin], 'POST /projects/p1/prints': { id: 'new' },
+    });
+    await router.push('/projects/p1?offer=o1');
+    await open(ProjectView, {}, 'unused');
+    useSession().features = ['printer_source', 'filament_source'];
+    await vi.waitFor(() => expect(page.find('[role="dialog"]').exists()).toBe(true), { timeout: 4000 });
+    await flushPromises();
+    expect(dialog().get('details').attributes('open')).toBeDefined();
+    expect(dialog().text()).toContain('The printer does not say when it ended.');
+    // The file says how long it takes. The spool that was used around then would be a guess.
+    expect(field('Minutes').element.value).toBe('2');
+    await submit();
+    expect(requests.find(({ route }) => route === 'POST /projects/p1/prints')?.body).toMatchObject({
+      offer: 'o1', seconds: 120, spools: [], printed_at: '2026-12-21T17:19:00.000Z',
+    });
   });
 
   it('opens nothing for an offer that is gone', async () => {
@@ -511,6 +546,40 @@ describe('the settings of printers', () => {
     expect(page.find('[role="dialog"]').exists()).toBe(false);
     expect(wrapper.text()).toContain('Works');
     expect(wrapper.text()).toContain('At rest. The home page will say how far it is as soon as it prints.');
+  });
+
+  it('needs the code of some, and keeps it', async () => {
+    const [address, key] = fields;
+    if (!address || !key) throw new Error('unreachable');
+    const its = [{ ...address, name: 'host', kind: 'text' as const }, { ...key, name: 'code', required: true }];
+    const bambu = { id: 'bambulab', fields: its, texts: { en: { name: 'Bambu Lab', host: 'Address', code: 'Access code' } } };
+    const known = { ...u1, name: 'Mini', kind: 'bambulab', fields: its.map((one) => ({ ...one, known: true, value: one.name === 'host' ? 'mini' : null })) };
+    let list: PrinterSetup['printers'] = [];
+    const requests = serve({
+      'GET /printers/setup': () => ({ ...plain, kinds: [bambu, ...kinds], printers: list }), 'GET /session': signedIn(), 'GET /printers': [],
+      'POST /printers': () => (list = [known])[0], 'PUT /printers/u1': known,
+    });
+    await open(PrintersPage);
+    await click('Add a printer');
+    // What was typed for one kind is not sent for another.
+    await field('Kind').setValue('moonraker');
+    await field('Address').setValue('http://mini:7125');
+    await field('Kind').setValue('bambulab');
+    await field('Name').setValue('Mini');
+    await field('Address').setValue('mini');
+    expect(field('Access code').attributes('required')).toBeDefined();
+    await field('Access code').setValue('12345678');
+    await submit();
+    expect(requests.find(({ route }) => route === 'POST /printers')?.body).toEqual({
+      kind: 'bambulab', name: 'Mini', settings: { host: 'mini', code: '12345678' }, costs: {},
+    });
+    // Nothing works without it: it can be changed, and not erased.
+    await click('Set up: Mini');
+    expect(field('Access code').attributes('required')).toBeUndefined();
+    expect(field('Access code').attributes('placeholder')).toBeTruthy();
+    expect(dialog().text()).not.toContain('Forget what is saved');
+    await submit();
+    expect(requests.find(({ route }) => route === 'PUT /printers/u1')?.body).toEqual({ name: 'Mini', settings: { host: 'mini' }, costs: {} });
   });
 
   it('forgets one, and its key', async () => {

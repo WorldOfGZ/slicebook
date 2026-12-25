@@ -1,7 +1,8 @@
-"""The only way out: requests to the addresses that an administrator gave to an integration.
+"""The way out: requests to the addresses that an administrator gave to an integration.
 
-The one exception is GitHub, for the new versions of Slicebook, if an administrator wants it
-(services/updates.py). The application asks nothing to anyone otherwise (docs/adr/0011).
+There are two others. Printers of Bambu Lab do not speak HTTP (bambulab/link.py). And GitHub is
+asked for the new versions of Slicebook, if an administrator wants it (services/updates.py). Nothing
+else is ever asked to anyone (docs/adr/0011).
 
 It only knows how to read: no integration can change anything elsewhere (docs/adr/0028).
 """

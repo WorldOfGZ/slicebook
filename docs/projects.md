@@ -214,6 +214,9 @@ Browsers ask for an address in `https://`: [Proxy and HTTPS](proxy.md) says how 
 | An iPhone or an iPad | The Share menu of the browser, then Add to Home Screen. You sign in there once more |
 | Firefox on Android | The menu of the browser, then Add to Home screen |
 
+No icon on an iPhone? A sign-in in front of Slicebook may hide it: [Your own sign-in in front](proxy.md#your-own-sign-in-in-front)
+says which path to leave out of it.
+
 ### Share files from a phone
 
 Once Slicebook is installed with Chrome on Android, it is among the applications that a file can be shared with. The file then

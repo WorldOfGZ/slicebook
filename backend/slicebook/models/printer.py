@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import datetime
+from enum import StrEnum
 from typing import Any
 
 from sqlalchemy import JSON, Float, ForeignKey, String
@@ -10,6 +11,14 @@ from sqlalchemy.orm import Mapped, mapped_column
 from slicebook.models.account import text_enum
 from slicebook.models.base import Base, UtcDateTime
 from slicebook.models.project import Result
+
+
+class Clue(StrEnum):
+    """What a job was recognised by, when it is only probable."""
+
+    NAME = "name"
+    # The slicer drew the same picture of the plate (docs/adr/0042).
+    PICTURE = "picture"
 
 
 class Printer(Base):
@@ -22,6 +31,9 @@ class Printer(Base):
     integration: Mapped[str | None] = mapped_column(String(40), default=None)
     # Passwords are encrypted (core/crypto.py).
     settings: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    # The fingerprint of what the printer proves (``PrinterSource.proof``), once it took the secret
+    # that was typed for it. None for those that prove nothing.
+    identity: Mapped[str | None] = mapped_column(String(64), default=None)
     # The last job that was looked at, as the printer numbers them. The next ones are new.
     last_job: Mapped[str | None] = mapped_column(String(60), default=None)
     # The version, and its plate, that someone said the job under way comes from (docs/adr/0029).
@@ -43,10 +55,12 @@ class Offer(Base):
     file_name: Mapped[str] = mapped_column(String(120))
     number: Mapped[int]
     plate: Mapped[int | None] = mapped_column(default=None)
-    # The same content, or someone said so. Otherwise, only a name that fits.
-    sure: Mapped[bool]
+    # None when it is certain: the same content, or someone said so.
+    clue: Mapped[Clue | None] = mapped_column(text_enum(Clue), default=None)
     printer: Mapped[str] = mapped_column(String(100))
     printed_at: Mapped[datetime] = mapped_column(UtcDateTime)
+    # False when nobody saw it end: ``printed_at`` is then when it was found.
+    dated: Mapped[bool] = mapped_column(default=True)
     result: Mapped[Result] = mapped_column(text_enum(Result))
     seconds: Mapped[int | None] = mapped_column(default=None)
     grams: Mapped[float | None] = mapped_column(Float, default=None)

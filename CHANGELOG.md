@@ -7,6 +7,13 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 
 ### Features
 
+- Bambu Lab printers can be followed, next to Klipper ones: **Settings > Printers** only asks for the address and the access code. It works
+  on your network, without the cloud, and LAN mode can stay off. The code is only given to the printer that took it the first time. Tried
+  with an A1 mini without an AMS.
+- A print sent by Bambu Studio is recognised by the picture of its plate, whatever its name. Keep the 3MF in Slicebook. Those that are
+  there already are read again after the update, in the background.
+- The end of a print that Slicebook missed is still proposed when the printer shows it. If it does not say when it ended, neither does Slicebook:
+  you type the date.
 - The cost of a print says what it is made of: click on it, in the journal, in the window that corrects a print or in the
   **Parts list**. What a project cost in all says it too: filament, electricity, wear and preparation.
 - The same plate sliced for two printers counts once in the **Parts list**. Both files counted, so an object cost twice its price

@@ -128,7 +128,7 @@ page and run it, so it works as it is.
 
 ## What to know
 
-**Settings.** The form follows the types: `Address` for an address, `SecretStr | None` for what must be encrypted,
+**Settings.** The form follows the types: `Address` for an address, `SecretStr`, or `SecretStr | None`, for what must be encrypted,
 `float` or `int` for a number, text for the rest. A field without a default is required.
 
 A long form is easier to read in two groups, side by side: `Annotated[float, Group("sale")]` puts a setting in the group
@@ -159,7 +159,16 @@ Slicebook asks for it in **Settings > Printers**, with your texts, and gives it 
 Without `printer_type`, all printers cost the same.
 
 **Requests.** Only go out through `Outgoing`. It has limits of time and size, never follows a redirection, and turns
-failures into messages that people understand. It never logs an address.
+failures into messages that people understand. It never logs an address. Something that does not speak HTTP needs its own way out, with
+the same limits, in a file of its own that is easy to read again: see
+[`link.py`](../../backend/slicebook/integrations/bambulab/link.py) and [ADR 0042](../adr/0042-a-bambu-lab-printer.md). Open an issue first.
+
+**Who gets the secret.** A printer that can prove who it is, with the serial number of its certificate for example, gives it in `proof`.
+Slicebook keeps a fingerprint of it once the printer took the secret, and gives `expect` a question to ask at each connection: is this the right
+one? Ask it before you send the secret, and raise `Problem.ANOTHER` when the answer is no. Without `proof`, nothing changes.
+
+**What stays open.** An integration that keeps a connection closes it in `close`. It may still be asked something afterwards, and then opens
+it again.
 
 **Only read.** `Outgoing` has no way to change something elsewhere, and it stays that way
 ([ADR 0028](../adr/0028-spools-are-read.md)). What people manage in another application is changed there.
@@ -175,6 +184,10 @@ its settings, in **Settings > Printers**. If a printer knows what is in its head
 a print are then found without a doubt ([ADR 0031](../adr/0031-spools-of-a-print.md)). Never read the number of a spool there.
 If it can stop one object and go on with the others, say which ones in `PrinterState.left_out`, by the names that the G-code gives them
 ([ADR 0038](../adr/0038-what-failed-on-a-plate.md)).
+
+A printer that remembers its jobs answers `finished` from its own list. Otherwise, remember those that you see end, and give `None` in
+`Finished.ended_at` for one that ended while nobody looked: people type the date. If the file on the printer is not the one of the
+project, but holds the pictures that the slicer drew or the MD5 of its G-code, give them in `Job.traces`. It may come a moment after the name.
 
 **A new kind of question** is a new class in `contract.py`, and a change in what asks it. Open an issue first.
 

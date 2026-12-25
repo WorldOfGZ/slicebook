@@ -1,0 +1,9 @@
+{
+  "code": "Access code",
+  "code_hint": "On the same page of its screen. LAN mode does not have to stay on. Encrypted here, and never shown again.",
+  "help": "Slicebook reads what the printer is doing on your network, without the cloud of Bambu Lab. LAN mode and developer mode can stay off, so the Bambu Handy app keeps working. The only thing it ever asks the printer is what it is doing. The server asks, not your browser: the printer does not have to be reachable from the Internet.",
+  "host": "Address",
+  "host_hint": "The one of the printer on your network, for example 192.168.1.20. Its screen shows it in the settings, on the page of the LAN mode.",
+  "name": "Bambu Lab",
+  "summary": "Tried with an A1 mini, without an AMS"
+}

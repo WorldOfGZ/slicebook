@@ -123,9 +123,12 @@ examples.
 
 ## Your own sign-in in front
 
-Authelia, Authentik, Cloudflare Access, a simple password: you can ask for one more sign-in before Slicebook. Leave
-**`/s/*`** out of it. That is where public links are, and where a slicer gets the file that you open in it. Everything
-else can stay behind.
+Authelia, Authentik, Cloudflare Access, a simple password: you can ask for one more sign-in before Slicebook. Leave two
+paths out of it. Everything else can stay behind.
+
+- **`/s/*`** is where public links are, and where a slicer gets the file that you open in it.
+- **`/icons/*`** only holds the icon of Slicebook. An iPhone asks for it without saying that you are signed in, and the
+  application would have no icon on the home screen. If it is there already, remove it, then add it again.
 
 With nginx, for a simple password:
 
@@ -135,7 +138,7 @@ With nginx, for a simple password:
         auth_basic_user_file /etc/nginx/users;
         # ... and the lines of the example above
     }
-    location /s/ {
+    location ~ ^/(s|icons)/ {
         # ... the lines of the example above, without a sign-in
     }
 ```
@@ -145,13 +148,13 @@ With Traefik, a second router without the middleware:
 ```yaml
       traefik.http.routers.slicebook.middlewares: my-sign-in
       traefik.http.routers.slicebook.service: slicebook
-      traefik.http.routers.slicebook-share.rule: Host(`prints.example.com`) && PathPrefix(`/s/`)
+      traefik.http.routers.slicebook-share.rule: Host(`prints.example.com`) && (PathPrefix(`/s/`) || PathPrefix(`/icons/`))
       traefik.http.routers.slicebook-share.entrypoints: websecure
       traefik.http.routers.slicebook-share.tls.certresolver: letsencrypt
       traefik.http.routers.slicebook-share.service: slicebook
 ```
 
-With Cloudflare Access, add `/s/*` to the
+With Cloudflare Access, add `/s/*` and `/icons/*` to the
 [public path overrides](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/)
 of the application.
 

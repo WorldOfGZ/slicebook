@@ -31,13 +31,13 @@ All of it is in `/data`, in the database unless stated otherwise. Files, notes a
 | Files, notes, links | What Slicebook is for. Kept as they were sent: a 3MF may name its author. | Until they are deleted, then in the trash |
 | What a note said before each change, and when. **Not who changed it.** Shown to those who can change the note, and never on a public page, in an export or in `/library` | Bring back a paragraph that was deleted | Until the note is erased, or someone empties its history |
 | Hardware of a project: name, quantity, price. The names and the last prices are proposed to the people of that project in their other ones. Never on a public page | Know what a complete object takes, and costs | Until it is deleted, then in the trash |
-| What a sliced file says: time, filament, printer, the names of the objects of each plate, their weight and their outline, and **which kinds of personal data it holds** (account, author, dates, folders, names of profiles). That data is not copied, except the next line. | Show it, and warn before sharing | Until the version is deleted |
+| What a sliced file says: time, filament, printer, the names of the objects of each plate, their weight and their outline, a fingerprint of the picture of each plate, and **which kinds of personal data it holds** (account, author, dates, folders, names of profiles). That data is not copied, except the next line. | Show it, and warn before sharing | Until the version is deleted |
 | The settings of a print, with the **names of the profiles** it was sliced with, which people sometimes name after themselves. Only the people of the project read them | Print again, and tell what changed | Until the version is deleted |
 | Pictures, sizes and light copies of objects, in `/data/pictures`. A light copy holds a shape and colours, nothing else. | Show the library, and large objects on small devices | Until the version is erased |
 | The photos that came in a 3MF, up to 24, in `/data/pictures`. Written again as every photo, without their names, which can lead to an account of a social network | Propose them as the picture of a project | Until the version is erased |
 | Prints: date, result, cause, printer, time, filament, the names of the objects that failed, remarks, photos, and who wrote them down | Print again what went well, and add up the filament that they used. **Nothing is written by itself**, and administrators can switch the journal off. | Until they are deleted, then in the trash |
 | Settings of integrations: addresses, prices, those of each material too, and passwords, which are encrypted | Reach what an administrator chose | Until they are changed. A password is forgotten when its address changes |
-| Printers: name, address, an encrypted key, the number of the last job looked at. If you give them: the name that files give it, its price, its upkeep, its hours, its power | Read what they are doing, and count what they cost. **What they do is not kept.** The name of a job that comes from no project is shown to administrators only, and never saved. If someone says which project it comes from, that choice stays until the job ends. Those that files name are listed without being saved | Until they are forgotten |
+| Printers: name, address, an encrypted key or access code, the number of the last job looked at. A Bambu Lab printer has no such number: Slicebook makes one, which says nothing of the name of the print. Of its serial number, only a fingerprint is kept, so that no other printer gets the code. If you give them: the name that files give it, its price, its upkeep, its hours, its power | Read what they are doing, and count what they cost. **What they do is not kept.** The name of a job that comes from no project is shown to administrators only, and never saved. If someone says which project it comes from, that choice stays until the job ends. Those that files name are listed without being saved | Until they are forgotten |
 | Offers: the file of a project that a printer finished, when, how long, how much filament, the objects that were stopped on the printer, and the brand, material and colour of what was in it | Propose to write the print down, with its spools | Until someone answers, 7 days at most |
 | Spools of a print, what it cost and its selling price: name, material, colour and weight of each filament, the prices of that day, and the printer if it has its own | Know what it took. Spoolman may forget a spool, the print does not | Until the print is deleted, then in the trash |
 | Photos | Show the result. Only the picture is kept, see below. A small copy is in `/data/previews`. | Until they are deleted, then in the trash |
@@ -56,7 +56,8 @@ slicer fetches a file that someone opens in it: it gives that version alone, for
 trace. The slicer gets the file as it was sent, with what it says about people.
 
 What is in the heads of a printer is only held in memory while it prints. The number that the chip of a spool carries is never
-asked.
+asked. A Bambu Lab printer keeps no list of its prints: the last 25 that Slicebook saw are held in memory for **Fill in from the
+printer**, and are gone when it stops.
 
 The spools of the Filament page are asked from their manager each time, and not kept. For costs, they are asked at most
 once a minute, while someone looks at a page that shows one, and only kept in memory. The card of a spool
@@ -168,6 +169,7 @@ Settings > Integrations:
 | Spoolman | Questions about its spools, with nothing of yours in them. It is never changed | When spools or their prices are shown, when a print is written down, and after an update from 0.2, to find the spools of its prints again |
 | Cost | Nothing: it is worked out by the server | |
 | Printers (Moonraker) | Questions about what the printer is doing, what is in its heads, its last jobs and, when one has the size of a known file, its content. Never a command | Every 5 seconds to every minute, and when someone fills a print in from the printer |
+| Printers (Bambu Lab) | Its access code, one message that asks for its state, and requests to read three things: the list of its notes about prints, the one of the print under way, and the start of the file that it prints. Never a command. Its serial number is read, and not kept | The state each time that the connection opens, the files when a print starts. In between, the printer says by itself what changes |
 
 The server asks, not the browser: neither Spoolman nor a printer has to be open to the Internet.
 

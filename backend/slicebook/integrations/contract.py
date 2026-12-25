@@ -6,7 +6,7 @@ new word in ``Capability``.
 """
 
 from abc import ABC, abstractmethod
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
@@ -22,7 +22,7 @@ class Capability(StrEnum):
     FILAMENT_SOURCE = "filament_source"
     # Says what a print costs.
     COST_PROVIDER = "cost_provider"
-    # Says what a printer is doing. Only that: nothing is ever sent to it.
+    # Says what a printer is doing. Only that: no order is ever given to it.
     PRINTER_SOURCE = "printer_source"
 
 
@@ -37,6 +37,8 @@ class Problem(StrEnum):
     NOT_READY = "not_ready"
     # Something else answers.
     UNEXPECTED = "unexpected"
+    # A printer of the right kind answers, and it is not the one that was there before.
+    ANOTHER = "another"
     # What was saved does not fit any more.
     SETTINGS = "settings"
     # A mistake in the integration itself.
@@ -83,6 +85,9 @@ class Integration(ABC):
     """An integration that is switched on, with its settings."""
 
     settings_type: ClassVar[type[BaseModel]]
+
+    def close(self) -> None:  # noqa: B027 - most hold nothing
+        """Let go of what is held open. It may still be asked something, and then opens it again."""
 
     def check(self) -> None:  # noqa: B027 - most have nothing to check
         """Raise ``IntegrationError`` when it cannot work."""
@@ -238,12 +243,25 @@ class PrinterActivity(StrEnum):
 
 
 @dataclass(frozen=True)
+class Traces:
+    """What the file of a job has in common with the project that it was sliced from."""
+
+    plate: int
+    # As in ``Drawn`` (metadata/details.py).
+    drawings: Sequence[str] = ()
+    md5: str | None = None
+
+
+@dataclass(frozen=True)
 class Job:
     """The file that a printer works on."""
 
     file: str
     size: int | None = None
     slicer: str | None = None
+    # For the printers that send something else than the file of the project, and let it be read.
+    # It may come a moment after the name: the job is the same.
+    traces: Traces | None = field(default=None, compare=False)
 
 
 @dataclass(frozen=True)
@@ -301,13 +319,28 @@ class Finished:
     id: str
     job: Job
     worked: bool
-    ended_at: datetime
+    # None when nobody was there to see it end, and the printer does not say.
+    ended_at: datetime | None
     seconds: int | None
     filament: list[JobFilament] = field(default_factory=list)
 
 
 class PrinterSource(Integration):
     """Knows what a printer is doing."""
+
+    def expect(self, known: Callable[[str], bool]) -> None:
+        """Be given what recognises the right printer by its ``proof``.
+
+        To ask at each connection, before the printer is told any secret. When it is not the right
+        one, raise ``Problem.ANOTHER``.
+        """
+
+    def proof(self) -> str | None:
+        """What this printer alone can prove, such as the serial number of its certificate.
+
+        None until it has answered, and for the printers that prove nothing.
+        """
+        return None
 
     @abstractmethod
     def state(self) -> PrinterState:
@@ -319,8 +352,11 @@ class PrinterSource(Integration):
 
     @abstractmethod
     def finished(self, after: str | None = None) -> list[Finished]:
-        """The jobs that ended after this one, or all it remembers, the oldest first."""
+        """The jobs that ended after this one, or all it remembers, the oldest first.
+
+        May be asked by several threads at once, also while it says its ``state``.
+        """
 
     @abstractmethod
     def digest(self, job: Job) -> str:
-        """The SHA-256 of a file that is on the printer."""
+        """The SHA-256 of a file that is on the printer. Only asked of a job that has a size."""

@@ -116,6 +116,9 @@ def test_real_files_say_the_same_without_what_is_personal(tmp_path: Path, name: 
     copy = tmp_path / f"clean{extension}"
     copy.write_bytes(_clean(tmp_path, extension, source.read_bytes()))
     before, after = (json.loads(main(path, extension, tmp_path)) for path in (source, copy))
+    for drawn in (*before.get("drawn", []), *after.get("drawn", [])):
+        # Without its dates, a G-code has another one.
+        drawn.pop("md5")
     assert after == {**before, "personal": []}
     assert before["plates"] or extension == ".3mf"
 
