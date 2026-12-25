@@ -13,6 +13,7 @@ from starlette.types import ASGIApp
 from slicebook.core import crypto, http, limits
 from slicebook.core.config import get_settings
 from slicebook.core.database import get_engine
+from slicebook.integrations.spoolman import looks
 from slicebook.main import create_app
 from slicebook.services import backups, checkup, handovers, integrations, passwords, updates
 
@@ -30,6 +31,7 @@ def _forget() -> None:
     checkup.forget()
     handovers.forget()
     integrations.forget()
+    looks.forget()
     updates.forget()
 
 

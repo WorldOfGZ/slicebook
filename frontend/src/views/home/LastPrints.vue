@@ -51,7 +51,7 @@ const addressOf = ({ project_id, print }: PrintInProject) => ({
           {{ about(one) }}<span class="measured">{{ measured(one) }}</span>
           <template v-if="one.print.spools.length" #end>
             <span class="colors" role="img" :aria-label="colors(one)" :title="colors(one)">
-              <UiSwatch v-for="(spool, index) in one.print.spools" :key="index" :color="spool.color" />
+              <UiSwatch v-for="(spool, index) in one.print.spools" :key="index" :color="spool.color" :look="spool.look" />
             </span>
           </template>
         </PictureLink>

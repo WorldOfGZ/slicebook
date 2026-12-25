@@ -11,7 +11,7 @@ import { fail, open, serve } from './server';
 
 const page = new DOMWrapper(document.body);
 const spool = (id: string, name: string, more: Partial<Spool> = {}): Spool => ({
-  id, number: id.split('-')[0] ?? id, name: `Snapmaker SnapSpeed ${name}`, brand: 'Snapmaker', material: 'PLA', color: '#8c9099', left: 900, full: 1000,
+  id, number: id.split('-')[0] ?? id, name: `Snapmaker SnapSpeed ${name}`, brand: 'Snapmaker', material: 'PLA', color: '#8c9099', look: null, left: 900, full: 1000,
   price_per_kg: null, location: 'R1 E1', used_at: null, page: `http://nas:7912/spool/show/${id.split('-')[0]}`, source: 'Spoolman', zero_price: false, ...more,
 });
 const RED = spool('20-1764583200', 'Red', { color: '#e72f1d', left: 68, used_at: '2026-12-19T12:00:00Z' });
@@ -118,6 +118,25 @@ describe('the filament page', () => {
     // What it was used for could not be added up: the rest says enough.
     expect(card.text()).not.toContain('Use over 12 months');
     expect(requests.map(({ route }) => route)).toEqual(['GET /spools', 'GET /prints', 'GET /prints/filament']);
+  });
+
+  it('says in words what the drawing of a spool shows', async () => {
+    const looks: Spool['look'][] = [
+      { colors: ['#fcb8c6', '#fcda94', '#a5d4ca', '#fab293'], side_by_side: false, finishes: ['silk'] },
+      { colors: ['#2b6ef1', '#9c37d3'], side_by_side: true, finishes: [] },
+      { colors: [], side_by_side: false, finishes: ['matte', 'glow'] },
+      null,
+    ];
+    const spools = looks.map((look, at) => spool(String(at + 1), `Kind ${at}`, { look }));
+    const { wrapper } = await start({ 'GET /spools': spools, 'GET /prints': [], 'GET /prints/filament': fail(503, 'network') });
+    const said: string[][] = [];
+    for (const button of wrapper.findAll('li button')) {
+      await button.trigger('click');
+      await flushPromises();
+      said.push(page.findAll('[role="dialog"] dl > div').map((one) => one.text()).filter((text) => /^(Colours|Finish)/.test(text)));
+      if (said.length === 1) expect(page.get('[role="dialog"] .gauge > span').attributes('style')).toContain('linear-gradient');
+    }
+    expect(said).toEqual([['Colours4, one after the other', 'FinishSilk'], ['Colours2, side by side'], ['FinishMatte, Glows in the dark'], []]);
   });
 
   it('keeps the card next to the shelves on a wide screen', async () => {

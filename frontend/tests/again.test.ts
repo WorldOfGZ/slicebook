@@ -42,7 +42,7 @@ const GCODE = file('gcode', 'arm.gcode', 'sliced', [version(1, { details: detail
 const print = (id: string, more: Partial<Print> = {}): Print => ({
   id, printed_at: '2026-11-03T20:15:00Z', result: 'success', cause: null, version: { file_id: 'gcode', number: 1 }, file_name: 'arm.gcode', number: 1,
   plate: null, printer: 'Workshop printer', seconds: 8340, grams: 38.4, notes: 'Solid.', author: 'owner', photos: [], cost: null, failed_pieces: [], lost: null, lost_cost: null,
-  spools: [{ id: '1', source: 'Spoolman', name: 'Halden Yellow', material: 'PETG', color: '#f0b010', grams: 38.4 }], ...more,
+  spools: [{ id: '1', source: 'Spoolman', name: 'Halden Yellow', material: 'PETG', color: '#f0b010', look: null, grams: 38.4 }], ...more,
 });
 const project = (files: ProjectFile[], prints: Print[] = [], role: Project['role'] = 'owner'): Project => ({
   id: 'p1', title: 'Camera mount', description: '', status: 'active', role, tags: [], cover: null, folder: 'camera-mount',
@@ -50,7 +50,7 @@ const project = (files: ProjectFile[], prints: Print[] = [], role: Project['role
   members: [{ user_id: 'owner-id', username: 'owner', role: 'owner' }],
 });
 const spool = (id: string, more: Partial<Spool> = {}): Spool => ({
-  id, number: id, name: 'Halden Yellow', brand: 'Halden', material: 'PETG', color: '#f0b010', left: 640, full: 1000, price_per_kg: null,
+  id, number: id, name: 'Halden Yellow', brand: 'Halden', material: 'PETG', color: '#f0b010', look: null, left: 640, full: 1000, price_per_kg: null,
   location: 'Shelf 1', used_at: null, page: null, source: 'Spoolman', zero_price: false, ...more,
 } as Spool);
 const worth = (total: number): Cost => ({ total, currency: 'EUR', parts: { filament: total }, basis: {}, sale: null, filaments: [] });

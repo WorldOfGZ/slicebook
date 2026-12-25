@@ -3,7 +3,6 @@
 Checked against the REST API of Spoolman 0.27.
 """
 
-import re
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
@@ -11,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr, StringConstraints,
 
 from slicebook.integrations.contract import FilamentSource, IntegrationError, Problem, Spool
 from slicebook.integrations.outgoing import Address, Outgoing
+from slicebook.integrations.spoolman import looks
 
 # Where a browser finds it, when it is not where the server does. Not an ``Address``: nothing is
 # sent there, so changing it does not make the password to be typed again.
@@ -20,7 +20,6 @@ _PageAddress = Annotated[
         strip_whitespace=True, max_length=300, pattern=r"^(https?://[^\s/?#@]+(/[^\s?#]*)?)?$"
     ),
 ]
-_COLOR = re.compile(r"^#?([0-9a-fA-F]{6})")
 
 
 class Settings(BaseModel):
@@ -49,6 +48,9 @@ class _Filament(_Known):
     weight: float | None = None
     color_hex: str | None = None
     multi_color_hexes: str | None = None
+    multi_color_direction: str | None = None
+    # Its number in the catalogue, when it was added from there.
+    external_id: str | None = None
 
 
 class _Spool(_Known):
@@ -77,7 +79,8 @@ class Spoolman(FilamentSource):
     def __init__(self, settings: Settings) -> None:
         password = settings.password.get_secret_value() if settings.password else ""
         login = (settings.username, password) if settings.username or password else None
-        self._server = Outgoing(f"{settings.address.rstrip('/')}/api/v1", login)
+        self._address = settings.address.rstrip("/")
+        self._server = Outgoing(f"{self._address}/api/v1", login)
         self._pages = (settings.page_address or settings.address).rstrip("/")
 
     def check(self) -> None:
@@ -90,7 +93,13 @@ class Spoolman(FilamentSource):
         if not isinstance(answer, list):
             raise IntegrationError(Problem.UNEXPECTED)
         found = [self._read(_Spool, one) for one in answer]
-        return [_describe(one, self._pages) for one in found if not one.archived]
+        there = [one for one in found if not one.archived]
+        finishes = self._finishes() if any(one.filament.external_id for one in there) else {}
+        return [_describe(one, self._pages, finishes) for one in there]
+
+    def _finishes(self) -> looks.Finishes:
+        """From the catalogue that Spoolman keeps: nobody else is asked."""
+        return looks.catalogued(self._address, lambda: self._server.get("/external/filament"))
 
     @staticmethod
     def _read[T: BaseModel](kind: type[T], data: Any) -> T:
@@ -100,19 +109,24 @@ class Spoolman(FilamentSource):
             raise IntegrationError(Problem.UNEXPECTED) from exc
 
 
-def _describe(spool: _Spool, pages: str) -> Spool:
+def _describe(spool: _Spool, pages: str, finishes: looks.Finishes) -> Spool:
     filament = spool.filament
     vendor = filament.vendor.name if filament.vendor else None
     words = [word for word in (vendor, filament.name) if word]
-    # Several colours on one spool: the first one.
-    color = _COLOR.match(filament.color_hex or filament.multi_color_hexes or "")
+    color, look = looks.look(
+        # People write the finish in one or the other.
+        f"{filament.name or ''} {filament.material or ''}",
+        filament.multi_color_hexes or filament.color_hex or "",
+        side_by_side=filament.multi_color_direction == "coaxial",
+        finishes=finishes.get(filament.external_id or "", frozenset()),
+    )
     added = _utc(spool.registered)
     return Spool(
         # When the last spool is deleted, the next one gets its number.
         id=f"{spool.id}-{int(added.timestamp())}" if added else str(spool.id),
         name=" ".join(words) or filament.material or f"#{spool.id}",
         material=filament.material,
-        color=f"#{color[1].lower()}" if color else None,
+        color=color,
         left=spool.remaining_weight,
         price_per_kg=_price(spool),
         location=spool.location or None,
@@ -123,6 +137,7 @@ def _describe(spool: _Spool, pages: str) -> Spool:
         added_at=added,
         page=f"{pages}/spool/show/{spool.id}",
         zero_price=spool.price == 0 and _price(spool) is not None,
+        look=look,
     )
 
 

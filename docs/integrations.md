@@ -24,6 +24,19 @@ down, and the **Filament** page shows them all.
 - **Slicebook only reads Spoolman, and never changes anything there.** A print says which spools it used, but not what is left
   on them: a file knows nothing of a purge by hand, nor of a filament that was cut. Spools are added and corrected in Spoolman.
 
+### Colours and finishes
+
+Slicebook draws your spools with what Spoolman says of their filament:
+
+- **Several colours**: choose **Multi** for the colour of the filament in Spoolman, then add each of them. **Longitudinal** is for a
+  colour that changes along the filament, **Coextruded** for colours that run side by side.
+- **The finish** comes from the catalogue of Spoolman, for the filaments that you added from there. Otherwise, Slicebook reads it in the
+  name or the material: silk, matte, translucent, transparent, clear, glow, marble, sparkle or glitter. A filament called
+  "Silk Rainbow" needs nothing more.
+
+A change shows the next time that you open the **Filament** page. The prints that are written down already keep the look that their
+spool had.
+
 Another manager of spools? If it has an API, it can be [added](dev/integrations.md).
 
 ## Cost

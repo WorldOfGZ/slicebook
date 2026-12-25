@@ -25,7 +25,7 @@ function useOf(steps: [when: string, grams: number, lost?: number][], more: Part
   const total = { grams: sum('grams'), lost: sum('lost') };
   return {
     first: at(2026, 1), prints: 12, silent: 0, total, paid: null, steps: all,
-    filaments: [{ name: 'Halden Rust', material: 'PLA', color: '#cf5a2b', ...total }],
+    filaments: [{ name: 'Halden Rust', material: 'PLA', color: '#cf5a2b', look: null, ...total }],
     materials: [{ material: 'PLA', ...total }], ...more,
   };
 }
@@ -145,9 +145,9 @@ describe('the statistics of the filament', () => {
 
   it('ranks filaments and materials, the most used first', async () => {
     const filaments = Array.from({ length: 13 }, (_, index) => ({
-      name: index === 1 ? null : `Halden ${index}`, material: index === 2 ? null : 'PLA', color: null, grams: 1000 - 50 * index, lost: index ? 0 : 230,
+      name: index === 1 ? null : `Halden ${index}`, material: index === 2 ? null : 'PLA', color: null, look: null, grams: 1000 - 50 * index, lost: index ? 0 : 230,
     }));
-    filaments.push({ name: null, material: null, color: null, grams: 5, lost: 0 });
+    filaments.push({ name: null, material: null, color: null, look: null, grams: 5, lost: 0 });
     const materials = [{ material: 'PLA', grams: 900, lost: 0 }, { material: null, grams: 90, lost: 0 }];
     await start({ 'GET /prints/filament': useOf(YEAR, { filaments, materials }) });
     const rows = () => page.findAll('.filaments li').map((one) => one.text());
@@ -226,7 +226,7 @@ describe('the statistics of the filament', () => {
 
   it('does without anything that knows the spools', async () => {
     spoolsKnown = false;
-    const plain = { name: null, material: 'PLA', grams: 20, lost: 0 };
+    const plain = { name: null, material: 'PLA', look: null, grams: 20, lost: 0 };
     const filaments = [{ ...plain, color: '#ffd200' }, { ...plain, color: '#1f4fd0' }, { ...plain, color: null }, { ...plain, material: null, color: null }];
     const used = useOf(YEAR, { filaments });
     const { requests } = await start({ 'GET /prints/filament': used }, '/filament');
@@ -251,7 +251,7 @@ describe('the statistics of the filament', () => {
 
 describe('the use of a spool', () => {
   const RUST: Spool = {
-    id: '8-1', number: '8', name: 'Halden Rust', brand: 'Halden', material: 'PLA', color: '#cf5a2b', left: 270, full: 1000,
+    id: '8-1', number: '8', name: 'Halden Rust', brand: 'Halden', material: 'PLA', color: '#cf5a2b', look: null, left: 270, full: 1000,
     price_per_kg: null, location: null, used_at: null, page: null, source: 'Spoolman', zero_price: false,
   };
   const opened = async (use: FilamentUse, more: Partial<Spool> = {}) => {

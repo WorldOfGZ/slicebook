@@ -241,6 +241,7 @@ describe('what a version costs', () => {
       ]);
       // A colour that nobody told is not drawn.
       expect(dialog.findAll('.color')).toHaveLength(4);
+      expect(dialog.get('.color').attributes('style')).toBe('background: rgb(231, 47, 29);');
     });
 
     it('does not say the same amount twice for a single one', async () => {

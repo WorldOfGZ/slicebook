@@ -115,6 +115,10 @@ When there is a doubt, nothing is chosen, and the likeliest spools come first in
 The **Filament** page shows your spools on their shelves: their colour, what is left, what runs out and whether another one waits.
 It also says which prints each one was used for.
 
+A filament of several colours shows all of them: rings that melt into each other when the colour changes along the filament, stripes
+when the colours run side by side. Silk, translucent, sparkle, marble and glow in the dark show too. If a spool does not look
+right, [correct it in Spoolman](integrations.md#colours-and-finishes).
+
 ![The Filament page: spools on their shelves, with their colour and what is left](images/filament.webp)
 
 What is left comes from Spoolman, and Slicebook never changes it. If Spoolman does not answer, the print is written down

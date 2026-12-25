@@ -8,7 +8,8 @@ import SpoolPicture from '@/components/SpoolPicture.vue';
 import UiButton from '@/components/UiButton.vue';
 import UiStatus from '@/components/UiStatus.vue';
 import { useDates, useMeasures } from '@/i18n/format';
-import { drawnColor, havePlaces, isLow, shareOf } from '@/spools';
+import { barOf } from '@/looks';
+import { havePlaces, isLow, shareOf } from '@/spools';
 import { useSession } from '@/stores/session';
 
 import { useSpare } from './spare';
@@ -23,10 +24,15 @@ const session = useSession();
 
 const spareText = useSpare();
 const spare = computed(() => spareText(props.spool, props.spools));
+const look = computed(() => props.spool.look);
 const facts = computed(() =>
   Object.entries({
     material: props.spool.material,
     brand: props.spool.brand,
+    // The drawing says it to those who can see it.
+    colors: look.value && look.value.colors.length > 0 &&
+      t(look.value.side_by_side ? 'filament.side_by_side' : 'filament.in_turn', { n: look.value.colors.length }),
+    finish: look.value?.finishes.map((one) => t(`finish.${one}`)).join(', '),
     place: props.spool.location ?? (havePlaces(props.spools) && t('filament.nowhere')),
     used: props.spool.used_at ? day(props.spool.used_at) : t('filament.never'),
     number: props.spool.number,
@@ -63,7 +69,7 @@ watch(
       <span class="left">{{ spool.left === null ? t('filament.unknown') : weight(spool.left) }}</span>
       <span v-if="spool.left !== null && spool.full" class="muted">{{ t('filament.of', { weight: weight(spool.full) }) }}</span>
       <span v-if="spool.left !== null" class="gauge" aria-hidden="true">
-        <span :style="{ width: `${shareOf(spool) * 100}%`, background: drawnColor(spool.color) }" />
+        <span :style="{ width: `${shareOf(spool) * 100}%`, background: barOf(spool) }" />
       </span>
       <UiStatus v-if="isLow(spool)" kind="warning">{{ t('filament.low') }}</UiStatus>
       <p v-if="spare">{{ spare }}</p>

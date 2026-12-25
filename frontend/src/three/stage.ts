@@ -11,8 +11,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { paint, type Surface, visible } from './surface';
 
 /** The same angle and the same light for every object: docs/DESIGN.md. */
-const VIEW = new Vector3(1, -1, 0.82).normalize();
-const LIGHT = new Vector3(-0.55, -0.8, 1.15).normalize();
+export const VIEW = new Vector3(1, -1, 0.82).normalize();
+export const LIGHT = new Vector3(-0.55, -0.8, 1.15).normalize();
 const FIELD = 20;
 /** Lights drawn one after the other, to soften what they show of the object once nothing moves. */
 const SAMPLES = 40;

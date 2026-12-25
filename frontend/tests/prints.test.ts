@@ -104,7 +104,7 @@ describe('writing a print down', () => {
   });
 
   it('shows the spools and the cost of a print', async () => {
-    const spool = { id: '1', source: 'Spoolman', name: 'Prusament Orange', material: 'PETG', color: '#f0b010', grams: 41.2 };
+    const spool = { id: '1', source: 'Spoolman', name: 'Prusament Orange', material: 'PETG', color: '#f0b010', look: null, grams: 41.2 };
     const print: Print = {
       ...PRINT, cost: { total: 1.3, currency: 'EUR', parts: { filament: 1.3 }, basis: {}, sale: null, filaments: [] },
       spools: [spool, { ...spool, id: '2', name: 'Galaxy' }],
@@ -610,7 +610,7 @@ describe('home', () => {
   });
 
   it('sums each print up in one line, that leads to its file', async () => {
-    const used = (name: string, color: string | null) => ({ id: name, source: 'Spoolman', name, material: 'PLA', color, grams: 5 });
+    const used = (name: string, color: string | null) => ({ id: name, source: 'Spoolman', name, material: 'PLA', color, look: null, grams: 5 });
     serve({
       ...routes,
       'GET /prints': [

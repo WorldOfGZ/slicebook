@@ -1,6 +1,8 @@
 """Integrations: switched on without a restart, and never in the way."""
 
+import io
 import time
+import zipfile
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 from typing import Any
@@ -13,6 +15,7 @@ from metadata.test_readers import _bambu
 from pydantic import BaseModel
 from sqlalchemy import select, update
 
+from slicebook.core.config import get_settings
 from slicebook.core.database import open_database
 from slicebook.integrations import catalogue
 from slicebook.integrations.contract import Capability, FilamentSource, Manifest, Spool
@@ -283,6 +286,73 @@ def test_an_older_print_keeps_its_date(admin: Browser, spoolman: FakeSpoolman) -
         assert db.scalars(select(Print.updated_at)).all() == [written]
 
 
+# What the pretend server says of the second one.
+TWO_COLORS = {"colors": ["#111111", "#ff0000"], "side_by_side": False, "finishes": []}
+
+
+def test_a_print_keeps_what_its_spools_look_like(admin: Browser, spoolman: FakeSpoolman) -> None:
+    """Every colour, and not only the first one. An export has them too."""
+    _switch(admin, "spoolman", address=spoolman.address)
+    _switch(admin, "cost")
+    assert [one["look"] for one in admin.send("GET", "/spools").json()] == [None, TWO_COLORS]
+    project = new_project(admin)
+    chosen = [{"id": ORANGE, "grams": 41.2}, {"id": GALAXY, "grams": 5}]
+    entry = _write(admin, project, spools=chosen)
+    assert [one["look"] for one in entry["spools"]] == [None, TWO_COLORS]
+    assert [one["look"] for one in entry["cost"]["filaments"]] == [None, TWO_COLORS]
+    between = ["2020-01-01T00:00:00Z", "2100-01-01T00:00:00Z"]
+    use = admin.send("GET", "/prints/filament?" + "&".join(f"between={one}" for one in between))
+    assert [one["look"] for one in use.json()["filaments"]] == [None, TWO_COLORS]
+
+    (kept,) = manifest(project)["prints"]
+    assert "look" not in kept["spools"][0]
+    assert kept["spools"][1]["look"] == TWO_COLORS
+    content = admin.send_raw(f"/projects/{project['id']}/export").content
+    with zipfile.ZipFile(io.BytesIO(content)) as exported:
+        exported.extractall(get_settings().library_dir / "_import")
+    started = admin.send("POST", "/imports", {"name": "desk-lamp", "title": "Copy"})
+    assert started.status_code == 202, started.text
+    job: dict[str, Any] = {}
+    for _ in range(400):
+        job = admin.send("GET", "/imports").json()[0]["job"]
+        if job["state"] == "done":
+            break
+        time.sleep(0.05)
+    (copy,) = reload(admin, {"id": job["project_id"]})["prints"]
+    assert [one["look"] for one in copy["spools"]] == [None, TWO_COLORS]
+    assert [one["look"] for one in copy["cost"]["filaments"]] == [None, TWO_COLORS]
+
+
+def test_older_prints_get_the_look_of_their_spools(admin: Browser, spoolman: FakeSpoolman) -> None:
+    """They were written down with one colour. One that is gone since keeps it alone."""
+    _switch(admin, "spoolman", address=spoolman.address)
+    project = new_project(admin)
+    chosen = [{"id": ORANGE, "grams": 41.2}, {"id": GALAXY, "grams": 5}]
+    _write(admin, project, spools=chosen)
+
+    def looks() -> list[object]:
+        (entry,) = reload(admin, project)["prints"]
+        return [one["look"] for one in entry["spools"]]
+
+    with open_database() as db:
+        (entry,) = db.scalars(select(Print))
+        entry.spools = [
+            {name: value for name, value in used.items() if name != "look"} for used in entry.spools
+        ]
+        db.commit()
+    assert looks() == [None, None]
+    gone = spoolman.spools.pop(2)
+    assert _settle()
+    assert looks() == [None, None]
+    spoolman.spools[2] = gone
+    assert _settle()
+    assert looks() == [None, TWO_COLORS]
+    # Each one has its answer now: there is nothing left to ask.
+    spoolman.asked.clear()
+    assert _settle()
+    assert spoolman.asked == []
+
+
 class _Nothing(BaseModel):
     """No settings."""
 
@@ -398,6 +468,7 @@ def test_costs_of_files_and_prints(admin: Browser, spoolman: FakeSpoolman) -> No
                 "name": None,
                 "material": "PETG",
                 "color": "#f0b010",
+                "look": None,
                 "grams": 41.2,
                 "price_per_kg": 20,
                 "price": 0.82,

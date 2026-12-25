@@ -90,6 +90,8 @@ def _used(spool: spools.Used, source: str | None) -> UsedSpool:
     other = source is not None and spool["source"] != source
     return UsedSpool.model_validate(
         {
+            # Those of an import, or of a spool that is gone since, never had one.
+            "look": None,
             **spool,
             "id": "" if other else spool["id"],
             "source": spools.source_name(spool["source"]),

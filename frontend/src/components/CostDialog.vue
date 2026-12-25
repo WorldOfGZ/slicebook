@@ -2,10 +2,11 @@
 import { computed } from 'vue';
 import { I18nT, useI18n } from 'vue-i18n';
 
-import type { Cost } from '@/api/client';
+import type { Cost, FilamentLook } from '@/api/client';
 import UiDialog from '@/components/UiDialog.vue';
 import UiStatus from '@/components/UiStatus.vue';
 import { useMeasures } from '@/i18n/format';
+import { swatchOf } from '@/looks';
 import { shortNames } from '@/spools';
 
 /**
@@ -22,7 +23,7 @@ interface Line {
   amount: string;
   how?: string;
   /** What it is made of, when there are several things, or one that has a colour. */
-  parts?: { name?: string | null; color: string | null; amount?: string; how: string }[];
+  parts?: { name?: string | null; color: string | null; look?: FilamentLook | null; amount?: string; how: string }[];
   warning?: string;
 }
 type Values = Record<string, string | number | false | undefined>;
@@ -51,6 +52,7 @@ const filaments = computed(() => {
   return found.map((one, id) => ({
     name: names.get(String(id)) ?? one.material,
     color: one.color,
+    look: one.look ?? null,
     // One alone costs what the line says already.
     amount: found.length > 1 ? money(one.price, currency) : undefined,
     how: [
@@ -130,7 +132,7 @@ const blocks = computed(() => [
             <dd class="amount">{{ line.amount }}</dd>
             <dd v-if="line.how" class="muted">{{ line.how }}</dd>
             <dd v-for="(part, index) in line.parts" :key="index" class="muted part">
-              <span v-if="part.color" class="color" :style="{ background: part.color }" />
+              <span v-if="part.color" class="color" :style="{ background: swatchOf(part) }" />
               <I18nT v-if="part.name" keypath="cost.filament_named" tag="span" class="of" scope="global">
                 <template #name><span class="name">{{ part.name }}</span></template>
                 <template #how>{{ part.how }}</template>

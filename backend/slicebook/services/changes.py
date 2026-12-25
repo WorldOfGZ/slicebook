@@ -198,6 +198,7 @@ def _describe(project: Project) -> dict[str, Any]:
                 "lost": entry.lost,
                 "spools": [
                     {name: used[name] for name in ("name", "material", "color", "grams")}
+                    | ({"look": used["look"]} if used.get("look") else {})
                     for used in entry.spools
                     if used["grams"]
                 ],

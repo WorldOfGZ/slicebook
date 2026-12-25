@@ -60,6 +60,7 @@ class OfFilament(OfMaterial):
     # Of its spools. None when no spool was chosen.
     name: str | None = field(kw_only=True)
     color: str | None = field(kw_only=True)
+    look: dict[str, Any] | None = None
 
 
 @dataclass
@@ -134,13 +135,16 @@ def add_up(db: Session, user: User, between: Sequence[datetime], spool: str | No
         for part in parts:
             filament, name = part.filament, part.spool["name"] if part.spool else None
             material = material_name(filament.material or "")
+            kind = by_filament.setdefault(
+                (name, material, filament.color),
+                OfFilament(name=name, material=filament.material, color=filament.color),
+            )
+            # Older prints only have one colour of it.
+            kind.look = kind.look or (part.spool or {}).get("look")
             for amount in (
                 found.total,
                 step,
-                by_filament.setdefault(
-                    (name, material, filament.color),
-                    OfFilament(name=name, material=filament.material, color=filament.color),
-                ),
+                kind,
                 by_material.setdefault(material, OfMaterial(material=filament.material)),
             ):
                 amount.add(filament.grams, share)

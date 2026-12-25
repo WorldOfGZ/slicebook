@@ -31,6 +31,7 @@ from sqlalchemy.orm import Session
 from slicebook.core.database import open_database
 from slicebook.core.errors import AppError, ErrorCode
 from slicebook.core.logging import get_logger
+from slicebook.integrations.contract import Finish
 from slicebook.models import (
     CENTRED,
     Cause,
@@ -192,10 +193,17 @@ class _Hardware(_Known):
 type _Color = Annotated[str, StringConstraints(pattern=r"^#[0-9a-f]{6}$")]
 
 
+class _Look(_Known):
+    colors: Annotated[list[_Color], Field(max_length=20)] = []
+    side_by_side: bool = False
+    finishes: Annotated[list[Finish], Field(max_length=len(Finish))] = []
+
+
 class _Spool(_Known):
     name: Annotated[str, StringConstraints(max_length=200)]
     material: Annotated[str, StringConstraints(max_length=100)] | None = None
     color: _Color | None = None
+    look: _Look | None = None
     grams: Annotated[float, Field(gt=0, le=100_000)]
 
 
@@ -213,6 +221,7 @@ class _FilamentCost(_Known):
     name: Annotated[str, StringConstraints(max_length=200)] | None = None
     material: Annotated[str, StringConstraints(max_length=100)] | None = None
     color: _Color | None = None
+    look: _Look | None = None
     grams: _Amount
     price_per_kg: _Amount
     price: _Amount

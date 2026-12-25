@@ -7,6 +7,7 @@ import UiButton from '@/components/UiButton.vue';
 import UiField from '@/components/UiField.vue';
 import UiSelect from '@/components/UiSelect.vue';
 import { useMeasures } from '@/i18n/format';
+import { swatchOf } from '@/looks';
 
 import { blank, type Ended, type Row, servedFor } from './filament';
 
@@ -29,6 +30,10 @@ const options = computed(() =>
   })),
 );
 const found = (id: string) => props.spools.find((one) => one.id === id);
+const painted = (row: Row) => {
+  const spool = found(row.spool);
+  return spool?.color ? spool : row;
+};
 function optionsOf({ spool, kept, likely = [] }: Row) {
   const none = { value: '', label: t('spools.none') };
   // One that its manager does not have any more: a print keeps it.
@@ -76,7 +81,7 @@ function change(index: number, more: Partial<Row>): void {
       <span>{{ t('spools.grams') }}</span>
     </div>
     <div v-for="(row, index) in rows" :key="index" class="row">
-      <span class="swatch" :style="{ background: (found(row.spool)?.color ?? row.color) || 'none' }" />
+      <span class="swatch" :style="{ background: swatchOf(painted(row)) }" />
       <div class="spool">
         <UiSelect
           :model-value="row.spool"

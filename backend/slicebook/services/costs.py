@@ -88,6 +88,8 @@ class _Known(NamedTuple):
     # Of whom the price is, when the spools gave it.
     price_of: str = ""
     zero_price: bool = False
+    # Of its spool, as it is kept.
+    look: dict[str, Any] | None = None
 
 
 def _look(spools: Shelf, one: Filament) -> _Known:
@@ -98,7 +100,8 @@ def _look(spools: Shelf, one: Filament) -> _Known:
     used, spool = Used(one.grams, price.per_kg, material), price.spool
     if spool is None:
         return _Known(used, None, one.material, one.color, "spools")
-    return _Known(used, spool.name, one.material, one.color, "spool", spool.zero_price)
+    look = asdict(spool.look) if spool.look else None
+    return _Known(used, spool.name, one.material, one.color, "spool", spool.zero_price, look)
 
 
 def _chosen(spools: Shelf, spool: dict[str, Any]) -> _Known:
@@ -107,9 +110,9 @@ def _chosen(spools: Shelf, spool: dict[str, Any]) -> _Known:
     if spool["price_per_kg"] is None:
         # Without its colour: another spool would pass for this one.
         found = _look(spools, Filament(grams, material))
-        return found._replace(name=spool["name"], color=spool["color"])
+        return found._replace(name=spool["name"], color=spool["color"], look=spool.get("look"))
     used = Used(grams, spool["price_per_kg"], material_name(material or ""))
-    return _Known(used, spool["name"], material, spool["color"], "spool")
+    return _Known(used, spool["name"], material, spool["color"], "spool", look=spool.get("look"))
 
 
 def _typed(provider: CostProvider, values: Values) -> BaseModel | None:
@@ -140,6 +143,7 @@ def _priced(
                 "name": known.name,
                 "material": known.material,
                 "color": known.color,
+                "look": known.look,
                 "grams": round(known.used.grams, 2),
                 "price_per_kg": round(cost.price_per_kg, 2),
                 "price": cost.price,

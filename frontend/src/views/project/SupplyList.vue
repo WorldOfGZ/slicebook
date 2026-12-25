@@ -5,7 +5,7 @@ import type { Spool } from '@/api/client';
 import UiStatus from '@/components/UiStatus.vue';
 import UiSwatch from '@/components/UiSwatch.vue';
 import { useMeasures } from '@/i18n/format';
-import { drawnColor } from '@/spools';
+import { barOf } from '@/looks';
 
 import type { Supply } from './again';
 
@@ -22,6 +22,12 @@ const { grams, weight } = useMeasures();
 const SPARE = 10;
 const nameOf = ({ row, spool }: Supply) =>
   (spool ? [spool.name, spool.material] : [row.kept?.name, row.material]).filter(Boolean).join(', ');
+
+/** As its spool looks, or else as the last print or the file says. */
+const painted = ({ row, spool }: Supply) => {
+  const { color, look } = spool?.color ? spool : row;
+  return { color, look };
+};
 
 function verdict({ row, spool, missing }: Supply): { kind: 'success' | 'warning'; text: string } | undefined {
   if (!spool) return { kind: 'warning', text: t('reprint.no_spool') };
@@ -56,10 +62,10 @@ function gauge(row: Supply['row'], { left, full }: Spool): string[] | undefined 
 <template>
   <ul>
     <li v-for="(one, index) in supplies" :key="index">
-      <strong><UiSwatch :color="one.spool?.color ?? one.row.color" />{{ nameOf(one) }}</strong>
+      <strong><UiSwatch v-bind="painted(one)" />{{ nameOf(one) }}</strong>
       <span v-if="one.spool && gauge(one.row, one.spool)" class="gauge" aria-hidden="true">
         <span :style="{ width: gauge(one.row, one.spool)?.[0] }" class="taken" />
-        <span :style="{ width: gauge(one.row, one.spool)?.[1], background: drawnColor(one.spool.color) }" class="left" />
+        <span :style="{ width: gauge(one.row, one.spool)?.[1], background: barOf(one.spool) }" class="left" />
       </span>
       <UiStatus v-if="known && verdict(one)" :kind="verdict(one)?.kind">{{ verdict(one)?.text }}</UiStatus>
       <span class="muted">{{ told(one) }}</span>

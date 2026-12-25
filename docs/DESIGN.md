@@ -132,6 +132,11 @@ Everything else is grey. The yellow is the application's own: it does not follow
   card opens that page in another tab.
 - Spools are drawn beforehand in grey (`frontend/scripts/draw-spools.mjs`), and the browser puts the colour:
   a shelf costs nothing to a phone.
+- A filament of several colours looks as it does on the spool: rings that melt into each other when one colour comes after the
+  other, crisp stripes when they run side by side. Silk shines across its turns, what is translucent lets the spool show
+  through, and what glows has no shade. Matte is how every spool is drawn. Chosen by the maintainer in December 2026, among three.
+- A swatch and a bar follow the same rule: melted or striped, and never a finish, which would not show on so little. The card
+  says in words what the drawing shows.
 
 ## Home
 

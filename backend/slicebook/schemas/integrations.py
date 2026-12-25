@@ -5,6 +5,7 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field
 
 from slicebook.integrations.contract import Capability, Problem, Suggestion
+from slicebook.schemas.filament import FilamentLook
 from slicebook.services.integration_settings import Kind
 
 type SettingValue = str | float | dict[str, float | None] | None
@@ -102,7 +103,8 @@ class SpoolView(BaseModel):
     number: str = Field(description="What it is called where it is managed")
     name: str
     material: str | None
-    color: str | None = Field(description="As #rrggbb")
+    color: str | None = Field(description="As #rrggbb. The first one when there are several")
+    look: FilamentLook | None = Field(description="Null when it is one plain colour")
     left: float | None = Field(description="In grams")
     full: float | None = Field(description="What a new one holds, in grams")
     price_per_kg: float | None

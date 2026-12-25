@@ -276,7 +276,7 @@ describe('integrations', () => {
 });
 
 const spool = (id: string, material: string, color: string | null, left: number | null = 500): Spool => ({
-  id, number: id, name: `Spool ${id}`, material, color, left, location: null, brand: null, full: 1000, price_per_kg: null, used_at: null, page: null, source: null, zero_price: false,
+  id, number: id, name: `Spool ${id}`, material, color, look: null, left, location: null, brand: null, full: 1000, price_per_kg: null, used_at: null, page: null, source: null, zero_price: false,
 });
 const plate = (...filaments: Plate['filaments']): Plate => ({
   number: 1, name: '', seconds: 3600, grams: 50, layers: null, objects: [], picture: false, pieces: [], filaments,
@@ -358,7 +358,7 @@ describe('filament', () => {
   });
 
   it('is read again from a print, with what no spool gave', () => {
-    const used = { id: '1', source: 'Spoolman', name: 'Orange', material: 'PETG', color: '#f0b010', grams: 30 };
+    const used = { id: '1', source: 'Spoolman', name: 'Orange', material: 'PETG', color: '#f0b010', look: null, grams: 30 };
     const print = { grams: 40.5, spools: [used, { ...used, id: '', grams: 4 }] } as Print;
     expect(written(print).map(({ spool: id, grams }) => [id, grams])).toEqual([['1', '30'], ['', '6.5']]);
     expect(written({ grams: null, spools: [] } as unknown as Print)).toEqual([blank()]);

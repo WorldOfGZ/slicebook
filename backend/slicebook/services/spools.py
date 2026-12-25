@@ -8,7 +8,7 @@ spool elsewhere. While another integration is switched on, it stays as it is.
 """
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from typing import Any
 
 from sqlalchemy import select, update
@@ -99,17 +99,22 @@ def _describe(source: str, spool_id: str, spool: Spool | None) -> Used:
         "name": spool.name if spool else f"#{number_of(spool_id)}",
         "material": spool.material if spool else None,
         "color": spool.color if spool else None,
+        "look": _look(spool) if spool else None,
         "price_per_kg": spool.price_per_kg if spool else None,
         "grams": 0,
     }
 
 
-def settle(db: Session) -> bool:
-    """Tell the spools of older prints from the ones that got their number since.
+def _look(spool: Spool) -> dict[str, Any] | None:
+    return asdict(spool.look) if spool.look else None
 
-    Prints only had this number before 0.3. A spool that was added after someone last touched the
-    print is another one. One that is not there, or not any more, stays as it is. False while
-    nothing that knows the spools answers.
+
+def settle(db: Session) -> bool:
+    """Complete the spools of older prints, with what is known of them now.
+
+    Prints only had the number of a spool before 0.3. A spool that was added after someone last
+    touched the print is another one. Before 0.4, they only had one colour of it. One that is not
+    there, or not any more, stays as it is. False while nothing that knows the spools answers.
     """
     source = integrations.switched_on(db, FilamentSource)
     if source is None:
@@ -118,15 +123,22 @@ def settle(db: Session) -> bool:
     def alone(used: Used) -> bool:
         return used["source"] == source[0] and number_of(used["id"]) == used["id"]
 
-    older = [entry for entry in db.scalars(select(Print)) if any(map(alone, entry.spools))]
+    def plain(used: Used) -> bool:
+        return used["source"] == source[0] and "look" not in used
+
+    older = [
+        entry
+        for entry in db.scalars(select(Print))
+        if any(alone(used) or plain(used) for used in entry.spools)
+    ]
     if not older:
         return True
     try:
-        there = {
-            number_of(one.id): one for one in integrations.ask(source, lambda one: one.spools())
-        }
+        answer = integrations.ask(source, lambda one: one.spools())
     except IntegrationError:
         return False
+    there = {number_of(spool.id): spool for spool in answer}
+    looks = {spool.id: _look(spool) for spool in answer}
     for entry in older:
         ids = {
             number: spool.id
@@ -136,6 +148,10 @@ def settle(db: Session) -> bool:
         found = [
             {**used, "id": ids.get(used["id"], used["id"])} if alone(used) else used
             for used in entry.spools
+        ]
+        found = [
+            {**used, "look": looks[used["id"]]} if plain(used) and used["id"] in looks else used
+            for used in found
         ]
         # Nobody touched it: its date stays, for the spools that are still to be told apart. What
         # someone wrote while the answer was on its way stays too.
