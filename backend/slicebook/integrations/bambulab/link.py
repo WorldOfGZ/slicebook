@@ -64,6 +64,8 @@ def _understood() -> Iterator[None]:
 def _trusting() -> ssl.SSLContext:
     """Its certificate holds a serial number, where others hold an address."""
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    # Python has it by default, unless it was built otherwise. The printers know it.
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
     context.check_hostname = False
     context.load_verify_locations(AUTHORITIES)
     return context

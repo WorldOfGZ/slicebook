@@ -2,11 +2,13 @@
 
 import json
 import socket
+import ssl
 import struct
 import time
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import pytest
 from integrations.bambulab import CODE, SERIAL, FakeBambu, fake_bambu, published
@@ -336,6 +338,30 @@ def test_a_certificate_without_a_serial_number(
     with fake_bambu(monkeypatch, tmp_path, serial) as fake:
         assert _problem(_reader()) == Problem.UNEXPECTED
         assert fake.asked == []
+
+
+def test_old_versions_of_tls_are_refused(
+    mini: FakeBambu, source: BambuLab, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Also where Python was built to accept them."""
+    make, wrap = ssl.SSLContext.__new__, ssl.SSLContext.wrap_socket
+    lowest: list[int] = []
+
+    def lenient(cls: type[ssl.SSLContext], protocol: int) -> ssl.SSLContext:
+        context = make(cls, protocol)
+        context.minimum_version = ssl.TLSVersion.MINIMUM_SUPPORTED
+        return context
+
+    def watched(context: ssl.SSLContext, line: socket.socket, **how: Any) -> ssl.SSLSocket:
+        if not how.get("server_side"):
+            lowest.append(context.minimum_version)
+        return wrap(context, line, **how)
+
+    monkeypatch.setattr(ssl.SSLContext, "__new__", lenient)
+    monkeypatch.setattr(ssl.SSLContext, "wrap_socket", watched)
+    source.state()
+    link.Files("127.0.0.1", CODE, SERIAL).close()
+    assert set(lowest) == {ssl.TLSVersion.TLSv1_2}
 
 
 def test_files_of_another_printer(mini: FakeBambu) -> None:

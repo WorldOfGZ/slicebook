@@ -24,7 +24,8 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 
 ### Fixes
 
-- None.
+- The connection to a Bambu Lab printer asks for TLS 1.2 at least by itself, and no longer counts on the setting of Python. The image
+  had it already, so nothing changes for your printer.
 
 ### Breaking changes
 
