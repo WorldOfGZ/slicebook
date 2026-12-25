@@ -3009,6 +3009,8 @@ export interface components {
              * @description As #rrggbb
              */
             color: string | null;
+            /** @description Of its spool. Null when it is one plain colour */
+            look?: components["schemas"]["FilamentLook"] | null;
             /** Grams */
             grams: number;
             /** Price Per Kg */
@@ -3026,6 +3028,24 @@ export interface components {
              * @description Whether its spool is given as worth nothing: the price is then the one of the filament that it is a spool of
              */
             zero_price: boolean;
+        };
+        /**
+         * FilamentLook
+         * @description What one colour does not say of a filament.
+         */
+        FilamentLook: {
+            /**
+             * Colors
+             * @description Every one as #rrggbb, when there are several. Empty otherwise
+             */
+            colors: string[];
+            /**
+             * Side By Side
+             * @description Whether the colours run next to each other in the filament. Otherwise, one comes after the other
+             */
+            side_by_side: boolean;
+            /** Finishes */
+            finishes: components["schemas"]["Finish"][];
         };
         /**
          * FilamentPaid
@@ -3150,6 +3170,12 @@ export interface components {
             /** @description More than 1 puts the quantity back to 1, and the reverse */
             yields?: components["schemas"]["Yields"] | null;
         };
+        /**
+         * Finish
+         * @description How a filament takes the light, or what is in it. The interface translates it.
+         * @enum {string}
+         */
+        Finish: "silk" | "glossy" | "matte" | "translucent" | "sparkle" | "marble" | "glow";
         /**
          * FittingFile
          * @description A file that what a printer works on may come from.
@@ -5576,9 +5602,11 @@ export interface components {
             material: string | null;
             /**
              * Color
-             * @description As #rrggbb
+             * @description As #rrggbb. The first one when there are several
              */
             color: string | null;
+            /** @description Null when it is one plain colour */
+            look: components["schemas"]["FilamentLook"] | null;
             /**
              * Left
              * @description In grams
@@ -5940,6 +5968,8 @@ export interface components {
              * @description As #rrggbb
              */
             color: string | null;
+            /** @description Null when it is one plain colour */
+            look: components["schemas"]["FilamentLook"] | null;
         };
         /**
          * UseOfMaterial
@@ -5995,6 +6025,8 @@ export interface components {
             material: string | null;
             /** Color */
             color: string | null;
+            /** @description Null when it is one plain colour */
+            look: components["schemas"]["FilamentLook"] | null;
             /** Grams */
             grams: number;
         };

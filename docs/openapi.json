@@ -13643,6 +13643,17 @@
             "title": "Color",
             "description": "As #rrggbb"
           },
+          "look": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FilamentLook"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of its spool. Null when it is one plain colour"
+          },
           "grams": {
             "type": "number",
             "title": "Grams"
@@ -13685,6 +13696,38 @@
         ],
         "title": "FilamentCost",
         "description": "What one filament of a print costs."
+      },
+      "FilamentLook": {
+        "properties": {
+          "colors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Colors",
+            "description": "Every one as #rrggbb, when there are several. Empty otherwise"
+          },
+          "side_by_side": {
+            "type": "boolean",
+            "title": "Side By Side",
+            "description": "Whether the colours run next to each other in the filament. Otherwise, one comes after the other"
+          },
+          "finishes": {
+            "items": {
+              "$ref": "#/components/schemas/Finish"
+            },
+            "type": "array",
+            "title": "Finishes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "colors",
+          "side_by_side",
+          "finishes"
+        ],
+        "title": "FilamentLook",
+        "description": "What one colour does not say of a filament."
       },
       "FilamentPaid": {
         "properties": {
@@ -13953,6 +13996,20 @@
         "type": "object",
         "title": "FileUpdate",
         "description": "Rename a file, correct its role, or say how many of it an object takes."
+      },
+      "Finish": {
+        "type": "string",
+        "enum": [
+          "silk",
+          "glossy",
+          "matte",
+          "translucent",
+          "sparkle",
+          "marble",
+          "glow"
+        ],
+        "title": "Finish",
+        "description": "How a filament takes the light, or what is in it. The interface translates it."
       },
       "FittingFile": {
         "properties": {
@@ -19238,7 +19295,18 @@
               }
             ],
             "title": "Color",
-            "description": "As #rrggbb"
+            "description": "As #rrggbb. The first one when there are several"
+          },
+          "look": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FilamentLook"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when it is one plain colour"
           },
           "left": {
             "anyOf": [
@@ -19348,6 +19416,7 @@
           "name",
           "material",
           "color",
+          "look",
           "left",
           "full",
           "price_per_kg",
@@ -20001,6 +20070,17 @@
             ],
             "title": "Color",
             "description": "As #rrggbb"
+          },
+          "look": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FilamentLook"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when it is one plain colour"
           }
         },
         "type": "object",
@@ -20009,7 +20089,8 @@
           "lost",
           "material",
           "name",
-          "color"
+          "color",
+          "look"
         ],
         "title": "UseOfFilament",
         "description": "What was used of a filament, from one spool or from several that are the same."
@@ -20117,6 +20198,17 @@
             ],
             "title": "Color"
           },
+          "look": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FilamentLook"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when it is one plain colour"
+          },
           "grams": {
             "type": "number",
             "title": "Grams"
@@ -20129,6 +20221,7 @@
           "name",
           "material",
           "color",
+          "look",
           "grams"
         ],
         "title": "UsedSpool",

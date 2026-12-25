@@ -85,7 +85,7 @@ const title = (print: Print) => fileOf(print) || t(`prints.${print.result}`);
         /></template>
       </span>
       <span v-for="spool in print.spools" :key="spool.id + spool.name" class="muted spool">
-        <UiSwatch :color="spool.color" />
+        <UiSwatch :color="spool.color" :look="spool.look" />
         {{ `${spool.name}, ${grams(spool.grams)}` }}
       </span>
       <span v-if="print.notes" class="notes">{{ print.notes }}</span>

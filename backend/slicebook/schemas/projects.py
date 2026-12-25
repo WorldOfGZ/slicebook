@@ -24,6 +24,7 @@ from slicebook.models import (
     TrashKind,
 )
 from slicebook.schemas.accounts import Username
+from slicebook.schemas.filament import FilamentLook
 from slicebook.schemas.shapes import Color, Picture, Shape, Side
 
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
@@ -480,6 +481,7 @@ class UsedSpool(BaseModel):
     name: str
     material: str | None
     color: str | None
+    look: FilamentLook | None = Field(description="Null when it is one plain colour")
     grams: float
 
 
@@ -498,6 +500,9 @@ class FilamentCost(BaseModel):
     name: str | None = Field(description="Of its spool. Null when none is known for it")
     material: str | None
     color: str | None = Field(description="As #rrggbb")
+    look: FilamentLook | None = Field(
+        default=None, description="Of its spool. Null when it is one plain colour"
+    )
     grams: float
     price_per_kg: float
     price: float
@@ -637,6 +642,7 @@ class UseOfFilament(UseOfMaterial):
 
     name: str | None = Field(description="Of its spools. Null when no spool was chosen")
     color: str | None = Field(description="As #rrggbb")
+    look: FilamentLook | None = Field(description="Null when it is one plain colour")
 
 
 class FilamentPaid(BaseModel):

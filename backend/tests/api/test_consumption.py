@@ -8,6 +8,7 @@ import pytest
 from conftest import Browser
 from integrations.spoolman import GALAXY, ORANGE, FakeSpoolman, fake_spoolman
 from library import add_version, new_project, plate_of, reload
+from sqlalchemy import select
 
 from slicebook.core.database import open_database
 from slicebook.models import Print
@@ -140,6 +141,21 @@ def test_a_filament_is_the_sum_of_its_spools(admin: Browser, spoolman: FakeSpool
     _switch(admin, "spoolman", enabled=False)
     assert _use(admin, spool=GALAXY)["prints"] == 0
     assert _use(admin)["total"]["grams"] == 155
+
+
+def test_a_filament_has_its_colours(admin: Browser, spoolman: FakeSpoolman) -> None:
+    """Older prints of the same spool, which only have one, do not hide them."""
+    _switch(admin, "spoolman", address=spoolman.address)
+    project = new_project(admin)
+    for _time in range(2):
+        _write(admin, project, spools=[{"id": GALAXY, "grams": 20}])
+    with open_database() as db:
+        older = db.scalars(select(Print).order_by(Print.id)).first()
+        assert older
+        older.spools = [{**used, "look": None} for used in older.spools]
+        db.commit()
+    (galaxy,) = _use(admin)["filaments"]
+    assert (galaxy["grams"], galaxy["look"]["colors"]) == (40, ["#111111", "#ff0000"])
 
 
 def test_without_a_spool_the_file_says_the_colour(admin: Browser) -> None:

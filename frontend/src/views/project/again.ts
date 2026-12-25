@@ -38,8 +38,8 @@ export function usedBy({ spools, grams }: Print): Row[] {
   const known = spools.reduce((sum, one) => sum + one.grams, 0);
   // Weights are rounded when they are typed.
   if (!spools.length || known < (grams ?? 0) - 1) return [];
-  return spools.map(({ id, name, source, material, color, grams: weight }) => ({
-    material, color, grams: String(weight), spool: '', ...(id && { kept: { id, name, source } }),
+  return spools.map(({ id, name, source, material, color, look, grams: weight }) => ({
+    material, color, look, grams: String(weight), spool: '', ...(id && { kept: { id, name, source } }),
   }));
 }
 

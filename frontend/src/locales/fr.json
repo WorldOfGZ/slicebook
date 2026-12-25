@@ -289,9 +289,12 @@
     "card": "Bobine choisie",
     "choose": "Choisissez une bobine pour voir sa fiche.",
     "color_no_spool": "{color}, sans bobine",
+    "colors": "Couleurs",
     "elsewhere": "Les bobines se rangent et se corrigent dans votre gestionnaire de filament.",
     "filaments": "{n} filament | {n} filaments",
+    "finish": "Finition",
     "good": "pour des objets réussis",
+    "in_turn": "{n}, l'une après l'autre",
     "it_cost": "Il a coûté",
     "lasts": "{n} mois | {n} mois",
     "lasts_little": "moins d'un mois",
@@ -339,6 +342,7 @@
     "prints": "Impressions",
     "running_out": "Bientôt vides",
     "show_all": "Afficher les {n} filaments",
+    "side_by_side": "{n}, côte à côte",
     "silent": "L'une des vôtres ne dit pas son poids, et n'est pas comptée non plus. | {n} des vôtres ne disent pas leur poids, et ne sont pas comptées non plus.",
     "spare": "Une autre de {weight} peut prendre la suite.",
     "spare_at": "Une autre de {weight} peut prendre la suite ({place}).",
@@ -468,6 +472,15 @@
     "versions_of": "Versions de {name}",
     "volume": "Volume",
     "weight": "Filament prévu"
+  },
+  "finish": {
+    "glossy": "Brillante",
+    "glow": "Phosphorescente",
+    "marble": "Marbrée",
+    "matte": "Mate",
+    "silk": "Soie",
+    "sparkle": "Pailletée",
+    "translucent": "Translucide"
   },
   "front": {
     "later": "Plus tard",

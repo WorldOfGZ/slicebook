@@ -4,6 +4,7 @@ import { ref } from 'vue';
 import HelpTip from '@/components/HelpTip.vue';
 import NewPasswordField from '@/components/NewPasswordField.vue';
 import ProjectPicture from '@/components/ProjectPicture.vue';
+import SpoolPicture from '@/components/SpoolPicture.vue';
 import MaterialPrices from '@/components/MaterialPrices.vue';
 import SumBox from '@/components/SumBox.vue';
 import UiButton from '@/components/UiButton.vue';
@@ -23,6 +24,7 @@ import UiSection from '@/components/UiSection.vue';
 import UiSelect from '@/components/UiSelect.vue';
 import UiSetting from '@/components/UiSetting.vue';
 import UiStatus from '@/components/UiStatus.vue';
+import UiSwatch from '@/components/UiSwatch.vue';
 import UiSwitch from '@/components/UiSwitch.vue';
 import UiTags from '@/components/UiTags.vue';
 import UiTextArea from '@/components/UiTextArea.vue';
@@ -54,6 +56,21 @@ const PRICED = [
   { ...NO_SPOOL, name: 'PETG', files: 2 },
   { ...NO_SPOOL, name: 'TPU', files: 1 },
 ];
+type Look = NonNullable<InstanceType<typeof SpoolPicture>['$props']['spool']['look']>;
+const looks = (left: number, color: string, look: Partial<Look> = {}) => ({
+  color, left, full: 1000, look: { colors: [], side_by_side: false, finishes: [], ...look },
+});
+const RAINBOW = ['#fcb8c6', '#fcda94', '#a5d4ca', '#fab293'];
+const SPOOLS = {
+  Plain: looks(1000, '#afc33c'),
+  'One after the other, silk': looks(1000, '#fcb8c6', { colors: RAINBOW, finishes: ['silk'] }),
+  'Side by side, silk': looks(800, '#2b6ef1', { colors: ['#2b6ef1', '#9c37d3'], side_by_side: true, finishes: ['silk'] }),
+  Glossy: looks(900, '#c8202a', { finishes: ['glossy'] }),
+  Translucent: looks(900, '#009fa1', { finishes: ['translucent'] }),
+  Sparkle: looks(1000, '#483d8b', { finishes: ['sparkle'] }),
+  Marble: looks(700, '#ad4e38', { finishes: ['marble'] }),
+  'Glows in the dark': looks(1000, '#0762c8', { finishes: ['glow'] }),
+};
 const prices = ref<Record<string, string>>({ 'materials/PETG': '22' });
 const SUMS = [{ name: 'Wear', amount: '0.20 EUR' }, { name: 'One hour', amount: '0.23 EUR' }];
 
@@ -133,6 +150,16 @@ const dialog = ref(false);
           <MaterialPrices v-model="prices" setting="materials" :materials="PRICED" source="Spoolman" currency="EUR" />
         </template>
       </UiFieldGroups>
+    </section>
+
+    <section>
+      <h2>Filaments</h2>
+      <ul class="filaments">
+        <li v-for="(spool, about) in SPOOLS" :key="about">
+          <SpoolPicture :spool="spool" />
+          <UiSwatch :color="spool.color" :look="spool.look" /> {{ about }}
+        </li>
+      </ul>
     </section>
 
     <section>
@@ -266,6 +293,15 @@ const dialog = ref(false);
 
 .swatches code {
   font: var(--text-xs) var(--font-mono);
+}
+
+.filaments {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .picture {

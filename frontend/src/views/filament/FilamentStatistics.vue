@@ -7,7 +7,7 @@ import SpoolPicture from '@/components/SpoolPicture.vue';
 import UiButton from '@/components/UiButton.vue';
 import UiEmpty from '@/components/UiEmpty.vue';
 import { useMeasures } from '@/i18n/format';
-import { drawnColor } from '@/spools';
+import { barOf } from '@/looks';
 import { useSession } from '@/stores/session';
 
 import { type Answer, monthsOf } from './use';
@@ -83,7 +83,7 @@ const filaments = computed(() => {
     title: one.name ?? one.material ?? t('filament.not_said'),
     about: one.name ? one.material : described(one.color),
     share: `${(100 * one.grams) / most}%`,
-    spool: { color: one.color, left: null, full: null },
+    spool: { color: one.color, look: one.look, left: null, full: null },
   }));
 });
 const materials = computed(() => {
@@ -121,7 +121,7 @@ const materials = computed(() => {
               <strong>{{ one.title }}</strong>
               <span v-if="one.about" class="muted">{{ one.about }}</span>
             </span>
-            <span class="track" aria-hidden="true"><span class="own" :style="{ width: one.share, background: drawnColor(one.color) }" /></span>
+            <span class="track" aria-hidden="true"><span class="own" :style="{ width: one.share, background: barOf(one) }" /></span>
             <strong class="weight">{{ weight(one.grams) }}</strong>
             <span class="danger">{{ one.lost ? t('filament.lost_of', { weight: weight(one.lost) }) : '' }}</span>
           </li>

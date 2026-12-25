@@ -93,6 +93,29 @@ class Integration(ABC):
         """Raise ``IntegrationError`` when it cannot work."""
 
 
+class Finish(StrEnum):
+    """How a filament takes the light, or what is in it. The interface translates it."""
+
+    SILK = "silk"
+    GLOSSY = "glossy"
+    MATTE = "matte"
+    TRANSLUCENT = "translucent"
+    SPARKLE = "sparkle"
+    MARBLE = "marble"
+    GLOW = "glow"
+
+
+@dataclass(frozen=True)
+class Look:
+    """What a filament looks like, when it is not one plain colour."""
+
+    # Every colour as #rrggbb, when there are several.
+    colors: tuple[str, ...] = ()
+    # Whether they run next to each other in the filament. Otherwise, one comes after the other.
+    side_by_side: bool = False
+    finishes: tuple[Finish, ...] = ()
+
+
 @dataclass(frozen=True)
 class Spool:
     """A spool of filament."""
@@ -102,7 +125,7 @@ class Spool:
     id: str
     name: str
     material: str | None
-    # As #rrggbb.
+    # As #rrggbb. The first one when there are several.
     color: str | None
     # In grams. None when the other side does not know.
     left: float | None
@@ -120,6 +143,8 @@ class Spool:
     # Whether it is given there as worth nothing. Its price is then the one of its kind: a price
     # that nobody typed looks the same as a gift, and people are told.
     zero_price: bool = False
+    # None when it is one plain colour, or when nothing more is known.
+    look: Look | None = None
 
 
 def number_of(spool_id: str) -> str:

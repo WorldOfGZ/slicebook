@@ -1,4 +1,4 @@
-import type { Plate, Print, Spool } from '@/api/client';
+import type { FilamentLook, Plate, Print, Spool } from '@/api/client';
 import { difference } from '@/colors';
 
 /** What told which spool it is: what was in the printer, when it was last used, the colour of the file. */
@@ -8,6 +8,8 @@ export type Clue = 'printer' | 'use' | 'color';
 export interface Row {
   material: string | null;
   color: string | null;
+  /** Of the spool that a print was written down with. */
+  look?: FilamentLook | null;
   grams: string;
   /** The number of a spool, or nothing. */
   spool: string;
@@ -54,8 +56,8 @@ export function announced(plates: readonly Plate[]): Row[] {
 export function written({ spools, grams }: Print): Row[] {
   const rows = spools
     .filter(({ id }) => id)
-    .map(({ id, name, source, material, color, grams: weight }): Row => ({
-      material, color, grams: String(weight), spool: id, kept: { id, name, source },
+    .map(({ id, name, source, material, color, look, grams: weight }): Row => ({
+      material, color, look, grams: String(weight), spool: id, kept: { id, name, source },
     }));
   const rest = Math.round(((grams ?? 0) - spools.reduce((sum, one) => sum + one.grams, 0)) * 100) / 100;
   return rest > 0 || !rows.length ? [...rows, blank(rest > 0 ? String(rest) : '')] : rows;

@@ -58,6 +58,8 @@ class FakeSpoolman:
             },
             3: {"id": 3, "registered": _ADDED, "filament": galaxy, "archived": True},
         }
+        # What it keeps of SpoolmanDB. A number: this status.
+        self.catalogue: object = []
         self.address = ""
 
     @property
@@ -90,6 +92,9 @@ def fake_spoolman() -> Iterator[FakeSpoolman]:
                 self._send(200, {"version": "0.27.1", "db_type": "sqlite"})
             elif path == "/api/v1/spool":
                 self._send(200, list(fake.spools.values()))
+            elif path == "/api/v1/external/filament":
+                kept = fake.catalogue
+                self._send(kept if isinstance(kept, int) else 200, kept)
             else:
                 self._send(404, {"message": "Not Found"})
 

@@ -289,9 +289,12 @@
     "card": "Chosen spool",
     "choose": "Choose a spool to see its card.",
     "color_no_spool": "{color}, no spool",
+    "colors": "Colours",
     "elsewhere": "Spools are moved and corrected in your filament manager.",
     "filaments": "{n} filament | {n} filaments",
+    "finish": "Finish",
     "good": "for good objects",
+    "in_turn": "{n}, one after the other",
     "it_cost": "It cost",
     "lasts": "{n} month | {n} months",
     "lasts_little": "under a month",
@@ -339,6 +342,7 @@
     "prints": "Prints",
     "running_out": "Running out",
     "show_all": "Show all {n} filaments",
+    "side_by_side": "{n}, side by side",
     "silent": "One does not say its weight, and is not counted either. | {n} do not say their weight, and are not counted either.",
     "spare": "Another one of {weight} can take over.",
     "spare_at": "Another one of {weight} can take over ({place}).",
@@ -468,6 +472,15 @@
     "versions_of": "Versions of {name}",
     "volume": "Volume",
     "weight": "Expected filament"
+  },
+  "finish": {
+    "glossy": "Glossy",
+    "glow": "Glows in the dark",
+    "marble": "Marble",
+    "matte": "Matte",
+    "silk": "Silk",
+    "sparkle": "Sparkle",
+    "translucent": "Translucent"
   },
   "front": {
     "later": "Later",

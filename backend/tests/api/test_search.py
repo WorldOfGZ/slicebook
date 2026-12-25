@@ -283,6 +283,7 @@ def test_imported_prints_keep_their_spools(admin: Browser) -> None:
                 "name": "Prusament Orange",
                 "material": "PETG",
                 "color": "#f0b010",
+                "look": None,
                 "grams": 12,
             }
         ]

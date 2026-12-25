@@ -18,6 +18,9 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
   **Parts list**. What a project cost in all says it too: filament, electricity, wear and preparation.
 - The same plate sliced for two printers counts once in the **Parts list**. Both files counted, so an object cost twice its price
   and waited for a print on each printer. Now a print of either file makes it. Files that are there already do not change.
+- Spools show all the colours of their filament, and no longer the first one alone: rings when one comes after the other, stripes when
+  they run side by side. Silk, translucent, sparkle, marble and glow in the dark show too, from the catalogue of Spoolman or from the
+  name of the filament. The prints that are written down already get the colours of their spools.
 
 ### Fixes
 

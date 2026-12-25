@@ -10,7 +10,8 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
-# Name, material, colour, grams left, place, days since it was used.
+# Name, material, colour, grams left, place, days since it was used. Several colours come
+# one after the other with a comma, and run side by side with a plus.
 SPOOLS = [
     ("Signal Yellow", "PETG", "F0B010", 640, "Shelf 1", 1),
     ("Deep Blue", "PETG", "2F6F8F", 815, "Shelf 1", 40),
@@ -18,9 +19,9 @@ SPOOLS = [
     ("Graphite", "PETG", "3B3F45", 1000, "Shelf 2", None),
     ("Silk Red", "PLA", "B3202C", 385, "Shelf 2", 120),
     ("Matte White", "PLA", "E8E6E0", 720, "Shelf 2", 9),
-    ("Moss", "PLA", "6F8F5F", 910, "Shelf 2", 200),
+    ("Silk Moss", "PLA", "4F7F5F+D9B65A", 910, "Shelf 2", 200),
     ("Rust", "PLA", "CF5A2B", 270, "Dry box", 14),
-    ("Lilac", "PLA", "9A86B8", 540, "Dry box", 60),
+    ("Silk Dawn Lilac", "PLA", "9A86B8,E9A6B3,F3D9A0", 540, "Dry box", 60),
     ("Natural", "TPU", "D9D2C0", 95, "Dry box", 30),
 ]
 # Made once the printer is known: a print that ended before is not proposed.
@@ -33,6 +34,14 @@ NOW = ("arm_PETG_2h18m.gcode", LIBRARY / "camera-mount/arm.gcode/v001_arm.gcode"
 ENDED = ("gear_PETG_1h38m.gcode", LIBRARY / "feeder-gear/gear.gcode/v001_gear.gcode")
 
 
+def colors(color):
+    for mark, direction in ((",", "longitudinal"), ("+", "coaxial")):
+        if mark in color:
+            several = color.replace(mark, ",")
+            return {"multi_color_hexes": several, "multi_color_direction": direction}
+    return {"color_hex": color}
+
+
 def spool(number, about):
     name, material, color, left, place, days = about
     used = None if days is None else f"2026-12-{max(1, 22 - days):02d}T10:00:00"
@@ -42,7 +51,7 @@ def spool(number, about):
         "material": material,
         "price": ON_SALE.get(name, PRICES[material]),
         "weight": 1000,
-        "color_hex": color,
+        **colors(color),
     }
     return {
         "id": number,

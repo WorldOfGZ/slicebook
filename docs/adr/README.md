@@ -48,3 +48,4 @@ decision that changes gets a new file that replaces the old one, which stays, ma
 | [0040](0040-a-complete-object-without-a-cost.md) | A complete object needs neither a cost nor a sliced file for each part |
 | [0041](0041-one-plate-for-two-printers.md) | One plate sliced for two printers counts once |
 | [0042](0042-a-bambu-lab-printer.md) | A Bambu Lab printer is asked for its state, and recognised by its pictures |
+| [0043](0043-what-a-filament-looks-like.md) | A filament is drawn with all its colours |

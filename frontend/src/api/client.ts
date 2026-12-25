@@ -12,6 +12,7 @@ export type Backups = Schemas['Backups'];
 export type Comparison = Schemas['Comparison'];
 export type Cost = Schemas['Cost'];
 export type Details = Schemas['Details'];
+export type FilamentLook = Schemas['FilamentLook'];
 export type FilamentUse = Schemas['FilamentUse'];
 export type FileRole = Schemas['FileRole'];
 export type FittingFile = Schemas['FittingFile'];

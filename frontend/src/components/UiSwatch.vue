@@ -1,10 +1,13 @@
 <script setup lang="ts">
-/** The colour of a filament. Decorative: its name is always next to it, or given to who cannot see it. */
-defineProps<{ color: string | null }>();
+import type { FilamentLook } from '@/api/client';
+import { swatchOf } from '@/looks';
+
+/** The colours of a filament. Decorative: its name is always next to it, or given to who cannot see it. */
+defineProps<{ color: string | null; look?: FilamentLook | null | undefined }>();
 </script>
 
 <template>
-  <span class="swatch" :style="{ background: color ?? 'none' }" />
+  <span class="swatch" :style="{ background: swatchOf({ color, look }) }" />
 </template>
 
 <style scoped>

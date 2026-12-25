@@ -1,6 +1,8 @@
-import { type BufferGeometry, Color, ExtrudeGeometry, LatheGeometry, Matrix4, Path, Shape, Vector2 } from 'three';
+import {
+  type BufferGeometry, Color, ExtrudeGeometry, LatheGeometry, Matrix4, OrthographicCamera, Path, Shape, Vector2, Vector3,
+} from 'three';
 
-import { Stage } from '@/three/stage';
+import { LIGHT, Stage, VIEW } from '@/three/stage';
 import { normalsOf, type Surface } from '@/three/surface';
 
 /** A spool of 1 kg, in mm, drawn with the light of every other object. */
@@ -45,18 +47,19 @@ const hub = () =>
     [[HOLE, 0], [HUB, 0], [HUB, INSIDE], [HOLE, INSIDE], [HOLE, 0]].map(([x, y]) => new Vector2(x, y)), 96,
   );
 
+/** Standing on its edge, and turned a little so that its side is seen. */
+const PLACE = new Matrix4().makeTranslation(0, 0, RADIUS)
+  .multiply(new Matrix4().makeRotationZ(0.42)).multiply(new Matrix4().makeRotationX(Math.PI / 2));
+
 function spool(share: number, color: string): Surface {
   const back = flange().translate(0, 0, WIDTH - FLANGE);
   const along = (part: BufferGeometry) => part.rotateX(Math.PI / 2).translate(0, 0, FLANGE);
   const parts: [BufferGeometry, string][] = [[flange(), GREY], [back, GREY], [along(hub()), GREY]];
   if (share) parts.push([along(filament(share)), color]);
-  // Standing on its edge, and turned a little so that its side is seen.
-  const place = new Matrix4().makeTranslation(0, 0, RADIUS)
-    .multiply(new Matrix4().makeRotationZ(0.42)).multiply(new Matrix4().makeRotationX(Math.PI / 2));
   const positions: number[] = [];
   const colors: number[] = [];
   for (const [part, name] of parts) {
-    const { array } = (part.index ? part.toNonIndexed() : part).applyMatrix4(place).getAttribute('position');
+    const { array } = (part.index ? part.toNonIndexed() : part).applyMatrix4(PLACE).getAttribute('position');
     const { r, g, b } = new Color(name);
     for (const value of array) positions.push(value);
     for (let i = 0; i < array.length; i += 3) colors.push(r * 255, g * 255, b * 255, 255);
@@ -100,4 +103,40 @@ async function draw(share: number): Promise<{ spool: string; light: string }> {
   }
   return { spool: await webp(black), light: await webp(light) };
 }
-Object.assign(window, { draw });
+
+/**
+ * Where the filament is in these pictures, so that the page can draw on it (src/turns.ts). They have no
+ * perspective: a turn is the same ellipse everywhere, only moved.
+ */
+function frame(): Record<string, number | number[]> {
+  stage.set(spool(1, GREY));
+  const camera = new OrthographicCamera();
+  camera.up.set(0, 0, 1);
+  // The one of the pictures above.
+  stage['aim'](camera, SIZE.width / SIZE.height);
+  const seen = (x: number, y: number, z: number) => {
+    const { x: right, y: up } = new Vector3(x, y, z).applyMatrix4(PLACE).project(camera);
+    return new Vector2(((right + 1) / 2) * SIZE.width, ((1 - up) / 2) * SIZE.height);
+  };
+  // The side that faces the camera.
+  const front = FLANGE + INSIDE;
+  const centre = seen(0, 0, front);
+  const from = (point: Vector2) => point.sub(centre).toArray();
+  // Turns shine like the grooves of a record: where they run across what is between the light and the eye.
+  const half = VIEW.clone().add(LIGHT).normalize().transformDirection(PLACE.clone().invert());
+  const round = (value: number) => Math.round(value * 1e4) / 1e4;
+  return {
+    centre: centre.toArray().map(round),
+    // One millimetre to the right and up on that side, then through the width.
+    right: from(seen(1, 0, front)).map(round),
+    up: from(seen(0, 1, front)).map(round),
+    through: from(seen(0, 0, front - 1)).map(round),
+    hub: HUB,
+    full: FULL,
+    width: INSIDE,
+    // Where they shine, as an angle, and how much of the light is in their plane.
+    shine: round(Math.atan2(half.y, half.x)),
+    tilt: round(Math.hypot(half.x, half.y)),
+  };
+}
+Object.assign(window, { draw, frame });

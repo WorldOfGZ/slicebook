@@ -1,5 +1,6 @@
 // Draws the spools of the filament page, into src/assets/spools. To run again only when the light of
-// objects changes (src/three/stage.ts): node scripts/draw-spools.mjs, with Chrome installed.
+// objects changes (src/three/stage.ts): node scripts/draw-spools.mjs, with Chrome installed. With
+// "frame", only where the filament is in them.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -24,7 +25,8 @@ try {
   await page.goto('http://127.0.0.1:5199/scripts/spools/index.html');
   await page.waitForFunction('window.draw', undefined, { timeout: 60_000 });
   mkdirSync(here('../src/assets/spools'), { recursive: true });
-  for (let level = 0; level <= LEVELS; level += 1) {
+  writeFileSync(here('../src/assets/spools/frame.json'), `${JSON.stringify(await page.evaluate(() => window.frame()), null, 2)}\n`);
+  for (let level = 0; level <= LEVELS && process.argv[2] !== 'frame'; level += 1) {
     const drawn = await page.evaluate((share) => window.draw(share), level / LEVELS);
     for (const [name, content] of Object.entries(drawn)) {
       if (name === 'light' && !level) continue;
