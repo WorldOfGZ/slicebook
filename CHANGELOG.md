@@ -7,6 +7,20 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 
 ### Features
 
+- None.
+
+### Fixes
+
+- None.
+
+### Breaking changes
+
+- None.
+
+## 0.3.2 (2026-12-25)
+
+### Features
+
 - Bambu Lab printers can be followed, next to Klipper ones: **Settings > Printers** only asks for the address and the access code. It works
   on your network, without the cloud, and LAN mode can stay off. The code is only given to the printer that took it the first time. Tried
   with an A1 mini without an AMS.
