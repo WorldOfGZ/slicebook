@@ -6,7 +6,8 @@ publishes them on `ghcr.io`, writes the GitHub release from `CHANGELOG.md`, open
 
 ## Each time
 
-1. CI, End to end and Security are green on `main`. They run on each push there. End to end also fills an instance of every
+1. CI, End to end and Security are green on `main`. They run on each push there, except End to end when only texts
+   changed, such as the pull request that files the changelog. The tag always runs it. End to end also fills an instance of every
    published version, updates it, and compares what it says before and after (`scripts/check_update.py`). A change that is
    made on purpose is written there, with its reason.
 2. `CHANGELOG.md` says what changed under `[Unreleased]`. What has to be done before the update is under

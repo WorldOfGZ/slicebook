@@ -30,8 +30,9 @@ printed.
 
 ## Check
 
-The commands are listed in [CLAUDE.md](CLAUDE.md#commands), and CI runs the same ones. End-to-end
-tests drive a container:
+The commands are listed in [CLAUDE.md](CLAUDE.md#commands), and CI runs the same ones. `scripts/test_backend.py` runs the tests
+of the server in parts, several at once. `pytest`, in `backend/`, runs the same ones, slower. End-to-end tests drive a
+container:
 
 ```bash
 docker build -t slicebook:e2e --build-arg DEV_UI=1 .

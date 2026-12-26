@@ -54,7 +54,13 @@ def project(admin: Browser) -> dict[str, Any]:
 
 
 def _want_all() -> None:
-    """As a migration does. Nothing wakes the reader of the application, which has nothing to do."""
+    """As a migration does, for the test alone to read them.
+
+    The reader of the application goes on looking for a moment after its last file: it is stopped,
+    or it would take these ones when the computer is busy.
+    """
+    for reader in list(analysis._readers):
+        reader.stop()
     with open_database() as db:
         for kind in (FileVersion, WaitingFile):
             db.execute(update(kind).values(analysis=Analysis.PENDING, details=_OLD))
@@ -128,7 +134,8 @@ def _fail(_path: Path, **_options: object) -> None:
 def test_a_library_that_is_away_is_asked_once(admin: Browser, project: dict[str, Any]) -> None:
     """Hundreds of files would each leave a line in the logs."""
     waiting = _drop(admin, "lamp.gcode.3mf", _bambu())
-    _wait_for(lambda: admin.send("GET", "/waiting").json()[0]["analysis"], "done")
+    _read_all()
+    assert admin.send("GET", "/waiting").json()[0]["analysis"] == "done"
     _want_all()
     with _library_away(), structlog.testing.capture_logs() as logs:
         _read_all()
@@ -161,8 +168,8 @@ def test_the_reader_asks_again_by_itself(
         _wait_for(lambda: _states(admin, project), ["done"] * 3)
         pauses = [after - before for before, after in pairwise(asked)]
         assert len(asked) == 4
-        # Less and less often.
-        assert pauses[0] < pauses[1] < pauses[2]
+        # Less and less often. A busy computer makes a pause longer, never shorter.
+        assert all(pause >= least for pause, least in zip(pauses, (0.2, 0.4, 0.8), strict=True))
         time.sleep(0.5)
         assert len(asked) == 4
     finally:
