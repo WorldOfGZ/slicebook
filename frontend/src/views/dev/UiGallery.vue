@@ -2,6 +2,7 @@
 import { ref } from 'vue';
 
 import HelpTip from '@/components/HelpTip.vue';
+import LabelCard from '@/components/LabelCard.vue';
 import NewPasswordField from '@/components/NewPasswordField.vue';
 import ProjectPicture from '@/components/ProjectPicture.vue';
 import SpoolPicture from '@/components/SpoolPicture.vue';
@@ -16,6 +17,7 @@ import UiFieldGroups from '@/components/UiFieldGroups.vue';
 import UiForm from '@/components/UiForm.vue';
 import UiMenu from '@/components/UiMenu.vue';
 import UiNotice from '@/components/UiNotice.vue';
+import UiPicker, { type Choice } from '@/components/UiPicker.vue';
 import UiProgress from '@/components/UiProgress.vue';
 import UiQrCode from '@/components/UiQrCode.vue';
 import UiRows from '@/components/UiRows.vue';
@@ -28,6 +30,7 @@ import UiSwatch from '@/components/UiSwatch.vue';
 import UiSwitch from '@/components/UiSwitch.vue';
 import UiTags from '@/components/UiTags.vue';
 import UiTextArea from '@/components/UiTextArea.vue';
+import { LABEL_FORMATS } from '@/label';
 
 const COLOURS = [
   'surface-page', 'surface-raised', 'surface-hover', 'text', 'text-muted', 'line',
@@ -39,11 +42,27 @@ const MATERIALS = [
   { value: 'petg', label: 'PETG' },
 ];
 
+const coloured = (label: string, color: string) => ({ value: label, label, about: 'PETG, 640 g left', painted: { color }, words: label });
+const CHOICES: Choice[] = [
+  { value: '', label: 'No spool' },
+  { ...coloured('Yellow', '#f2b71c'), group: 'Most likely' },
+  { ...coloured('Black', '#1d1f21'), group: 'Others', more: 'Shelf 1' },
+  { ...coloured('White', '#ffffff'), group: 'Others', warning: 'Not enough' },
+  {
+    ...coloured('A rainbow whose maker gave it a very long name', '#e0457b'),
+    group: 'Others',
+    painted: { color: null, look: { colors: ['#e0457b', '#f0a030', '#35b06a', '#3c78d8'], side_by_side: false, finishes: [] } },
+  },
+  { ...coloured('Blue', '#2f6f8f'), group: 'Others' },
+  { ...coloured('Red', '#b3202c'), group: 'Others' },
+];
+
 const ROWS = [
   { id: '1', name: 'support-camera.stl', detail: 'Version 3, 1.2 MB' },
   { id: '2', name: 'support-camera.step', detail: 'Version 1, 340 kB' },
 ];
 const LINK = 'https://slicebook.example/join#7Qm2vX9cR4tLw8Kp';
+const PLACE = 'https://slicebook.example/p/AZsxVbR2kLw9sYc6HfJd8Q/AZsxVbR2kLw9sYc6HfJd8g/1.1';
 
 const GROUPS = [
   { name: 'link', title: 'Link' },
@@ -78,6 +97,7 @@ const name = ref('Support camera');
 const chosen = ref(true);
 const tags = ref(['camera']);
 const material = ref('pla');
+const picked = ref('Yellow');
 const journal = ref(true);
 const password = ref('');
 const comment = ref('Stronger ribs');
@@ -127,6 +147,14 @@ const dialog = ref(false);
         <UiField label="Short name" error="This name is already used." model-value="support" />
         <UiTags v-model="tags" label="Tags" hint="Type a word, then Enter." :known="['camera', 'lamp', 'petg']" />
         <UiSelect v-model="material" label="Material" :options="MATERIALS" />
+        <UiPicker
+          v-model="picked"
+          label="Spool"
+          :choices="CHOICES"
+          search="Find a spool"
+          hint="Colour, brand, material, place"
+          empty="No spool matches."
+        />
         <UiSwitch v-model="journal" label="Keep a print journal" />
         <UiSwitch label="Not available" disabled />
         <UiCheck v-model="chosen" label="The good version" hint="The one to share and to print." />
@@ -221,6 +249,21 @@ const dialog = ref(false);
     </section>
 
     <section>
+      <h2>Labels, as large as there is room for</h2>
+      <div class="labels">
+        <LabelCard
+          v-for="format in LABEL_FORMATS"
+          :key="format"
+          :format="format"
+          :address="PLACE"
+          :code="`QR code of the label, ${format}`"
+          title="Camera mount"
+          :lines="['arm.gcode, version 1', 'PETG Halden Yellow, 21 g', '0.2 mm, nozzle 0.4 mm']"
+        />
+      </div>
+    </section>
+
+    <section>
       <h2>Empty list</h2>
       <UiEmpty title="No file yet" text="Add a mesh or a source file to start its history.">
         <UiButton variant="primary">Add a file</UiButton>
@@ -293,6 +336,12 @@ const dialog = ref(false);
 
 .swatches code {
   font: var(--text-xs) var(--font-mono);
+}
+
+.labels {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 24rem;
 }
 
 .filaments {

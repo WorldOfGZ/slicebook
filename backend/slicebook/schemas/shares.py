@@ -103,6 +103,9 @@ class PublicView(BaseModel):
 
     title: str
     description: str
+    designer: str = Field(description="Who designed the model, when its owner wrote it")
+    license: str
+    origin: str = Field(description="The page that the model comes from, or nothing")
     first: str | None = Field(description="The file to show first, when one was chosen")
     files: list[PublicFile]
     notes: list[PublicNote]

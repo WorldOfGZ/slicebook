@@ -1,6 +1,8 @@
 """What an account may do in a project."""
 
-from slicebook.models import Project, ProjectRole, Role, User
+from sqlalchemy import Select
+
+from slicebook.models import Project, ProjectMember, ProjectRole, Role, User
 
 _LEVEL = {role: level for level, role in enumerate(ProjectRole)}
 
@@ -13,6 +15,15 @@ def role_in(project: Project, user: User) -> ProjectRole | None:
         if member.user_id == user.id:
             return capped(member.role, user)
     return None
+
+
+def visible[*Columns](query: Select[*Columns], user: User) -> Select[*Columns]:
+    """Of a query that has the projects in it, only what the account can see."""
+    if user.role == Role.ADMIN:
+        return query
+    return query.join(ProjectMember, ProjectMember.project_id == Project.id).where(
+        ProjectMember.user_id == user.id
+    )
 
 
 def capped(role: ProjectRole, user: User) -> ProjectRole:

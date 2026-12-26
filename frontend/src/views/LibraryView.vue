@@ -57,16 +57,28 @@ const tags = computed(() => {
 
 /** The last changed first, unless this browser remembers another order. */
 const ORDER = 'slicebook.order';
-const ORDERS = ['changed', 'created', 'name'] as const;
+const ORDERS = ['changed', 'created', 'name', 'size'] as const;
 type Order = (typeof ORDERS)[number];
 const order = ref<Order>(ORDERS.find((one) => one === localStorage.getItem(ORDER)) ?? 'changed');
 watch(order, (value) => localStorage.setItem(ORDER, value));
+
+/** What each one takes, asked for once someone wants it: the server then looks at its disk. */
+const sizes = ref<Record<string, number>>();
+const weighing = useAction();
+const weigh = () =>
+  weighing.run(async () => {
+    sizes.value = await unwrap(api.GET('/api/v1/projects/sizes'));
+  });
+watch(order, (value) => value === 'size' && void weigh(), { immediate: true });
+const weightOf = ({ id }: ProjectSummary) => sizes.value?.[id] ?? 0;
+
 const orders = computed(() => ORDERS.map((value) => ({ value, label: t(`library.order_${value}`) })));
 const COMPARE: Record<Order, (a: ProjectSummary, b: ProjectSummary) => number> = {
   changed: (a, b) => b.updated_at.localeCompare(a.updated_at),
   created: (a, b) => b.created_at.localeCompare(a.created_at),
   // "Part 2" comes before "Part 10".
   name: (a, b) => a.title.localeCompare(b.title, locale.value, { numeric: true }),
+  size: (a, b) => weightOf(b) - weightOf(a),
 };
 const shown = computed(
   () =>
@@ -153,13 +165,14 @@ onBeforeUnmount(() => window.removeEventListener('resize', measure));
   </div>
   <MissingPictures v-if="canCreate && projects?.length" ref="pictures" @drawn="load" />
   <UiNotice v-if="error" kind="danger">{{ t(`errors.${error}`) }}</UiNotice>
+  <UiNotice v-else-if="order === 'size' && weighing.error.value" kind="danger">{{ t(`errors.${weighing.error.value}`) }}</UiNotice>
   <EmptyLibrary v-if="projects?.length === 0" @create="creating = true" />
   <p v-else-if="shown?.length === 0" class="nothing">
     <span class="muted">{{ t('library.none') }}</span>
     <button v-if="tag || filter !== 'current'" type="button" class="link" @click="seeAll">{{ t('library.see_all') }}</button>
   </p>
   <div v-else-if="shown" ref="list">
-    <ProjectTiles :projects="shown" :share-of="shareOf" />
+    <ProjectTiles :projects="shown" :share-of="shareOf" :sizes="order === 'size' ? sizes : undefined" />
   </div>
 
   <ProjectDialog v-model:open="creating" @saved="$router.push(`/projects/${$event.id}`)" />

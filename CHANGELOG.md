@@ -7,11 +7,30 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 
 ### Features
 
-- None.
+- Spools show their colours in the list when you write a print down, with what is left and where they are. From seven choices on,
+  a search finds one by its colour, brand, material or place.
+- The page of a project says what it takes on the disks, documents, photos and older versions included: click on the size to see what it
+  is made of. **Largest first** puts the list of projects in that order.
+- **Settings > Server** says what Slicebook takes in `/data` and in the library, what is left on their disks, and warns when one is nearly
+  full. The library is not gone through for that, however slow a NAS is: only the size of the photos that are there already is read,
+  once, in the background, after the update.
+- A project can say who designed its model, its licence and the page that it comes from. Public links show them, since many licences ask to name
+  the author and the files that are shared do not name anyone. A 3MF that says it proposes them, and nothing is filled in by itself.
+- OrcaSlicer, PrusaSlicer and some others can send a sliced file straight to Slicebook. It waits on the home page with its project proposed,
+  or goes in by itself with a token limited to one project. **Set up sending**, in **My slicers**, gives the address, the key and the steps of each
+  slicer. The key only sends files, and asking for a print is refused.
+- **Print later**, in the window that prints again, puts a file on a list of what is to be printed. **To print**, next to the journal in
+  **Prints**, says what the whole list takes in time and in filament, and which spool will not be enough. Each good print that you write
+  down is taken off. Nothing is sent to a printer.
+- The card of a spool says which temperatures its filament printed well with, on which printer and how many times. **Print again** reminds you of
+  them when the file asks for something else. It comes from the prints that you wrote down: there is nothing more to type.
+- **Print a label**, in the menu of a project, makes a label with a QR code for a box or an object: its code opens all it takes to print it again,
+  and its words say the main things without a phone. In 50 x 30 mm, 62 x 29 mm, or on an A4 sheet.
 
 ### Fixes
 
-- None.
+- A project exported by a newer Slicebook is no longer imported with a part of it lost: the page says to update this one first,
+  and its folder stays as it is.
 
 ### Breaking changes
 

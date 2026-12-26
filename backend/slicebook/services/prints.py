@@ -8,7 +8,7 @@ from datetime import datetime
 from itertools import islice
 from typing import Any
 
-from sqlalchemy import Select, func, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from slicebook.core.errors import AppError, ErrorCode
@@ -20,13 +20,11 @@ from slicebook.models import (
     Print,
     Project,
     ProjectFile,
-    ProjectMember,
     Result,
-    Role,
     TrashKind,
     User,
 )
-from slicebook.services import changes, costs, instance, printers, spools, trash
+from slicebook.services import changes, costs, instance, planned, printers, rights, spools, trash
 
 
 @dataclass(frozen=True)
@@ -51,12 +49,6 @@ class Written:
 type Printed = tuple[uuid.UUID, int] | None
 
 
-def check_on(db: Session) -> None:
-    """Refuse when the journal is switched off."""
-    if not instance.read(db).print_journal:
-        raise AppError(ErrorCode.JOURNAL_OFF, "The print journal is switched off", 409)
-
-
 def add(  # noqa: PLR0913, PLR0917 - a print, and where it comes from
     db: Session,
     project_id: uuid.UUID,
@@ -66,7 +58,7 @@ def add(  # noqa: PLR0913, PLR0917 - a print, and where it comes from
     offer: uuid.UUID | None = None,
 ) -> Print:
     """Write a print down. The offer that a printer made of it is then answered."""
-    check_on(db)
+    instance.check_journal(db)
     known, shelf = spools.known(db, written.spools or ()), costs.shelf(db)
     with changes.to(db, project_id) as project:
         entry = Print(created_by=user.id, spools=[])
@@ -75,6 +67,7 @@ def add(  # noqa: PLR0913, PLR0917 - a print, and where it comes from
         _name_pieces(entry, project, written.failed_pieces)
         entry.cost = costs.of_print(db, entry, _details(project, entry), shelf)
         project.prints.append(entry)
+        planned.came_out(db, project, entry)
         if offer:
             printers.accepted(db, user, offer)
     return entry
@@ -84,7 +77,7 @@ def change(
     db: Session, project_id: uuid.UUID, print_id: uuid.UUID, printed: Printed, written: Written
 ) -> Print:
     """Correct what was written."""
-    check_on(db)
+    instance.check_journal(db)
     known, shelf = spools.known(db, written.spools or ()), costs.shelf(db)
     with changes.to(db, project_id) as project:
         entry = changes.child(project.prints, print_id)
@@ -102,7 +95,7 @@ def price(db: Session, project_id: uuid.UUID) -> None:
 
     They were written down while nothing worked costs out.
     """
-    check_on(db)
+    instance.check_journal(db)
     shelf = costs.shelf(db)
     with changes.to(db, project_id) as project:
         for entry in project.prints:
@@ -179,14 +172,6 @@ def delete(db: Session, project_id: uuid.UUID, actor: User, print_id: uuid.UUID)
         trash.put(db, project, actor, kind=TrashKind.PRINT, title=title, content=content)
 
 
-def _visible[*Columns](query: Select[*Columns], user: User) -> Select[*Columns]:
-    if user.role == Role.ADMIN:
-        return query
-    return query.join(ProjectMember, ProjectMember.project_id == Project.id).where(
-        ProjectMember.user_id == user.id
-    )
-
-
 def recent(  # noqa: PLR0913 - the filters of a list
     db: Session,
     user: User,
@@ -199,7 +184,7 @@ def recent(  # noqa: PLR0913 - the filters of a list
     """The prints of every project the account can see, the last ones first."""
     if not instance.read(db).print_journal:
         return []
-    query = _visible(select(Print, Project).join(Project), user)
+    query = rights.visible(select(Print, Project).join(Project), user)
     if before:
         query = query.where(Print.printed_at < before)
     if result:
@@ -219,7 +204,7 @@ def recent(  # noqa: PLR0913 - the filters of a list
 
 def visible(db: Session, user: User) -> Sequence[Print]:
     """Every print that the account can see, the first ones first."""
-    query = _visible(select(Print).join(Project), user)
+    query = rights.visible(select(Print).join(Project), user)
     return db.scalars(query.order_by(Print.printed_at, Print.id)).all()
 
 
@@ -256,7 +241,7 @@ def photos_of(
 
 def any_visible(db: Session, user: User) -> bool:
     """Whether the account has a use for the journal."""
-    query = _visible(select(Print.id).join(Project), user)
+    query = rights.visible(select(Print.id).join(Project), user)
     return db.scalar(query.limit(1)) is not None
 
 
@@ -278,7 +263,7 @@ def failed(db: Session, user: User) -> Failed | None:
         return None
     lost = func.count(Print.id).filter(Print.result == Result.FAILED)
     query = select(func.count(Print.id), lost).select_from(Print).join(Project)
-    prints, bad = db.execute(_visible(query, user)).one()
+    prints, bad = db.execute(rights.visible(query, user)).one()
     return Failed(round(100 * bad / prints), prints) if prints >= _ENOUGH else None
 
 
@@ -288,7 +273,7 @@ def recent_versions(
     """The last version of the files that changed last, one line for each file."""
     # Identifiers grow with time.
     last = select(func.max(FileVersion.id)).group_by(FileVersion.file_id)
-    query = _visible(
+    query = rights.visible(
         select(FileVersion, ProjectFile, Project)
         .join(ProjectFile, FileVersion.file_id == ProjectFile.id)
         .join(Project, ProjectFile.project_id == Project.id)

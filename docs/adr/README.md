@@ -49,3 +49,6 @@ decision that changes gets a new file that replaces the old one, which stays, ma
 | [0041](0041-one-plate-for-two-printers.md) | One plate sliced for two printers counts once |
 | [0042](0042-a-bambu-lab-printer.md) | A Bambu Lab printer is asked for its state, and recognised by its pictures |
 | [0043](0043-what-a-filament-looks-like.md) | A filament is drawn with all its colours |
+| [0044](0044-files-from-a-slicer.md) | A slicer sends files as it would to OctoPrint |
+| [0045](0045-what-to-print-next.md) | What to print next is a list, and not a queue |
+| [0046](0046-labels.md) | A label is printed by the browser, and says nothing in its code |

@@ -42,6 +42,8 @@ def test_hsts_is_left_to_the_proxy() -> None:
         ("/s/9f8e7d", "/s/[token]"),
         ("/s/9f8e7d/download/part.stl", "/s/[token]"),
         ("/s/assets/main.js", "/s/assets/main.js"),
+        ("/s/send/api/files/local", "/s/send/api/files/local"),
+        ("/s/sender", "/s/[token]"),
         ("/api/v1/health", "/api/v1/health"),
     ],
 )

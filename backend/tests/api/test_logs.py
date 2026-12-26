@@ -1,6 +1,7 @@
 """The logs, as administrators read them, clear them and show them to someone."""
 
 import errno
+import shutil
 from collections.abc import Callable
 from typing import Any
 
@@ -267,7 +268,7 @@ def test_the_report_of_an_instance_in_a_bad_state(
     def away(_folder: object) -> None:
         raise OSError(errno.EIO, "Input/output error")
 
-    monkeypatch.setattr(logs.shutil, "disk_usage", away)
+    monkeypatch.setattr(shutil, "disk_usage", away)
     monkeypatch.setattr(logs, "log_file", lambda: None)
     told = admin.send_raw("/logs/report").text
     assert "Free: unknown for data, unknown for library" in told

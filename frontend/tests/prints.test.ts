@@ -11,7 +11,7 @@ import PrintsView from '@/views/PrintsView.vue';
 import ProjectView from '@/views/project/ProjectView.vue';
 import ServerPage from '@/views/settings/ServerPage.vue';
 
-import { EMPTY, agree, fail, open, serve, signedIn } from './server';
+import { agree, EMPTY, fail, NOBODY, open, serve, signedIn, TAKEN } from './server';
 
 vi.mock('@/three/read', () => ({ formatOf: () => undefined }));
 vi.mock('@/photo', () => ({ redraw: vi.fn() }));
@@ -31,8 +31,8 @@ const plate = (number: number, seconds: number, grams: number) => ({
 });
 const PROJECT: Project = {
   id: 'p1', title: 'Camera mount', description: '', status: 'active', role: 'owner', tags: [],
-  cover: null, folder: 'camera-mount', created_at: '2026-12-21T18:00:00Z', updated_at: '2026-12-21T18:00:00Z',
-  notes: [], links: [], hardware: [], complete: EMPTY, made: null, prints: [PRINT],
+  cover: null, folder: 'camera-mount', ...NOBODY, size: TAKEN, created_at: '2026-12-21T18:00:00Z', updated_at: '2026-12-21T18:00:00Z',
+  notes: [], links: [], hardware: [], complete: EMPTY, made: null, planned: [], prints: [PRINT],
   photos: [{ id: 'ph1', caption: '', width: 8, height: 6, framing: 50, print_id: 'pr1' }],
   members: [{ user_id: 'owner-id', username: 'owner', role: 'owner' }],
   files: [

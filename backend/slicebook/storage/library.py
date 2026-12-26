@@ -98,6 +98,13 @@ def exists(*parts: str) -> bool:
         return _look(locate(*parts), follow_symlinks=False) is not None
 
 
+def size(*parts: str) -> int | None:
+    """What a file takes, in bytes, or nothing when it is not there."""
+    with disk.reported():
+        found = _seek(locate(*parts))
+        return found.st_size if found else None
+
+
 def folders() -> list[str]:
     """The folders at the top of the library, but those of the application."""
     with disk.reported():

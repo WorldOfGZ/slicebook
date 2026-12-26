@@ -3,7 +3,6 @@
 import os
 import platform
 import re
-import shutil
 import sqlite3
 import sys
 from collections.abc import Iterator
@@ -151,7 +150,5 @@ def _installation(db: Session) -> list[str]:
 
 
 def _free(folder: Path) -> str:
-    try:
-        return f"{shutil.disk_usage(folder).free / 1e9:.1f} GB"
-    except OSError:
-        return "unknown"
+    room = disk.room(folder)
+    return f"{room.free / 1e9:.1f} GB" if room else "unknown"

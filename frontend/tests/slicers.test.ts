@@ -2,7 +2,7 @@ import { DOMWrapper, flushPromises } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Project, ProjectFile, Version } from '@/api/client';
-import { canOpen, fitting, hasSlicers, SLICERS } from '@/slicers';
+import { canOpen, fitting, hasSlicers, SENDERS, SLICERS } from '@/slicers';
 import { usePreferences } from '@/stores/preferences';
 import type { Chosen } from '@/views/project/files';
 import SlicerButton from '@/views/project/SlicerButton.vue';
@@ -159,5 +159,80 @@ describe('the button that opens a file', () => {
     expect(usePreferences().slicers).toEqual(['cura']);
     await dialog().get('[aria-label="Cura"]').trigger('click');
     expect(localStorage.getItem('slicebook.slicers')).toBeNull();
+  });
+});
+
+describe('the window that lets a slicer send its files here', () => {
+  const texts = () => dialog().findAll('textarea').map((one) => one.element.value);
+  const start = async (routes: Record<string, unknown> = {}) => {
+    const requests = serve(routes);
+    await open(AccountPage);
+    await click('Change: My slicers');
+    await click('Set up sending');
+    return requests;
+  };
+
+  it('opens on a slicer of this computer, and says what each one calls things', async () => {
+    localStorage.setItem('slicebook.slicers', 'cura bambu-studio');
+    const requests = await start();
+    // It took the place of the other window.
+    expect(page.findAll('[role="dialog"]')).toHaveLength(1);
+    expect(dialog().get('h2').text()).toBe('Send from a slicer');
+    const list = dialog().get('select');
+    expect(list.findAll('option').map((one) => one.text())).toEqual(SENDERS.map(({ name }) => name));
+    expect(list.element.value).toBe('bambu-studio');
+    const said = async (id: string) => {
+      await list.setValue(id);
+      return dialog().text();
+    };
+    const bambu = await said('bambu-studio');
+    expect(bambu).toContain('Only with a printer that is not a Bambu Lab');
+    expect(bambu).toContain('choose OctoPrint.');
+    expect(bambu).toContain('Not on Print: Slicebook never starts a print.');
+    const orca = await said('orcaslicer');
+    expect(orca).toContain('first tick "Use 3rd-party print host"');
+    expect(orca).toContain('choose Octo/Klipper.');
+    expect(orca).toContain('yours would lose the address that it has now');
+    expect(await said('snapmaker-orca')).toContain('Not with a Snapmaker U1');
+    const prusa = await said('prusaslicer');
+    expect(prusa).toContain('choose Add physical printer.');
+    expect(prusa).toContain('click on Send to printer, then on Upload');
+    expect(prusa).not.toContain('icon of a signal');
+    expect(dialog().find('.notice').exists()).toBe(false);
+    // Looking makes nothing.
+    expect(requests).toEqual([]);
+    expect(texts()).toEqual([`${window.location.origin}/s/send`]);
+  });
+
+  it('makes one key for each slicer, which only sends files', async () => {
+    let count = 0;
+    const requests = await start({ 'POST /me/tokens': () => ({ token: { id: 't1' }, secret: `sb_${(count += 1)}` }) });
+    expect(dialog().get('select').element.value).toBe('orcaslicer');
+    await click('Make the key');
+    expect(requests.map(({ body }) => body)).toEqual([{ name: 'OrcaSlicer', scope: 'send', days: null, project_id: null }]);
+    expect(texts()[1]).toBe('sb_1');
+    expect(dialog().text()).toContain('Shown only now.');
+    await dialog().get('select').setValue('prusaslicer');
+    expect(texts()).toHaveLength(1);
+    await click('Make the key');
+    expect(requests[1]?.body).toMatchObject({ name: 'PrusaSlicer' });
+    // The first one is still there to be copied.
+    await dialog().get('select').setValue('orcaslicer');
+    expect(texts()[1]).toBe('sb_1');
+
+    // Closed, it forgets them, and the list of slicers comes first again.
+    await click('Close', '[role="dialog"] button');
+    expect(page.find('[role="dialog"]').exists()).toBe(false);
+    await click('Change: My slicers');
+    expect(dialog().get('h2').text()).toBe('My slicers');
+    await click('Set up sending');
+    expect(texts()).toHaveLength(1);
+  });
+
+  it('says why there is no key', async () => {
+    await start({ 'POST /me/tokens': fail(503, 'library_unavailable') });
+    await click('Make the key');
+    expect(dialog().get('[role="alert"]').text()).not.toBe('');
+    expect(texts()).toHaveLength(1);
   });
 });

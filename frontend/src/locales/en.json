@@ -236,6 +236,23 @@
     "title": "Costs and sale",
     "total": "Total cost"
   },
+  "credit": {
+    "by": "designed by {name}",
+    "designer": "Who designed it",
+    "license": "Licence",
+    "license_name": "Name of the licence",
+    "origin": "Page it comes from",
+    "origin_hint": "Its address on the site where you found it.",
+    "other": "Another one",
+    "page": "original page",
+    "reserved": "all rights reserved",
+    "reserved_long": "All rights reserved",
+    "says": "{file} says: {credit}",
+    "text": "For a model that you did not draw yourself. The public links of the project show it too: a licence often asks to name the author.",
+    "title": "Author and licence",
+    "unknown": "Not said",
+    "use": "Use it"
+  },
   "errors": {
     "already_set_up": "This instance already has an account. Sign in instead.",
     "changed_meanwhile": "Someone changed this note in the meantime. Copy your text, reload the page, then try again.",
@@ -244,6 +261,7 @@
     "copy_failed": "The database could not be copied. The technical log says why.",
     "csrf_failed": "This page is out of date. Reload it and try again.",
     "disk_full": "There is not enough room left on the disk of the server.",
+    "export_too_new": "This project was exported by a newer Slicebook, and a part of it would be lost here. Update this Slicebook, then import it.",
     "file_damaged": "This file changed on the disk since it was sent. It was not restored.",
     "file_missing": "This file is not in the library any more. Someone may have moved or deleted it by hand.",
     "forbidden": "Your account is not allowed to do this.",
@@ -357,6 +375,9 @@
     "used_part": "Used",
     "view": "What to show",
     "watch": "To watch",
+    "worked": "Settings that went well",
+    "worked_last": "The last one: {project}, {date}",
+    "worked_prints": "{n} good print | {n} good prints",
     "zero": "Its price is zero in {source}. The one of its filament counts instead.",
     "zero_of": "Priced at zero in {source}: {names}. The price of the filament counts instead."
   },
@@ -379,6 +400,7 @@
     "content": "Content",
     "cost": "Cost",
     "count": "{n} file | {n} files",
+    "count_size": "{count}, {size}",
     "delete": "Delete the file",
     "delete_text": "It goes to the trash with its version. You can bring it back until the trash empties itself. | It goes to the trash with its {n} versions. You can bring it back until the trash empties itself.",
     "delete_title": "Delete {name}?",
@@ -482,6 +504,59 @@
     "sparkle": "Sparkle",
     "translucent": "Translucent"
   },
+  "from_slicer": {
+    "address": "Hostname, IP or URL",
+    "after": "The file then waits on the home page, under {to_sort}, where you choose its project.",
+    "connection": {
+      "orca": "Connection",
+      "prusa": "Add physical printer"
+    },
+    "host": "In {type}, choose {host}. Then copy this address and this key:",
+    "host_type": "Host Type",
+    "key": "API Key / Password",
+    "key_once": "Shown only now. If you lose it, make another one.",
+    "key_text": "With this key, the slicer sends files in your name, and can do nothing else. It works until you revoke it, in {tokens}.",
+    "limit": {
+      "bambu": "Only with a printer that is not a Bambu Lab: for those, Bambu Studio hides this setting. OrcaSlicer has it.",
+      "orca": "With a Bambu Lab printer, first tick \"Use 3rd-party print host\" in the settings of the printer, with the advanced ones shown. The icon of step 1 appears then.",
+      "snapmaker": "Not with a Snapmaker U1: for this one, Snapmaker Orca hides this setting. OrcaSlicer has it."
+    },
+    "make_key": "Make the key",
+    "name": {
+      "orca": "At the top of the window, type another name, \"Slicebook\" for example. It makes a copy of the printer: with the same name, yours would lose the address that it has now.",
+      "prusa": "Give it a name, \"Slicebook\" for example."
+    },
+    "ok": "OK",
+    "open": {
+      "orca": "Choose your printer, then click on the icon of a signal next to it, {connection}.",
+      "prusa": "In the menu next to the printer, choose {connection}."
+    },
+    "refused": {
+      "bambu": "Print",
+      "orca": "Upload and Print",
+      "prusa": "Upload and Print"
+    },
+    "set_up": "Set up sending",
+    "slicer": "Your slicer",
+    "start": {
+      "orca": "Print",
+      "prusa": "Send to printer"
+    },
+    "test": {
+      "bambu": "Test",
+      "orca": "Test",
+      "prusa": "Test"
+    },
+    "text": "The other way round, a slicer can send here what it has just sliced, without a file to export. It is set up once.",
+    "title": "Send from a slicer",
+    "try": "Click on {test}, then on {ok} when it works.",
+    "upload": {
+      "bambu": "Upload",
+      "orca": "Upload",
+      "prusa": "Upload"
+    },
+    "use": "From then on, for each file: choose this printer, slice, click on {start}, then on {upload} in the window that opens. Not on {refused}: Slicebook never starts a print."
+  },
   "front": {
     "later": "Later",
     "sign_in": "Sign in again",
@@ -494,7 +569,9 @@
     "backup": "Made while you work, without stopping Slicebook. The last 7 are kept. What you delete stays in them until newer ones take their place.",
     "cleaned": "The original file is never given: visitors get a copy without author, account identifier, dates, folders of your computer, names of your profiles nor address of a printer.",
     "connection": "Over HTTP, someone on the same network could read your password. At home, that is yours to judge. Before opening Slicebook to the Internet, put it behind a proxy or a tunnel with HTTPS.",
+    "data": "The /data folder: the database and its copies, the pictures that Slicebook draws, and the files that are being sent.",
     "journal": "Nothing is written by itself: only the prints that people choose to write down are there. When it is off, what was written is kept, out of sight.",
+    "library": "The /library folder: your files with all their versions, your photos and your notes, those in the trash too. What you put there by hand is not counted.",
     "log_level": "Normal is enough most of the time. To understand a problem: choose Detailed, do again what does not work, then come back here. The oldest lines make room for the new ones, so the disk never fills up.",
     "max_upload": "Files are sent in pieces: the limit of your proxy does not matter, only this one applies.",
     "personal": "Some slicers write this in their files. Your file stays as it is, but this is removed from the copies that are shared publicly.",
@@ -579,6 +656,25 @@
     "text": "Choose the name and password you will sign in with.",
     "title": "You are invited"
   },
+  "label": {
+    "code": "QR code of {name}",
+    "count": "How many",
+    "first": "First place",
+    "first_hint": "From 1 to 24, from left to right, for a sheet that is already started.",
+    "format": "Format",
+    "format_sheet": "A4 sheet, 24 labels of 70 x 37 mm",
+    "format_small": "50 x 30 mm",
+    "format_wide": "62 x 29 mm",
+    "layer": "layer {value}",
+    "leads": "The code leads to {address}. Whoever has no account only sees the sign-in there.",
+    "local": "This address only works on this computer. Open Slicebook at the address that your phone uses, or give a public address in the settings.",
+    "nozzle": "nozzle {value}",
+    "open": "Print a label",
+    "paper": "In the window that prints, choose this size of paper, no margins and a scale of 100%.",
+    "print": "Print",
+    "text": "For a box or an object. Its code opens all it takes to print it again.",
+    "title": "Label"
+  },
   "library": {
     "empty": "No project yet",
     "empty_text": "A project holds the files of an object, all their versions, your notes and your photos.",
@@ -599,6 +695,7 @@
     "order_changed": "Last changed",
     "order_created": "Last created",
     "order_name": "A to Z",
+    "order_size": "Largest first",
     "scale": "Size of the objects",
     "scale_fitted": "Fitted",
     "scale_same": "Same scale",
@@ -789,6 +886,21 @@
     "title": "Photos",
     "untitled": "Photo"
   },
+  "planned": {
+    "add": "Print later",
+    "copies": "Times to print",
+    "each": "{what} each time",
+    "empty": "On the page of a project, choose Print again, then Print later. A file that is not sliced has the button on its page.",
+    "empty_title": "Nothing to print",
+    "filament": "Filament for the whole list",
+    "remove": "Take off the list",
+    "see": "See the list",
+    "text": "What you want to print next. Nothing is sent to a printer, and each good print that you write down is taken off.",
+    "there": "On the list, once | On the list, {n} times",
+    "times": "Once | {n} times",
+    "title": "To print",
+    "unknown": "{n} file is not sliced: its time and its filament are not counted. | {n} files are not sliced: their time and their filament are not counted."
+  },
   "preferences": {
     "language": "Language",
     "text": "In this browser only",
@@ -902,6 +1014,7 @@
     "good": "The good version of {name} is v{number}",
     "grams": "Filament (g)",
     "hours": "Hours",
+    "journal": "Journal",
     "lost": "Lost: {part} out of {weight}",
     "lost_failed": "{n} failed print | {n} failed prints",
     "lost_grams": "Lost filament (g)",
@@ -941,6 +1054,7 @@
     "title": "Prints",
     "touch": "Touch an object on the plate to add it or to take it away.",
     "unknown_cost": "cost unknown",
+    "view": "What to show",
     "what_failed": "What failed?",
     "when": "Date",
     "without_cost": "{n} print has no cost. | {n} prints have no cost.",
@@ -989,7 +1103,8 @@
     "time_cost": "Time and cost",
     "time_expected": "{time} expected",
     "time_last": "{time} last time",
-    "title": "Print again"
+    "title": "Print again",
+    "worked": "With this filament, {n} print went well at {heats}. This file asks for {own}. | With this filament, {n} prints went well at {heats}. This file asks for {own}."
   },
   "roles": {
     "admin": "Administrator",
@@ -1025,21 +1140,28 @@
     "connection_clear": "HTTP, not encrypted. Move to HTTPS before opening it to the Internet.",
     "connection_device": "HTTP, without leaving this device",
     "connection_encrypted": "HTTPS, encrypted",
+    "data": "Data",
     "days": "{count} days",
     "journal": "Print journal",
     "journal_off": "Off",
     "journal_on": "On",
     "journal_switch": "Offer to write prints down",
+    "library": "Library",
     "lifetime": "Delete entries after",
     "max_upload": "Largest file accepted",
     "max_upload_mb": "Size in MB",
+    "measuring": "Being worked out",
     "megabytes": "{count} MB",
+    "nearly_full": "This disk is nearly full. The next files may be refused.",
+    "no_answer": "{used} taken. The disk does not answer.",
     "no_proxy": "None",
     "no_public_address": "None. Public links use the address of the page.",
     "proxies": "Trusted proxies",
     "proxies_hint": "Addresses or networks, separated by commas. The server sees you as {address}: if that is your proxy, add it here.",
     "public_address": "Public address",
     "public_address_hint": "For example https://prints.example.com. Leave it empty to use the address of the page.",
+    "taken": "{used} taken, {free} left of {total}",
+    "taken_together": "{used} taken, on the same disk as the data",
     "text": "These settings apply at once, without a restart.",
     "title": "Server",
     "trash_days": "Life of the trash",
@@ -1074,6 +1196,7 @@
     "copied": "I copied it",
     "create": "Create the link",
     "created": "created on {date}",
+    "credited": "The author, the licence and the page that you gave are shown too.",
     "days": "Valid for",
     "days_30": "30 days",
     "days_365": "1 year",
@@ -1092,6 +1215,7 @@
     "gate_set": "Give the public address",
     "gate_text": "You opened Slicebook over HTTP, which is not encrypted.",
     "gate_title": "To share, move to HTTPS",
+    "kept": "The licence that you gave does not seem to let you give the files: {license}",
     "lasting": "no end date",
     "link": "Your link, shown only now",
     "local": "This address only works on your network. For a visitor from outside, open Slicebook at its public address and create the link from there.",
@@ -1112,6 +1236,7 @@
     "share": "Share",
     "text": "Whoever has a link sees the project, without an account. Withdraw those you do not need any more.",
     "title": "Public links",
+    "unnamed": "A file names its author, and the copies do not. If the licence asks to name them, write it in the project first.",
     "until": "until {date}",
     "version": "Only {name}, v{number}",
     "what": "What is shared"
@@ -1139,6 +1264,17 @@
     "stay_on": "For 30 days after your last visit. Not for a computer that others use.",
     "submit": "Sign in",
     "title": "Sign in"
+  },
+  "sizes": {
+    "documents": "Documents and others",
+    "files": "3D files",
+    "notes": "Notes",
+    "other_versions": "Other versions",
+    "photos": "Photos",
+    "pictures": "Pictures made by Slicebook",
+    "text": "What is in the trash is not counted.",
+    "title": "Room that the project takes",
+    "total": "Total"
   },
   "slicers": {
     "absent": "Absent",
@@ -1280,6 +1416,8 @@
   "spools": {
     "add": "Add a spool",
     "away": "The spools do not answer. The print can be written down without them.",
+    "find": "Find a spool",
+    "find_by": "Colour, brand, material, place",
     "from_color": "From the colour in the file.",
     "from_printer": "From what was in the printer.",
     "from_use": "From when it was last used.",
@@ -1289,11 +1427,13 @@
     "likely": "Most likely",
     "loaded": "In the printer: {material}.",
     "none": "No spool",
+    "not_found": "No spool matches.",
     "others": "Others",
     "several": "The likeliest spools come first in the list.",
     "short": "Only {weight} is left on this spool.",
     "spool": "Spool {number}",
     "title": "Filament",
+    "too_light": "Not enough",
     "wanted": "The file wants {material}."
   },
   "status": {
@@ -1332,8 +1472,10 @@
     "scope": "Rights",
     "scope_admin": "Administration",
     "scope_read": "Read only",
+    "scope_send": "Send files from a slicer",
     "scope_write": "Read and write",
     "secret": "Your token, shown only now",
+    "send_reach": "With a single project, each file goes in it by itself. Otherwise it waits on the home page.",
     "text": "A token lets a script or another application use Slicebook in your name, without your password. It never has more rights than you.",
     "title": "API tokens",
     "unused": "never used",

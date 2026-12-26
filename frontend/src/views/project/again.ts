@@ -1,4 +1,4 @@
-import type { Plate, Print, Project, Spool } from '@/api/client';
+import type { Details, Loaded, Plate, Print, Project, Spool, WorkedSettings } from '@/api/client';
 
 import { announced, type Row, traced } from './filament';
 import { type Chosen, currentOf, madeFrom, plateOf, printsOf } from './files';
@@ -57,6 +57,26 @@ export function takes(plate?: Plate, last?: Print): Row[] {
   return asked.map((row) => ({ ...row, grams: well ? String(last.grams ?? '') : '' }));
 }
 
+/** How a file prints a filament, when there is no doubt about which of its own it is. */
+function loadedAs({ slicing }: Details, material: string | null): Loaded | undefined {
+  const all = slicing?.filaments ?? [];
+  const same = all.length > 1 ? all.filter(({ type }) => type?.toLowerCase() === material?.toLowerCase()) : all;
+  return same.length === 1 ? same[0] : undefined;
+}
+
+/**
+ * What a filament printed well with, on the same printer, when it never did at the temperatures of this
+ * file. The first one was used most.
+ */
+export function otherwise(worked: readonly WorkedSettings[], details: Details, material: string | null): { best: WorkedSettings; own: Loaded } | undefined {
+  const own = loadedAs(details, material);
+  if (!own?.nozzle) return undefined;
+  const here = worked.filter(({ printer }) => !printer || !details.printer || printer === details.printer);
+  const [best] = here;
+  const known = here.some(({ nozzle, bed }) => nozzle === own.nozzle && (bed === own.bed || bed === null || own.bed === null));
+  return best && !known ? { best, own } : undefined;
+}
+
 /** One filament to print with, and the spool that has it. */
 export interface Supply {
   row: Row;
@@ -65,6 +85,24 @@ export interface Supply {
   missing: number;
   /** Another one like it, that has enough. */
   instead?: Spool;
+}
+
+/**
+ * What several prints take in all, each of them a number of times. A spool may be enough for each one, and
+ * not for all.
+ */
+export function needed(prints: readonly { rows: readonly Row[]; times: number }[], spools: readonly Spool[]): Supply[] {
+  const all = new Map<string, Row & { sum: number }>();
+  for (const { rows, times } of prints) {
+    for (const { row, spool } of supplies(rows, spools)) {
+      const key = spool?.id ?? [row.kept?.name, row.material, row.color].join(' ');
+      const known = all.get(key) ?? { ...row, ...(spool && { spool: spool.id }), sum: 0 };
+      known.sum += Number(row.grams) * times;
+      all.set(key, known);
+    }
+  }
+  const rows = [...all.values()].map(({ sum, ...row }) => ({ ...row, grams: sum ? String(Math.round(sum * 100) / 100) : '' }));
+  return supplies(rows, spools);
 }
 
 /**

@@ -2,16 +2,23 @@
 import { useI18n } from 'vue-i18n';
 
 import type { ProjectSummary } from '@/api/client';
+import { useSizes } from '@/i18n/format';
 
 import ProjectPicture from './ProjectPicture.vue';
 
 /** Projects as the objects they make. */
-defineProps<{ projects: ProjectSummary[]; shareOf?: (project: ProjectSummary) => number }>();
+const props = defineProps<{
+  projects: ProjectSummary[];
+  shareOf?: (project: ProjectSummary) => number;
+  /** What each one takes on the disks, by its identifier, when that is what one looks at. */
+  sizes?: Record<string, number>;
+}>();
 const { t } = useI18n();
+const size = useSizes();
 
-function describe({ files, version, status }: ProjectSummary): string {
+function describe({ id, files, version, status }: ProjectSummary): string {
   const content = version ? t('library.version', { number: version }) : t('library.files', files);
-  return `${content}, ${t(`status.${status}`)}`;
+  return [content, ...(props.sizes ? [size(props.sizes[id] ?? 0)] : []), t(`status.${status}`)].join(', ');
 }
 </script>
 

@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n';
 
 import { useAction } from '@/api/action';
 import { api, type ProjectSummary, type Scope, type Token, unwrap } from '@/api/client';
+import SlicerSetup from '@/components/SlicerSetup.vue';
 import UiButton from '@/components/UiButton.vue';
 import UiConfirm from '@/components/UiConfirm.vue';
 import UiDialog from '@/components/UiDialog.vue';
@@ -36,7 +37,7 @@ const project = ref('all');
 const projects = ref<ProjectSummary[]>([]);
 
 const scopes = computed(() =>
-  (['read', 'write', ...(session.isAdmin ? ['admin'] : [])] as Scope[]).map((value) => ({
+  (['send', 'read', 'write', ...(session.isAdmin ? ['admin'] : [])] as Scope[]).map((value) => ({
     value,
     label: t(`tokens.scope_${value}`),
   })),
@@ -137,7 +138,8 @@ function describe(token: Token): string {
 
   <UiDialog :open="creating" :title="t('tokens.new')" @update:open="show(false)">
     <template v-if="secret">
-      <UiSecret :label="t('tokens.secret')" :value="secret" />
+      <SlicerSetup v-if="scope === 'send'" :secret="secret" />
+      <UiSecret v-else :label="t('tokens.secret')" :value="secret" />
       <div>
         <UiButton variant="primary" @click="show(false)">{{ t('tokens.copied') }}</UiButton>
       </div>
@@ -151,7 +153,13 @@ function describe(token: Token): string {
     >
       <UiField v-model="name" :label="t('tokens.name')" :hint="t('tokens.name_hint')" maxlength="100" required />
       <UiSelect v-model="scope" :label="t('tokens.scope')" :options="scopes" />
-      <UiSelect v-if="projects.length" v-model="project" :label="t('tokens.reach')" :options="reaches" />
+      <UiSelect
+        v-if="projects.length"
+        v-model="project"
+        :label="t('tokens.reach')"
+        :hint="scope === 'send' ? t('tokens.send_reach') : undefined"
+        :options="reaches"
+      />
       <UiSelect v-model="days" :label="t('tokens.lifetime')" :options="lifetimes" />
     </UiForm>
   </UiDialog>

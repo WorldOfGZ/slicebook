@@ -66,7 +66,7 @@ docker inspect --format '{{json .State.Health}}' slicebook
 | The disk did not give this file when Slicebook wanted to read it | The time, the filament and the settings that it shows may be missing or out of date. Slicebook asks again after a minute, then less and less often, and each time it starts. If it lasts, [ask it in the place of Slicebook](#a-file-that-is-there-and-refused) |
 | The content does not match the extension | The file was cut short, or is something else. Export it again |
 | This file is larger than the limit | **Largest file accepted**, in **Settings > Server** |
-| There is not enough room left | Free some room on both disks: `data` holds the files that are being sent. **Empty the trash** gives back what was deleted |
+| There is not enough room left | **Settings > Server** says what is left on both disks: `data` holds the files that are being sent. **Empty the trash** gives back what was deleted, and **Largest first**, in **Projects**, shows [which projects take the most](projects.md#what-a-project-takes) |
 
 ### A file that is there and refused
 
@@ -99,6 +99,19 @@ says that a file does not exist. With an LXC container, that is the mount of the
 | A large object takes long to open | Only the first time: a light copy is then kept. Open it once from a computer |
 | A 3MF shows its colours, then turns white | Only its preview has them: the program that made it did not write them with the shape. Export it again with its colours. In SolidWorks: File > Save As, the 3MF type, Options, then "Include appearances" and "Include materials". A slicer would show it white too. **Colour** gives it a single one |
 | A G-code shows pictures and not an object | It holds movements and not a shape. Add the mesh next to it |
+
+## Files sent by a slicer
+
+The slicer shows the answer of Slicebook, after a number.
+
+| What happens | What to do |
+| --- | --- |
+| The test fails with 401 | The key was not copied whole, has ended or was revoked. Make another one in **Settings > Account > My slicers** |
+| The slicer has no icon for the connection | Some slicers hide it for some printers: see [which ones can send](projects.md#send-from-a-slicer) |
+| It fails with 403 | The token can only read, or your account cannot add files there |
+| It fails with 404, or shows a page | The address ends with `/s/send`. Copy it from the window that makes the key |
+| 409, Slicebook never starts a print | Send with **Upload**, and not with **Upload and Print** |
+| 413 | The file is larger than the limit in **Settings > Server**, or than what [your proxy](proxy.md) accepts in one go |
 
 ## Public links
 

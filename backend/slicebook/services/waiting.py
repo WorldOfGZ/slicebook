@@ -54,14 +54,14 @@ class Waiting:
 
 def start(db: Session, user: User, size: int) -> Upload:
     """Announce a file that has no project yet."""
-    _check(user)
+    check(user)
     _open(db)
     return uploads.start(db, None, user, size)
 
 
 def add(db: Session, user: User, upload_id: uuid.UUID, name: str) -> WaitingFile:
     """Keep a complete upload until it gets a project. Asking twice adds it once."""
-    _check(user)
+    check(user)
     with locks.held(upload_id):
         done = db.get(WaitingFile, upload_id)
         if done is not None and done.user_id == user.id:
@@ -77,7 +77,7 @@ def add(db: Session, user: User, upload_id: uuid.UUID, name: str) -> WaitingFile
     return waiting
 
 
-def _check(user: User) -> None:
+def check(user: User) -> None:
     """Refuse an account that can only view: it has no project to put a file in."""
     if user.role == Role.VIEWER:
         raise AppError(ErrorCode.FORBIDDEN, "This account can only view projects", 403)
@@ -252,6 +252,13 @@ def describe(db: Session, user: User, waiting: WaitingFile) -> Waiting:
     known = copies.known(db, user, [waiting.sha256])
     places = _places(waiting.name, _shelves(db, user))
     return Waiting(waiting, known.get(waiting.sha256), places, _title(waiting.name))
+
+
+def version_of(db: Session, user: User, project_id: uuid.UUID, name: str) -> uuid.UUID | None:
+    """The file of a project that a name leads to, when there is only one."""
+    shelves = [one for one in _shelves(db, user) if one.project.id == project_id]
+    found = [place.file for place in _places(name, shelves) if place.file]
+    return found[0].id if len(found) == 1 else None
 
 
 @dataclass(frozen=True)

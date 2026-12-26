@@ -8,7 +8,8 @@ does not serve a page for it, which would load scripts from another site.
 
 In **Settings > API tokens**, choose **New token**:
 
-- **Rights**: **Read only**, **Read and write**, or **Administration**. A token never has more rights than you.
+- **Rights**: **Read only**, **Read and write**, or **Administration**. A token never has more rights than you. **Send files from a
+  slicer** is for [slicers](projects.md#send-from-a-slicer), and opens none of the routes below.
 - **Reaches**: your whole account, or a single project. Take the smallest that does the work.
 - **Valid for**: it stops by itself.
 
@@ -87,6 +88,8 @@ print(f"{file['name']}, version {file['versions'][-1]['number']}")
 | A whole project, as a zip | `GET /projects/{project_id}/export` |
 | What holds some words | `GET /search?q=lamp+arm` |
 | Prints, 50 at a time | `GET /prints`, then `?before=` with the date of the last one |
+| What is to be printed | `GET /planned` |
+| The settings that went well with a filament | `GET /prints/settings?name=Halden+Yellow&material=PETG` |
 | What the printers are doing | `GET /printers` |
 
 Each version has its `sha256`, to check what you received.

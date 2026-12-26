@@ -29,7 +29,7 @@ from slicebook.schemas.printers import (
     TriedPrices,
 )
 from slicebook.schemas.projects import Cost, ObjectPicture, Source
-from slicebook.services import costs, integration_settings, printers, prints, rights
+from slicebook.services import costs, instance, integration_settings, printers, rights
 from slicebook.services.integration_settings import Values
 from slicebook.services.recognition import Match
 
@@ -115,7 +115,7 @@ def claim_printer_job(db: Db, caller: CallerDep, printer_id: uuid.UUID, body: Jo
 @router.get("/projects/{project_id}/printer-jobs", operation_id="listPrinterJobs")
 def list_printer_jobs(db: Db, access: EditorDep, caller: CallerDep) -> PrinterMemory:
     """The last jobs of the printers that nobody wrote down, to fill in a print of a project."""
-    prints.check_on(db)
+    instance.check_journal(db)
     names = runs_instance(caller)
     found, away = printers.remembered(db, access.user, access.project.id)
     return PrinterMemory(

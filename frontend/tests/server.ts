@@ -53,6 +53,14 @@ export function followed(): string[] {
 /** What a project says of a complete object while nothing is sliced nor bought. */
 export const EMPTY: Project['complete'] = { files: [], hardware: null, total: null, price: null, currency: null };
 
+/** A model that nobody signed. */
+export const NOBODY = { designer: '', license: '', origin: '' };
+
+/** What a project takes on the disks, in bytes. */
+export const TAKEN: Project['size'] = {
+  total: 0, files: 0, documents: 0, other_versions: 0, photos: 0, notes: 0, pictures: 0,
+};
+
 export const OWNER: Account = {
   id: 'owner-id',
   username: 'owner',

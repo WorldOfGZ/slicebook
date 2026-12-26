@@ -21,12 +21,14 @@ you need to print them again months later.
 - **Your folders stay yours.** The library is a plain tree of named files, readable without Slicebook. Folders that you
   already have are imported, and a project leaves as a zip.
 - **Share** a project or a version with a link that you can withdraw. Visitors need no account.
-- **Open a file in your slicer** in one click, from a computer.
+- **Open a file in your slicer** in one click, from a computer. OrcaSlicer and PrusaSlicer can send back what they have
+  sliced.
 - **Write down a print** when it is worth it: result, spool, cost, photo. Nothing is recorded behind your back.
 - **Connect**, if you want to, Bambu Lab and Klipper printers, and Spoolman.
 
-It works on a phone, a tablet and a computer, in English and French. Compare the versions of an object on
-[slicebook.eu](https://slicebook.eu). [The documentation](docs/README.md) shows the rest.
+It works on a phone, a tablet and a computer, in English and French. [A film of 35 seconds](https://slicebook.eu/#film)
+shows it at work, and [slicebook.eu](https://slicebook.eu) lets you compare the versions of an object.
+[The documentation](docs/README.md) shows the rest.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/comparison-dark.webp">
@@ -63,8 +65,8 @@ there to a link that you can send.
 Slicebook works on a home network as is, or behind the [proxy or tunnel](docs/proxy.md) of your choice. Everything else is
 set in the interface.
 
-It is young: versions start with 0 until it has been used enough to be called stable. Keep a [backup](docs/backup.md), and
-read what changed before an [update](docs/update.md).
+It is young: versions start with 0 until it has been used enough to be called stable. The [roadmap](ROADMAP.md) says what is
+done and what comes next. Keep a [backup](docs/backup.md), and read what changed before an [update](docs/update.md).
 
 ## Documentation
 

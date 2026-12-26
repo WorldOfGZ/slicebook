@@ -11,6 +11,8 @@ import UiSelect from '@/components/UiSelect.vue';
 import UiTags from '@/components/UiTags.vue';
 import UiTextArea from '@/components/UiTextArea.vue';
 
+import CreditFields from './CreditFields.vue';
+
 /** Creates a project, or changes the one it is given. */
 const props = defineProps<{ project?: Project }>();
 const open = defineModel<boolean>('open', { required: true });
@@ -23,6 +25,9 @@ const description = ref('');
 const status = ref<ProjectStatus>('active');
 const tags = ref<string[]>([]);
 const known = ref<string[]>([]);
+const designer = ref('');
+const license = ref('');
+const origin = ref('');
 const statuses = computed(() =>
   PROJECT_STATUSES.map((value) => ({ value, label: t(`library.filter_${value}`) })),
 );
@@ -49,6 +54,9 @@ watch(open, (now) => {
   description.value = props.project?.description ?? '';
   status.value = props.project?.status ?? 'active';
   tags.value = [...(props.project?.tags ?? [])];
+  designer.value = props.project?.designer ?? '';
+  license.value = props.project?.license ?? '';
+  origin.value = props.project?.origin ?? '';
 });
 
 async function save(): Promise<void> {
@@ -57,6 +65,9 @@ async function save(): Promise<void> {
     description: description.value,
     status: status.value,
     tags: tags.value,
+    designer: designer.value,
+    license: license.value,
+    origin: origin.value,
   };
   await run(async () => {
     const saved = await unwrap(
@@ -90,6 +101,7 @@ async function save(): Promise<void> {
       />
       <UiTags v-model="tags" :label="t('project.tags')" :hint="t('project.tags_hint')" :known="known" :max="20" />
       <UiSelect v-model="status" :label="t('project.status')" :options="statuses" />
+      <CreditFields v-model:designer="designer" v-model:license="license" v-model:origin="origin" :project="project" />
     </UiForm>
   </UiDialog>
 </template>

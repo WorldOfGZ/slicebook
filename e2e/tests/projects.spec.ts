@@ -235,6 +235,33 @@ test('files are dropped on the page, whatever their names', async ({ page, check
   }
 });
 
+test('a project says what it takes, documents included', async ({ page, checkAccessibility }) => {
+  const title = `Heavy ${Date.now()}`;
+  await newProject(page, title);
+  await send(page, 'Add files', 'First try', 'heavy.stl', cube('heavy'));
+  await send(page, 'Add files', '', 'manual.pdf', Buffer.from('%PDF-1.7 '.repeat(1000)));
+  const files = page.getByRole('region', { name: 'Files of the project' });
+  await files.getByRole('button', { name: /kB: Room that the project takes/ }).click();
+  const parts = page.getByRole('dialog', { name: 'Room that the project takes' });
+  await expect(parts.getByText('Documents and others')).toBeVisible();
+  await expect(parts.locator('dl > div', { hasText: 'Documents and others' })).toContainText('9\u00a0kB');
+  await checkAccessibility();
+  await fitsEveryWidth(page);
+  await page.keyboard.press('Escape');
+  await expect(parts).toBeHidden();
+
+  await page.goto('/projects');
+  await page.getByLabel('Order', { exact: true }).selectOption('Largest first');
+  await expect(page.getByRole('link', { name: new RegExp(`${title}.*2 files, .*kB, in progress`) })).toBeVisible();
+  await fitsEveryWidth(page);
+
+  // An administrator sees what is left for the next ones.
+  await page.goto('/settings/server');
+  await expect(page.getByText(/B taken, .*B left of/).first()).toBeVisible();
+  await checkAccessibility();
+  await fitsEveryWidth(page);
+});
+
 test('a new version may come with another name', async ({ page, checkAccessibility }) => {
   await newProject(page, `Hook ${Date.now()}`);
   await send(page, 'Add files', 'First try', 'hook.stl', cube('first'));

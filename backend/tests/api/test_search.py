@@ -11,10 +11,20 @@ from typing import Any
 import pytest
 from conftest import Browser
 from integrations.spoolman import fake_spoolman
-from library import CUBE, TALLER, add_version, folder, new_project, picture, reload, upload
+from library import (
+    CUBE,
+    TALLER,
+    add_version,
+    folder,
+    manifest,
+    new_project,
+    picture,
+    reload,
+    upload,
+)
 
 from slicebook.core.config import get_settings
-from slicebook.services import search
+from slicebook.services import changes, search
 
 
 def _find(browser: Browser, words: str) -> list[tuple[str, str]]:
@@ -125,7 +135,15 @@ def _project_named(admin: Browser, title: str) -> dict[str, Any]:
 
 def _rich(admin: Browser) -> dict[str, Any]:
     """A project with something of everything, and a hole in its versions."""
-    project = new_project(admin, description="On the desk", status="done", tags=["petg"])
+    project = new_project(
+        admin,
+        description="On the desk",
+        status="done",
+        tags=["petg"],
+        designer="Marie",
+        license="CC BY 4.0",
+        origin="https://example.com/12",
+    )
     path = f"/projects/{project['id']}"
     arm = add_version(admin, project, "arm.stl", comment="First").json()
     add_version(admin, project, "arm.stl", TALLER)
@@ -166,7 +184,7 @@ def test_an_export_comes_back_whole(admin: Browser) -> None:
     assert found["missing"] == []
     assert _import(admin, "desk-lamp", "Copy", remove=True) == {}, "the folder is gone"
     after = _project_named(admin, "Copy")
-    for same in ("description", "status", "tags"):
+    for same in ("description", "status", "tags", "designer", "license", "origin"):
         assert after[same] == before[same]
     for old, new in zip(before["files"], after["files"], strict=True):
         for same in ("name", "role", "color"):
@@ -391,6 +409,59 @@ def test_a_manifest_cannot_reach_other_files(admin: Browser) -> None:
     assert (found["exported"], found["files"], found["notes"]) == (True, [], 0)
     (root / "_slicebook.json").write_text("{", encoding="utf-8")
     assert admin.send("GET", "/imports").json()[0]["exported"] is False
+
+
+def _names(value: Any, path: str = "") -> set[str]:
+    """Where each thing is written, whatever it says."""
+    if isinstance(value, list) and value:
+        return set().union(*(_names(one, f"{path}[]") for one in value))
+    # What a file says and what a print cost have readers of their own.
+    if not isinstance(value, dict) or path.endswith((".details", ".cost", ".cover")):
+        return {path}
+    return set().union(*(_names(one, f"{path}.{name}") for name, one in value.items()))
+
+
+def test_what_is_added_to_an_export_changes_its_number(admin: Browser) -> None:
+    """An older Slicebook reads the number, and nothing else tells it that something is new.
+
+    When this fails because something was added: give changes.FORMAT the next number, then write
+    here what is there now.
+    """
+    project = _rich(admin)
+    path = f"/projects/{project['id']}"
+    admin.send("POST", f"{path}/hardware", {"name": "M3 screw", "quantity": 8, "price": 0.05})
+    known = {
+        "": "format title description status tags[] designer license origin cover created_at",
+        "files[].": "name role color good quantity yields",
+        "files[].versions[].": "number file sent_as side size sha256 comment details created_at "
+        "sources",
+        "files[].versions[].sources[].": "name number",
+        "notes[].": "title file created_at",
+        "photos[].": "caption file framing",
+        "prints[].": "printed_at result cause file number plate printer seconds grams lost cost "
+        "notes failed_pieces spools photos[]",
+        "links[].": "title url",
+        "hardware[].": "name quantity price",
+    }
+    expected = {f".{start}{name}" for start, names in known.items() for name in names.split()}
+    assert (changes.FORMAT, _names(manifest(project))) == (2, expected)
+
+
+@pytest.mark.parametrize("damaged", [False, True])
+def test_a_newer_export_waits_for_the_update(admin: Browser, *, damaged: bool) -> None:
+    """What it added would be lost without a word, and its originals maybe erased."""
+    root = _waiting() / "desk-lamp"
+    root.mkdir()
+    (root / "arm.stl").write_bytes(CUBE)
+    # Its other fields may not even look like ours.
+    about = {"format": changes.FORMAT + 1, "title": ["Desk lamp"] if damaged else "Desk lamp"}
+    (root / "_slicebook.json").write_text(json.dumps(about), encoding="utf-8")
+    (found,) = admin.send("GET", "/imports").json()
+    assert (found["newer"], found["exported"], found["files"]) == (True, True, [])
+    job = _import(admin, "desk-lamp", "Desk lamp", remove=True)
+    assert (job["state"], job["error"]) == ("failed", "export_too_new")
+    assert admin.send("GET", "/projects").json() == []
+    assert (root / "arm.stl").exists(), "nothing was touched"
 
 
 def test_a_failure_is_told(admin: Browser, monkeypatch: pytest.MonkeyPatch) -> None:

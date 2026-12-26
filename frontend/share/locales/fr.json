@@ -4,6 +4,11 @@
     "retry": "Réessayer",
     "show": "Afficher"
   },
+  "credit": {
+    "by": "conçu par {name}",
+    "page": "page d'origine",
+    "reserved": "tous droits réservés"
+  },
   "errors": {
     "internal": "Le serveur a rencontré un problème. Réessayez plus tard, ou prévenez la personne qui vous a donné ce lien.",
     "invalid_request": "Une information manque ou n'est pas valide.",

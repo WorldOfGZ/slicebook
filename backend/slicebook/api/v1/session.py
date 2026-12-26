@@ -21,6 +21,7 @@ from slicebook.services import (
     instance,
     integrations,
     links,
+    planned,
     prints,
     sessions,
     setup,
@@ -41,9 +42,10 @@ def _signed_in(
     if secret:
         set_cookie(request, response, secret, kept=session.kept)
     settings = instance.read(db)
-    journal = "off"
+    journal, wanted = "off", False
     if settings.print_journal:
         journal = "used" if prints.any_visible(db, user) else "unused"
+        wanted = planned.any_visible(db, user)
     return SessionState(
         state="signed_in",
         account=Account.of(user),
@@ -51,6 +53,7 @@ def _signed_in(
         kept=session.kept,
         alone=accounts.only_one(db),
         journal=journal,
+        planned=wanted,
         features=integrations.features(db),
         public_address=settings.public_address,
         version=_version(settings, user) if user.role == Role.ADMIN else None,

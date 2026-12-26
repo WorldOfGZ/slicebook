@@ -55,6 +55,9 @@ const file = (id: string, name: string, more: Partial<PublicFile> = {}): PublicF
 const VIEW: PublicView = {
   title: 'Camera mount',
   description: 'Print it flat',
+  designer: '',
+  license: '',
+  origin: '',
   first: null,
   files: [
     file('f1', 'notes.pdf', { role: 'other' }),
@@ -112,6 +115,16 @@ describe('public page', () => {
     expect(own.filter((url) => !url?.startsWith('/s/s3cret/'))).toEqual(['https://example.com/screw']);
     expect(requests).toHaveLength(1);
     expect(localStorage.length + sessionStorage.length).toBe(0);
+  });
+
+  it('names who designed the model', async () => {
+    const signed = { ...VIEW, designer: 'Marie', license: 'CC BY-NC 4.0', origin: 'https://example.com/12' };
+    const { wrapper } = await visit({ 'GET /s/s3cret/data': signed });
+    const line = wrapper.get('.credit');
+    expect(line.text()).toBe('Designed by Marie, CC BY-NC 4.0, original page');
+    expect(line.findAll('a').map((one) => one.attributes('href'))).toEqual([
+      'https://creativecommons.org/licenses/by-nc/4.0/', 'https://example.com/12',
+    ]);
   });
 
   it('opens on the file that stands for the project', async () => {
@@ -220,8 +233,8 @@ const PROJECT = {
   id: 'p1',
   title: 'Camera mount',
   files: [
-    { id: 'arm', name: 'arm.stl', cleaned: true },
-    { id: 'plan', name: 'plan.pdf', cleaned: false },
+    { id: 'arm', name: 'arm.stl', cleaned: true, versions: [{ number: 1, details: { personal: ['author'] } }, { number: 2 }] },
+    { id: 'plan', name: 'plan.pdf', cleaned: false, versions: [{ number: 1 }] },
   ],
 } as Project;
 
@@ -266,6 +279,30 @@ describe('sharing', () => {
     expect(dialog().get('textarea').element.value).toBe(`${window.location.origin}/s/s3cret`);
     // The tests run on this device.
     expect(dialog().text()).toContain('only works on your network');
+  });
+
+  it.each<[object, number, string[]]>([
+    [{}, 2, []],
+    [{}, 1, ['A file names its author, and the copies do not.']],
+    [{ designer: 'Marie', license: 'reserved' }, 1, [
+      'The author, the licence and the page that you gave are shown too.',
+      'does not seem to let you give the files: all rights reserved',
+    ]],
+    [{ license: 'Standard Digital File License' }, 2, [
+      'The author, the licence and the page that you gave are shown too.',
+      'does not seem to let you give the files: Standard Digital File License',
+    ]],
+  ])('says what a licence asks: %o, version %i', async (credit, number, said) => {
+    const [arm] = PROJECT.files;
+    const files = [{ ...arm, versions: arm?.versions.filter((one) => one.number === number) }];
+    await ask({ project: { ...PROJECT, ...credit, files } });
+    const every = [
+      'A file names its author, and the copies do not.',
+      'The author, the licence and the page that you gave are shown too.',
+      'does not seem to let you give the files',
+    ];
+    for (const text of said) expect(dialog().text()).toContain(text);
+    expect(every.filter((text) => dialog().text().includes(text))).toHaveLength(said.length);
   });
 
   it('can share one version, with conditions', async () => {
@@ -440,7 +477,7 @@ describe('search', () => {
 describe('import', () => {
   const FOLDER: ImportFolder = {
     name: 'Old mounts', title: 'Old mounts', files: [{ name: 'arm.stl', versions: 2 }],
-    notes: 1, photos: 0, size: 3_000_000, exported: false, missing: [], job: null,
+    notes: 1, photos: 0, size: 3_000_000, exported: false, missing: [], job: null, newer: false,
   };
 
   it('shows what a folder becomes, then follows the import', async () => {
@@ -482,5 +519,13 @@ describe('import', () => {
       'In the export, but not in this folder: arm.stl/v002_arm.stl',
       'Imported, but no longer what was exported. Open them to check, their originals stay in "_import": arm.stl/v001_arm.stl',
     ]);
+  });
+
+  it('leaves alone what a newer Slicebook exported', async () => {
+    serve({ 'GET /imports': [{ ...FOLDER, files: [], notes: 0, size: 0, exported: true, newer: true }] });
+    const wrapper = await open(ImportPage);
+    expect(wrapper.get('.warning').text()).toContain('exported by a newer Slicebook');
+    expect(wrapper.text()).not.toContain('no file');
+    expect(wrapper.findAll('button').map((one) => one.text())).toEqual(['Refresh']);
   });
 });

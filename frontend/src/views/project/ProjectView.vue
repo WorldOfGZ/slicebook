@@ -4,12 +4,13 @@ import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
 import { useAction } from '@/api/action';
-import { api, connection as server, type ErrorCode, type Offer, type Photo, type Project, PROJECT_STATUSES, type ProjectFile, type ProjectStatus, unwrap } from '@/api/client';
+import { api, connection as server, type ErrorCode, type Offer, type Photo, type Planned, type Project, PROJECT_STATUSES, type ProjectFile, type ProjectStatus, unwrap } from '@/api/client';
 import { connection } from '@/browser';
 import { plain } from '@/api/plain';
 import type { Difference, Shown } from '@/components/ObjectViewer.vue';
 import DropZone from '@/components/DropZone.vue';
 import ProjectPicture from '@/components/ProjectPicture.vue';
+import CreditLine from '@/components/CreditLine.vue';
 import TagList from '@/components/TagList.vue';
 import UiButton from '@/components/UiButton.vue';
 import UiConfirm from '@/components/UiConfirm.vue';
@@ -35,6 +36,8 @@ import DownloadButton from './DownloadButton.vue';
 import FileList from './FileList.vue';
 import FilePanel from './FilePanel.vue';
 import { before, type Chosen, currentOf, photosIn, pictureOf, sourceOf, standIns } from './files';
+import LabelDialog from './LabelDialog.vue';
+import LaterButton from './LaterButton.vue';
 import LinksSection from './LinksSection.vue';
 import MembersDialog from './MembersDialog.vue';
 import NotesSection from './NotesSection.vue';
@@ -370,6 +373,34 @@ function writeAgain(plate?: number): void {
   printing.value = true;
 }
 
+/** What someone wants to print, once it is on the list. */
+function planned(line: Planned): void {
+  if (!project.value) return;
+  const others = project.value.planned.filter(({ id }) => id !== line.id);
+  project.value = { ...project.value, planned: [...others, line] };
+}
+
+/** The list of what is to be printed, and a label, lead to all it takes to print one version: "3", or "3.2" for a plate. */
+watch(
+  () => [route.query.print?.toString(), !!project.value] as const,
+  async ([asked, ready]) => {
+    if (!asked || !ready) return;
+    void router.replace({ query: { ...route.query, print: undefined } });
+    const [version, of] = asked.split('.').map(Number);
+    // The version may be gone since: the one that stands for the file is then the best answer.
+    number.value = version;
+    // Another version puts the plate back to the first one.
+    await nextTick();
+    if (of) plate.value = of;
+    reprinting.value = !!reprint.value;
+  },
+  { immediate: true },
+);
+
+/** A label is about what the printer gets, when there is something to print. */
+const labelled = computed(() => reprint.value || chosen.value);
+const labelling = ref(false);
+
 const shareVisible = ref(false);
 /** Over plain HTTP, a link rarely works for a visitor: say why before. */
 const gated = computed(() =>
@@ -392,6 +423,7 @@ const menu = computed(() => [
   // Nobody to give access to, on most instances.
   ...(session.alone && (project.value?.members.length ?? 0) < 2 ? [] : [{ label: t('members.title'), act: () => (sharing.value = true) }]),
   { label: t('project.export'), act: exportAll },
+  ...(labelled.value ? [{ label: t('label.open'), act: () => (labelling.value = true) }] : []),
   ...(canEdit.value ? [{ label: t('trash.title'), act: () => void router.push('/trash') }] : []),
   ...(isOwner.value
     ? [{ label: t('project.delete'), danger: true, act: () => (deleting.value = true) }]
@@ -485,6 +517,7 @@ function drop(files: File[]): void {
           <span role="alert">{{ t(`errors.${marking.error.value}`) }}</span>
         </UiNotice>
         <p v-if="project.description" class="description">{{ project.description }}</p>
+        <CreditLine :of="project" />
         <TagList v-if="project.tags.length" :tags="project.tags" />
       </div>
 
@@ -585,6 +618,14 @@ function drop(files: File[]): void {
           {{ t(file ? 'files.add_version' : 'files.add') }}
         </UiButton>
         <UiButton v-if="reprint" @click="reprinting = true">{{ t('reprint.title') }}</UiButton>
+        <!-- What is not sliced can be wanted too. -->
+        <LaterButton
+          v-else-if="chosen && canWrite"
+          :project="project"
+          :chosen="chosen"
+          :plate="several ? (plate ?? 1) : undefined"
+          @added="planned"
+        />
         <DownloadButton v-if="chosen && !openable" class="download" :project="project" :chosen="chosen" />
         <UiButton
           v-if="file && isOwner"
@@ -635,6 +676,14 @@ function drop(files: File[]): void {
       :shown-plate="reprint.version === version ? plate : undefined"
       :editable="canWrite"
       @write="writeAgain"
+      @planned="planned"
+    />
+    <LabelDialog
+      v-if="labelled"
+      v-model:open="labelling"
+      :project="project"
+      :chosen="labelled"
+      :plate="(labelled.version.details?.plates.length ?? 0) > 1 ? (labelled.version === version && plate) || 1 : undefined"
     />
     <MembersDialog v-model:open="sharing" :project="project" @changed="project = $event" />
     <CoverDialog v-model:open="covering" :project="project" @chosen="covered" />

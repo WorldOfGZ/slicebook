@@ -3,11 +3,12 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import type { Spool } from '@/api/client';
+import { nameOf } from '@/colors';
 import UiButton from '@/components/UiButton.vue';
 import UiField from '@/components/UiField.vue';
-import UiSelect from '@/components/UiSelect.vue';
+import UiPicker, { type Choice } from '@/components/UiPicker.vue';
 import { useMeasures } from '@/i18n/format';
-import { swatchOf } from '@/looks';
+import type { Painted } from '@/looks';
 
 import { blank, type Ended, type Row, servedFor } from './filament';
 
@@ -21,29 +22,40 @@ const rows = defineModel<Row[]>({ required: true });
 const { t } = useI18n();
 const { grams } = useMeasures();
 
-const options = computed(() =>
-  props.spools.map(({ id, name, material, left }) => ({
-    value: id,
-    label: [name, material, left !== null && t('spools.left', { weight: grams(left) })]
-      .filter(Boolean)
-      .join(', '),
-  })),
+/** "Yellow" finds a spool that its maker calls "Sunrise". */
+const colorNames = ({ color, look }: Painted) =>
+  (look?.colors.length ? look.colors : [color]).map((one) => one && t(`color.${nameOf(one)}`));
+const listed = computed(() =>
+  props.spools.map((one): Choice => {
+    const { id, number, name, brand, material, left, location, color, look } = one;
+    return {
+      value: id,
+      label: name,
+      about: [material, left !== null && t('spools.left', { weight: grams(left) })].filter(Boolean).join(', '),
+      more: location ?? '',
+      painted: { color, look },
+      words: [number, name, brand, material, location, ...colorNames(one)].filter(Boolean).join(' '),
+    };
+  }),
 );
 const found = (id: string) => props.spools.find((one) => one.id === id);
-const painted = (row: Row) => {
+const painted = (row: Row): Painted => {
   const spool = found(row.spool);
-  return spool?.color ? spool : row;
+  const { color, look } = spool?.color ? spool : row;
+  return { color, look };
 };
-function optionsOf({ spool, kept, likely = [] }: Row) {
-  const none = { value: '', label: t('spools.none') };
+function choicesOf(row: Row): Choice[] {
+  const { spool, kept, likely = [] } = row;
+  const none: Choice = { value: '', label: t('spools.none') };
+  const options = listed.value.map((one) => ({ ...one, warning: lacks(row, one.value) ? t('spools.too_light') : undefined }));
   // One that its manager does not have any more: a print keeps it.
   const gone = kept && !found(kept.id)
-    ? [{ value: kept.id, label: t('spools.gone', { name: kept.name, source: kept.source ?? t('filament.manager') }) }]
+    ? [{ value: kept.id, label: t('spools.gone', { name: kept.name, source: kept.source ?? t('filament.manager') }), words: kept.name }]
     : [];
   // With a single one, chosen already, there is nothing to look for.
-  if (!likely.some((id) => id !== spool)) return [none, ...options.value, ...gone];
-  const first = likely.flatMap((id) => options.value.filter(({ value }) => value === id));
-  const others = options.value.filter(({ value }) => !likely.includes(value));
+  if (!likely.some((id) => id !== spool)) return [none, ...options, ...gone];
+  const first = likely.flatMap((id) => options.filter(({ value }) => value === id));
+  const others = options.filter(({ value }) => !likely.includes(value));
   return [
     none,
     ...first.map((one) => ({ ...one, group: t('spools.likely') })),
@@ -59,12 +71,17 @@ function told({ material, loaded, spool, clue, likely }: Row): string | undefine
   return likely?.length ? `${wanted} ${t('spools.several')}` : wanted;
 }
 
-/** Said, not refused: people may know better than the numbers. */
-function missing(row: Row): string | undefined {
-  const spool = found(row.spool);
+/** What is left on a spool that is too light for a row. */
+function lacks(row: Row, id: string): { left: number } | undefined {
+  const spool = found(id);
   // Used by this print: what is left is what it did not take.
   if (!spool || spool.left === null || servedFor(spool, props.job)) return undefined;
-  return Number(row.grams) > spool.left ? t('spools.short', { weight: grams(spool.left) }) : undefined;
+  return Number(row.grams) > spool.left ? { left: spool.left } : undefined;
+}
+/** Said, not refused: people may know better than the numbers. */
+function missing(row: Row): string | undefined {
+  const short = lacks(row, row.spool);
+  return short && t('spools.short', { weight: grams(short.left) });
 }
 
 function change(index: number, more: Partial<Row>): void {
@@ -81,13 +98,15 @@ function change(index: number, more: Partial<Row>): void {
       <span>{{ t('spools.grams') }}</span>
     </div>
     <div v-for="(row, index) in rows" :key="index" class="row">
-      <span class="swatch" :style="{ background: swatchOf(painted(row)) }" />
       <div class="spool">
-        <UiSelect
+        <UiPicker
           :model-value="row.spool"
           :label="t('spools.spool', { number: index + 1 })"
-          :options="optionsOf(row)"
-          bare
+          :choices="choicesOf(row)"
+          :painted="painted(row)"
+          :search="t('spools.find')"
+          :hint="t('spools.find_by')"
+          :empty="t('spools.not_found')"
           @update:model-value="change(index, { spool: $event, clue: undefined })"
         />
         <p v-if="told(row)" class="muted">{{ told(row) }}</p>
@@ -122,7 +141,7 @@ fieldset {
 .names,
 .row {
   display: grid;
-  grid-template-columns: 1.25rem minmax(0, 1fr) 6rem;
+  grid-template-columns: minmax(0, 1fr) 6rem;
   align-items: start;
   gap: var(--space-2);
 }
@@ -134,17 +153,9 @@ fieldset {
   font-weight: var(--weight-strong);
 }
 
-.names > :first-child {
-  grid-column: 1 / 3;
-}
-
-.swatch {
-  width: 1.25rem;
-  height: 1.25rem;
-  /* In the middle of the fields next to it */
-  margin-top: calc((var(--touch) - 1.25rem) / 2);
-  border: 1px solid var(--line-control);
-  border-radius: 50%;
+/* The field of a spool has two lines, and the one of its weight the same height. */
+.row {
+  --touch: 3.5rem;
 }
 
 .spool {

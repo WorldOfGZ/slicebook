@@ -14,6 +14,8 @@ defineProps<{
   supplies: Supply[];
   /** Whether the spools are known. Otherwise, only what it takes. */
   known: boolean;
+  /** Something to know about some of them, in the same order. */
+  notes?: readonly (string | undefined)[];
 }>();
 const { t } = useI18n();
 const { grams, weight } = useMeasures();
@@ -69,6 +71,7 @@ function gauge(row: Supply['row'], { left, full }: Spool): string[] | undefined 
       </span>
       <UiStatus v-if="known && verdict(one)" :kind="verdict(one)?.kind">{{ verdict(one)?.text }}</UiStatus>
       <span class="muted">{{ told(one) }}</span>
+      <span v-if="notes?.[index]">{{ notes[index] }}</span>
     </li>
   </ul>
 </template>

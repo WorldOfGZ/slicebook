@@ -19,8 +19,10 @@ class Role(StrEnum):
 
 
 class Scope(StrEnum):
-    """What an API token may do, each level including the previous one."""
+    """What an API token may do, each level after the first including the previous one."""
 
+    # Files from a slicer (services/sending.py), and nothing else: it cannot even read.
+    SEND = "send"
     READ = "read"
     WRITE = "write"
     ADMIN = "admin"

@@ -2,7 +2,7 @@
 
 The database is right, and the copies follow it: notes as Markdown, and _slicebook.json for what
 file names cannot say. A copy that could not be written, because the share was away, is written
-later. No name of a person goes there.
+later. No name of a person goes there, except the designer of a model that someone wrote down.
 """
 
 import json
@@ -20,7 +20,10 @@ from slicebook.models import Base, Project, ProjectFile
 from slicebook.models.base import utc_now
 from slicebook.storage import library, locks, names
 
-_FORMAT = 1
+# Of _slicebook.json. An older Slicebook refuses a higher number (services/imports.py), and loses
+# without a word what it does not know: the number goes up with each thing that is added.
+# 2: who designed the model, its licence and its page.
+FORMAT = 2
 
 
 @contextmanager
@@ -132,11 +135,14 @@ def _describe(project: Project) -> dict[str, Any]:
         for version in file.versions
     }
     return {
-        "format": _FORMAT,
+        "format": FORMAT,
         "title": project.title,
         "description": project.description,
         "status": project.status,
         "tags": project.tags,
+        "designer": project.designer,
+        "license": project.license,
+        "origin": project.origin,
         "cover": next(
             (
                 {kind: name}

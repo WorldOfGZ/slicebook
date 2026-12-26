@@ -73,8 +73,12 @@ async function start(): Promise<void> {
     <UiRows v-if="folders" :rows="rows" :empty="t('imports.empty')">
       <template #default="{ row }">
         <strong>{{ row.name }}</strong>
-        <span class="muted">{{ describe(row) }}</span>
-        <span v-if="row.exported" class="muted">{{ t('imports.exported') }}</span>
+        <!-- What it holds is not known: nothing was read after its number. -->
+        <UiStatus v-if="row.newer" kind="warning">{{ t('errors.export_too_new') }}</UiStatus>
+        <template v-else>
+          <span class="muted">{{ describe(row) }}</span>
+          <span v-if="row.exported" class="muted">{{ t('imports.exported') }}</span>
+        </template>
         <UiStatus v-if="row.missing.length" kind="warning">
           {{ t('imports.missing', { names: row.missing.join(', ') }) }}
         </UiStatus>
@@ -92,7 +96,7 @@ async function start(): Promise<void> {
         </template>
       </template>
       <template #actions="{ row }">
-        <UiButton :busy="working(row)" :aria-label="t('imports.import_one', { name: row.name })" @click="choose(row)">
+        <UiButton v-if="!row.newer" :busy="working(row)" :aria-label="t('imports.import_one', { name: row.name })" @click="choose(row)">
           {{ t('imports.import') }}
         </UiButton>
       </template>

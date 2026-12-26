@@ -2,6 +2,8 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
+import { type BrowserContext, expect, type Page } from '@playwright/test';
+
 /** The throwaway instance that is photographed, filled with the examples of the documentation. */
 export const CONTAINER = 'slicebook-screenshots';
 const IMAGE = 'slicebook:e2e';
@@ -24,6 +26,8 @@ for path in Path("/library/_import").glob("*/*.gcode/*"):
 `;
 
 export default async function start(): Promise<() => void> {
+  // AGAIN=1 goes on with the one that KEEP=1 left.
+  if (process.env.AGAIN) return () => undefined;
   // The image comes from the code that is here: nothing to build when nothing changed. CI has just made it.
   if (!process.env.CI) docker('build', '--quiet', '--tag', IMAGE, '--build-arg', 'DEV_UI=1', '.');
   stop();
@@ -73,4 +77,54 @@ export class Api {
     this.csrf = found?.csrf_token ?? this.csrf;
     return found;
   }
+}
+
+export interface Project {
+  id: string;
+  title: string;
+  files: { id: string; name: string; versions: { number: number }[] }[];
+}
+
+/** Create the account of the owner, whose browser gets the session from here: otherwise, it would look closed since. */
+export async function settle(api: Api, context: BrowserContext, address: string): Promise<void> {
+  if ((await api.call<{ state: string }>('GET', '/session')).state === 'setup') {
+    await api.call('POST', '/setup', { ...OWNER, code: inside('python', '-m', 'slicebook', 'setup-code') });
+  }
+  await api.call('POST', '/session', { ...OWNER, stay: true });
+  const [name = '', value = ''] = api.cookie.split('=');
+  await context.addCookies([{ name, value, url: address, httpOnly: true, secure: address.startsWith('https'), sameSite: 'Lax' }]);
+  await api.call('PUT', '/updates', { enabled: false });
+}
+
+/** Import the examples, and have their pictures drawn: the first browser that opens an object does it. */
+export async function fill(api: Api, page: Page, address: string): Promise<Map<string, Project>> {
+  for (const one of await api.call<{ name: string; title: string }[]>('GET', '/imports')) {
+    await api.call('POST', '/imports', { name: one.name, title: one.title, remove: false });
+  }
+  await expect
+    .poll(async () => (await api.call<{ job: { state: string } }[]>('GET', '/imports')).map(({ job }) => job.state), { timeout: 60_000 })
+    .toEqual(Array(8).fill('done'));
+  const projects = new Map<string, Project>();
+  for (const { id } of await api.call<{ id: string }[]>('GET', '/projects')) {
+    const project = await api.call<Project>('GET', `/projects/${id}`);
+    projects.set(project.title, project);
+    for (const file of project.files.filter((one) => /\.(stl|3mf)$/.test(one.name))) {
+      await page.goto(`${address}/projects/${id}?file=${file.id}`);
+      for (const { number } of file.versions.toReversed()) {
+        const drawn = page.waitForResponse((one) => one.request().method() === 'PUT' && one.url().includes(`/versions/${number}/picture`));
+        if (file.versions.length > 1) await page.getByRole('list', { name: `Versions of ${file.name}` }).getByRole('button', { name: `Version ${number}` }).click();
+        await drawn;
+      }
+    }
+  }
+  return projects;
+}
+
+/** The style sheet of the application that holds its fonts and colours. Its name depends on the build. */
+export async function sheetOfTokens(): Promise<string> {
+  const read = async (path: string) => (await fetch(HERE + path)).text();
+  for (const [, sheet = ''] of (await read('/')).matchAll(/href="([^"]+\.css)"/g)) {
+    if (/--surface-page:/.test(await read(sheet))) return sheet;
+  }
+  throw new Error('no style sheet has the colours of the application');
 }

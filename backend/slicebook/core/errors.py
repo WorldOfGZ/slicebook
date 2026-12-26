@@ -18,6 +18,7 @@ class ErrorCode(StrEnum):
     COPY_FAILED = "copy_failed"
     CSRF_FAILED = "csrf_failed"
     DISK_FULL = "disk_full"
+    EXPORT_TOO_NEW = "export_too_new"
     FILE_DAMAGED = "file_damaged"
     FILE_MISSING = "file_missing"
     FORBIDDEN = "forbidden"

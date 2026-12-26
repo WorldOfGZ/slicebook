@@ -424,6 +424,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/sizes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Project Sizes
+         * @description What each project that the caller can see takes in all, in bytes, by its identifier.
+         *
+         *     Apart from the list of projects, which does not wait for the disk. An empty one is left out.
+         */
+        get: operations["listProjectSizes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}": {
         parameters: {
             query?: never;
@@ -450,6 +472,28 @@ export interface paths {
          * @description Change a project. A new title renames its folder.
          */
         patch: operations["updateProject"];
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/credits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Credit Proposals
+         * @description What the 3MF files of a project say of who designed them, to fill in what is empty.
+         *
+         *     They are read each time, and what they say is not kept.
+         */
+        get: operations["listCreditProposals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/projects/{project_id}/cover": {
@@ -1478,6 +1522,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/prints/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Worked Settings
+         * @description The settings that a filament printed well with, those that were used most first.
+         *
+         *     They come from the files of the good prints that the caller can see.
+         */
+        get: operations["listWorkedSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/recent-files": {
         parameters: {
             query?: never;
@@ -1490,6 +1556,70 @@ export interface paths {
          * @description The files that changed last, in every project the caller can see.
          */
         get: operations["listRecentFiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/planned": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Planned
+         * @description Put a version on the list. One that is there already is wanted that many times more.
+         */
+        post: operations["addPlanned"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/planned/{planned_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Planned
+         * @description Say how many times it is still to be printed.
+         */
+        put: operations["updatePlanned"];
+        post?: never;
+        /**
+         * Delete Planned
+         * @description Take it off the list. It does not go through the trash.
+         */
+        delete: operations["deletePlanned"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/planned": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Planned
+         * @description What is to be printed in every project the caller can see, the first asked for first.
+         */
+        get: operations["listPlanned"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1795,6 +1925,26 @@ export interface paths {
          * @description Replace the settings. They apply at once, without a restart.
          */
         put: operations["updateSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Storage
+         * @description The room that Slicebook takes, and what is left on its disks.
+         */
+        get: operations["getStorage"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -2303,6 +2453,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/s/send/api/version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Greet Slicer
+         * @description What the Test button of a slicer asks for.
+         */
+        get: operations["greetSlicer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/s/send/api/files/local": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send From Slicer
+         * @description Take a file. It waits for a project, unless the token is limited to one.
+         */
+        post: operations["sendFromSlicer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/s/{secret}/data": {
         parameters: {
             query?: never;
@@ -2783,6 +2973,7 @@ export interface components {
              */
             currency: string | null;
         };
+        Copies: number;
         /**
          * Cost
          * @description What a print costs, and why.
@@ -2847,6 +3038,21 @@ export interface components {
              * @description What it costs. Null when nobody can say
              */
             total: number | null;
+        };
+        /**
+         * CreditProposal
+         * @description What a file says of who designed its model. Nothing of it is kept.
+         */
+        CreditProposal: {
+            /**
+             * File
+             * @description The name of the file that says it
+             */
+            file: string;
+            /** Designer */
+            designer: string;
+            /** License */
+            license: string;
         };
         /**
          * DamagedFile
@@ -2944,11 +3150,34 @@ export interface components {
             slicing?: components["schemas"]["Slicing"] | null;
         };
         /**
+         * DiskUse
+         * @description What Slicebook takes somewhere, and what is left on that disk. In bytes.
+         */
+        DiskUse: {
+            /** Used */
+            used: number;
+            /**
+             * Free
+             * @description Null when the disk does not answer
+             */
+            free: number | null;
+            /**
+             * Total
+             * @description What the disk holds in all
+             */
+            total: number | null;
+            /**
+             * Low
+             * @description Whether it is nearly full
+             */
+            low: boolean;
+        };
+        /**
          * ErrorCode
          * @description Every code the API can return.
          * @enum {string}
          */
-        ErrorCode: "already_set_up" | "changed_meanwhile" | "code_required" | "confirm_password" | "copy_failed" | "csrf_failed" | "disk_full" | "file_damaged" | "file_missing" | "forbidden" | "integration_failed" | "internal" | "invalid_request" | "job_gone" | "journal_off" | "last_admin" | "last_owner" | "library_unavailable" | "link_unknown" | "method_not_allowed" | "name_taken" | "not_found" | "password_required" | "signed_out" | "too_large" | "too_many_attempts" | "unavailable" | "unknown_account" | "unreadable_photo" | "username_taken" | "wrong_code" | "wrong_content" | "wrong_credentials" | "wrong_extension" | "wrong_password" | "wrong_settings" | "wrong_setup_code";
+        ErrorCode: "already_set_up" | "changed_meanwhile" | "code_required" | "confirm_password" | "copy_failed" | "csrf_failed" | "disk_full" | "export_too_new" | "file_damaged" | "file_missing" | "forbidden" | "integration_failed" | "internal" | "invalid_request" | "job_gone" | "journal_off" | "last_admin" | "last_owner" | "library_unavailable" | "link_unknown" | "method_not_allowed" | "name_taken" | "not_found" | "password_required" | "signed_out" | "too_large" | "too_many_attempts" | "unavailable" | "unknown_account" | "unreadable_photo" | "username_taken" | "wrong_code" | "wrong_content" | "wrong_credentials" | "wrong_extension" | "wrong_password" | "wrong_settings" | "wrong_setup_code";
         /**
          * FailedPiece
          * @description An object that failed, on a plate whose others are good.
@@ -3292,6 +3521,22 @@ export interface components {
          */
         HitKind: "project" | "file" | "note" | "link";
         /**
+         * Host
+         * @description What slicers read to know that somebody is there.
+         */
+        Host: {
+            /**
+             * Api
+             * @default 0.1
+             */
+            api: string;
+            /**
+             * Server
+             * @default Slicebook
+             */
+            server: string;
+        };
+        /**
          * ImportFile
          * @description A file that a folder would give.
          */
@@ -3329,6 +3574,11 @@ export interface components {
              */
             missing: string[];
             job: components["schemas"]["ImportJob"] | null;
+            /**
+             * Newer
+             * @description Exported by a newer Slicebook: it cannot be imported here
+             */
+            newer: boolean;
         };
         /**
          * ImportJob
@@ -3859,6 +4109,20 @@ export interface components {
             print_id?: string | null;
         };
         /**
+         * NewPlanned
+         * @description Put a version on the list of what is to be printed.
+         */
+        NewPlanned: {
+            version: components["schemas"]["Source"];
+            /**
+             * Plate
+             * @description Only needed when the version has several
+             */
+            plate?: number | null;
+            /** @default 1 */
+            copies: components["schemas"]["Copies"];
+        };
+        /**
          * NewPrint
          * @description Write a print down. Only the result is needed.
          */
@@ -3929,6 +4193,21 @@ export interface components {
              * @default []
              */
             tags: string[];
+            /**
+             * Designer
+             * @default
+             */
+            designer: string;
+            /**
+             * License
+             * @default
+             */
+            license: string;
+            /**
+             * Origin
+             * @default
+             */
+            origin: string;
         };
         /**
          * NewProjectLink
@@ -4389,6 +4668,75 @@ export interface components {
             number: number | null;
         };
         /**
+         * Planned
+         * @description What someone wants to print, and how many times. It goes down with each good print.
+         */
+        Planned: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            version: components["schemas"]["Source"];
+            /**
+             * Plate
+             * @description Null when the version has only one
+             */
+            plate: number | null;
+            /** Copies */
+            copies: number;
+        };
+        /**
+         * PlannedInProject
+         * @description A line of the list, with what it takes to print it once.
+         */
+        PlannedInProject: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            version: components["schemas"]["Source"];
+            /**
+             * Plate
+             * @description Null when the version has only one
+             */
+            plate: number | null;
+            /** Copies */
+            copies: number;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Project */
+            project: string;
+            /**
+             * Editable
+             * @description Whether the caller may change it
+             */
+            editable: boolean;
+            /** File Name */
+            file_name: string;
+            /**
+             * Good
+             * @description The version that someone chose to print, when it is another one
+             */
+            good: number | null;
+            object: components["schemas"]["ObjectPicture"] | null;
+            /** @description What the file says of this plate, once it is sliced */
+            takes: components["schemas"]["Plate"] | null;
+            /** @description How it went the last time, a good print first */
+            last: components["schemas"]["Print"] | null;
+        };
+        /**
+         * PlannedUpdate
+         * @description Say how many times it is still to be printed.
+         */
+        PlannedUpdate: {
+            copies: components["schemas"]["Copies"];
+        };
+        /**
          * Plate
          * @description One print. The numbers are missing when the file is not sliced.
          */
@@ -4770,6 +5118,38 @@ export interface components {
          */
         ProjectRole: "viewer" | "editor" | "owner";
         /**
+         * ProjectSize
+         * @description What a project takes on the disks, in bytes. What it has in the trash is not in it.
+         */
+        ProjectSize: {
+            /** Total */
+            total: number;
+            /**
+             * Files
+             * @description The version that stands for each file, documents apart
+             */
+            files: number;
+            /**
+             * Documents
+             * @description The same for the files whose role is `other`
+             */
+            documents: number;
+            /**
+             * Other Versions
+             * @description The other versions of all the files
+             */
+            other_versions: number;
+            /** Photos */
+            photos: number;
+            /** Notes */
+            notes: number;
+            /**
+             * Pictures
+             * @description What Slicebook drew or copied to show the rest faster
+             */
+            pictures: number;
+        };
+        /**
          * ProjectStatus
          * @description Where a project stands.
          * @enum {string}
@@ -4831,6 +5211,21 @@ export interface components {
             status?: components["schemas"]["ProjectStatus"] | null;
             /** Tags */
             tags?: string[] | null;
+            /**
+             * Designer
+             * @description Empty to forget it
+             */
+            designer?: string | null;
+            /**
+             * License
+             * @description Empty to forget it
+             */
+            license?: string | null;
+            /**
+             * Origin
+             * @description Empty to forget it
+             */
+            origin?: string | null;
         };
         /**
          * ProjectView
@@ -4852,6 +5247,21 @@ export interface components {
             /** Tags */
             tags: string[];
             /**
+             * Designer
+             * @description Who designed the model. Empty when nobody wrote it
+             */
+            designer: string;
+            /**
+             * License
+             * @description As people write it, such as CC BY 4.0, or `reserved`
+             */
+            license: string;
+            /**
+             * Origin
+             * @description The page that the model comes from. Empty without one
+             */
+            origin: string;
+            /**
              * Cover
              * @description The file or the photo chosen to stand for it. Null for its first object
              */
@@ -4861,6 +5271,7 @@ export interface components {
              * @description Name of its folder in the library
              */
             folder: string;
+            size: components["schemas"]["ProjectSize"];
             /**
              * Created At
              * Format: date-time
@@ -4887,6 +5298,11 @@ export interface components {
              * @description Empty when the journal is switched off
              */
             prints: components["schemas"]["Print"][];
+            /**
+             * Planned
+             * @description What of it is to be printed. As for the prints
+             */
+            planned: components["schemas"]["Planned"][];
             /** @description Null when no sliced file says what an object is made of, or without costs */
             made: components["schemas"]["Made"] | null;
             /** Members */
@@ -4992,6 +5408,18 @@ export interface components {
             title: string;
             /** Description */
             description: string;
+            /**
+             * Designer
+             * @description Who designed the model, when its owner wrote it
+             */
+            designer: string;
+            /** License */
+            license: string;
+            /**
+             * Origin
+             * @description The page that the model comes from, or nothing
+             */
+            origin: string;
             /**
              * First
              * @description The file to show first, when one was chosen
@@ -5146,10 +5574,21 @@ export interface components {
         };
         /**
          * Scope
-         * @description What an API token may do, each level including the previous one.
+         * @description What an API token may do, each level after the first including the previous one.
          * @enum {string}
          */
-        Scope: "read" | "write" | "admin";
+        Scope: "send" | "read" | "write" | "admin";
+        /**
+         * Sent
+         * @description What slicers read once a file has arrived.
+         */
+        Sent: {
+            /**
+             * Done
+             * @default true
+             */
+            done: boolean;
+        };
         /**
          * SessionState
          * @description What the interface needs to know when it opens.
@@ -5185,6 +5624,12 @@ export interface components {
              * @enum {string}
              */
             journal: "off" | "unused" | "used";
+            /**
+             * Planned
+             * @description Whether something is to be printed
+             * @default false
+             */
+            planned: boolean;
             /**
              * Features
              * @description What the integrations that are switched on can do
@@ -5653,6 +6098,21 @@ export interface components {
          * @enum {string}
          */
         State: "waiting" | "running" | "done" | "failed";
+        /**
+         * StorageView
+         * @description The two folders of Slicebook.
+         */
+        StorageView: {
+            /** @description `/data`: the database, its copies, pictures */
+            data: components["schemas"]["DiskUse"];
+            /** @description `/library`: files, photos and notes, also of what is in the trash */
+            library: components["schemas"]["DiskUse"];
+            /**
+             * Same Disk
+             * @description Whether they share the room that is left
+             */
+            same_disk: boolean;
+        };
         /**
          * Suggested
          * @description A value that the application proposes, and how many times it was seen.
@@ -6190,6 +6650,54 @@ export interface components {
              * @description For a new project that would start with it
              */
             title: string;
+        };
+        /**
+         * WorkedSettings
+         * @description Settings that a filament printed well with, and the last print that says so.
+         */
+        WorkedSettings: {
+            /**
+             * Printer
+             * @description As the sliced file names it
+             */
+            printer: string | null;
+            /**
+             * Nozzle
+             * @description In degrees Celsius
+             */
+            nozzle: number;
+            /**
+             * Bed
+             * @description In degrees Celsius. 0 when it is not heated
+             */
+            bed: number | null;
+            /**
+             * Surface
+             * @description Of the bed, in the words of `Slicing.bed`
+             */
+            surface: string | null;
+            /**
+             * Prints
+             * @description How many good prints had them
+             */
+            prints: number;
+            /**
+             * Profile
+             * @description Of the filament, in the last one
+             */
+            profile: string | null;
+            /**
+             * Printed At
+             * Format: date-time
+             */
+            printed_at: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Project */
+            project: string;
         };
         Yields: number;
     };
@@ -7516,6 +8024,55 @@ export interface operations {
             };
         };
     };
+    listProjectSizes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: number;
+                    };
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     getProject: {
         parameters: {
             query?: never;
@@ -7652,6 +8209,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listCreditProposals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditProposal"][];
                 };
             };
             /** @description Unauthorized */
@@ -11484,6 +12099,66 @@ export interface operations {
             };
         };
     };
+    listWorkedSettings: {
+        parameters: {
+            query: {
+                /** @description Of the filament, as its spools say */
+                name: string;
+                material?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkedSettings"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     listRecentFiles: {
         parameters: {
             query?: {
@@ -11530,6 +12205,233 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    addPlanned: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPlanned"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Planned"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    updatePlanned: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planned_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlannedUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    deletePlanned: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planned_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listPlanned: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannedInProject"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
             /** @description Too Many Requests */
@@ -12618,6 +13520,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getStorage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
             /** @description Too Many Requests */
@@ -14275,6 +15224,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    greetSlicer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Host"];
+                };
+            };
+        };
+    };
+    sendFromSlicer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    /** @description Refused when it is `true`: nothing is ever printed */
+                    print?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sent"];
                 };
             };
         };

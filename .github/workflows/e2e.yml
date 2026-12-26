@@ -37,6 +37,8 @@ jobs:
         run: sh docker/check.sh slicebook:e2e
       - name: Runs on an old x86-64 CPU
         run: sh docker/check-cpu.sh slicebook:e2e
+      - name: Updates every published version, and loses nothing
+        run: python3 scripts/check_update.py slicebook:e2e
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26"

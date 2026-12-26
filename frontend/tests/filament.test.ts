@@ -103,7 +103,7 @@ describe('the filament page', () => {
 
   it('opens a card, with what the spool was used for', async () => {
     const print = { id: 'x', printed_at: '2026-12-19T12:00:00Z', result: 'success', cause: null, version: null, file_name: 'moon.3mf', number: 1, plate: null, printer: '', seconds: null, grams: 12, spools: [], cost: null, notes: '', failed_pieces: [], lost: null, lost_cost: null, author: null, photos: [] };
-    const { requests } = await start({ 'GET /spools': SPOOLS, 'GET /prints': [{ project_id: 'p1', project: 'Game', print }], 'GET /prints/filament': fail(503, 'network') });
+    const { requests } = await start({ 'GET /spools': SPOOLS, 'GET /prints': [{ project_id: 'p1', project: 'Game', print }], 'GET /prints/filament': fail(503, 'network'), 'GET /prints/settings': [] });
     await page.get('li button').trigger('click');
     await flushPromises();
     const card = page.get('[role="dialog"]');
@@ -117,7 +117,33 @@ describe('the filament page', () => {
     expect(link.attributes()).toMatchObject({ href: 'http://nas:7912/spool/show/20', rel: 'noopener noreferrer' });
     // What it was used for could not be added up: the rest says enough.
     expect(card.text()).not.toContain('Use over 12 months');
-    expect(requests.map(({ route }) => route)).toEqual(['GET /spools', 'GET /prints', 'GET /prints/filament']);
+    expect(requests.map(({ route }) => route)).toEqual(['GET /spools', 'GET /prints', 'GET /prints/settings', 'GET /prints/filament']);
+    expect(card.text()).not.toContain('Settings that went well');
+  });
+
+  it('says what the filament of a spool printed well with', async () => {
+    const worked = (nozzle: number, more = {}) => ({
+      printer: 'Snapmaker U1', nozzle, bed: 60, surface: 'textured', prints: 4, profile: 'My PLA', printed_at: '2026-12-19T12:00:00Z', project_id: 'p1', project: 'Game', ...more,
+    });
+    let answer: unknown = [worked(220), worked(210, { bed: 0, prints: 1, profile: null, surface: null, printer: null }), worked(200, { bed: null }), worked(190)];
+    const { wrapper, requests } = await start({ 'GET /spools': SPOOLS, 'GET /prints': [], 'GET /prints/filament': fail(503, 'network'), 'GET /prints/settings': () => answer });
+    await wrapper.get('li button').trigger('click');
+    await flushPromises();
+    const asked = requests.find(({ route }) => route === 'GET /prints/settings');
+    expect(Object.fromEntries(asked?.query ?? [])).toEqual({ name: 'Snapmaker SnapSpeed Red', material: 'PLA' });
+    const card = page.get('[role="dialog"]');
+    const lines = card.findAll('section li');
+    expect(lines.map((one) => one.get('strong').text())).toEqual(['220 °C, bed 60 °C', '210 °C, bed not heated', '200 °C']);
+    expect(lines[0]?.text()).toContain('4 good prints, Snapmaker U1, textured PEI, My PLA');
+    expect(lines[0]?.text()).toContain('The last one: Game, Dec 19, 2026');
+    expect(lines[0]?.get('a').attributes('href')).toBe('/projects/p1');
+    expect(lines[1]?.get('.muted').text()).toBe('1 good print');
+
+    // Nothing of a spool stays on the card of another one.
+    answer = [];
+    await wrapper.findAll('li button')[1]?.trigger('click');
+    await flushPromises();
+    expect(page.get('[role="dialog"]').text()).not.toContain('Settings that went well');
   });
 
   it('says in words what the drawing of a spool shows', async () => {
@@ -128,7 +154,7 @@ describe('the filament page', () => {
       null,
     ];
     const spools = looks.map((look, at) => spool(String(at + 1), `Kind ${at}`, { look }));
-    const { wrapper } = await start({ 'GET /spools': spools, 'GET /prints': [], 'GET /prints/filament': fail(503, 'network') });
+    const { wrapper } = await start({ 'GET /spools': spools, 'GET /prints': [], 'GET /prints/filament': fail(503, 'network'), 'GET /prints/settings': [] });
     const said: string[][] = [];
     for (const button of wrapper.findAll('li button')) {
       await button.trigger('click');

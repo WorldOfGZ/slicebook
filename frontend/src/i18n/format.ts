@@ -1,6 +1,6 @@
 import { useI18n } from 'vue-i18n';
 
-const UNITS = ['byte', 'kilobyte', 'megabyte', 'gigabyte'] as const;
+const UNITS = ['byte', 'kilobyte', 'megabyte', 'gigabyte', 'terabyte'] as const;
 
 /**
  * A line never ends between a number and its unit, nor in the middle of a duration. The thin space that

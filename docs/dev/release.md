@@ -6,7 +6,9 @@ publishes them on `ghcr.io`, writes the GitHub release from `CHANGELOG.md`, open
 
 ## Each time
 
-1. CI, End to end and Security are green on `main`. They run on each push there.
+1. CI, End to end and Security are green on `main`. They run on each push there. End to end also fills an instance of every
+   published version, updates it, and compares what it says before and after (`scripts/check_update.py`). A change that is
+   made on purpose is written there, with its reason.
 2. `CHANGELOG.md` says what changed under `[Unreleased]`. What has to be done before the update is under
    `### Breaking changes`: people read it first.
 3. After a visible change, the pictures of the documentation are taken again: `npm run screenshots` in `e2e/`.
@@ -32,6 +34,21 @@ first number alone comes with 1.0.
 
 The tag must say the same number as `VERSION`, or the workflow stops at once. Instances whose administrator said yes tell
 them about the new version within a day.
+
+## The film
+
+`npm run video`, in `e2e/`, films Slicebook in English and in French, for the site: 35 seconds without sound, in `e2e/video/out/`, which is not
+versioned. It takes a few minutes, Docker, and the packages of `frontend/`. A graphics card makes it faster.
+
+The application is the real one, with the [examples](../examples/README.md), and time only goes on when a picture is taken: the film is smooth on any
+computer, and the same every time. When a screen changes, film it again. What it says is in `e2e/video/words.ts`, the story in
+`e2e/video/video.spec.ts`, and the part that breaks in `e2e/video/object.js`. For a quick draft in one language:
+
+```bash
+KEEP=1 ONLY=en FPS=5 npm run video            # leaves the instance there
+AGAIN=1 ONLY=en FPS=5 npm run video           # goes on with it, in 20 seconds
+docker rm --force --volumes slicebook-screenshots
+```
 
 ## The first time
 

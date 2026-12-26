@@ -12,6 +12,15 @@ import { agree, fail, open, serve, signedIn } from './server';
 
 const page = new DOMWrapper(document.body);
 const dialog = () => page.get('[role="dialog"]');
+/** The spool of a row, as it reads. */
+const spoolOf = (at: number) => dialog().findAll('fieldset .row button')[at];
+const listed = () => page.findAll('[role="option"]');
+async function pick(at: number, name: string): Promise<void> {
+  await spoolOf(at)?.trigger('click');
+  await flushPromises();
+  await listed().find((one) => one.text().startsWith(name))?.trigger('click');
+  await flushPromises();
+}
 
 async function click(text: string): Promise<void> {
   const button = page.findAll('button').find((one) => (one.attributes('aria-label') ?? one.text()) === text);
@@ -390,10 +399,10 @@ describe('a print and its spools', () => {
   it('takes the obvious spool, and says when little is left', async () => {
     const sent = await write({ 'GET /spools': [spool('1', 'PETG', '#f0b010', 30), spool('2', 'PLA', '#111111')] });
     expect(dialog().text()).toContain('Only 30 g is left on this spool.');
-    expect(dialog().text()).toContain('Spool 1, PETG, 30 g left');
+    expect(spoolOf(0)?.text()).toBe('Spool 1PETG, 30 g left');
     await click('Add a spool');
     expect(dialog().findAll('fieldset .row')).toHaveLength(2);
-    await dialog().findAll('fieldset .row select')[1]?.setValue('2');
+    await pick(1, 'Spool 2');
     await dialog().findAll('fieldset input[type="number"]')[1]?.setValue('3');
     await submit();
     expect(sent()).toMatchObject({ grams: 44.2, spools: [{ id: '1', grams: 41.2 }, { id: '2', grams: 3 }] });
@@ -423,18 +432,58 @@ describe('a print and its spools', () => {
       'In the printer: PETG.',
       'From the colour in the file. Only 0 g is left on this spool.',
     ]);
-    const lists = dialog().findAll('fieldset .row select');
-    const groups = (at: number) => lists[at]?.findAll('optgroup').map((one) => [one.attributes('label'), one.findAll('option').map((line) => line.element.value).join(' ')]);
-    expect(groups(1)).toEqual([['Most likely', '1 2'], ['Others', '3 4']]);
+    const groups = async (at: number) => {
+      await spoolOf(at)?.trigger('click');
+      await flushPromises();
+      const names = listed().map((one) => one.get('.name').text());
+      const titles = page.findAll('[role="group"]').map((one) => [one.get('p').text(), one.findAll('[role="option"]').length]);
+      await spoolOf(at)?.trigger('click');
+      await flushPromises();
+      return { names, titles };
+    };
+    expect(await groups(1)).toEqual({
+      names: ['No spool', 'Spool 1', 'Spool 2', 'Spool 3', 'Spool 4'],
+      titles: [['Most likely', 2], ['Others', 2]],
+    });
     // Found, or without any clue: a plain list.
-    expect(groups(0)).toEqual([]);
-    expect(groups(2)).toEqual([]);
-    expect(lists[1]?.find('option').text()).toBe('No spool');
+    expect((await groups(0)).titles).toEqual([]);
+    expect((await groups(2)).titles).toEqual([]);
     // Someone knows better: it does not come from the printer any more.
-    await lists[0]?.setValue('2');
+    await pick(0, 'Spool 2');
     expect(told()[0]).toBe('');
     await submit();
     expect(sent()).toMatchObject({ offer: 'o1', spools: [{ id: '2', grams: 30 }, { id: '3', grams: 5 }] });
+  });
+
+  it('finds a spool by its colour, its brand or its place, and says which are too light', async () => {
+    const more = { brand: 'Acmé', location: 'Étagère 2' };
+    const spools = [
+      { ...spool('1', 'PETG', '#f0b010'), name: 'Sunrise', ...more },
+      { ...spool('2', 'PETG', null), name: 'Duo', look: { colors: ['#b3202c', '#1d1f21'], side_by_side: true, finishes: [] } },
+      ...['3', '4', '5', '6', '7'].map((id) => spool(id, 'PLA', '#2f6f8f', 20)),
+    ];
+    await write({ 'GET /spools': spools });
+    await spoolOf(0)?.trigger('click');
+    await flushPromises();
+    const search = page.get<HTMLInputElement>('input[aria-label="Find a spool"]');
+    const find = async (typed: string) => {
+      await search.setValue(typed);
+      await flushPromises();
+      return listed().map((one) => one.get('.name').text());
+    };
+    expect(await find('yellow')).toEqual(['Sunrise']);
+    expect(await find('ETAGERE  acme')).toEqual(['Sunrise']);
+    expect(await find('black petg')).toEqual(['Duo']);
+    expect(await find('purple')).toEqual([]);
+    expect(page.text()).toContain('No spool matches.');
+    expect(await find('blue')).toHaveLength(5);
+    expect(listed()[0]?.text()).toContain('Not enough');
+    // The first one that is found is one key away.
+    await find('duo');
+    await search.trigger('keydown', { key: 'Enter' });
+    await flushPromises();
+    expect(spoolOf(0)?.text()).toBe('DuoPETG, 500 g left');
+    expect(listed()).toHaveLength(0);
   });
 
   it('is written down without them when they do not answer', async () => {
@@ -450,11 +499,11 @@ describe('a print and its spools', () => {
     const used = { id: '9', source: 'Spoolman', name: 'Gone', material: 'PLA', color: null, grams: 12 };
     const old = { id: 'old', printed_at: at, result: 'success', cause: null, notes: '', printer: '', plate: null, seconds: null, grams: 12, spools: [used], version: null, file_name: null, number: null, failed_pieces: [], lost: null } as unknown as Print;
     const sent = await write({ 'GET /spools': [spool('1', 'PLA', '#111111')] }, old);
-    const list = dialog().get<HTMLSelectElement>('fieldset .row select');
-    expect(list.element.selectedOptions[0]?.text).toBe('Gone, no longer in Spoolman');
+    expect(spoolOf(0)?.text()).toBe('Gone, no longer in Spoolman');
     // After another choice, it can still be taken back.
-    await list.setValue('1');
-    await list.setValue('9');
+    await pick(0, 'Spool 1');
+    expect(spoolOf(0)?.text()).toContain('Spool 1');
+    await pick(0, 'Gone');
     await submit();
     expect(sent()).toMatchObject({ spools: [{ id: '9', grams: 12 }] });
   });

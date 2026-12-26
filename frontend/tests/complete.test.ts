@@ -7,7 +7,7 @@ import { router } from '@/router';
 import { useSession } from '@/stores/session';
 import ProjectView from '@/views/project/ProjectView.vue';
 
-import { agree, EMPTY, fail, open, serve, signedIn } from './server';
+import { agree, EMPTY, fail, NOBODY, open, serve, signedIn, TAKEN } from './server';
 
 vi.mock('@/three/read', () => ({ formatOf: () => undefined }));
 
@@ -37,9 +37,9 @@ const COMPLETE = {
 
 async function visit(more: Partial<Project> = {}, routes: Parameters<typeof serve>[0] = {}) {
   const project: Project = {
-    id: 'p1', title: 'Lamp', description: '', status: 'active', role: 'owner', tags: [], cover: null, folder: 'lamp',
+    id: 'p1', title: 'Lamp', description: '', status: 'active', role: 'owner', tags: [], cover: null, folder: 'lamp', ...NOBODY, size: TAKEN,
     created_at: '2026-12-21T18:00:00Z', updated_at: '2026-12-21T18:00:00Z', files: FILES, notes: [], photos: [], links: [], prints: [],
-    hardware: [SCREW, MAGNET], complete: COMPLETE, made: null, members: [{ user_id: 'owner-id', username: 'owner', role: 'owner' }], ...more,
+    hardware: [SCREW, MAGNET], complete: COMPLETE, made: null, planned: [], members: [{ user_id: 'owner-id', username: 'owner', role: 'owner' }], ...more,
   };
   const requests = serve({ 'GET /projects/p1': project, 'GET /hardware': [], ...routes });
   setActivePinia(createPinia());

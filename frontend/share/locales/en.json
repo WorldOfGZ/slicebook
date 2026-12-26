@@ -4,6 +4,11 @@
     "retry": "Try again",
     "show": "Show"
   },
+  "credit": {
+    "by": "designed by {name}",
+    "page": "original page",
+    "reserved": "all rights reserved"
+  },
   "errors": {
     "internal": "Something went wrong on the server. Try again later, or tell the person who gave you this link.",
     "invalid_request": "Some information is missing or not valid.",

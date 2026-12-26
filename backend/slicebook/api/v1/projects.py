@@ -8,6 +8,7 @@ from fastapi.responses import StreamingResponse
 
 from slicebook.api.access import CallerDep, Db, EditorDep, OwnerDep, ViewerDep
 from slicebook.api.v1.files import describe_files, describe_picture, disposition
+from slicebook.api.v1.planned import describe_planned
 from slicebook.api.v1.prints import describe_prints
 from slicebook.core.errors import AppError, ErrorCode
 from slicebook.models import CENTRED, Project, ProjectRole, ProjectStatus, User
@@ -16,6 +17,7 @@ from slicebook.schemas.projects import (
     Article,
     Complete,
     CountedFile,
+    CreditProposal,
     Hardware,
     Made,
     Member,
@@ -30,11 +32,23 @@ from slicebook.schemas.projects import (
     Photo,
     ProjectCover,
     ProjectLink,
+    ProjectSize,
     ProjectSummary,
     ProjectUpdate,
     ProjectView,
 )
-from slicebook.services import archives, costs, hardware, instance, made, notes, projects, rights
+from slicebook.services import (
+    archives,
+    costs,
+    credits,
+    hardware,
+    instance,
+    made,
+    notes,
+    projects,
+    rights,
+    sizes,
+)
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 articles = APIRouter(prefix="/hardware", tags=["projects"])
@@ -58,9 +72,13 @@ def _describe(db: Db, project: Project, user: User) -> ProjectView:
         description=project.description,
         status=project.status,
         tags=project.tags,
+        designer=project.designer,
+        license=project.license,
+        origin=project.origin,
         cover=projects.cover_of(project),
         role=role,
         folder=project.folder,
+        size=ProjectSize.model_validate(sizes.of(db, project)),
         created_at=project.created_at,
         updated_at=project.updated_at,
         files=describe_files(db, project.files, estimate),
@@ -70,6 +88,7 @@ def _describe(db: Db, project: Project, user: User) -> ProjectView:
         hardware=[Hardware.model_validate(one) for one in project.hardware],
         complete=_count(costs.complete(db, project, estimate)),
         prints=describe_prints(db, project.prints) if journal else [],
+        planned=describe_planned(db, project) if journal else [],
         made=Made.model_validate(gave) if gave else None,
         members=[
             Member(
@@ -132,12 +151,22 @@ def list_projects(
     ]
 
 
+@router.get("/sizes", operation_id="listProjectSizes")
+def list_project_sizes(db: Db, caller: CallerDep) -> dict[uuid.UUID, int]:
+    """What each project that the caller can see takes in all, in bytes, by its identifier.
+
+    Apart from the list of projects, which does not wait for the disk. An empty one is left out.
+    """
+    return sizes.visible(db, caller.user)
+
+
 @router.post("", operation_id="createProject", status_code=_CREATED)
 def create_project(db: Db, caller: CallerDep, body: NewProject) -> ProjectView:
     """Create a project, and its folder in the library."""
     project = projects.create(db, caller.user, body.title, body.description, body.status)
-    if body.tags:
-        project = projects.tag(db, project.id, body.tags)
+    credit = projects.Credit(body.designer, body.license, body.origin)
+    if body.tags or credit != projects.Credit("", "", ""):
+        project = projects.change(db, project.id, tags=body.tags, credit=credit)
     return _describe(db, project, caller.user)
 
 
@@ -157,8 +186,18 @@ def update_project(db: Db, access: EditorDep, body: ProjectUpdate) -> ProjectVie
         description=body.description,
         status=body.status,
         tags=body.tags,
+        credit=projects.Credit(body.designer, body.license, body.origin),
     )
     return _describe(db, project, access.user)
+
+
+@router.get("/{project_id}/credits", operation_id="listCreditProposals")
+def list_credit_proposals(access: EditorDep) -> list[CreditProposal]:
+    """What the 3MF files of a project say of who designed them, to fill in what is empty.
+
+    They are read each time, and what they say is not kept.
+    """
+    return [CreditProposal.model_validate(one) for one in credits.proposed(access.project)]
 
 
 @router.put("/{project_id}/cover", operation_id="chooseCover")

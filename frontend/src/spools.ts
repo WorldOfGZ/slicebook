@@ -1,4 +1,5 @@
 import type { Spool } from '@/api/client';
+import { plain } from '@/plain';
 
 /** Under this weight, in grams, a spool will not make a large object any more. */
 const LOW = 100;
@@ -51,8 +52,7 @@ const byNumber = new Intl.Collator(undefined, { numeric: true });
 const inOrder = (spools: readonly Spool[]) => spools.toSorted((a, b) => byNumber.compare(a.id, b.id));
 
 /** A place whatever the way it was typed: "Étagère 1", "etagere 1 "... */
-const samePlace = ({ location }: Spool) =>
-  (location ?? '').normalize('NFD').replace(/\p{M}/gu, '').replace(/\s+/g, ' ').trim().toLowerCase();
+const samePlace = ({ location }: Spool) => plain(location ?? '');
 
 /** How most of its spools write a place. */
 function nameOf(own: readonly Spool[]): string | null {

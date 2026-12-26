@@ -5,7 +5,7 @@ import { type BrowserContext, expect, type Locator, type Page, test } from '@pla
 
 import { labelOf, type Placed, plateOf } from '../plate';
 import { takeBanners } from './banner';
-import { Api, HERE, inside, OWNER, pretend, ROOT, sql } from './instance';
+import { Api, fill, HERE, inside, pretend, type Project, ROOT, settle, sql } from './instance';
 import { Album } from './picture';
 
 /** What is in the address bar of a visitor. The answers come from the container. */
@@ -94,12 +94,6 @@ async function furnish(api: Api, projects: Map<string, Project>): Promise<void> 
   sql(...ORDER.map((title, at) => `UPDATE projects SET updated_at = '2026-12-${20 - at} 10:00:00' WHERE title = '${title}'`));
 }
 
-interface Project {
-  id: string;
-  title: string;
-  files: { id: string; name: string; versions: { number: number }[] }[];
-}
-
 /** What makes a whole feeder, on one plate. */
 const FEEDER: Placed[] = [
   { name: 'gear', grams: 14, at: [66, 142], half: 34 },
@@ -180,39 +174,14 @@ test('the pictures of the documentation', async ({ browser }) => {
   await page.waitForURL('**/setup');
   await album.take(page, 'setup');
   const api = new Api();
-  await api.call('POST', '/setup', { ...OWNER, code: inside('python', '-m', 'slicebook', 'setup-code') });
-  // The browser of the pictures gets the session from here: otherwise, it would look closed since.
-  await api.call('POST', '/session', { ...OWNER, stay: true });
-  const [name = '', value = ''] = api.cookie.split('=');
-  await context.addCookies([{ name, value, url: ADDRESS, httpOnly: true, secure: true, sameSite: 'Lax' }]);
-  await api.call('PUT', '/updates', { enabled: false });
+  await settle(api, context, ADDRESS);
 
   // The examples are folders that wait to be imported.
   await page.setViewportSize({ width: 1060, height: 1000 });
   await page.goto(`${ADDRESS}/settings/import`);
   await expect(page.getByText('camera-mount')).toBeVisible();
   await album.take(page, 'import', await downTo(page.getByRole('listitem').filter({ hasText: 'home-server-case' })));
-  for (const one of await api.call<{ name: string; title: string }[]>('GET', '/imports')) {
-    await api.call('POST', '/imports', { name: one.name, title: one.title, remove: false });
-  }
-  await expect
-    .poll(async () => (await api.call<{ job: { state: string } }[]>('GET', '/imports')).map(({ job }) => job.state), { timeout: 60_000 })
-    .toEqual(Array(8).fill('done'));
-
-  // Pictures are drawn by the first browser that opens an object.
-  const projects = new Map<string, Project>();
-  for (const { id } of await api.call<{ id: string }[]>('GET', '/projects')) {
-    const project = await api.call<Project>('GET', `/projects/${id}`);
-    projects.set(project.title, project);
-    for (const file of project.files.filter((one) => /\.(stl|3mf)$/.test(one.name))) {
-      await page.goto(`${ADDRESS}/projects/${id}?file=${file.id}`);
-      for (const { number } of file.versions.toReversed()) {
-        const drawn = page.waitForResponse((one) => one.request().method() === 'PUT' && one.url().includes(`/versions/${number}/picture`));
-        if (file.versions.length > 1) await page.getByRole('list', { name: `Versions of ${file.name}` }).getByRole('button', { name: `Version ${number}` }).click();
-        await drawn;
-      }
-    }
-  }
+  const projects = await fill(api, page, ADDRESS);
   const camera = projects.get('Camera mount');
   if (!camera) throw new Error('no camera mount');
   const mount = `${ADDRESS}/projects/${camera.id}`;
@@ -258,6 +227,26 @@ test('the pictures of the documentation', async ({ browser }) => {
   await expect(dialog(page).getByText('Enough is left')).toBeVisible();
   await album.take(page, 'print-again', await around(dialog(page)));
   await page.keyboard.press('Escape');
+  await button(page, 'Project actions').click();
+  await page.getByRole('menuitem', { name: 'Print a label' }).click();
+  await expect(dialog(page).getByText('The code leads to')).toBeVisible();
+  await album.take(page, 'label', await around(dialog(page)));
+  await page.keyboard.press('Escape');
+
+  // What is to be printed, then nothing any more: the other pictures do not speak of it.
+  const wanted = [['Camera mount', 'arm.gcode', 3], ['Feeder gear', 'gear.gcode', 1], ['Wall hook', 'hook.stl', 2]] as const;
+  for (const [title, name, copies] of wanted) {
+    const project = projects.get(title);
+    const version = { file_id: project?.files.find((one) => one.name === name)?.id, number: 1 };
+    await api.call('POST', `/projects/${project?.id}/planned`, { version, copies });
+  }
+  await page.goto(`${ADDRESS}/prints/planned`);
+  await expect(page.getByText('Filament for the whole list')).toBeVisible();
+  await expect(page.getByText(/enough is left/i).first()).toBeVisible();
+  await album.take(page, 'planned', await downTo(page.locator('.room')));
+  for (const { id, project_id } of await api.call<{ id: string; project_id: string }[]>('GET', '/planned')) {
+    await api.call('DELETE', `/projects/${project_id}/planned/${id}`);
+  }
 
   // Windows.
   await page.goto(`${mount}?file=${arm?.id}`);
@@ -272,6 +261,8 @@ test('the pictures of the documentation', async ({ browser }) => {
   await expect(dialog(page).getByLabel('Grams')).toHaveValue(/\d/);
   await dialog(page).getByLabel('Remarks').fill('Brim of 5 mm: the corners stay flat.');
   await album.take(page, 'print', await around(dialog(page)));
+  await button(dialog(page), /^Spool 1/).click();
+  await album.take(page, 'spools', await around(page.getByRole('dialog', { name: 'Spool 1' })));
   await page.goto(`${mount}?file=${arm?.id}`);
   await button(page, 'Share').click();
   await album.take(page, 'share', await around(dialog(page)));
@@ -302,10 +293,19 @@ test('the pictures of the documentation', async ({ browser }) => {
   await expect.poll(async () => (await api.call<{ last: object | null }>('GET', '/library/check')).last, { timeout: 30_000 }).not.toBeNull();
   const { settings } = await api.call<{ settings: object }>('GET', '/settings');
   await api.call('PUT', '/settings', { ...settings, public_address: ADDRESS, trusted_proxies: ['172.18.0.0/16'] });
-  await page.setViewportSize({ width: 1060, height: 1000 });
+  // Never the disks of whoever takes the pictures.
+  const GB = 1e9;
+  const disks = {
+    data: { used: 1.2 * GB, free: 45 * GB, total: 120 * GB, low: false },
+    library: { used: 38 * GB, free: 1200 * GB, total: 4000 * GB, low: false },
+    same_disk: false,
+  };
+  await page.route('**/api/v1/settings/storage', (route) => route.fulfill({ json: disks }));
   for (const name of ['integrations', 'people', 'printers', 'backup', 'server'] as const) {
+    await page.setViewportSize({ width: 1060, height: name === 'server' ? 1120 : 1000 });
     await page.goto(`${ADDRESS}/settings/${name}`);
     await expect(page.locator('.sections h2').first()).toBeVisible();
+    if (name === 'server') await expect(page.getByText('1.2 TB left')).toBeVisible();
     await album.take(page, `settings-${name}`, await downTo(page.locator('.settings')));
   }
 
