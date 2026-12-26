@@ -17,6 +17,7 @@ days. The page that it opens says what is kept about whoever joins, and who runs
 | **Administrator** | See everything, manage accounts and settings |
 
 A new member sees no project of the others. Each [project](projects.md#work-with-others) chooses its people.
+[Who may do what](reference.md#who-may-do-what) has the whole list.
 
 **Manage** changes a role, or disables an account: it then keeps what it has, but cannot get in. When an account is
 deleted, its projects stay, in the hands of the administrators. The files that it did not sort yet are deleted with it: nobody

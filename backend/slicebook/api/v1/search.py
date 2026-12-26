@@ -67,6 +67,9 @@ class ImportJob(BaseModel):
     changed: list[str] = Field(
         description="Versions that came, but whose content is not what the export says"
     )
+    beyond: int = Field(
+        description="How many files stay where they are: there were too many for one project"
+    )
     error: ErrorCode | None
 
 
@@ -90,6 +93,7 @@ class ImportFolder(BaseModel):
     missing: list[str] = Field(description="Files that the export names, and that are not there")
     job: ImportJob | None
     newer: bool = Field(description="Exported by a newer Slicebook: it cannot be imported here")
+    beyond: int = Field(description="How many files would stay there: there are too many for one")
 
 
 class NewImport(BaseModel):
@@ -108,6 +112,7 @@ def _job(job: imports.Job) -> ImportJob:
         project_id=job.project_id,
         left=job.left[:100],
         changed=job.changed[:100],
+        beyond=job.beyond,
         error=job.error,
     )
 
@@ -127,6 +132,7 @@ def list_imports(_caller: AdminDep) -> list[ImportFolder]:
             missing=found.missing[:100],
             job=_job(found.job) if found.job else None,
             newer=found.newer,
+            beyond=found.beyond,
         )
         for found in imports.look()
     ]

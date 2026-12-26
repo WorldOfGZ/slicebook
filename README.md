@@ -70,8 +70,9 @@ done and what comes next. Keep a [backup](docs/backup.md), and read what changed
 
 ## Documentation
 
-[All the pages](docs/README.md): [updating](docs/update.md), [backing up](docs/backup.md), [sharing](docs/sharing.md),
-[integrations](docs/integrations.md), the [API](docs/api.md), [troubleshooting](docs/troubleshooting.md).
+[All the pages](docs/README.md): [questions](docs/questions.md), [updating](docs/update.md), [backing up](docs/backup.md),
+[sharing](docs/sharing.md), [integrations](docs/integrations.md), the [API](docs/api.md), [troubleshooting](docs/troubleshooting.md), every
+[message](docs/messages.md), and every [setting, limit and format](docs/reference.md).
 
 ## Contributing
 

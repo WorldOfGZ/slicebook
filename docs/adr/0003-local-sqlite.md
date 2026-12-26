@@ -1,6 +1,6 @@
 # 0003 - SQLite on a local disk
 
-Accepted, 2026-12-21
+Accepted, 2026-12-21. Completed by [ADR 0037](0037-copies-and-checks.md).
 
 ## Context
 

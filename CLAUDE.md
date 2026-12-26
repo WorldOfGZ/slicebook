@@ -37,7 +37,7 @@ in French. It is not versioned: never add it to git, never quote it in the repos
 | `frontend/share/` | The public page, built apart and confined to `/s/`. |
 | `e2e/` | Playwright, against the built image. |
 | `docker/` | Entry point and image checks. |
-| `docs/` | For users, then `dev/` and `adr/`. Bold is for texts of the interface, copied as they are. |
+| `docs/` | For users, then `dev/` and `adr/`. Bold is for texts of the interface, copied as they are. `dev/map.md` leads from a subject to its page and its code. |
 
 Routes import services, never the other way round.
 

@@ -55,6 +55,10 @@ again on the same container.
 - What people see or do differently changes the page that explains it, in [docs/](docs/README.md). There, a button or a
   title of the interface is in bold and written the same way, and examples of code work: tests check both
   (`python scripts/check_docs.py`, `backend/tests/test_docs.py`).
+- A new message or line of the logs goes in [docs/messages.md](docs/messages.md), and a new setting, format, limit or command in
+  [docs/reference.md](docs/reference.md). The same tests notice most of those that are missing. The answer to a question that comes back goes in
+  [docs/questions.md](docs/questions.md). People look there first, and so does the assistant that answers issues.
+- A decision in `docs/adr/` keeps its text. What changes how it works goes in the page for users, and what completes it in the line under its title.
 - A visible change makes the pictures of the documentation old. `npm run screenshots`, in `e2e/` and with Docker, takes
   them all again from the [examples](docs/examples/README.md), and only writes those that changed.
 - Texts of the interface live in `frontend/src/locales/`. Adding a language means adding a file.

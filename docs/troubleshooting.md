@@ -1,5 +1,7 @@
 # Troubleshooting
 
+A message on the screen? [Messages](messages.md) has all of them, word for word, with what to do. [Questions](questions.md) has short answers.
+
 Start with the logs, in **Settings > Logs**. They say what went wrong, on the server and in the pages of your browser,
 and hold no address, no username and no file name, so that you can show them to someone.
 

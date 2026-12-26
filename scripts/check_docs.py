@@ -3,10 +3,14 @@
 - Links between documents lead to a file, and to a title when they name one.
 - In the pages for users, what is in bold is a text of the interface, written the same way. A bold
   sentence, with its full stop, is only an emphasis.
+- docs/messages.md has every message that says that something did not work, word for word, and
+  nothing that the interface does not say.
 - Every page is in docs/README.md, and every picture in a page.
+- A decision that another one completes says so: whoever reads the first has to know of the second.
 - Pages, code and comments have no curly quote, long dash nor ellipsis: people type none of them.
 
-The examples of code are run by backend/tests/test_docs.py.
+The examples of code are run by backend/tests/test_docs.py, which also compares docs/reference.md
+with the code.
 
 Usage: python scripts/check_docs.py
 """
@@ -20,6 +24,8 @@ from validate_i18n import FANCY, FOLDERS, REFERENCE, ROOT, load
 
 DOCS = ROOT / "docs"
 INDEX = DOCS / "README.md"
+MESSAGES = DOCS / "messages.md"
+DECISIONS = DOCS / "adr"
 # Notes of projects, written as people do.
 EXAMPLES = DOCS / "examples" / "library"
 AT_THE_ROOT = ("README.md", "CLAUDE.md", "CONTRIBUTING.md", "ROADMAP.md", "SECURITY.md")
@@ -29,7 +35,12 @@ CODE = re.compile(r"`[^`\n]+`")
 LINK = re.compile(r"\]\(([^)\s]+)\)|(?:src|srcset)=\"([^\"\s]+)\"")
 TITLE = re.compile(r"^#+ (.+)$", re.MULTILINE)
 BOLD = re.compile(r"\*\*(.+?)\*\*", re.DOTALL)
+DECISION = re.compile(r"\((\d{4}-[^)]+)\)")
 PLACEHOLDER = re.compile(r"\\\{.+?\\\}")
+# The names of the texts that people read when something did not work.
+FAILURE = re.compile(
+    r"errors\.|(integrations|updates)\.problem_|viewer\.(failed|gave_up|missing|refused)$"
+)
 TOO_FANCY = "a curly quote, a long dash or an ellipsis"
 # Where people write, besides the pages. The language files have validate_i18n.py.
 WRITTEN_IN = (".github", "backend", "docker", "e2e", "frontend", "scripts")
@@ -82,12 +93,13 @@ def broken_links(path: Path, text: str) -> Iterator[str]:
             yield f"no title for {link}"
 
 
-def labels() -> list[re.Pattern[str]]:
-    """The texts of the interface, whatever stands in their placeholders."""
+def labels(name: re.Pattern[str] | None = None) -> list[re.Pattern[str]]:
+    """The texts of the interface, or those with a name, whatever is in their placeholders."""
     texts = {
         form.strip()
         for folder in FOLDERS
-        for text in load(folder / f"{REFERENCE}.json").values()
+        for key, text in load(folder / f"{REFERENCE}.json").items()
+        if name is None or name.match(key)
         for form in text.split("|")
     }
     return [re.compile(PLACEHOLDER.sub(".+", re.escape(text))) for text in sorted(texts)]
@@ -102,6 +114,33 @@ def unknown_labels(text: str, known: list[re.Pattern[str]]) -> Iterator[str]:
         for label in words.split(" > "):
             if not any(one.fullmatch(label) for one in known):
                 yield f'the interface has no "{label}"'
+
+
+def wrong_messages(text: str, known: list[re.Pattern[str]]) -> Iterator[str]:
+    """What the page of the messages lacks, and what it has that nobody will ever read."""
+    told = [" ".join(bold.split()) for bold in BOLD.findall(text)]
+    for message in labels(FAILURE):
+        if not any(message.fullmatch(one) for one in told):
+            yield f'does not explain "{re.sub(r"\\(.)", r"\1", message.pattern)}"'
+    for one in told:
+        if not any(label.fullmatch(one) for label in known):
+            yield from unknown_labels(f"**{one.rstrip('.')}**", known)
+
+
+def forgotten_decisions(folder: Path) -> Iterator[str]:
+    """Decisions that the index lacks, or that do not name the one that completes them."""
+    index = (folder / "README.md").read_text(encoding="utf-8")
+    # The line under the title says when it was taken, and what changed since.
+    states = {
+        path.name: path.read_text(encoding="utf-8").split("\n\n", 2)[1]
+        for path in sorted(folder.glob("0*.md"))
+    }
+    for name, state in states.items():
+        if f"({name})" not in index:
+            yield f"{name}: not in docs/adr/README.md"
+        for other in DECISION.findall(state.partition("Completes ")[2]):
+            if f"({name})" not in states.get(other, ""):
+                yield f"{other}: does not say that {name} completes it"
 
 
 def written(root: Path) -> Iterator[Path]:
@@ -127,7 +166,9 @@ def main() -> int:
     """Print the problems."""
     known = labels()
     index = INDEX.read_text(encoding="utf-8")
-    problems: list[str] = []
+    messages = wrong_messages(MESSAGES.read_text(encoding="utf-8"), known)
+    problems = [f"docs/{MESSAGES.name}: {problem}" for problem in messages]
+    problems += [f"docs/adr/{problem}" for problem in forgotten_decisions(DECISIONS)]
     pages = [path for path in sorted(DOCS.rglob("*.md")) if not path.is_relative_to(EXAMPLES)]
     for path in [*(ROOT / name for name in AT_THE_ROOT), *pages]:
         name = path.relative_to(ROOT).as_posix()

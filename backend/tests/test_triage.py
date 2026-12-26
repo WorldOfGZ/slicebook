@@ -6,6 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import check_docs
 import pytest
 import triage_comment
 from triage_comment import HEADER, MARK, RefusedError, check
@@ -14,7 +15,8 @@ REPOSITORY = "WorldOfGZ/slicebook"
 HOME = f"https://github.com/{REPOSITORY}"
 KNOWN = {"bug", "enhancement", "question", "documentation", "needs-info", "wontfix"}
 LINE = f"{HOME}/blob/4a92084/backend/slicebook/serve.py#L40-L52"
-WORKFLOW = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "issue-triage.yml"
+ROOT = Path(__file__).resolve().parents[2]
+WORKFLOW = ROOT / ".github" / "workflows" / "issue-triage.yml"
 
 
 def _answer(comment: str = "Fine.", kind: object = "bug", needs_info: object = False) -> str:
@@ -193,3 +195,24 @@ def test_the_agent_can_only_read_the_repository() -> None:
     assert not re.search(r"^\s*id-token:", text, re.MULTILINE)
     # What a stranger wrote never becomes a part of the prompt nor of a script.
     assert not re.search(r"\$\{\{[^}]*\bissue\.(title|body)", text)
+
+
+def test_the_agent_is_sent_to_pages_that_exist() -> None:
+    """It answers from what users read, and has few searches to find it."""
+    prompt = WORKFLOW.read_text(encoding="utf-8").partition("prompt: |")[2]
+    named = set(re.findall(r"`((?:docs|frontend)/[\w./]+|[A-Z]+\.md)`", prompt))
+    assert {"docs/questions.md", "docs/messages.md", "docs/reference.md"} <= named
+    assert [name for name in sorted(named) if not (ROOT / name).exists()] == []
+
+
+def test_every_section_for_users_can_be_linked() -> None:
+    """A title that is too long looks like a secret, and the whole answer would be lost."""
+    refused = []
+    for page in sorted(path for path in check_docs.DOCS.glob("*.md") if path.name.islower()):
+        for title in sorted(check_docs.anchors(page)):
+            link = f"[here]({HOME}/blob/{'4a92084b' * 5}/docs/{page.name}#{title})"
+            try:
+                check(_answer(link), REPOSITORY, KNOWN)
+            except RefusedError:
+                refused.append(f"{page.name}#{title}")
+    assert refused == []

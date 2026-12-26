@@ -51,6 +51,7 @@ from slicebook.storage import disk, library, names
 logger = get_logger(__name__)
 
 FOLDER = "_import"
+# Files of one project. Those past it stay in the folder, and people are told how many.
 _MOST = 5000
 _NOTES = {".md", ".txt"}
 _PHOTOS = {".jpg", ".jpeg", ".png", ".webp"}
@@ -82,6 +83,8 @@ class Job:
     left: list[str] = field(default_factory=list)
     # Versions that are not what the export says: they came all the same.
     changed: list[str] = field(default_factory=list)
+    # How many files were past the most that one project takes.
+    beyond: int = 0
     error: ErrorCode | None = None
 
 
@@ -103,6 +106,8 @@ class _Plan:
     photos: list[tuple[str, Path, int]] = field(default_factory=list)
     # What an export names, and that is not in the folder.
     missing: list[str] = field(default_factory=list)
+    # How many files are past the most that one project takes.
+    beyond: int = 0
     manifest: _Manifest | None = None
     # Exported by a newer Slicebook, which writes things that would be lost here.
     newer: bool = False
@@ -133,6 +138,8 @@ class Candidate:
     job: Job | None
     # By a newer one: it waits until this one is updated.
     newer: bool = False
+    # How many files would stay in the folder.
+    beyond: int = 0
 
 
 _UNDER_WAY = {State.WAITING, State.RUNNING}
@@ -351,6 +358,7 @@ def _describe(folder: Path) -> Candidate:
         missing=plan.missing,
         job=_jobs.get(folder.name),
         newer=plan.newer,
+        beyond=plan.beyond,
     )
 
 
@@ -422,23 +430,22 @@ def _exported(folder: Path, manifest: _Manifest) -> _Plan:
 
 def _walk(folder: Path) -> Iterator[Path]:
     """Every file, whatever the depth, without following links that lead elsewhere."""
-    count = 0
     for root, folders, found in os.walk(folder, followlinks=False):
         folders[:] = sorted(name for name in folders if not name.startswith((".", "__MACOSX")))
         for name in sorted(found):
             path = Path(root, name)
             if name.startswith(".") or name.lower() in _IGNORED or path.is_symlink():
                 continue
-            count += 1
-            if count > _MOST:
-                return
             yield path
 
 
 def _guessed(folder: Path) -> _Plan:
     plan = _Plan()
     grouped: defaultdict[tuple[str, str], list[tuple[int, Path]]] = defaultdict(list)
-    for path in _walk(folder):
+    for count, path in enumerate(_walk(folder), 1):
+        if count > _MOST:
+            plan.beyond += 1
+            continue
         stem, extension = names.split(path.name)
         kind = extension.lower()
         if kind in _NOTES and path.stat().st_size <= _LONGEST_NOTE:
@@ -518,6 +525,7 @@ def _run(job: Job, user_id: uuid.UUID, folder: Path, title: str, remove: bool) -
                 files=job.total,
                 left=len(job.left),
                 changed=len(job.changed),
+                beyond=job.beyond,
             )
         except AppError as exc:
             logger.warning("import failed", code=exc.code.value)
@@ -534,6 +542,7 @@ def _import(  # noqa: PLR0913 - what was asked
     if plan.newer:
         raise AppError(ErrorCode.EXPORT_TOO_NEW, "Exported by a newer Slicebook", 409)
     job.total = sum(1 for _path in plan.paths)
+    job.beyond = plan.beyond
     about = plan.manifest
     project = projects.create(
         db,

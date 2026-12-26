@@ -3,14 +3,14 @@
 From an empty instance to a project that someone else can open. You need an STL, a 3MF or any other file of an
 object, and Slicebook [installed](install.md). Nothing at hand? Take the [examples](examples/README.md).
 
-## 1. Create the project
+## Step 1: Create the project
 
 On the home page, choose **New project**. Give a title, and if you like a description: what it is for, how to
 print it. Then **Create the project**.
 
 A project is one object, or a few that go together: a shelf bracket, a lamp, a box with its lid.
 
-## 2. Add its files
+## Step 2: Add its files
 
 Choose **Add files**, or drop them anywhere on the page, then **Send**. Everything that you need to print again has
 its place: the source (STEP, FreeCAD, Fusion...), the mesh (STL, 3MF, OBJ), and what your slicer made (G-code, 3MF).
@@ -20,7 +20,7 @@ it the whole screen.
 
 ![The page of a project: its files at the left, the object in the middle, what is known about it at the right, and its three versions below](images/project.webp)
 
-## 3. Add a version
+## Step 3: Add a version
 
 You changed the object? On its page, choose **Add a version** and pick the new file. Say what changed in
 **Comment**: it is what you will look for in six months. Then **Send**.
@@ -34,7 +34,7 @@ You changed the object? On its page, choose **Add a version** and pick the new f
 
 ![Version 3 compared with version 2: two side ribs were added, in red, and the one in the middle is gone](images/comparison.webp)
 
-## 4. Send it to someone
+## Step 4: Send it to someone
 
 A public link opens the project in any browser, without an account.
 

@@ -118,7 +118,8 @@ The home page then shows the printers at work, with the project when the file co
 - The file is the same as one in Slicebook: it is certain.
 - Only the picture that the slicer drew of the plate is the same, with a Bambu Lab printer: the offer to write it down says "Recognised by
   the picture of its plate". Its name does not matter.
-- Only its name fits: the offer says "Recognised by its name".
+- Only its name fits: the offer says "Recognised by its name". Names that say nothing, such as `cube`, `part` or `test`, or that have fewer than three letters,
+  are not enough.
 - Slicebook does not know it, or it could come from several projects: the page says that the printer "prints something
   else". **Choose its project** tells where it comes from, and the print is followed like the others. If you add the file to a
   project while it prints, it is recognised by itself within half a minute.

@@ -16184,6 +16184,11 @@
             "type": "boolean",
             "title": "Newer",
             "description": "Exported by a newer Slicebook: it cannot be imported here"
+          },
+          "beyond": {
+            "type": "integer",
+            "title": "Beyond",
+            "description": "How many files would stay there: there are too many for one"
           }
         },
         "type": "object",
@@ -16197,7 +16202,8 @@
           "exported",
           "missing",
           "job",
-          "newer"
+          "newer",
+          "beyond"
         ],
         "title": "ImportFolder",
         "description": "A folder that can become a project."
@@ -16243,6 +16249,11 @@
             "title": "Changed",
             "description": "Versions that came, but whose content is not what the export says"
           },
+          "beyond": {
+            "type": "integer",
+            "title": "Beyond",
+            "description": "How many files stay where they are: there were too many for one project"
+          },
           "error": {
             "anyOf": [
               {
@@ -16262,6 +16273,7 @@
           "project_id",
           "left",
           "changed",
+          "beyond",
           "error"
         ],
         "title": "ImportJob",
