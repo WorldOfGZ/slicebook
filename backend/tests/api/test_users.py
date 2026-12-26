@@ -29,13 +29,28 @@ def test_an_invitation_works_once(admin: Browser, browser: Callable[..., Browser
     assert page == "/join"
     guest = browser()
     info = guest.send("POST", "/links/read", {"secret": secret}).json()
-    assert info == {"purpose": "invite", "username": None}
+    assert info == {"purpose": "invite", "username": None, "contact": "", "audit_days": 90}
     body = {"secret": secret, "username": "Guest", "password": PASSWORD}
     joined = guest.send("POST", "/links/join", body)
     assert joined.json()["account"]["role"] == "viewer"
     assert guest.send("GET", "/me").json()["username"] == "guest"
     assert browser().send("POST", "/links/join", body).json()["code"] == "link_unknown"
     assert admin.send("GET", "/links").json() == []
+
+
+def test_an_invitation_says_who_invites_and_what_is_kept(
+    admin: Browser, browser: Callable[..., Browser]
+) -> None:
+    """Before there is any account. Every account can read it again afterwards."""
+    settings = admin.send("GET", "/settings").json()["settings"]
+    body = {**settings, "contact": "Kim, kim@example.com", "audit_days": 12}
+    assert admin.send("PUT", "/settings", body).status_code == 200
+    guest, secret = browser(), _secret(admin, role="member")
+    info = guest.send("POST", "/links/read", {"secret": secret}).json()
+    assert (info["contact"], info["audit_days"]) == ("Kim, kim@example.com", 12)
+    assert guest.send("GET", "/session").json()["contact"] == "", "strangers learn nothing"
+    joined = {"secret": secret, "username": "guest", "password": PASSWORD}
+    assert guest.send("POST", "/links/join", joined).json()["contact"] == "Kim, kim@example.com"
 
 
 def test_a_name_already_used_keeps_the_invitation(
@@ -75,7 +90,7 @@ def test_a_forgotten_password(
     secret = _secret(admin, user_id=_id(admin, "guest"))
     assert browser().send("POST", "/links/read", {"secret": first}).status_code == 404
     info = browser().send("POST", "/links/read", {"secret": secret}).json()
-    assert info == {"purpose": "reset", "username": "guest"}
+    assert (info["purpose"], info["username"]) == ("reset", "guest")
     body = {"secret": secret, "password": NEW_PASSWORD}
     assert browser().send("POST", "/links/password", body).status_code == 204
     assert guest.send("GET", "/me").status_code == 401, "every browser is signed out"

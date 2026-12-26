@@ -13,7 +13,7 @@ from uuid import uuid4
 import pytest
 from conftest import PASSWORD, Browser
 from fastapi.testclient import TestClient
-from library import CUBE, add_version, new_project, picture, reload, upload
+from library import CUBE, add_version, allow_sharing, new_project, picture, reload, upload
 from PIL import Image
 from sqlalchemy.exc import IntegrityError
 
@@ -56,6 +56,7 @@ def test_a_stolen_token_does_not_become_an_account(
         ("DELETE", f"/users/{me}/two-step", None),
         ("PATCH", f"/users/{bob}", {"role": "admin"}),
         ("DELETE", f"/users/{bob}", None),
+        ("POST", f"/users/{bob}/export", None),
     ):
         refused = script.send(method, path, body)
         assert (refused.status_code, refused.json()["code"]) == (403, "forbidden"), path
@@ -89,6 +90,7 @@ def test_a_link_stops_with_the_rights_of_who_made_it(
     add_version(admin, project)
     members = f"/projects/{project['id']}/members"
     admin.send("PUT", members, {"username": "alice", "role": "owner"})
+    allow_sharing()
     link = alice.send("POST", f"/projects/{project['id']}/shares", {}).json()["path"]
     assert visitor.get(f"{link}/data").status_code == 200
 
@@ -116,6 +118,7 @@ def test_odd_digits_are_only_wrong(admin: Browser, visitor: TestClient) -> None:
     project = new_project(admin)
     add_version(admin, project)
     body = {"password": "open sesame"}
+    allow_sharing()
     link = admin.send("POST", f"/projects/{project['id']}/shares", body).json()["path"]
     for key in ("\u00b2.x", "99999999999.\u00e9", "\u0663.\u0663", ".", "9" * 200):
         answer = visitor.get(f"{link}/data", params={"key": key})
@@ -301,6 +304,7 @@ def test_what_is_in_one_project_is_not_reached_through_another(
     base = f"/projects/{mine['id']}"
     photo = admin.send("POST", f"{base}/photos", {"upload_id": upload(admin, mine, picture())})
     note = admin.send("POST", f"{base}/notes", {"title": "Private", "content": "words"}).json()
+    allow_sharing()
     share = admin.send("POST", f"{base}/shares", {}).json()["share"]
     waiting = upload(admin, mine, CUBE)
     eve = invite("eve2")

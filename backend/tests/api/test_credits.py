@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 from conftest import Browser
 from fastapi.testclient import TestClient
-from library import CUBE, add_version, manifest, new_project, refused, reload
+from library import CUBE, add_version, allow_sharing, manifest, new_project, refused, reload
 
 from slicebook.metadata.credits import named
 from slicebook.services import isolated
@@ -64,6 +64,7 @@ def test_a_public_link_names_who_designed_it(admin: Browser, client: TestClient)
     project = new_project(admin, **CREDIT)
     file = add_version(admin, project).json()
     version = {"file_id": file["id"], "number": 1}
+    allow_sharing()
     for body in ({}, {"extras": False}, {"version": version}):
         path = admin.send("POST", f"/projects/{project['id']}/shares", body).json()["path"]
         assert _credit(client.get(f"{path}/data").json()) == CREDIT

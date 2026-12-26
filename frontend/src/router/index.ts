@@ -65,6 +65,7 @@ const routes: RouteRecordRaw[] = [
       { path: '', component: () => import('@/views/settings/AccountPage.vue') },
       { path: 'tokens', component: () => import('@/views/settings/TokensPage.vue') },
       { path: 'shares', component: () => import('@/views/settings/SharesPage.vue') },
+      { path: 'about', component: () => import('@/views/settings/AboutPage.vue') },
       {
         path: 'printers',
         component: () => import('@/views/settings/PrintersPage.vue'),

@@ -64,6 +64,9 @@ const given = computed<Chosen[]>(() => {
 const asTheyAre = computed(() =>
   given.value.filter(({ file }) => !file.cleaned).map(({ file }) => file.name),
 );
+const cleaned = computed(() =>
+  asTheyAre.value.length ? t('shares.not_cleaned', { names: asTheyAre.value.join(', ') }) : t('shares.cleaned'),
+);
 /** A licence often asks to name the author, whom the copies do not name any more. */
 const credited = computed(() => !!(props.project.designer || props.project.license || props.project.origin));
 const unnamed = computed(
@@ -137,13 +140,13 @@ async function create(): Promise<void> {
       <div class="shown">
         <p>{{ t('shares.never') }}</p>
         <p class="cleaned">
-          {{ t('shares.cleaned') }}
+          <strong v-if="asTheyAre.length">{{ cleaned }}</strong>
+          <template v-else>{{ cleaned }}</template>
           <HelpTip topic="cleaned" :subject="t('shares.cleaned')" />
         </p>
         <p v-if="credited">{{ t('shares.credited') }}</p>
         <p v-if="unnamed">{{ t('shares.unnamed') }}</p>
         <p v-if="kept"><strong>{{ t('shares.kept', { license: kept }) }}</strong></p>
-        <p v-if="asTheyAre.length"><strong>{{ t('shares.not_cleaned', { names: asTheyAre.join(', ') }) }}</strong></p>
       </div>
       <UiSelect v-model="days" :label="t('shares.days')" :options="lives" />
       <details>

@@ -9800,6 +9800,88 @@
         }
       }
     },
+    "/api/v1/users/{user_id}/export": {
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Export User",
+        "description": "Everything the instance knows about someone who cannot sign in any more, to hand it over.\n\nOnly for a disabled account: the others do it themselves.",
+        "operationId": "exportUser",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "User Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountExport"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/users/{user_id}/two-step": {
       "delete": {
         "tags": [
@@ -13302,12 +13384,21 @@
             "type": "array",
             "title": "Waiting"
           },
+          "contributions": {
+            "items": {
+              "$ref": "#/components/schemas/Contribution"
+            },
+            "type": "array",
+            "title": "Contributions",
+            "description": "What it made, the oldest first"
+          },
           "activity": {
             "items": {
               "$ref": "#/components/schemas/Activity"
             },
             "type": "array",
-            "title": "Activity"
+            "title": "Activity",
+            "description": "What it did, and what was done to it. Other people are not named"
           }
         },
         "type": "object",
@@ -13319,6 +13410,7 @@
           "projects",
           "shares",
           "waiting",
+          "contributions",
           "activity"
         ],
         "title": "AccountExport",
@@ -13521,6 +13613,7 @@
           "account_deleted",
           "account_disabled",
           "account_enabled",
+          "account_exported",
           "instance_set_up",
           "integration_changed",
           "item_deleted",
@@ -13586,7 +13679,7 @@
             },
             "type": "array",
             "title": "Copies",
-            "description": "The last one first. 7 are kept"
+            "description": "The last one first. 7 are kept, for 30 days once `daily` is off"
           },
           "problem": {
             "anyOf": [
@@ -13872,6 +13965,55 @@
         ],
         "title": "Complete",
         "description": "What it takes to make an object with all its parts."
+      },
+      "Contribution": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/slicebook__services__contributions__Kind"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "project": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project",
+            "description": "Null when it is about none, or when the account does not see it any more"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Empty without a project"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "A comment, a note, a caption, an address or a description"
+          },
+          "in_trash": {
+            "type": "boolean",
+            "title": "In Trash"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "created_at",
+          "project",
+          "name",
+          "text",
+          "in_trash"
+        ],
+        "title": "Contribution",
+        "description": "Something that has an account for its author, as it is now."
       },
       "Copies": {
         "type": "integer",
@@ -14302,6 +14444,7 @@
           "name_taken",
           "not_found",
           "password_required",
+          "sharing_off",
           "signed_out",
           "too_large",
           "too_many_attempts",
@@ -15279,6 +15422,26 @@
             "title": "Public Address",
             "description": "Where visitors reach Slicebook. Public links start with it"
           },
+          "public_sharing": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Sharing",
+            "description": "Whether projects can be shared with public links. Null until an administrator says: the links that are there still work, and nobody makes a new one. False stops them all, until it is true again"
+          },
+          "contact": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^[^\\x00-\\x1f]*$",
+            "title": "Contact",
+            "description": "Who answers for this instance, and how to reach them. Shown to every account, to whoever is invited, and on public pages",
+            "default": ""
+          },
           "max_upload_mb": {
             "type": "integer",
             "maximum": 100000.0,
@@ -15519,23 +15682,12 @@
         "title": "Key",
         "description": "Goes with every request of a link that has a password."
       },
-      "Kind": {
-        "type": "string",
-        "enum": [
-          "text",
-          "url",
-          "secret",
-          "number",
-          "materials"
-        ],
-        "title": "Kind",
-        "description": "What to type in a field."
-      },
       "LeftFile": {
         "properties": {
           "name": {
             "type": "string",
-            "title": "Name"
+            "title": "Name",
+            "description": "Empty in an export asked for by an administrator"
           },
           "size": {
             "type": "integer",
@@ -15674,12 +15826,24 @@
               }
             ],
             "title": "Username"
+          },
+          "contact": {
+            "type": "string",
+            "title": "Contact",
+            "description": "Who answers for this instance, when an administrator said"
+          },
+          "audit_days": {
+            "type": "integer",
+            "title": "Audit Days",
+            "description": "How long a sign-in is remembered, with its address"
           }
         },
         "type": "object",
         "required": [
           "purpose",
-          "username"
+          "username",
+          "contact",
+          "audit_days"
         ],
         "title": "LinkInfo",
         "description": "What a link does, for the person who opens it."
@@ -19140,6 +19304,11 @@
             },
             "type": "array",
             "title": "Links"
+          },
+          "contact": {
+            "type": "string",
+            "title": "Contact",
+            "description": "Who answers for this instance, when an administrator said"
           }
         },
         "type": "object",
@@ -19153,7 +19322,8 @@
           "files",
           "notes",
           "photos",
-          "links"
+          "links",
+          "contact"
         ],
         "title": "PublicView",
         "description": "What a public page shows: no account, no print, no date."
@@ -19585,6 +19755,23 @@
             "title": "Public Address",
             "description": "Where public links lead"
           },
+          "sharing": {
+            "type": "string",
+            "enum": [
+              "on",
+              "off",
+              "unset"
+            ],
+            "title": "Sharing",
+            "description": "Whether public links can be made. Unset until an administrator says",
+            "default": "unset"
+          },
+          "contact": {
+            "type": "string",
+            "title": "Contact",
+            "description": "Who answers for this instance",
+            "default": ""
+          },
           "version": {
             "anyOf": [
               {
@@ -19673,7 +19860,7 @@
             "title": "Name"
           },
           "kind": {
-            "$ref": "#/components/schemas/Kind"
+            "$ref": "#/components/schemas/slicebook__services__integration_settings__Kind"
           },
           "required": {
             "type": "boolean",
@@ -19957,7 +20144,7 @@
           "works": {
             "type": "boolean",
             "title": "Works",
-            "description": "False once expired or used up"
+            "description": "False once expired or used up, or when who made it may not share any more"
           }
         },
         "type": "object",
@@ -21896,6 +22083,41 @@
         "type": "integer",
         "maximum": 999.0,
         "minimum": 1.0
+      },
+      "slicebook__services__contributions__Kind": {
+        "type": "string",
+        "enum": [
+          "project",
+          "file",
+          "version",
+          "note",
+          "photo",
+          "link",
+          "print",
+          "hardware",
+          "planned",
+          "access",
+          "deletion",
+          "upload",
+          "account",
+          "invitation",
+          "printer",
+          "setting"
+        ],
+        "title": "Kind",
+        "description": "What someone did, or made."
+      },
+      "slicebook__services__integration_settings__Kind": {
+        "type": "string",
+        "enum": [
+          "text",
+          "url",
+          "secret",
+          "number",
+          "materials"
+        ],
+        "title": "Kind",
+        "description": "What to type in a field."
       }
     },
     "securitySchemes": {

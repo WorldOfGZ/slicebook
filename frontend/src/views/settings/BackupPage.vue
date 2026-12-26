@@ -94,6 +94,7 @@ const stop = () => checking.run(async () => follow(await unwrap(api.DELETE('/api
           {{ t('backup.kept', backups.copies.length) }}
         </template>
         <template v-else>{{ t('backup.none') }}</template>
+        <template v-if="last && !backups.daily">{{ ' ' }}{{ t('backup.going') }}</template>
         <template #actions>
           <UiSwitch
             :model-value="backups.daily"

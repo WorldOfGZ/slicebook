@@ -26,15 +26,27 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
   them when the file asks for something else. It comes from the prints that you wrote down: there is nothing more to type.
 - **Print a label**, in the menu of a project, makes a label with a QR code for a box or an object: its code opens all it takes to print it again,
   and its words say the main things without a phone. In 50 x 30 mm, 62 x 29 mm, or on an A4 sheet.
+- **Settings > Server** allows public links for the whole instance, or stops them all at once. **Who to contact** is shown on public pages, on
+  invitations and in every account, when you fill it in.
+- **Settings > About** has the version, the source code, the licence, where to write about a problem, and how to support the project.
+- **Your data** now holds everything that you made: projects, versions, notes, photos, prints, and what is in the trash. An administrator can download
+  it for someone whose account is disabled, from **Manage** in **Settings > People**.
 
 ### Fixes
 
 - A project exported by a newer Slicebook is no longer imported with a part of it lost: the page says to update this one first,
   and its folder stays as it is.
+- A photo sent among the files of a project, in JPEG, PNG or WebP, was given by a public link with the place where it was taken. Visitors now get
+  it without its position, its date, its camera nor its author. Links that exist are covered too.
+- Someone who deleted their own account left their address in the activity log, on the line of the deletion. It goes with the rest, and the
+  update removes those that were left.
 
 ### Breaking changes
 
-- None.
+- Nobody can create a public link until an administrator allows it, once, in **Settings > Server**. Links that exist go on working. A script
+  that creates links gets the error 409 until then.
+- When the daily copy of the database is switched off, the copies that are there are deleted after 30 days, those made with **Copy now**
+  included. They were kept forever. Take elsewhere the ones that you want to keep before you update.
 
 ## 0.3.2 (2026-12-25)
 

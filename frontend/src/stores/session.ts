@@ -19,6 +19,10 @@ export const useSession = defineStore('session', () => {
   const kept = ref(false);
   /** Where visitors reach this instance, when an administrator said so. */
   const publicAddress = ref<string>();
+  /** Whether public links can be made. Unset until an administrator says. */
+  const sharing = ref<NonNullable<SessionState['sharing']>>('unset');
+  /** Who answers for this instance, when an administrator said so. */
+  const contact = ref('');
   /** What the integrations that are switched on can do. */
   const features = ref<NonNullable<SessionState['features']>>([]);
   /** The version in use, and the next one. Only told to administrators. */
@@ -47,6 +51,8 @@ export const useSession = defineStore('session', () => {
     alone.value = next.alone ?? false;
     features.value = next.features ?? [];
     publicAddress.value = next.public_address ?? undefined;
+    sharing.value = next.sharing ?? 'unset';
+    contact.value = next.contact ?? '';
     version.value = next.version ?? undefined;
     connection.csrfToken = next.csrf_token ?? undefined;
     front.value = postponed = false;
@@ -103,6 +109,8 @@ export const useSession = defineStore('session', () => {
     kept,
     alone,
     publicAddress,
+    sharing,
+    contact,
     features,
     version,
     front,

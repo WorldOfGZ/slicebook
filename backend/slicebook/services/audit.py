@@ -4,7 +4,7 @@ import uuid
 from collections.abc import Sequence
 from datetime import timedelta
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import ColumnElement, delete, select, update
 from sqlalchemy.orm import Session
 
 from slicebook.core.http import client_address
@@ -44,19 +44,18 @@ def page(db: Session, before: uuid.UUID | None, limit: int) -> Sequence[AuditEnt
 
 
 def of_account(db: Session, user: User) -> Sequence[AuditEntry]:
-    """Everything one account did."""
-    return db.scalars(
-        select(AuditEntry).where(AuditEntry.actor_id == user.id).order_by(AuditEntry.id)
-    ).all()
+    """Everything one account did, and what others did to it."""
+    return db.scalars(select(AuditEntry).where(_about(user)).order_by(AuditEntry.id)).all()
 
 
 def forget_account(db: Session, user: User) -> None:
     """Remove what could still identify an account about to be deleted."""
-    db.execute(
-        update(AuditEntry)
-        .where((AuditEntry.actor_id == user.id) | (AuditEntry.target_id == user.id))
-        .values(address=None, detail=None)
-    )
+    db.flush()
+    db.execute(update(AuditEntry).where(_about(user)).values(address=None, detail=None))
+
+
+def _about(user: User) -> ColumnElement[bool]:
+    return (AuditEntry.actor_id == user.id) | (AuditEntry.target_id == user.id)
 
 
 def purge(db: Session, days: int) -> None:

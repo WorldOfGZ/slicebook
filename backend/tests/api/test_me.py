@@ -233,12 +233,19 @@ def test_the_export_holds_everything_but_secrets(admin: Browser) -> None:
 
 
 def test_a_deleted_account_leaves_nothing_behind(
-    admin: Browser, invite: Callable[..., Browser]
+    admin: Browser, invite: Callable[..., Browser], browser: Callable[..., Browser]
 ) -> None:
     """No name, no address, no token name: only the fact that something happened."""
-    guest = invite("guest")
+    invite("guest")
+    # From somewhere: the test would see nothing otherwise.
+    guest = browser(client=("203.0.113.77", 1234))
+    guest.sign_in("guest")
     guest.send("POST", "/me/tokens", {"name": "guest's script"})
+    assert "203.0.113.77" in admin.send("GET", "/activity").text
     assert guest.send("POST", "/me/delete", {"password": PASSWORD}).status_code == 204
+    left = admin.send("GET", "/activity")
+    assert left.json()[0]["action"] == "account_deleted"
+    assert "203.0.113.77" not in left.text
     assert guest.send("GET", "/session").json()["state"] == "signed_out"
     assert "guest" not in admin.send("GET", "/activity").text
     with open_database() as db:

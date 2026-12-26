@@ -1,6 +1,6 @@
 # 0017 - Public links give cleaned copies, and one answer when they fail
 
-Accepted, 2026-12-22
+Accepted, 2026-12-22. Completed by [ADR 0047](0047-an-administrator-allows-sharing.md): an administrator allows public links first.
 
 ## Context
 
@@ -19,7 +19,8 @@ further than the person it was made for, and its address alone must not teach an
   version, print nor printer. Identifiers are made for each link, since ours tell when they were made.
 - **Files are given as cleaned copies**, made when they are first asked for, in a process of its own
   with little memory and time, and deleted after a week. The original is never touched. If the
-  cleaning fails, the file is not given.
+  cleaning fails, the file is not given. Photos sent among the files are cleaned too, since 0.4: they carry the place where they were
+  taken.
 - Formats that cannot be cleaned, such as a PDF, are given as they are. The window that creates the
   link names them first: we tell, the owner decides.
 - **Nothing is stored on the visitor's device.** The password is exchanged for a key, valid for 12

@@ -95,6 +95,30 @@ def test_one_copy_a_day(admin: Browser, monkeypatch: pytest.MonkeyPatch) -> None
     assert len(_copies()) == 2
 
 
+def test_old_copies_go_once_nobody_wants_new_ones(
+    admin: Browser, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """None takes their place any more, and they hold accounts that may be deleted since."""
+    place = backups.folder()
+    place.mkdir(parents=True)
+    now = backups.utc_now()
+    old, recent = ((now - timedelta(days=days)).strftime(backups._FORMAT) for days in (31, 29))
+    for name in (old, recent, "mine.tar.gz"):
+        (place / name).write_bytes(b"x")
+    # While there is one every day, the last seven stay, whatever their age.
+    _daily()
+    assert {old, recent} < {copy.name for copy in _copies()}
+    settings = admin.send("GET", "/settings").json()["settings"]
+    admin.send("PUT", "/settings", {**settings, "daily_copy": False})
+    _daily()
+    left = {copy.name for copy in _copies()}
+    assert old not in left
+    assert {recent, "mine.tar.gz"} < left
+    _later(monkeypatch, days=40)
+    _daily()
+    assert [copy.name for copy in _copies()] == ["mine.tar.gz"]
+
+
 def test_a_new_instance_has_nothing_to_copy(client: object) -> None:
     """Not before its first account."""
     _daily()

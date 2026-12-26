@@ -254,6 +254,9 @@ Everything else is grey. The yellow is the application's own: it does not follow
 - The window that creates a link says what is shown and what never is, before the button.
 - Without an HTTPS address, the page's own or the one in the settings, the button that shares is greyed, and answers with the reason. It does not refuse: a
   home may have nothing else.
+- Until an administrator allows public links, the same button is greyed too, and answers with the reason: a link to the setting for
+  administrators, who to ask for the others. Allowing opens a window, because it says what it means and asks who to contact. Stopping
+  is immediate, on its line. Chosen by the maintainer in December 2026.
 
 ## New versions
 
@@ -304,6 +307,8 @@ Everything else is grey. The yellow is the application's own: it does not follow
   and how the last one went. Chosen by the maintainer in December 2026, among three.
 - An integration that does not work says why on its line, and in its window, which stays open. It is never
   switched off by itself.
+- **About** is the last entry, for every account: one line per subject, and how to support the project below. It is the only place that
+  speaks of a donation. No window, band nor label ever asks for one. Chosen by the maintainer in December 2026.
 
 ## Wide screens
 

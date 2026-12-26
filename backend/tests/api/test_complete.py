@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 from conftest import Browser
-from library import CUBE, add_version, manifest, new_project, reload
+from library import CUBE, add_version, allow_sharing, manifest, new_project, reload
 from metadata.test_readers import _bambu
 
 from slicebook.core.config import get_settings
@@ -258,6 +258,7 @@ def test_a_public_page_says_nothing_of_prices(admin: Browser) -> None:
     add_version(admin, project)
     _add(admin, project, name="Secret screw", price=0.05)
     _costs(admin)
+    allow_sharing()
     share = admin.send("POST", f"/projects/{project['id']}/shares", {})
     assert share.status_code == 201, share.text
     answer = admin.http.get(f"{share.json()['path']}/data")

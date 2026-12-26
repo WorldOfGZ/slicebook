@@ -28,7 +28,9 @@ class Backups(BaseModel):
     """The copies that are on the server."""
 
     daily: bool = Field(description="Whether one is made every day (`daily_copy` in the settings)")
-    copies: list[BackupCopy] = Field(description="The last one first. 7 are kept")
+    copies: list[BackupCopy] = Field(
+        description="The last one first. 7 are kept, for 30 days once `daily` is off"
+    )
     problem: ErrorCode | None = Field(description="Why the last one could not be made")
 
 

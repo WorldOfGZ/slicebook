@@ -105,6 +105,14 @@ def change(db: Session, user: User, actor: User, role: Role | None, active: bool
         db.commit()
 
 
+def hand_over(db: Session, user: User, actor: User) -> None:
+    """Record that an administrator asks for what is known about someone who cannot get in."""
+    if user.active:
+        raise AppError(ErrorCode.FORBIDDEN, "Only for a disabled account", 403)
+    audit.record(db, AuditAction.ACCOUNT_EXPORTED, actor, target=user)
+    db.commit()
+
+
 def delete(db: Session, user: User, actor: User) -> None:
     """Delete an account with its sessions, tokens and links, and its traces in the log.
 
@@ -112,8 +120,9 @@ def delete(db: Session, user: User, actor: User) -> None:
     """
     with _alone(db):
         _keep_an_admin(db, user)
+        audit.record(db, AuditAction.ACCOUNT_DELETED, actor)
+        # After the last entry: someone who leaves by themselves is in that one too.
         audit.forget_account(db, user)
-        audit.record(db, AuditAction.ACCOUNT_DELETED, None if actor is user else actor)
         _withdraw_links(db, user)
         shares.forget_account(db, user)
         waiting.forget_account(db, user)

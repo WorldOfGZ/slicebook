@@ -1,8 +1,9 @@
 """A copy of a file without what it says about people, for public links (docs/adr/0011).
 
-Account identifiers, authors, dates, folders of a computer, addresses and passwords of printers go.
-What makes the print stays. A profile that someone named takes the name of the official one that it
-comes from (metadata/profiles.py). The original is never touched.
+Account identifiers, authors, dates, folders of a computer, addresses and passwords of printers go,
+and so do the position and the camera of a photo. What makes the print stays. A profile that
+someone named takes the name of the official one that it comes from (metadata/profiles.py). The
+original is never touched.
 
     python -m slicebook.metadata.clean <file> <extension> <copy>
 """
@@ -16,6 +17,7 @@ import sys
 import zlib
 from collections import deque
 from collections.abc import Callable, Iterable
+from contextlib import suppress
 from pathlib import Path
 from typing import IO, Any, BinaryIO
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
@@ -214,17 +216,81 @@ def _jpeg(content: bytes) -> bytes:
 
 
 _PNG = b"\x89PNG\r\n\x1a\n"
-_PNG_WORDS = {b"tEXt", b"zTXt", b"iTXt", b"eXIf", b"tIME"}
+# The picture and its colours. Everything else is about whoever made it, or unknown.
+_PNG_PARTS = {
+    *(b"IHDR", b"PLTE", b"IDAT", b"IEND", b"tRNS", b"acTL", b"fcTL", b"fdAT", b"bKGD", b"pHYs"),
+    *(b"cHRM", b"gAMA", b"iCCP", b"sRGB", b"sBIT", b"cICP", b"mDCV", b"cLLI"),
+}
 
 
 def _png(content: bytes) -> bytes:
-    kept, at = bytearray(_PNG), len(_PNG)
-    while at + 12 <= len(content):
+    kept, at, kind = bytearray(_PNG), len(_PNG), b""
+    while at + 12 <= len(content) and kind != b"IEND":
         end = at + 12 + int.from_bytes(content[at : at + 4])
-        if content[at + 4 : at + 8] not in _PNG_WORDS:
+        kind = content[at + 4 : at + 8]
+        if kind in _PNG_PARTS:
             kept += content[at:end]
         at = end
     return bytes(kept)
+
+
+_WEBP_PARTS = {b"VP8X", b"VP8 ", b"VP8L", b"ALPH", b"ANIM", b"ANMF", b"ICCP"}
+# What the first part announces, and that is not there any more: EXIF and XMP.
+_WEBP_NOTES = 0x08 | 0x04
+
+
+def _webp(content: bytes) -> bytes:
+    kept, at = bytearray(b"WEBP"), 12
+    while at + 8 <= len(content):
+        size = int.from_bytes(content[at + 4 : at + 8], "little")
+        # Each part starts at an even place.
+        end = at + 8 + size + size % 2
+        if content[at : at + 4] in _WEBP_PARTS:
+            kept += content[at:end]
+        at = end
+    if kept.startswith(b"WEBPVP8X"):
+        kept[12] &= ~_WEBP_NOTES
+    return b"RIFF" + struct.pack("<I", len(kept)) + kept
+
+
+# Which side of a photo is up. Phones write it next to the picture, and do not turn it.
+_ORIENTATION = 0x0112
+_TURNED = range(2, 9)
+
+
+def _turned(notes: bytes) -> bytes:
+    """What a photo says about itself (EXIF), with nothing left but the side that is up."""
+    order = ">" if notes.startswith(b"MM") else "<"
+    with suppress(struct.error):
+        (at,) = struct.unpack_from(f"{order}I", notes, 4)
+        (count,) = struct.unpack_from(f"{order}H", notes, at)
+        for entry in range(at + 2, at + 2 + 12 * count, 12):
+            name, _kind, _length, side = struct.unpack_from(f"{order}HHIH", notes, entry)
+            if name == _ORIENTATION and side in _TURNED:
+                return struct.pack("<4sIHHHIHxxI", b"II*\0", 8, 1, name, 3, 1, side, 0)
+    return b""
+
+
+def _photo(source: Path, copy: Path) -> None:
+    """A photo that was sent as a file: the same picture to the last point, and still upright."""
+    content, added = source.read_bytes(), b""
+    if content.startswith(b"\xff\xd8"):
+        cleaned, start, picture = _jpeg(content), 2, b"\xff\xda"
+        if notes := _turned(content.partition(b"Exif\0\0")[2]):
+            added = b"\xff\xe1" + (len(notes) + 8).to_bytes(2) + b"Exif\0\0" + notes
+    elif content.startswith(_PNG):
+        # After its first part, which gives its size.
+        cleaned, start, picture = _png(content), len(_PNG) + 25, b"IDAT"
+        if notes := _turned(content.partition(b"eXIf")[2]):
+            named = b"eXIf" + notes
+            added = len(notes).to_bytes(4) + named + zlib.crc32(named).to_bytes(4)
+    else:
+        cleaned, start, picture = _webp(content), 0, b"VP8"
+    # The first part of a large WebP has nearly the same name, and shows nothing.
+    if picture not in cleaned.replace(b"VP8X", b""):
+        # Something else under that name: nobody can say what it holds.
+        raise ValueError("not a photo")
+    copy.write_bytes(cleaned[:start] + added + cleaned[start:])
 
 
 def _settings(content: bytes) -> bytes:
@@ -375,6 +441,10 @@ _CLEANERS: dict[str, Cleaner] = {
     ".stp": _step,
     ".stl": _stl,
     ".obj": _obj,
+    ".jpg": _photo,
+    ".jpeg": _photo,
+    ".png": _photo,
+    ".webp": _photo,
 }
 EXTENSIONS = frozenset(_CLEANERS)
 

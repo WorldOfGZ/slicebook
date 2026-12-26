@@ -22,6 +22,8 @@ def _settings(**changes: object) -> dict[str, object]:
         "trash_days": 30,
         "print_journal": True,
         "public_address": None,
+        "public_sharing": None,
+        "contact": "",
         "max_upload_mb": 500,
         "check_updates": None,
         "daily_copy": True,
@@ -55,6 +57,9 @@ def test_settings_have_defaults_and_apply_at_once(
         {"public_address": "https://example.com/slicebook"},
         {"public_address": "javascript:alert(1)//x"},
         {"log_level": "everything"},
+        {"public_sharing": "sometimes"},
+        {"contact": "x" * 201},
+        {"contact": "Kim\nand someone else"},
     ],
 )
 def test_wrong_settings_are_refused(admin: Browser, wrong: dict[str, object]) -> None:

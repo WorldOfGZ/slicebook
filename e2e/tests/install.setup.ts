@@ -58,5 +58,18 @@ test('install', async ({ page, checkAccessibility }) => {
     await change.click();
     await expect(page.getByText('The server sees you as 10.')).toBeVisible();
   }
+
+  // Nobody shares before an administrator allows it. The address is where a greyed button leads.
+  await page.goto('/settings/server?allow=sharing');
+  const allow = page.getByRole('dialog', { name: 'Allow public sharing' });
+  const allowed = page.getByText('Allowed: the owner of a project');
+  await expect(allow.or(allowed)).toBeVisible();
+  if (await allow.isVisible()) {
+    await checkAccessibility();
+    await page.getByLabel('Who to contact (optional)').fill('The workshop, workshop@example.com');
+    await page.getByRole('button', { name: 'Allow sharing' }).click();
+    await expect(allow).toBeHidden();
+    await expect(allowed).toBeVisible();
+  }
   await page.context().storageState({ path: OWNER_STATE });
 });

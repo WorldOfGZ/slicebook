@@ -1,5 +1,7 @@
 """Public links. Whoever has one sees a project, or one version, without an account.
 
+Nobody makes one until an administrator allows it (docs/adr/0047).
+
 An unknown, expired, revoked or used up link gives one and the same answer. Files are always copies
 without what they say about people, and nothing tells about prints, printers or accounts.
 """
@@ -32,7 +34,7 @@ from slicebook.models import (
     User,
 )
 from slicebook.models.base import utc_now
-from slicebook.services import audit, changes, isolated, passwords, rights
+from slicebook.services import audit, changes, instance, isolated, passwords, rights
 from slicebook.storage import disk, library, locks, names, pictures
 
 # A visitor types the password again after this.
@@ -87,6 +89,10 @@ def create(  # noqa: PLR0913 - the choices of the form
     extras: bool,
 ) -> tuple[Share, str]:
     """Create a link. Returns it with its address, which cannot be read again."""
+    if not instance.read(db).public_sharing:
+        raise AppError(
+            ErrorCode.SHARING_OFF, "An administrator has to allow public links first", 409
+        )
     version_id = None
     if version:
         file = changes.child(project.files, version[0])
@@ -131,6 +137,8 @@ def works(db: Session, share: Share, project: Project) -> bool:
     return (
         (share.expires_at is None or share.expires_at > utc_now())
         and (share.max_downloads is None or share.downloads < share.max_downloads)
+        # Those made before anyone was asked still work.
+        and instance.read(db).public_sharing is not False
         and _still_theirs(db, share, project)
     )
 

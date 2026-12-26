@@ -5,9 +5,17 @@ import uuid
 from fastapi import APIRouter, status
 
 from slicebook.api.access import AdminConfirmedDep, AdminDep, Db
+from slicebook.api.v1 import exports
 from slicebook.core.errors import AppError, ErrorCode
 from slicebook.models import AccountLink
-from slicebook.schemas.accounts import Account, AccountUpdate, Link, LinkRequest, NewLink
+from slicebook.schemas.accounts import (
+    Account,
+    AccountExport,
+    AccountUpdate,
+    Link,
+    LinkRequest,
+    NewLink,
+)
 from slicebook.services import accounts, links, two_step
 
 router = APIRouter(tags=["users"])
@@ -44,6 +52,17 @@ def update_user(
 def delete_user(db: Db, caller: AdminConfirmedDep, user_id: uuid.UUID) -> None:
     """Delete an account."""
     accounts.delete(db, accounts.get(db, user_id), caller.user)
+
+
+@router.post("/users/{user_id}/export", operation_id="exportUser")
+def export_user(db: Db, caller: AdminConfirmedDep, user_id: uuid.UUID) -> AccountExport:
+    """Everything the instance knows about someone who cannot sign in any more, to hand it over.
+
+    Only for a disabled account: the others do it themselves.
+    """
+    user = accounts.get(db, user_id)
+    accounts.hand_over(db, user, caller.user)
+    return exports.of(db, user, [], by_admin=True)
 
 
 @router.delete("/users/{user_id}/two-step", operation_id="turnUserTwoStepOff", status_code=_DONE)

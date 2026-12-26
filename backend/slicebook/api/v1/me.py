@@ -5,35 +5,22 @@ import uuid
 from fastapi import APIRouter, Response, status
 
 from slicebook.api.access import COOKIE, BrowserDep, Caller, CallerDep, ConfirmedDep, Db
-from slicebook.api.v1.activity import describe
+from slicebook.api.v1 import exports
 from slicebook.schemas.accounts import (
     Account,
     AccountChange,
     AccountExport,
-    LeftFile,
-    Membership,
     NewToken,
     PasswordChange,
     PasswordConfirmation,
     RecoveryCodes,
-    SharedProject,
     SignedInBrowser,
     Token,
     TokenRequest,
     TwoStepActivation,
     TwoStepSecret,
 )
-from slicebook.services import (
-    accounts,
-    audit,
-    passwords,
-    projects,
-    sessions,
-    shares,
-    tokens,
-    two_step,
-    waiting,
-)
+from slicebook.services import accounts, passwords, sessions, tokens, two_step
 
 router = APIRouter(prefix="/me", tags=["me"])
 _DONE = status.HTTP_204_NO_CONTENT
@@ -124,27 +111,7 @@ def turn_two_step_off(db: Db, caller: BrowserDep, body: PasswordConfirmation) ->
 @router.get("/export", operation_id="exportMe")
 def export_me(db: Db, caller: BrowserDep) -> AccountExport:
     """Everything the instance knows about the caller."""
-    return AccountExport(
-        account=Account.of(caller.user),
-        news_read=caller.user.news_read,
-        sessions=_own_sessions(db, caller),
-        tokens=[Token.model_validate(token) for token in tokens.list_own(db, caller.user)],
-        projects=[
-            Membership(title=project.title, role=member.role, since=member.created_at)
-            for project, member in projects.memberships(db, caller.user)
-        ],
-        shares=[
-            SharedProject(
-                project=project.title,
-                name=share.name,
-                created_at=share.created_at,
-                expires_at=share.expires_at,
-            )
-            for project, share in shares.created_by(db, caller.user)
-        ],
-        waiting=[LeftFile.model_validate(file) for file in waiting.own(db, caller.user)],
-        activity=[describe(entry) for entry in audit.of_account(db, caller.user)],
-    )
+    return exports.of(db, caller.user, _own_sessions(db, caller))
 
 
 @router.post("/delete", operation_id="deleteMe", status_code=_DONE)

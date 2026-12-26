@@ -543,9 +543,38 @@ describe('sharing', () => {
     vi.stubGlobal('location', { ...location, protocol: 'https:', hostname: 'prints.example.com', href: location.href, origin: location.origin });
   };
   afterEach(() => vi.unstubAllGlobals());
+  /** Where an administrator allowed it. */
+  const openShared = async () => {
+    await openProject(FILES);
+    useSession().sharing = 'on';
+    await flushPromises();
+  };
+
+  it.each<['admin' | 'member', string]>([
+    ['admin', 'allow it in the settings of the server. Allow public sharing'],
+    ['member', 'Ask an administrator to allow it'],
+  ])('waits for an administrator to allow it: %s', async (role, says) => {
+    secure();
+    let sharing = 'unset';
+    const session = () => ({ ...signedIn({ role }), sharing });
+    await openProject({ ...FILES, 'GET /session': session }, {}, { role });
+    const button = () => page.findAll('.actions button').find((one) => one.text() === 'Share');
+    expect(button()?.classes()).toContain('muted');
+    await click('Share');
+    expect(dialog().text()).toContain('Sharing is not allowed for now');
+    expect(dialog().text()).toContain(says);
+    expect(dialog().find('a[href="/settings/server?allow=sharing"]').exists()).toBe(role === 'admin');
+    expect(dialog().text()).not.toContain('Share on my network');
+    await click('Got it', dialog());
+    // Allowed since, on another device.
+    sharing = 'on';
+    await click('Share');
+    expect(dialog().text()).toContain('Create a public link');
+    expect(button()?.classes()).not.toContain('muted');
+  });
 
   it('says why it is greyed over plain HTTP, and is still possible', async () => {
-    await openProject(FILES);
+    await openShared();
     const button = page.findAll('.actions button').find((one) => one.text() === 'Share');
     expect(button?.classes()).toContain('muted');
     await click('Share');
@@ -558,7 +587,7 @@ describe('sharing', () => {
   });
 
   it('is direct from home once the public address is known', async () => {
-    await openProject(FILES);
+    await openShared();
     useSession().publicAddress = 'https://prints.example.com';
     await flushPromises();
     await click('Share');
@@ -567,7 +596,7 @@ describe('sharing', () => {
 
   it('is direct over HTTPS', async () => {
     secure();
-    await openProject(FILES);
+    await openShared();
     await click('Share');
     expect(dialog().text()).toContain('Create a public link');
   });

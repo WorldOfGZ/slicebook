@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import { bugIn } from '@/about';
 import { useAction } from '@/api/action';
 import { api, type InstanceSettings, type LogEntry, type LogLevel, unwrap } from '@/api/client';
 import { saveText } from '@/browser';
@@ -20,8 +21,6 @@ import { useDates } from '@/i18n/format';
 import { useSession } from '@/stores/session';
 
 const PAGE = 50;
-/** The form of the repository. The version is what people forget. */
-const ISSUES = 'https://github.com/WorldOfGZ/slicebook/issues/new?template=bug.yml&version=';
 const LEVELS: LogLevel[] = ['error', 'warning', 'info', 'debug'];
 const KINDS = { error: 'danger', warning: 'warning', info: 'neutral', debug: 'neutral' } as const;
 
@@ -91,7 +90,7 @@ async function prepare(): Promise<void> {
   });
 }
 const save = () => saveText(`slicebook-logs-${new Date().toISOString().slice(0, 10)}.txt`, report.value);
-const issue = computed(() => ISSUES + encodeURIComponent(session.version?.installed ?? ''));
+const issue = computed(() => bugIn(session.version?.installed));
 
 const clearing = useAction();
 const asking = ref(false);

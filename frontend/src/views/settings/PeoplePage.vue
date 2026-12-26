@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n';
 
 import { useAction } from '@/api/action';
 import { type Account, api, type Link, type Role, unwrap } from '@/api/client';
+import { saveJson } from '@/browser';
 import UiButton from '@/components/UiButton.vue';
 import UiConfirm from '@/components/UiConfirm.vue';
 import UiDialog from '@/components/UiDialog.vue';
@@ -114,6 +115,12 @@ const turnTwoStepOff = () =>
   apply((params) => unwrap(api.DELETE('/api/v1/users/{user_id}/two-step', { params })));
 const remove = () =>
   apply((params) => unwrap(api.DELETE('/api/v1/users/{user_id}', { params })));
+/** Who cannot sign in cannot ask for it: an administrator does, and hands it over. */
+const takeData = () =>
+  apply(async (params) => {
+    const all = await unwrap(api.POST('/api/v1/users/{user_id}/export', { params }));
+    saveJson(`slicebook-${all.account.username}.json`, all);
+  }, false);
 /** Each with its text, its button, and what it does. */
 const questions = {
   delete: { text: 'people.delete_text', action: 'people.delete', act: remove },
@@ -208,6 +215,7 @@ const makePasswordLink = () =>
         <UiButton @click="managed.active ? consider('disable') : update({ active: true })">
           {{ t(managed.active ? 'people.disable' : 'people.enable') }}
         </UiButton>
+        <UiButton v-if="!managed.active" @click="takeData">{{ t('people.data') }}</UiButton>
         <UiButton variant="danger" @click="consider('delete')">{{ t('people.delete') }}</UiButton>
       </div>
     </template>

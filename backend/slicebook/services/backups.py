@@ -26,6 +26,9 @@ from slicebook.storage import disk
 logger = get_logger(__name__)
 
 KEPT = 7
+# Once nobody wants one every day any more: no newer one takes their place, and they hold accounts
+# that may be deleted since. As long as the copies that updates make.
+LIFE = backups.LIFE
 # The setting that a copy has, and that the database does not: see services/realign.py.
 PUT_BACK = "put_back"
 # A little less than a day, so that a question asked every hour does not slip.
@@ -81,11 +84,23 @@ def forget() -> None:
 
 def make_daily(db: Session) -> None:
     """Make the copy of the day, unless it is there, nobody wants it, or there is nothing yet."""
+    if not instance.read(db).daily_copy:
+        _let_go()
+        return
     copies = known()
     if copies and utc_now() - copies[0].made_at < _DAY:
         return
-    if instance.read(db).daily_copy and accounts.any_account(db):
+    if accounts.any_account(db):
         make()
+
+
+def _let_go() -> None:
+    """Delete the copies that are too old, those that someone asked for included."""
+    for copy in known():
+        if utc_now() - copy.made_at > LIFE:
+            with disk.reported():
+                (folder() / copy.name).unlink(missing_ok=True)
+            logger.info("old copy of the database deleted", made_at=copy.made_at.date().isoformat())
 
 
 def make() -> Copy:

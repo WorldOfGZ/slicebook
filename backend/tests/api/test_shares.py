@@ -13,8 +13,19 @@ import httpx2
 import pytest
 from conftest import PASSWORD, Browser
 from fastapi.testclient import TestClient
-from library import CUBE, TALLER, add_version, folder, light, new_project, picture, reload, upload
-from metadata.test_clean import personal_project
+from library import (
+    CUBE,
+    TALLER,
+    add_version,
+    allow_sharing,
+    folder,
+    light,
+    new_project,
+    picture,
+    reload,
+    upload,
+)
+from metadata.test_clean import personal_photo, personal_project
 from metadata.test_readers import FIXTURES
 
 from slicebook.core.config import get_settings
@@ -26,7 +37,8 @@ from slicebook.storage import pictures
 
 
 def _share(browser: Browser, project: dict[str, Any], **fields: object) -> str:
-    """Create a link and return its path."""
+    """Create a link and return its path, where an administrator allowed them."""
+    allow_sharing()
     answer = browser.send("POST", f"/projects/{project['id']}/shares", fields)
     assert answer.status_code == 201, answer.text
     return answer.json()["path"]
@@ -78,6 +90,65 @@ def test_a_link_shows_a_project_and_nothing_about_people(
     assert "set-cookie" not in answer.headers
     assert answer.headers["Cache-Control"] == "no-store"
     assert answer.headers["Referrer-Policy"] == "no-referrer"
+
+
+def test_nobody_shares_before_an_administrator_allows_it(
+    admin: Browser, invite: Callable[..., Browser], visitor: TestClient
+) -> None:
+    """Whoever runs the instance answers for what it publishes. An update breaks no link."""
+    alice = invite("alice")
+    project = new_project(alice)
+    path = f"/projects/{project['id']}/shares"
+    for who in (alice, admin):
+        refused = who.send("POST", path, {})
+        assert (refused.status_code, refused.json()["code"]) == (409, "sharing_off")
+        assert who.send("GET", "/session").json()["sharing"] == "unset"
+    # A link of before that.
+    link = _share(alice, project)
+    allow_sharing(None)
+    assert _data(visitor, link).status_code == 200
+    settings = admin.send("GET", "/settings").json()["settings"]
+    assert settings["public_sharing"] is None
+
+    for allowed, status, state in ((False, 404, "off"), (True, 200, "on")):
+        body = {**settings, "public_sharing": allowed}
+        assert admin.send("PUT", "/settings", body).status_code == 200
+        assert _data(visitor, link).status_code == status
+        assert alice.send("GET", "/session").json()["sharing"] == state
+        (told,) = alice.send("GET", path).json()
+        assert told["works"] is allowed
+        assert alice.send("POST", path, {}).status_code == (201 if allowed else 409)
+    refused = alice.send("PUT", "/settings", {**settings, "public_sharing": True})
+    assert refused.status_code == 403
+    assert admin.send("GET", "/activity").json()[0]["action"] == "share_created"
+
+
+def test_a_public_page_says_who_answers_for_it(admin: Browser, visitor: TestClient) -> None:
+    """When an administrator gave it, and never before the password of the link."""
+    project = new_project(admin)
+    path, locked = _share(admin, project), _share(admin, project, password=PASSWORD)
+    assert _data(visitor, path).json()["contact"] == ""
+    settings = admin.send("GET", "/settings").json()["settings"]
+    contact = "The workshop, workshop@example.com"
+    assert admin.send("PUT", "/settings", {**settings, "contact": f" {contact} "}).is_success
+    assert _data(visitor, path).json()["contact"] == contact
+    for other in (locked, "/s/unknown"):
+        assert contact not in _data(visitor, other).text
+
+
+def test_a_photo_sent_as_a_file_does_not_say_where_it_was_taken(
+    admin: Browser, visitor: TestClient
+) -> None:
+    """People drop them with the other files, and not only among the photos."""
+    project = new_project(admin)
+    for name, kind in (("desk.JPG", "JPEG"), ("desk.png", "PNG"), ("desk.webp", "WEBP")):
+        assert add_version(admin, project, name, personal_photo(kind)).json()["cleaned"] is True
+    add_version(admin, project, "odd.jpg", b"Somebody was here")
+    path = _share(admin, project)
+    for file in _data(visitor, path).json()["files"]:
+        answer = visitor.get(f"{path}/files/{file['id']}")
+        assert b"Somebody" not in answer.content, file["name"]
+        assert answer.status_code == (404 if file["name"] == "odd.jpg" else 200), file["name"]
 
 
 def test_a_link_opens_on_what_was_chosen(admin: Browser, visitor: TestClient) -> None:
