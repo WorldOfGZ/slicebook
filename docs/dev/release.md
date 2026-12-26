@@ -11,7 +11,9 @@ publishes them on `ghcr.io`, writes the GitHub release from `CHANGELOG.md`, open
    published version, updates it, and compares what it says before and after (`scripts/check_update.py`). A change that is
    made on purpose is written there, with its reason.
 2. `CHANGELOG.md` says what changed under `[Unreleased]`. What has to be done before the update is under
-   `### Breaking changes`: people read it first.
+   `### Breaking changes`: people read it first. The release and the discussion show the first sentence of each feature, the rest
+   opens with a click, and up to four pictures that came into `docs/` since the version before. To read them first:
+   `python scripts/release_notes.py 0.1.0`.
 3. After a visible change, the pictures of the documentation are taken again: `npm run screenshots` in `e2e/`.
 4. Write the new number in `VERSION`, commit, push, then, with that number:
 

@@ -121,6 +121,9 @@ jobs:
       - name: Tests
         run: ${{ matrix.tests }}
         working-directory: e2e
+        env:
+          # Playwright empties its own folder each time it starts, with the session of the owner.
+          OWNER_STATE: ${{ runner.temp }}/owner.json
       - if: failure()
         run: docker logs slicebook-e2e
       - if: failure()

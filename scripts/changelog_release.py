@@ -7,16 +7,11 @@ changelog has a fixed format: ``## [Unreleased]`` holds
 until an entry replaces the placeholder. Released sections are
 ``## X.Y.Z (YYYY-MM-DD)``.
 
-Two modes:
-
-    --extract           Print the current [Unreleased] section body to stdout,
-                         without the subsections that are still "- None."
-                         (used to build GitHub Release notes before the
-                         changelog itself is touched).
-
     --finalize VERSION  Rewrite CHANGELOG.md in place: retitle the current
                          [Unreleased] section as "## VERSION (DATE)" and
                          insert a fresh [Unreleased] template above it.
+
+What GitHub says of a version is written by release_notes.py.
 """
 
 from __future__ import annotations
@@ -63,14 +58,6 @@ def _real_subsections(body: str) -> list[tuple[str, str]]:
     return subsections
 
 
-def extract() -> str:
-    text = CHANGELOG_PATH.read_text(encoding="utf-8")
-    start, end = _unreleased_span(text)
-    return "\n\n".join(
-        f"### {title}\n\n{entries}" for title, entries in _real_subsections(text[start:end])
-    )
-
-
 def finalize(version: str, date: str) -> None:
     text = CHANGELOG_PATH.read_text(encoding="utf-8")
     start, end = _unreleased_span(text)
@@ -85,9 +72,9 @@ def finalize(version: str, date: str) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    group = parser.add_mutually_exclusive_group(required=True)
-    group.add_argument("--extract", action="store_true", help="print the Unreleased body")
-    group.add_argument("--finalize", metavar="VERSION", help="bare X.Y.Z, no 'v' prefix")
+    parser.add_argument(
+        "--finalize", metavar="VERSION", required=True, help="bare X.Y.Z, no 'v' prefix"
+    )
     parser.add_argument(
         "--date",
         default=datetime.now(UTC).strftime("%Y-%m-%d"),
@@ -95,10 +82,7 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    if args.extract:
-        print(extract())
-    else:
-        finalize(args.finalize, args.date)
+    finalize(args.finalize, args.date)
     return 0
 
 
