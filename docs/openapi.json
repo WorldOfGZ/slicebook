@@ -1705,6 +1705,73 @@
         }
       }
     },
+    "/api/v1/projects/sizes": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "List Project Sizes",
+        "description": "What each project that the caller can see takes in all, in bytes, by its identifier.\n\nApart from the list of projects, which does not wait for the disk. An empty one is left out.",
+        "operationId": "listProjectSizes",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "integer"
+                  },
+                  "propertyNames": {
+                    "format": "uuid"
+                  },
+                  "type": "object",
+                  "title": "Response Listprojectsizes"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      }
+    },
     "/api/v1/projects/{project_id}": {
       "get": {
         "tags": [
@@ -1906,6 +1973,92 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/credits": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "List Credit Proposals",
+        "description": "What the 3MF files of a project say of who designed them, to fill in what is empty.\n\nThey are read each time, and what they say is not kept.",
+        "operationId": "listCreditProposals",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CreditProposal"
+                  },
+                  "title": "Response Listcreditproposals"
+                }
+              }
+            }
           },
           "401": {
             "content": {
@@ -8035,6 +8188,111 @@
         }
       }
     },
+    "/api/v1/prints/settings": {
+      "get": {
+        "tags": [
+          "prints"
+        ],
+        "summary": "List Worked Settings",
+        "description": "The settings that a filament printed well with, those that were used most first.\n\nThey come from the files of the good prints that the caller can see.",
+        "operationId": "listWorkedSettings",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "Of the filament, as its spools say",
+              "title": "Name"
+            },
+            "description": "Of the filament, as its spools say"
+          },
+          {
+            "name": "material",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Material"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WorkedSettings"
+                  },
+                  "title": "Response Listworkedsettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/recent-files": {
       "get": {
         "tags": [
@@ -8137,6 +8395,340 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/projects/{project_id}/planned": {
+      "post": {
+        "tags": [
+          "prints"
+        ],
+        "summary": "Add Planned",
+        "description": "Put a version on the list. One that is there already is wanted that many times more.",
+        "operationId": "addPlanned",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPlanned"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Planned"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/planned/{planned_id}": {
+      "put": {
+        "tags": [
+          "prints"
+        ],
+        "summary": "Update Planned",
+        "description": "Say how many times it is still to be printed.",
+        "operationId": "updatePlanned",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "planned_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Planned Id"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlannedUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "prints"
+        ],
+        "summary": "Delete Planned",
+        "description": "Take it off the list. It does not go through the trash.",
+        "operationId": "deletePlanned",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "planned_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Planned Id"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/planned": {
+      "get": {
+        "tags": [
+          "prints"
+        ],
+        "summary": "List Planned",
+        "description": "What is to be printed in every project the caller can see, the first asked for first.",
+        "operationId": "listPlanned",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PlannedInProject"
+                  },
+                  "type": "array",
+                  "title": "Response Listplanned"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
       }
     },
     "/api/v1/trash": {
@@ -9623,6 +10215,66 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/settings/storage": {
+      "get": {
+        "tags": [
+          "instance"
+        ],
+        "summary": "Get Storage",
+        "description": "The room that Slicebook takes, and what is left on its disks.",
+        "operationId": "getStorage",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -11933,6 +12585,83 @@
         }
       }
     },
+    "/s/send/api/version": {
+      "get": {
+        "tags": [
+          "slicers"
+        ],
+        "summary": "Greet Slicer",
+        "description": "What the Test button of a slicer asks for.",
+        "operationId": "greetSlicer",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Host"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/s/send/api/files/local": {
+      "post": {
+        "tags": [
+          "slicers"
+        ],
+        "summary": "Send From Slicer",
+        "description": "Take a file. It waits for a project, unless the token is limited to one.",
+        "operationId": "sendFromSlicer",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "print": {
+                    "type": "string",
+                    "description": "Refused when it is `true`: nothing is ever printed"
+                  }
+                },
+                "type": "object",
+                "required": [
+                  "file"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sent"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
     "/s/{secret}/data": {
       "get": {
         "tags": [
@@ -13144,6 +13873,11 @@
         "title": "Complete",
         "description": "What it takes to make an object with all its parts."
       },
+      "Copies": {
+        "type": "integer",
+        "maximum": 99.0,
+        "minimum": 1.0
+      },
       "Cost": {
         "properties": {
           "total": {
@@ -13258,6 +13992,31 @@
         ],
         "title": "CountedFile",
         "description": "A sliced file, as many times as an object takes it."
+      },
+      "CreditProposal": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "title": "File",
+            "description": "The name of the file that says it"
+          },
+          "designer": {
+            "type": "string",
+            "title": "Designer"
+          },
+          "license": {
+            "type": "string",
+            "title": "License"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file",
+          "designer",
+          "license"
+        ],
+        "title": "CreditProposal",
+        "description": "What a file says of who designed its model. Nothing of it is kept."
       },
       "DamagedFile": {
         "properties": {
@@ -13470,6 +14229,52 @@
         "title": "Details",
         "description": "Everything that was read from a file."
       },
+      "DiskUse": {
+        "properties": {
+          "used": {
+            "type": "integer",
+            "title": "Used"
+          },
+          "free": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Free",
+            "description": "Null when the disk does not answer"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total",
+            "description": "What the disk holds in all"
+          },
+          "low": {
+            "type": "boolean",
+            "title": "Low",
+            "description": "Whether it is nearly full"
+          }
+        },
+        "type": "object",
+        "required": [
+          "used",
+          "free",
+          "total",
+          "low"
+        ],
+        "title": "DiskUse",
+        "description": "What Slicebook takes somewhere, and what is left on that disk. In bytes."
+      },
       "ErrorCode": {
         "type": "string",
         "enum": [
@@ -13480,6 +14285,7 @@
           "copy_failed",
           "csrf_failed",
           "disk_full",
+          "export_too_new",
           "file_damaged",
           "file_missing",
           "forbidden",
@@ -14249,6 +15055,23 @@
         "title": "HitKind",
         "description": "What was found."
       },
+      "Host": {
+        "properties": {
+          "api": {
+            "type": "string",
+            "title": "Api",
+            "default": "0.1"
+          },
+          "server": {
+            "type": "string",
+            "title": "Server",
+            "default": "Slicebook"
+          }
+        },
+        "type": "object",
+        "title": "Host",
+        "description": "What slicers read to know that somebody is there."
+      },
       "ImportFile": {
         "properties": {
           "name": {
@@ -14319,6 +15142,11 @@
                 "type": "null"
               }
             ]
+          },
+          "newer": {
+            "type": "boolean",
+            "title": "Newer",
+            "description": "Exported by a newer Slicebook: it cannot be imported here"
           }
         },
         "type": "object",
@@ -14331,7 +15159,8 @@
           "size",
           "exported",
           "missing",
-          "job"
+          "job",
+          "newer"
         ],
         "title": "ImportFolder",
         "description": "A folder that can become a project."
@@ -15398,6 +16227,37 @@
         "title": "NewPhoto",
         "description": "Turn a complete upload into a photo."
       },
+      "NewPlanned": {
+        "properties": {
+          "version": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "plate": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate",
+            "description": "Only needed when the version has several"
+          },
+          "copies": {
+            "$ref": "#/components/schemas/Copies",
+            "default": 1
+          }
+        },
+        "type": "object",
+        "required": [
+          "version"
+        ],
+        "title": "NewPlanned",
+        "description": "Put a version on the list of what is to be printed."
+      },
       "NewPrint": {
         "properties": {
           "result": {
@@ -15577,6 +16437,25 @@
             "maxItems": 20,
             "title": "Tags",
             "default": []
+          },
+          "designer": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Designer",
+            "default": ""
+          },
+          "license": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "License",
+            "default": ""
+          },
+          "origin": {
+            "type": "string",
+            "maxLength": 2000,
+            "pattern": "^(https?://[^\\s]+)?$",
+            "title": "Origin",
+            "default": ""
           }
         },
         "type": "object",
@@ -16500,6 +17379,163 @@
         "title": "Place",
         "description": "A project, and a file of it."
       },
+      "Planned": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "plate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate",
+            "description": "Null when the version has only one"
+          },
+          "copies": {
+            "type": "integer",
+            "title": "Copies"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "version",
+          "plate",
+          "copies"
+        ],
+        "title": "Planned",
+        "description": "What someone wants to print, and how many times. It goes down with each good print."
+      },
+      "PlannedInProject": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "plate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate",
+            "description": "Null when the version has only one"
+          },
+          "copies": {
+            "type": "integer",
+            "title": "Copies"
+          },
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Project Id"
+          },
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "editable": {
+            "type": "boolean",
+            "title": "Editable",
+            "description": "Whether the caller may change it"
+          },
+          "file_name": {
+            "type": "string",
+            "title": "File Name"
+          },
+          "good": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Good",
+            "description": "The version that someone chose to print, when it is another one"
+          },
+          "object": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ObjectPicture"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "takes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Plate"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the file says of this plate, once it is sliced"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Print"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How it went the last time, a good print first"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "version",
+          "plate",
+          "copies",
+          "project_id",
+          "project",
+          "editable",
+          "file_name",
+          "good",
+          "object",
+          "takes",
+          "last"
+        ],
+        "title": "PlannedInProject",
+        "description": "A line of the list, with what it takes to print it once."
+      },
+      "PlannedUpdate": {
+        "properties": {
+          "copies": {
+            "$ref": "#/components/schemas/Copies"
+          }
+        },
+        "type": "object",
+        "required": [
+          "copies"
+        ],
+        "title": "PlannedUpdate",
+        "description": "Say how many times it is still to be printed."
+      },
       "Plate": {
         "properties": {
           "number": {
@@ -17393,6 +18429,54 @@
         "title": "ProjectRole",
         "description": "What someone may do in one project, each level including the previous one."
       },
+      "ProjectSize": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "files": {
+            "type": "integer",
+            "title": "Files",
+            "description": "The version that stands for each file, documents apart"
+          },
+          "documents": {
+            "type": "integer",
+            "title": "Documents",
+            "description": "The same for the files whose role is `other`"
+          },
+          "other_versions": {
+            "type": "integer",
+            "title": "Other Versions",
+            "description": "The other versions of all the files"
+          },
+          "photos": {
+            "type": "integer",
+            "title": "Photos"
+          },
+          "notes": {
+            "type": "integer",
+            "title": "Notes"
+          },
+          "pictures": {
+            "type": "integer",
+            "title": "Pictures",
+            "description": "What Slicebook drew or copied to show the rest faster"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "files",
+          "documents",
+          "other_versions",
+          "photos",
+          "notes",
+          "pictures"
+        ],
+        "title": "ProjectSize",
+        "description": "What a project takes on the disks, in bytes. What it has in the trash is not in it."
+      },
       "ProjectStatus": {
         "type": "string",
         "enum": [
@@ -17554,6 +18638,46 @@
               }
             ],
             "title": "Tags"
+          },
+          "designer": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Designer",
+            "description": "Empty to forget it"
+          },
+          "license": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License",
+            "description": "Empty to forget it"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "^(https?://[^\\s]+)?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin",
+            "description": "Empty to forget it"
           }
         },
         "type": "object",
@@ -17589,6 +18713,21 @@
             "type": "array",
             "title": "Tags"
           },
+          "designer": {
+            "type": "string",
+            "title": "Designer",
+            "description": "Who designed the model. Empty when nobody wrote it"
+          },
+          "license": {
+            "type": "string",
+            "title": "License",
+            "description": "As people write it, such as CC BY 4.0, or `reserved`"
+          },
+          "origin": {
+            "type": "string",
+            "title": "Origin",
+            "description": "The page that the model comes from. Empty without one"
+          },
           "cover": {
             "anyOf": [
               {
@@ -17606,6 +18745,9 @@
             "type": "string",
             "title": "Folder",
             "description": "Name of its folder in the library"
+          },
+          "size": {
+            "$ref": "#/components/schemas/ProjectSize"
           },
           "created_at": {
             "type": "string",
@@ -17663,6 +18805,14 @@
             "title": "Prints",
             "description": "Empty when the journal is switched off"
           },
+          "planned": {
+            "items": {
+              "$ref": "#/components/schemas/Planned"
+            },
+            "type": "array",
+            "title": "Planned",
+            "description": "What of it is to be printed. As for the prints"
+          },
           "made": {
             "anyOf": [
               {
@@ -17690,8 +18840,12 @@
           "status",
           "role",
           "tags",
+          "designer",
+          "license",
+          "origin",
           "cover",
           "folder",
+          "size",
           "created_at",
           "updated_at",
           "files",
@@ -17701,6 +18855,7 @@
           "hardware",
           "complete",
           "prints",
+          "planned",
           "made",
           "members"
         ],
@@ -17932,6 +19087,20 @@
             "type": "string",
             "title": "Description"
           },
+          "designer": {
+            "type": "string",
+            "title": "Designer",
+            "description": "Who designed the model, when its owner wrote it"
+          },
+          "license": {
+            "type": "string",
+            "title": "License"
+          },
+          "origin": {
+            "type": "string",
+            "title": "Origin",
+            "description": "The page that the model comes from, or nothing"
+          },
           "first": {
             "anyOf": [
               {
@@ -17977,6 +19146,9 @@
         "required": [
           "title",
           "description",
+          "designer",
+          "license",
+          "origin",
           "first",
           "files",
           "notes",
@@ -18310,12 +19482,25 @@
       "Scope": {
         "type": "string",
         "enum": [
+          "send",
           "read",
           "write",
           "admin"
         ],
         "title": "Scope",
-        "description": "What an API token may do, each level including the previous one."
+        "description": "What an API token may do, each level after the first including the previous one."
+      },
+      "Sent": {
+        "properties": {
+          "done": {
+            "type": "boolean",
+            "title": "Done",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "Sent",
+        "description": "What slicers read once a file has arrived."
       },
       "SessionState": {
         "properties": {
@@ -18372,6 +19557,12 @@
             "title": "Journal",
             "description": "Whether prints can be written down, and whether any was",
             "default": "off"
+          },
+          "planned": {
+            "type": "boolean",
+            "title": "Planned",
+            "description": "Whether something is to be printed",
+            "default": false
           },
           "features": {
             "items": {
@@ -19440,6 +20631,31 @@
         ],
         "title": "State",
         "description": "How far an import is."
+      },
+      "StorageView": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DiskUse",
+            "description": "`/data`: the database, its copies, pictures"
+          },
+          "library": {
+            "$ref": "#/components/schemas/DiskUse",
+            "description": "`/library`: files, photos and notes, also of what is in the trash"
+          },
+          "same_disk": {
+            "type": "boolean",
+            "title": "Same Disk",
+            "description": "Whether they share the room that is left"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "library",
+          "same_disk"
+        ],
+        "title": "StorageView",
+        "description": "The two folders of Slicebook."
       },
       "Suggested": {
         "properties": {
@@ -20586,6 +21802,96 @@
         "title": "WaitingFileView",
         "description": "A file that has no project yet. Only who sent it sees it."
       },
+      "WorkedSettings": {
+        "properties": {
+          "printer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printer",
+            "description": "As the sliced file names it"
+          },
+          "nozzle": {
+            "type": "integer",
+            "title": "Nozzle",
+            "description": "In degrees Celsius"
+          },
+          "bed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bed",
+            "description": "In degrees Celsius. 0 when it is not heated"
+          },
+          "surface": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Surface",
+            "description": "Of the bed, in the words of `Slicing.bed`"
+          },
+          "prints": {
+            "type": "integer",
+            "title": "Prints",
+            "description": "How many good prints had them"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile",
+            "description": "Of the filament, in the last one"
+          },
+          "printed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Printed At"
+          },
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Project Id"
+          },
+          "project": {
+            "type": "string",
+            "title": "Project"
+          }
+        },
+        "type": "object",
+        "required": [
+          "printer",
+          "nozzle",
+          "bed",
+          "surface",
+          "prints",
+          "profile",
+          "printed_at",
+          "project_id",
+          "project"
+        ],
+        "title": "WorkedSettings",
+        "description": "Settings that a filament printed well with, and the last print that says so."
+      },
       "Yields": {
         "type": "integer",
         "maximum": 999.0,
@@ -20603,6 +21909,12 @@
         "description": "Session of the interface",
         "in": "cookie",
         "name": "slicebook_session"
+      },
+      "APIKeyHeader": {
+        "type": "apiKey",
+        "description": "Personal token",
+        "in": "header",
+        "name": "X-Api-Key"
       }
     }
   }

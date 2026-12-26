@@ -52,6 +52,8 @@ Everything else is grey. The yellow is the application's own: it does not follow
   as well as one.
 - The files can be limited to one role, by a small list without outline next to their number. It only comes with a
   second role. Asked for by the maintainer in December 2026.
+- What the whole project takes on the disks is next to that number, underlined like a cost: it opens what it is made of, with a
+  line for the documents. Chosen by the maintainer in December 2026, among three.
 - The role of a file is an icon before its name, and a filled square label under it: always the word as well. Both are
   grey, like the rest. Chosen by the maintainer in December 2026, among three.
 - What a file holds, such as its plates and its objects, is in small outlined labels. Tags are filled
@@ -61,6 +63,9 @@ Everything else is grey. The yellow is the application's own: it does not follow
 - On a computer, the yellow button opens the file in a slicer, and its arrow holds the other slicers and the
   download. Where no slicer can open it, on a phone for example, adding a version is the main action.
   Chosen by the maintainer in December 2026.
+- What a slicer needs to send its files here is in **My slicers**, and not among the API tokens, where nobody would look for it. The
+  window shows the steps of one slicer at a time, in the words of that slicer, with the address and the key at the step that uses
+  them. Chosen by the maintainer in December 2026.
 - On a phone: title, object, file, versions, buttons, and the details after them.
 - An object that has no colour of its own is shown in white filament until someone chooses one.
 - In the library, an object comes before a photo, and a photo before the picture of a plate.
@@ -83,6 +88,12 @@ Everything else is grey. The yellow is the application's own: it does not follow
   at its end. Nothing when none misses. Chosen by the maintainer in December 2026, among three.
 - A file that is there already keeps its line in the window that sends it, with where the other one is. The button then says
   **Add anyway**. No question comes on top of the window. Chosen by the maintainer in December 2026, among three.
+- Who designed a model, its licence and its page are one line under the description, and not a card. Chosen by the maintainer in December 2026,
+  among three.
+- What is to be printed is a second view of **Prints**, next to the journal, and not a page of the menu. Chosen by the maintainer in
+  December 2026, among three. Its number of times is a field in the line, and what the whole list takes stands beside it.
+- A label is its code on the left, as high as the paper allows, and four things on the right, the project in bold. Black on white in both
+  themes. The words and the formats were chosen by the maintainer in December 2026.
 - A complete object is a list like the one of a kit: how many, what, how much, then the total. Printed parts first, what is bought
   after them. Quantities are in a column of their own, so that they can be read from top to bottom. It stands on the page of the
   project, between the photos and the links. Chosen by the maintainer in December 2026, among three. It was a window at first,
@@ -130,6 +141,12 @@ Everything else is grey. The yellow is the application's own: it does not follow
 - The card of a spool says the rest: where another one of the same filament waits, and what it was used
   for. Nothing is changed here: spools are moved and corrected where they are managed, and a button on the
   card opens that page in another tab.
+- What a filament printed well with is on the card of its spool, and as a sentence in the window that prints again when the file asks for something
+  else. Chosen by the maintainer in December 2026, among three.
+- A spool is chosen in a list that opens under its field, with its colours, what is left and its place. The likeliest come first. The
+  search is only there from seven choices on, and the list keeps its height while someone types. On a phone, the keyboard waits for a
+  finger on the search. Chosen by the maintainer in December 2026, among three. Everywhere else, a list of words stays the one of the
+  browser.
 - Spools are drawn beforehand in grey (`frontend/scripts/draw-spools.mjs`), and the browser puts the colour:
   a shelf costs nothing to a phone.
 - A filament of several colours looks as it does on the spool: rings that melt into each other when one colour comes after the

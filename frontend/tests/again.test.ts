@@ -2,14 +2,14 @@ import { DOMWrapper, flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { Cost, Print, Project, ProjectFile, Spool, Version } from '@/api/client';
+import type { Cost, Print, Project, ProjectFile, Spool, Version, WorkedSettings } from '@/api/client';
 import { router } from '@/router';
 import { useSession } from '@/stores/session';
-import { lastTime, printable, supplies, takes, usedBy } from '@/views/project/again';
+import { lastTime, otherwise, printable, supplies, takes, usedBy } from '@/views/project/again';
 import { currentOf } from '@/views/project/files';
 import ProjectView from '@/views/project/ProjectView.vue';
 
-import { EMPTY, fail, open, serve } from './server';
+import { EMPTY, fail, NOBODY, open, serve, TAKEN } from './server';
 
 vi.mock('@/three/read', () => ({ formatOf: () => undefined }));
 
@@ -45,8 +45,8 @@ const print = (id: string, more: Partial<Print> = {}): Print => ({
   spools: [{ id: '1', source: 'Spoolman', name: 'Halden Yellow', material: 'PETG', color: '#f0b010', look: null, grams: 38.4 }], ...more,
 });
 const project = (files: ProjectFile[], prints: Print[] = [], role: Project['role'] = 'owner'): Project => ({
-  id: 'p1', title: 'Camera mount', description: '', status: 'active', role, tags: [], cover: null, folder: 'camera-mount',
-  created_at: '2026-12-21T18:00:00Z', updated_at: '2026-12-21T18:00:00Z', files, notes: [], photos: [], links: [], hardware: [], complete: EMPTY, made: null, prints,
+  id: 'p1', title: 'Camera mount', description: '', status: 'active', role, tags: [], cover: null, folder: 'camera-mount', ...NOBODY, size: TAKEN,
+  created_at: '2026-12-21T18:00:00Z', updated_at: '2026-12-21T18:00:00Z', files, notes: [], photos: [], links: [], hardware: [], complete: EMPTY, made: null, planned: [], prints,
   members: [{ user_id: 'owner-id', username: 'owner', role: 'owner' }],
 });
 const spool = (id: string, more: Partial<Spool> = {}): Spool => ({
@@ -63,7 +63,7 @@ async function click(text: string, where: Pick<DOMWrapper<Element>, 'findAll'> =
   await flushPromises();
 }
 async function show(of: Project, { routes = {}, query = '', features = [] as string[] } = {}) {
-  const requests = serve({ 'GET /projects/p1': of, 'GET /prints': [], ...routes });
+  const requests = serve({ 'GET /projects/p1': of, 'GET /prints': [], 'GET /prints/settings': [], ...routes });
   await router.push(`/projects/p1${query}`);
   const wrapper = await open(ProjectView, {}, 'used');
   useSession().features = features as never;
@@ -312,6 +312,49 @@ describe('printing again', () => {
     await reprint();
     expect(dialog().find('.answers .status').exists()).toBe(!!says);
     if (says) expect(dialog().get('.answers .status').text()).toBe(says);
+  });
+
+  const worked = (nozzle: number, more: Partial<WorkedSettings> = {}): WorkedSettings => ({
+    printer: 'Workshop printer', nozzle, bed: 70, surface: null, prints: 3, profile: null, printed_at: '2026-12-01T10:00:00Z', project_id: 'p9', project: 'Vase', ...more,
+  });
+
+  it('knows when a filament only went well at other temperatures', () => {
+    const asks = details(plate(1)) as NonNullable<Version['details']>;
+    const best = (...all: WorkedSettings[]) => otherwise(all, asks, 'PETG')?.best.nozzle;
+    expect(best()).toBeUndefined();
+    expect(best(worked(235), worked(230))).toBe(235);
+    // It did at those of the file too, once is enough.
+    expect(best(worked(235), worked(245, { prints: 1 }))).toBeUndefined();
+    expect(best(worked(235), worked(245, { bed: null }))).toBeUndefined();
+    expect(best(worked(245, { bed: 80 }))).toBe(245);
+    // Another printer is not as hot at the same number.
+    expect(best(worked(235, { printer: 'U1' }))).toBeUndefined();
+    expect(best(worked(235, { printer: null }))).toBe(235);
+    expect(otherwise([worked(235)], { ...asks, slicing: null }, 'PETG')).toBeUndefined();
+    // Of two filaments, the one of the same material.
+    const loaded = [...(asks.slicing?.filaments ?? []), { type: 'PLA', profile: null, nozzle: 215, bed: 55 }];
+    const two = { ...asks, slicing: { ...asks.slicing, filaments: loaded } } as typeof asks;
+    expect(otherwise([worked(235)], two, 'pla')?.own.nozzle).toBe(215);
+    expect(otherwise([worked(235)], two, 'ABS')).toBeUndefined();
+  });
+
+  it('reminds of the settings that went well with the filament', async () => {
+    const { requests } = await show(project([GCODE], [print('a', { result: 'failed' })]), {
+      query: '?file=gcode', features: ['filament_source'], routes: { 'GET /spools': [spool('1')], 'GET /prints/settings': [worked(235)] },
+    });
+    await reprint();
+    await vi.waitFor(() => expect(dialog().text()).toContain('With this filament, 3 prints went well at 235 °C, bed 70 °C. This file asks for 245 °C, bed 70 °C.'), PATIENCE);
+    const asked = requests.filter(({ route }) => route === 'GET /prints/settings');
+    expect(asked.map(({ query }) => query.toString())).toEqual(['name=Halden+Yellow&material=PETG']);
+  });
+
+  it('says nothing of them when they do not come', async () => {
+    await show(project([GCODE]), {
+      query: '?file=gcode', features: ['filament_source'], routes: { 'GET /spools': [spool('1')], 'GET /prints/settings': fail(500, 'internal') },
+    });
+    await reprint();
+    expect(dialog().text()).toContain('Halden Yellow, PETG');
+    expect(dialog().text()).not.toContain('With this filament');
   });
 
   it('is not offered for what was never sliced nor printed', async () => {

@@ -17,7 +17,7 @@ import TrashView from '@/views/TrashView.vue';
 import FileList from '@/views/project/FileList.vue';
 import ProjectView from '@/views/project/ProjectView.vue';
 
-import { EMPTY, agree, fail, followed, open, serve, signedIn } from './server';
+import { agree, EMPTY, fail, followed, NOBODY, open, serve, signedIn, TAKEN } from './server';
 
 const Blob = SendableBlob as typeof globalThis.Blob;
 const file = (name: string) => Object.assign(new Blob(['solid']), { name }) as File;
@@ -70,12 +70,13 @@ const PROJECT: Project = {
   tags: ['camera', 'petg'],
   cover: null,
   folder: 'camera-mount',
+  ...NOBODY, size: TAKEN,
   created_at: '2026-12-21T18:00:00Z',
   updated_at: '2026-12-21T18:00:00Z',
   files: [ARM, PLATE],
   notes: [NOTE],
   photos: [{ id: 'ph1', caption: 'Front', width: 800, height: 600, framing: 50, print_id: null }],
-  links: [{ id: 'l1', title: 'Screw', url: 'https://example.com/screw' }], hardware: [], complete: EMPTY, made: null,
+  links: [{ id: 'l1', title: 'Screw', url: 'https://example.com/screw' }], hardware: [], complete: EMPTY, made: null, planned: [],
   prints: [],
   members: [
     { user_id: 'owner-id', username: 'owner', role: 'owner' },
@@ -230,6 +231,33 @@ describe('library', () => {
     expect(titles(await open(LibraryView))).toEqual(['eclair', 'Part 2', 'Part 10']);
   });
 
+  it('puts the largest first, and says what each one takes', async () => {
+    const requests = serve({
+      'GET /projects': [summary('Mount', { files: 1, version: 3 }), summary('Lamp', { files: 2 }), summary('Idea')],
+      'GET /projects/sizes': { Mount: 12_300, Lamp: 148_200_000 },
+    });
+    await router.push('/projects');
+    const first = await open(LibraryView);
+    const cards = (wrapper: typeof first) => wrapper.findAll('li').map((card) => card.text());
+    expect(cards(first)).toEqual(['Mountv3, in progress', 'Lamp2 files, in progress', 'Ideano file, in progress']);
+    // The server only looks at its disk when someone asks.
+    expect(requests.map(({ route }) => route)).not.toContain('GET /projects/sizes');
+    await list(first, 'Order').setValue('size');
+    await flushPromises();
+    const largest = ['Lamp2 files, 148.2 MB, in progress', 'Mountv3, 12 kB, in progress', 'Ideano file, 0 byte, in progress'];
+    expect(cards(first)).toEqual(largest);
+    first.unmount();
+    expect(cards(await open(LibraryView))).toEqual(largest);
+  });
+
+  it('keeps the projects on screen when nobody can say what they take', async () => {
+    serve({ 'GET /projects': [summary('Mount')], 'GET /projects/sizes': fail(503, 'unavailable') });
+    localStorage.setItem('slicebook.order', 'size');
+    const wrapper = await open(LibraryView);
+    expect(wrapper.findAll('li').map((card) => card.text())).toEqual(['Mountno file, in progress']);
+    expect(wrapper.text()).toContain('its database does not respond');
+  });
+
   it('starts with a project, then opens it', async () => {
     const requests = serve({ 'GET /projects': [], 'POST /projects': PROJECT, 'GET /projects/p1': PROJECT });
     const push = vi.spyOn(router, 'push');
@@ -242,6 +270,9 @@ describe('library', () => {
       description: 'Print it flat',
       status: 'active',
       tags: ['camera', 'petg'],
+      designer: '',
+      license: '',
+      origin: '',
     });
     expect(push).toHaveBeenCalledWith('/projects/p1');
   });
@@ -548,7 +579,7 @@ describe('the files of a project', () => {
   it('stay in the same order, and say which one is shown', async () => {
     await openProject({}, { files: many });
     const list = page.get('section[aria-label="Files of the project"]');
-    expect(list.get('h2').text()).toBe('9 files');
+    expect(list.get('h2').text()).toMatch(/^9 files, /);
     const current = () => list.findAll('li .file').map((one) => one.attributes('aria-current')).indexOf('true');
     expect(current()).toBe(0);
     await list.findAll('li .file')[3]?.trigger('click');
@@ -556,6 +587,23 @@ describe('the files of a project', () => {
     expect(list.findAll('li')).toHaveLength(9);
     // A name goes to the next line after a sign.
     expect(list.findAll('strong .breakable > span').slice(0, 3).map((one) => one.text())).toEqual(['part_', '0.', 'stl']);
+  });
+
+  it('say what the whole project takes, and what it is made of', async () => {
+    const size = {
+      total: 148_350_020, files: 60_000_000, documents: 8_000_000, other_versions: 77_000_000, photos: 3_350_000, notes: 20, pictures: 0,
+    };
+    await openProject({}, { size });
+    const title = page.get('section[aria-label="Files of the project"] h2');
+    expect(title.text()).toBe('2 files, 148.4 MB');
+    await title.get('button').trigger('click');
+    await flushPromises();
+    expect(dialog().text()).toContain('What is in the trash is not counted.');
+    // The documents that go with it have a line of their own. What takes nothing has none.
+    expect(dialog().findAll('dl > div').map((line) => [line.get('dt').text(), line.get('dd').text()])).toEqual([
+      ['3D files', '60 MB'], ['Documents and others', '8 MB'], ['Other versions', '77 MB'],
+      ['Photos', '3.4 MB'], ['Notes', '20 byte'], ['Total', '148.4 MB'],
+    ]);
   });
 
   it('say how many plates and objects they hold', async () => {
@@ -588,7 +636,7 @@ describe('the files of a project', () => {
     await filter.setValue('source');
     expect(names()).toEqual(['b.sldprt']);
     // How many the project has does not depend on what is shown, nor does the file on screen.
-    expect(list.get('h2').text()).toBe('4 files');
+    expect(list.get('h2').text()).toMatch(/^4 files, /);
     expect(page.get('h2').text()).toContain('a.stl');
     await filter.setValue('all');
     expect(names()).toHaveLength(4);

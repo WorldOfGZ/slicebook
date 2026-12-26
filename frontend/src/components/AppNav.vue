@@ -24,8 +24,8 @@ const pages = computed(() => [
   ...(session.spools || session.journal === 'used'
     ? [{ to: '/filament', name: 'filament', icon: 'filament' as const }]
     : []),
-  // Only for those who write prints down.
-  ...(session.journal === 'used'
+  // Only for those who write prints down, or want to print something.
+  ...(session.journal === 'used' || session.planned
     ? [{ to: '/prints', name: 'prints', icon: 'prints' as const }]
     : []),
   { to: '/settings', name: 'settings', icon: 'settings' as const },

@@ -58,6 +58,12 @@ def append(upload: Upload, offset: int, piece: bytes) -> None:
         staging.append(upload.id, piece)
 
 
+def settle(db: Session, upload: Upload) -> None:
+    """Take what is here for the whole file: the size of one in a form is only known at its end."""
+    upload.size = staging.received(upload.id)
+    db.commit()
+
+
 def complete(
     db: Session, project_id: uuid.UUID | None, user: User, upload_id: uuid.UUID
 ) -> tuple[Upload, Path]:

@@ -22,6 +22,7 @@ logger = get_logger(__name__)
 HEALTH_PATH = "/api/v1/health"
 SHARE_PREFIX = "/s/"
 SHARE_ASSETS_PREFIX = "/s/assets/"
+SEND_PREFIX = "/s/send/"
 
 # Nothing is ever loaded from another origin. "blob:" is for the 3D viewer and photo previews.
 CONTENT_SECURITY_POLICY = "; ".join(
@@ -72,7 +73,7 @@ _READS = {"GET", "HEAD", "OPTIONS"}
 
 def loggable_path(path: str) -> str:
     """Return ``path`` with any share token removed."""
-    if path.startswith(SHARE_PREFIX) and not path.startswith(SHARE_ASSETS_PREFIX):
+    if path.startswith(SHARE_PREFIX) and not path.startswith((SHARE_ASSETS_PREFIX, SEND_PREFIX)):
         return f"{SHARE_PREFIX}[token]"
     return plain(path)
 

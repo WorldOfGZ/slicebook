@@ -16,7 +16,7 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
 from threading import Lock, Thread
-from typing import Annotated, Literal, Self
+from typing import Annotated, Any, Literal, Self
 
 from pydantic import (
     BaseModel,
@@ -103,6 +103,8 @@ class _Plan:
     # What an export names, and that is not in the folder.
     missing: list[str] = field(default_factory=list)
     manifest: _Manifest | None = None
+    # Exported by a newer Slicebook, which writes things that would be lost here.
+    newer: bool = False
 
     @property
     def paths(self) -> Iterator[Path]:
@@ -128,6 +130,8 @@ class Candidate:
     # What the export names, and that is not there.
     missing: list[str]
     job: Job | None
+    # By a newer one: it waits until this one is updated.
+    newer: bool = False
 
 
 _UNDER_WAY = {State.WAITING, State.RUNNING}
@@ -283,6 +287,9 @@ class _Manifest(_Known):
     description: _Text = ""
     status: ProjectStatus = ProjectStatus.ACTIVE
     tags: list[Annotated[str, StringConstraints(max_length=40)]] = []
+    designer: Annotated[str, StringConstraints(max_length=120)] = ""
+    license: Annotated[str, StringConstraints(max_length=80)] = ""
+    origin: Annotated[str, StringConstraints(max_length=2000, pattern=r"^(https?://\S+)?$")] = ""
     cover: _Cover | None = None
     files: list[_File] = []
     notes: list[_Document] = []
@@ -333,9 +340,10 @@ def _describe(folder: Path) -> Candidate:
         notes=len(plan.notes),
         photos=len(plan.photos),
         size=sum(path.stat().st_size for path in plan.paths),
-        exported=plan.manifest is not None,
+        exported=plan.newer or plan.manifest is not None,
         missing=plan.missing,
         job=_jobs.get(folder.name),
+        newer=plan.newer,
     )
 
 
@@ -345,18 +353,29 @@ def _title(name: str) -> str:
 
 
 def _plan(folder: Path) -> _Plan:
-    manifest = _manifest(folder)
-    return _exported(folder, manifest) if manifest else _guessed(folder)
+    about = _about(folder)
+    # Before anything else is read: what is new may be anywhere in it.
+    if _format(about) > changes.FORMAT:
+        return _Plan(newer=True)
+    try:
+        return _exported(folder, _Manifest.model_validate(about))
+    except ValidationError:
+        return _guessed(folder)
 
 
-def _manifest(folder: Path) -> _Manifest | None:
+def _about(folder: Path) -> Any:
     path = folder / library.MANIFEST
     if not path.is_file() or path.is_symlink():
         return None
     try:
-        return _Manifest.model_validate(json.loads(path.read_bytes()))
-    except ValidationError, ValueError:
+        return json.loads(path.read_bytes())
+    except ValueError:
         return None
+
+
+def _format(about: Any) -> int:
+    number = about.get("format") if isinstance(about, dict) else None
+    return number if isinstance(number, int) else 0
 
 
 def _exported(folder: Path, manifest: _Manifest) -> _Plan:
@@ -505,6 +524,8 @@ def _import(  # noqa: PLR0913 - what was asked
     db: Session, job: Job, user: User, folder: Path, title: str, *, remove: bool
 ) -> None:
     plan = _plan(folder)
+    if plan.newer:
+        raise AppError(ErrorCode.EXPORT_TOO_NEW, "Exported by a newer Slicebook", 409)
     job.total = sum(1 for _path in plan.paths)
     about = plan.manifest
     project = projects.create(
@@ -568,6 +589,7 @@ def _bring_history(
         notes.add_link(db, project_id, user, link.title, link.url)
     with changes.to(db, project_id) as project:
         project.tags = projects.clean_tags(about.tags)
+        projects.name(project, projects.Credit(about.designer, about.license, about.origin))
         found = {names.key(file.name): file for file in project.files}
         for described in about.files:
             file = found.get(names.key(names.clean(described.name, "file")))

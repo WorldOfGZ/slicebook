@@ -82,6 +82,12 @@ class Project(Base):
     status: Mapped[ProjectStatus] = mapped_column(text_enum(ProjectStatus))
     # In lower case, in the order they were given.
     tags: Mapped[list[str]] = mapped_column(JSON, default=list)
+    # Who designed the model, which is not always who prints it, and what its licence is. Only what
+    # someone chose to write, empty otherwise: a file that names a person is not enough.
+    designer: Mapped[str] = mapped_column(String(120), default="")
+    license: Mapped[str] = mapped_column(String(80), default="")
+    # The page that it comes from.
+    origin: Mapped[str] = mapped_column(String(2000), default="")
     # The file or the photo that stands for it, also while it is in the trash: it may come back.
     cover: Mapped[uuid.UUID | None] = mapped_column(default=None)
     # Its folder in the library.
@@ -233,6 +239,8 @@ class Photo(Base):
     filename: Mapped[str] = mapped_column(String(140))
     width: Mapped[int]
     height: Mapped[int]
+    # In bytes. Unknown for a photo of before v0.4 until services/photos.py has looked at it.
+    size: Mapped[int | None] = mapped_column(default=None)
     # What small pictures show of it when they cut it: from 0, its top or its left, to 100.
     framing: Mapped[int] = mapped_column(default=CENTRED)
     # The print it shows. Not a foreign key: one can be in the trash without the other.
@@ -264,6 +272,23 @@ class Print(Base):
     spools: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
     cost: Mapped[dict[str, Any] | None] = mapped_column(JSON, default=None)
     notes: Mapped[str] = mapped_column(Text, default="")
+
+
+class Planned(Base):
+    """A version that someone wants to print, and how many times (docs/adr/0045).
+
+    It goes with its version, also when that one is only in the trash: nobody prints what they
+    have just deleted.
+    """
+
+    __tablename__ = "planned_prints"
+
+    version_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("file_versions.id", ondelete="CASCADE")
+    )
+    # When the version has several.
+    plate: Mapped[int | None] = mapped_column(default=None)
+    copies: Mapped[int]
 
 
 class ProjectLink(Base):

@@ -13,7 +13,7 @@ from pydantic import (
     model_validator,
 )
 
-from slicebook.metadata.details import Details
+from slicebook.metadata.details import Details, Plate
 from slicebook.models import (
     Analysis,
     Cause,
@@ -38,7 +38,12 @@ FileName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1,
 Url = Annotated[
     str, StringConstraints(strip_whitespace=True, max_length=2000, pattern=r"^https?://[^\s]+$")
 ]
-
+# The same, or nothing.
+Origin = Annotated[
+    str, StringConstraints(strip_whitespace=True, max_length=2000, pattern=r"^(https?://[^\s]+)?$")
+]
+Designer = Annotated[str, StringConstraints(strip_whitespace=True, max_length=120)]
+License = Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)]
 
 Tags = Annotated[
     list[Annotated[str, StringConstraints(strip_whitespace=True, max_length=40)]],
@@ -53,6 +58,9 @@ class NewProject(BaseModel):
     description: Description = ""
     status: ProjectStatus = ProjectStatus.ACTIVE
     tags: Tags = []
+    designer: Designer = ""
+    license: License = ""
+    origin: Origin = ""
 
 
 class ProjectUpdate(BaseModel):
@@ -62,6 +70,19 @@ class ProjectUpdate(BaseModel):
     description: Description | None = None
     status: ProjectStatus | None = None
     tags: Tags | None = None
+    designer: Designer | None = Field(default=None, description="Empty to forget it")
+    license: License | None = Field(default=None, description="Empty to forget it")
+    origin: Origin | None = Field(default=None, description="Empty to forget it")
+
+
+class CreditProposal(BaseModel):
+    """What a file says of who designed its model. Nothing of it is kept."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    file: str = Field(description="The name of the file that says it")
+    designer: str
+    license: str
 
 
 class ProjectCover(BaseModel):
@@ -109,6 +130,20 @@ class ObjectPicture(BaseModel):
     number: int
     plate: int | None
     picture: Picture | None
+
+
+class ProjectSize(BaseModel):
+    """What a project takes on the disks, in bytes. What it has in the trash is not in it."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    total: int
+    files: int = Field(description="The version that stands for each file, documents apart")
+    documents: int = Field(description="The same for the files whose role is `other`")
+    other_versions: int = Field(description="The other versions of all the files")
+    photos: int
+    notes: int
+    pictures: int = Field(description="What Slicebook drew or copied to show the rest faster")
 
 
 class Member(BaseModel):
@@ -618,6 +653,49 @@ class PrintInProject(BaseModel):
     print: Print
 
 
+type Copies = Annotated[int, Field(ge=1, le=99)]
+
+
+class NewPlanned(BaseModel):
+    """Put a version on the list of what is to be printed."""
+
+    version: Source
+    plate: int | None = Field(
+        default=None, ge=1, le=1000, description="Only needed when the version has several"
+    )
+    copies: Copies = 1
+
+
+class PlannedUpdate(BaseModel):
+    """Say how many times it is still to be printed."""
+
+    copies: Copies
+
+
+class Planned(BaseModel):
+    """What someone wants to print, and how many times. It goes down with each good print."""
+
+    id: uuid.UUID
+    version: Source
+    plate: int | None = Field(description="Null when the version has only one")
+    copies: int
+
+
+class PlannedInProject(Planned):
+    """A line of the list, with what it takes to print it once."""
+
+    project_id: uuid.UUID
+    project: str
+    editable: bool = Field(description="Whether the caller may change it")
+    file_name: str
+    good: int | None = Field(
+        description="The version that someone chose to print, when it is another one"
+    )
+    object: ObjectPicture | None
+    takes: Plate | None = Field(description="What the file says of this plate, once it is sliced")
+    last: Print | None = Field(description="How it went the last time, a good print first")
+
+
 class Amount(BaseModel):
     """Filament, and how much of it gave nothing."""
 
@@ -669,6 +747,22 @@ class FilamentUse(BaseModel):
     steps: list[UseStep]
     filaments: list[UseOfFilament] = Field(description="The most used first")
     materials: list[UseOfMaterial] = Field(description="The most used first")
+
+
+class WorkedSettings(BaseModel):
+    """Settings that a filament printed well with, and the last print that says so."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    printer: str | None = Field(description="As the sliced file names it")
+    nozzle: int = Field(description="In degrees Celsius")
+    bed: int | None = Field(description="In degrees Celsius. 0 when it is not heated")
+    surface: str | None = Field(description="Of the bed, in the words of `Slicing.bed`")
+    prints: int = Field(description="How many good prints had them")
+    profile: str | None = Field(description="Of the filament, in the last one")
+    printed_at: datetime
+    project_id: uuid.UUID
+    project: str
 
 
 class RecentFile(BaseModel):
@@ -737,10 +831,14 @@ class ProjectView(BaseModel):
     status: ProjectStatus
     role: ProjectRole = Field(description="What the caller may do in it")
     tags: list[str]
+    designer: str = Field(description="Who designed the model. Empty when nobody wrote it")
+    license: str = Field(description="As people write it, such as CC BY 4.0, or `reserved`")
+    origin: str = Field(description="The page that the model comes from. Empty without one")
     cover: uuid.UUID | None = Field(
         description="The file or the photo chosen to stand for it. Null for its first object"
     )
     folder: str = Field(description="Name of its folder in the library")
+    size: ProjectSize
     created_at: datetime
     updated_at: datetime
     files: list[File]
@@ -750,6 +848,7 @@ class ProjectView(BaseModel):
     hardware: list[Hardware]
     complete: Complete
     prints: list[Print] = Field(description="Empty when the journal is switched off")
+    planned: list[Planned] = Field(description="What of it is to be printed. As for the prints")
     made: Made | None = Field(
         description="Null when no sliced file says what an object is made of, or without costs"
     )

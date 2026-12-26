@@ -7,6 +7,7 @@ import {
 } from 'vue-router';
 
 import { isLate } from '@/fresh';
+import { leadsTo } from '@/label';
 import { useSession } from '@/stores/session';
 import HomeView from '@/views/HomeView.vue';
 
@@ -28,7 +29,13 @@ const routes: RouteRecordRaw[] = [
       { path: 'statistics', component: () => import('@/views/filament/FilamentView.vue'), props: { view: 'statistics' } },
     ],
   },
-  { path: '/prints', component: () => import('@/views/PrintsView.vue') },
+  {
+    path: '/prints',
+    children: [
+      { path: '', component: () => import('@/views/PrintsView.vue') },
+      { path: 'planned', component: () => import('@/views/PrintsView.vue'), props: { view: 'planned' } },
+    ],
+  },
   {
     path: '/projects',
     children: [
@@ -36,6 +43,8 @@ const routes: RouteRecordRaw[] = [
       { path: ':id', component: () => import('@/views/project/ProjectView.vue') },
     ],
   },
+  // From the code of a label
+  { path: '/p/:project/:file/:place', redirect: ({ params }) => leadsTo(params) },
   { path: '/trash', component: () => import('@/views/TrashView.vue') },
   { path: '/setup', component: () => import('@/views/SetupView.vue'), meta: { access: 'setup' } },
   {

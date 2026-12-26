@@ -12,7 +12,7 @@ lamp: **Fitted** makes them all as large as their frame.
 A project is an idea, in progress, done or archived. Change it under its title, on its own page.
 
 Under the title of **Projects**, three lists limit the projects to a status or a tag, and put them in order: the last changed first, the last created,
-or from A to Z. The order is remembered by your browser. The tag is in the address of the page: keep it as a bookmark.
+from A to Z, or the largest first, which says what [each one takes](#what-a-project-takes). The order is remembered by your browser. The tag is in the address of the page: keep it as a bookmark.
 
 The first object stands for its project. When it says little, open the menu of the project, then **Choose its picture**:
 any object, plate or photo will do. An object that is chosen also opens first on the page of the project and on its
@@ -38,7 +38,18 @@ Small pictures are all of the same shape, so a photo that stands upright, or a v
 slide the frame over what you want to show. It opens by itself when you choose such a photo for the project. Lists, the search
 and public links follow. **Centre** goes back to the middle.
 
-The search bar, at the top of every page, looks in titles, tags, files, hardware, comments, notes and links. All the words
+### Author and licence
+
+For a model that you did not draw yourself, open the menu of the project, then **Change the project**, and **Author and licence**: who designed
+it, its licence, and the page that it comes from. They are shown under the description, and the name leads to the text of the licence when it
+is a known one.
+
+A 3MF often says who designed it. The window then shows what each file says, and **Use it** copies it. Nothing is filled in by itself, and what the
+files say is not kept.
+
+[Public links](sharing.md#author-and-licence) show them too.
+
+The search bar, at the top of every page, looks in titles, tags, authors, files, hardware, comments, notes and links. All the words
 must be there, in any order, with or without accents: `lamp arm` finds the arm of the lamp.
 
 ## Files
@@ -181,6 +192,34 @@ only accepts two sites, Printables and Thingiverse: use **Download**, in the arr
 
 The slicer gets an address that works for 5 minutes, for that file only.
 
+## Send from a slicer
+
+Some slicers can send here what they have just sliced, without a file to export and to find again. They do it as they would send it to a
+printer that runs OctoPrint.
+
+| Slicer | Can it send? |
+| --- | --- |
+| OrcaSlicer | Yes. For a Bambu Lab printer, first tick **Use 3rd-party print host** in the settings of the printer, with the advanced ones shown |
+| PrusaSlicer | Yes |
+| Bambu Studio | Only with the profile of a printer that is not a Bambu Lab |
+| Snapmaker Orca | As OrcaSlicer, but never with the profile of the U1: its files only go to the printer. Export them, then add them to their project |
+
+On the computer that has the slicer, open **Settings > Account > My slicers**, then **Set up sending**. Choose your slicer: the window gives the
+address, makes the key, and says each step with the words of that slicer. It is done once.
+
+One step matters more than the others in OrcaSlicer and those made from it: give the printer **another name** at the top of the window, "Slicebook"
+for example. It makes a copy. With the same name, your printer would lose the address that it has now.
+
+From then on, choose the "Slicebook" printer, slice, then send with **Upload**.
+
+The file waits on the home page, under **To sort**, with its project proposed when its name leads to one.
+
+To leave out the sorting, make the key yourself in **Settings > API tokens**, with the rights **Send files from a slicer**, and let it reach a
+single project. The file becomes the next version of the one that has the same name, or a new file. What OrcaSlicer adds to names, such as `_PLA_1h7m`, does not count. The very same file sent twice is added once.
+
+**Upload and Print** is refused: Slicebook never starts a print. The key only sends files. It reads nothing, so whoever finds it in the settings of
+your slicer learns nothing of your projects.
+
 ## Notes, photos and links
 
 - **Notes** are written in Markdown, with buttons for those who do not know it. What they become shows next to the text,
@@ -255,3 +294,20 @@ What you delete goes to the trash for 30 days, then is erased from the disk. **T
 of the list and of each project, brings it back or erases it at once. **Settings > Server** changes the duration.
 
 Files in the trash still take room on the disk.
+
+## What a project takes
+
+The size of the whole project is next to the number of its files. Click on it to see what it is made of:
+
+| Line | What it counts |
+| --- | --- |
+| **3D files** | The version shown of each file: sources, meshes and sliced files |
+| **Documents and others** | The same for the files whose role is **Other**: a manual in PDF, a drawing, a table |
+| **Other versions** | All the versions that are not the one shown. Often the most |
+| **Photos**, **Notes** | Those of the project |
+| **Pictures made by Slicebook** | Drawings, small and light copies, in `data`. They are not in your library |
+
+What is in the trash is not counted there. To find where there is room to gain, put the projects in order with **Largest first**.
+
+An administrator sees the whole in **Settings > Server**: what Slicebook takes in `data` and in the library, trash included, and
+what is left on their disks. A warning shows when less than a tenth of a disk is left, or less than 5 GB on a large one.

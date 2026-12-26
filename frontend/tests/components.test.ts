@@ -8,6 +8,7 @@ import UiButton from '@/components/UiButton.vue';
 import UiDialog from '@/components/UiDialog.vue';
 import UiEmpty from '@/components/UiEmpty.vue';
 import UiField from '@/components/UiField.vue';
+import UiPicker, { type Choice } from '@/components/UiPicker.vue';
 import UiSwitch from '@/components/UiSwitch.vue';
 import UiTags from '@/components/UiTags.vue';
 import * as strength from '@/strength';
@@ -53,6 +54,56 @@ describe('UiField', () => {
     await wrapper.get('input').setValue('Bracket');
     expect(wrapper.emitted('update:modelValue')).toEqual([['Bracket']]);
     expect(wrapper.get('input').attributes('aria-describedby')).toBeUndefined();
+  });
+});
+
+describe('UiPicker', () => {
+  const choices = (count: number): Choice[] =>
+    Array.from({ length: count }, (_, at) => ({ value: String(at), label: `Spool ${at}`, painted: { color: '#1d1f21' }, words: `Spool ${at}` }));
+  const show = async (count: number, value = '1') => {
+    const wrapper = mount(UiPicker, {
+      props: { modelValue: value, label: 'Spool', choices: choices(count), search: 'Find', hint: 'Colour', empty: 'None' },
+      attachTo: document.body,
+    });
+    await wrapper.get('button').trigger('click');
+    await flushPromises();
+    return wrapper;
+  };
+
+  it('is named by its label and by what is chosen', async () => {
+    const wrapper = await show(3);
+    const ids = wrapper.get('button').attributes('aria-labelledby')?.split(' ') ?? [];
+    expect(ids.map((id) => page.get(`[id="${id}"]`).text())).toEqual(['Spool', 'Spool 1']);
+    expect(page.findAll('[aria-selected="true"]').map((one) => one.text())).toEqual(['Spool 1']);
+    // The list keeps the name of the field, and not the one of what was chosen.
+    const named = page.get('[role="dialog"]').attributes('aria-labelledby');
+    expect(page.get(`[id="${named}"]`).attributes('aria-label')).toBe('Spool');
+  });
+
+  it('only searches when there is much to look at', async () => {
+    await show(6);
+    expect(page.findAll('[role="option"]')).toHaveLength(6);
+    expect(page.find('input').exists()).toBe(false);
+  });
+
+  it('gives what is chosen, closes, and forgets what was searched', async () => {
+    const wrapper = await show(9);
+    await page.get('input').setValue('spool 7');
+    await flushPromises();
+    expect(page.findAll('[role="option"]')).toHaveLength(1);
+    await page.get('[role="option"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.emitted('update:modelValue')).toEqual([['7']]);
+    expect(page.find('[role="listbox"]').exists()).toBe(false);
+    await wrapper.get('button').trigger('click');
+    await flushPromises();
+    expect(page.findAll('[role="option"]')).toHaveLength(9);
+  });
+
+  it('does not bring the keyboard of a phone over the list', async () => {
+    vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true } as MediaQueryList);
+    await show(9);
+    await vi.waitFor(() => expect(document.activeElement?.className).toContain('panel'));
   });
 });
 

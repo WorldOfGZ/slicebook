@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { HERE } from './instance';
+import { sheetOfTokens } from './instance';
 import type { Album } from './picture';
 
 const VERSIONS = [
@@ -56,15 +56,6 @@ function draw(layout: Layout, sheet: string, picture: (number: number) => string
     span { color: var(--text-muted); }
     </style><div class="banner"><div class="foot"></div>${objects.join('')}
     <h1>slicebook</h1><p>Your 3D printing projects, and every version of them.</p>${versions.join('')}</div>`;
-}
-
-/** The style sheet of the application that holds its fonts and colours. Its name depends on the build. */
-async function sheetOfTokens(): Promise<string> {
-  const read = async (path: string) => (await fetch(HERE + path)).text();
-  for (const [, sheet = ''] of (await read('/')).matchAll(/href="([^"]+\.css)"/g)) {
-    if (/--surface-page:/.test(await read(sheet))) return sheet;
-  }
-  throw new Error('no style sheet has the colours of the application');
 }
 
 /** The name, and three versions of the same object as Slicebook draws them. */

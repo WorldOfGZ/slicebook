@@ -193,8 +193,14 @@ def _project(settings: Settings) -> Read:
     )
 
 
-def _read_model(archive: ZipFile, details: Details) -> set[Personal]:
-    """The heading of the model. The geometry after it is for the browser."""
+def heading(path: Path) -> dict[str, str]:
+    """What a file says of its model, by the names that programs give to it."""
+    with ZipFile(path) as archive:
+        return _heading(archive)
+
+
+def _heading(archive: ZipFile) -> dict[str, str]:
+    """The words before the geometry, which is for the browser."""
     texts: dict[str, str] = {}
     current = ""
 
@@ -210,10 +216,16 @@ def _read_model(archive: ZipFile, details: Details) -> set[Personal]:
 
     with archive.open(_MODEL) as file:
         # Long before the end of a large model.
-        heading = file.read(1024 * 1024)
+        content = file.read(1024 * 1024)
     # It may be cut in the middle, if there was no geometry until there.
     with suppress(Broken):
-        parse(heading, start, text)
+        parse(content, start, text)
+    return texts
+
+
+def _read_model(archive: ZipFile, details: Details) -> set[Personal]:
+    """Which program wrote the file, and what it says of people."""
+    texts = _heading(archive)
     # OrcaSlicer pretends to be Bambu Studio there, and gives its own name apart.
     orca = texts.get("OrcaSlicer", "").strip()
     details.slicer = values.program(f"OrcaSlicer {orca}" if orca else texts.get("Application", ""))

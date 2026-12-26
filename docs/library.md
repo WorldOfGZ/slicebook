@@ -55,3 +55,6 @@ it into `library/_import` of any instance and import it: its history comes back.
 What comes back is checked. A file that the export names and that is not in the folder is told before you start, for
 example when the archive was not fully unpacked. A version whose content is no longer the one that was exported is
 imported, then named so that you can look at it, and its original is never erased.
+
+An export from a newer Slicebook than yours is not imported: what is new in it would be lost without a word. Its folder
+stays as it is. [Update](update.md) your Slicebook, then import it.

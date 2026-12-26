@@ -196,7 +196,8 @@ def _finish_project(db: Session, entry: TrashEntry, project: Project) -> None:
 def _entry(
     project: Project, actor: User, kind: TrashKind, title: str, content: Content
 ) -> TrashEntry:
-    sizes = (version["size"] for file in content["files"] for version in file["versions"])
+    sizes = [version["size"] for file in content["files"] for version in file["versions"]]
+    sizes += [photo["size"] or 0 for photo in content["photos"]]
     return TrashEntry(
         id=uuid.uuid7(),
         project_id=project.id,

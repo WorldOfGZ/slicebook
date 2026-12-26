@@ -3,9 +3,14 @@ import { encode } from 'uqr';
 import { computed } from 'vue';
 
 /** A QR code, drawn here: its content never leaves the browser. */
-const props = defineProps<{ value: string; label: string }>();
+const props = defineProps<{
+  value: string;
+  label: string;
+  /** On paper, which gets scratched: it can still be read with a part of it missing. */
+  sturdy?: boolean;
+}>();
 const code = computed(() => {
-  const { data, size } = encode(props.value, { border: 2 });
+  const { data, size } = encode(props.value, { border: 2, ecc: props.sturdy ? 'M' : 'L' });
   const dots = data.flatMap((row, y) => row.flatMap((on, x) => (on ? [`M${x} ${y}h1v1h-1z`] : [])));
   return { size, path: dots.join('') };
 });

@@ -19,7 +19,7 @@ All of it is in `/data`, in the database unless stated otherwise. Files, notes a
 | The last version of Slicebook whose changes an administrator read | Tell them once, whichever device they use | Until the account is deleted |
 | Two-step secret and recovery codes | Check the second step. The secret is encrypted, the codes are stored as fingerprints. | Until two-step sign-in is turned off |
 | Sessions: fingerprints, whether to stay signed in, the dates of opening, of last use, and when the password was last typed | Recognise a signed-in browser, and a copy of its key. Neither its address nor its name is stored. | Until signed out. At most 30 days after the last use and 90 days in all, or 1 hour after the last use without **Stay signed in** |
-| API tokens: a fingerprint, a name, the rights, the dates of creation, expiry and last use (to the day) | Let a script in, and show which ones still serve | Until revoked, or the account is deleted |
+| API tokens: a fingerprint, a name, the rights, the dates of creation, expiry and last use (to the day) | Let a script or a slicer in, and show which ones still serve | Until revoked, or the account is deleted |
 | One-time links: a fingerprint, their purpose | Invite someone, or replace a forgotten password | Until used or revoked, 7 days at most for an invitation and 1 day for a password |
 | Public links: a fingerprint, the project, a name chosen by their owner, the dates of creation and end, the password as a hash, the number of downloads, and who created them | Share a project, and show what is open. **Nothing is kept about visitors.** | Until withdrawn, or the account of their creator or the project is deleted. An expired link stays in the list until then |
 | Cleaned copies of shared files, in `/data/pictures` | Give them without personal data | 7 days, then made again if they are asked for |
@@ -28,6 +28,7 @@ All of it is in `/data`, in the database unless stated otherwise. Files, notes a
 | People of a project, and their role | Decide who sees it. Its people and the administrators read these names. | Until they are taken out, or the account is deleted |
 | The name a file had when it was sent as a version of another one | Find it again under the name it has on a computer. Not shown on public pages. | Until the version is deleted |
 | Who sent a version | Tell a team who to ask. Shown with the username of the moment. An identifier without a name is left when the account is deleted. | Until the version is deleted |
+| The author of a model, its licence and its page, **only when someone wrote them** in the project. Shown to its people and on its public links, written in its `_slicebook.json` and in its export. A 3MF may propose the name of its author: it is read when someone opens the window, and not kept | Name who made it, as many licences ask | Until someone empties it, or the project is erased |
 | Files, notes, links | What Slicebook is for. Kept as they were sent: a 3MF may name its author. | Until they are deleted, then in the trash |
 | What a note said before each change, and when. **Not who changed it.** Shown to those who can change the note, and never on a public page, in an export or in `/library` | Bring back a paragraph that was deleted | Until the note is erased, or someone empties its history |
 | Hardware of a project: name, quantity, price. The names and the last prices are proposed to the people of that project in their other ones. Never on a public page | Know what a complete object takes, and costs | Until it is deleted, then in the trash |
@@ -37,6 +38,7 @@ All of it is in `/data`, in the database unless stated otherwise. Files, notes a
 | The photos that came in a 3MF, up to 24, in `/data/pictures`. Written again as every photo, without their names, which can lead to an account of a social network | Propose them as the picture of a project | Until the version is erased |
 | Prints: date, result, cause, printer, time, filament, the names of the objects that failed, remarks, photos, and who wrote them down | Print again what went well, and add up the filament that they used. **Nothing is written by itself**, and administrators can switch the journal off. | Until they are deleted, then in the trash |
 | Settings of integrations: addresses, prices, those of each material too, and passwords, which are encrypted | Reach what an administrator chose | Until they are changed. A password is forgotten when its address changes |
+| What is to be printed: the version, its plate, how many times, when it was asked for and who asked. Who asked is not shown | Not forget it, and see whether there is enough filament | Until it is printed or taken off the list, or its version is deleted |
 | Printers: name, address, an encrypted key or access code, the number of the last job looked at. A Bambu Lab printer has no such number: Slicebook makes one, which says nothing of the name of the print. Of its serial number, only a fingerprint is kept, so that no other printer gets the code. If you give them: the name that files give it, its price, its upkeep, its hours, its power | Read what they are doing, and count what they cost. **What they do is not kept.** The name of a job that comes from no project is shown to administrators only, and never saved. If someone says which project it comes from, that choice stays until the job ends. Those that files name are listed without being saved | Until they are forgotten |
 | Offers: the file of a project that a printer finished, when, how long, how much filament, the objects that were stopped on the printer, and the brand, material and colour of what was in it | Propose to write the print down, with its spools | Until someone answers, 7 days at most |
 | Spools of a print, what it cost and its selling price: name, material, colours, finish and weight of each filament, the prices of that day, and the printer if it has its own | Know what it took. Spoolman may forget a spool, the print does not | Until the print is deleted, then in the trash |
@@ -55,6 +57,9 @@ Addresses are also held in memory for a few minutes, to limit attempts and reque
 slicer fetches a file that someone opens in it: it gives that version alone, for 5 minutes, and leaves no
 trace. The slicer gets the file as it was sent, with what it says about people.
 
+A slicer can also send its files. Its token is written in its settings, on your computer, usually in clear: the one made for that only sends files,
+and reads nothing. Nothing is kept about the slicer nor the computer.
+
 What is in the heads of a printer is only held in memory while it prints. The number that the chip of a spool carries is never
 asked. A Bambu Lab printer keeps no list of its prints: the last 25 that Slicebook saw are held in memory for **Fill in from the
 printer**, and are gone when it stops.
@@ -69,12 +74,13 @@ The browser draws each photo again before sending it, so its position, its date 
 phone never leave the device. The server does it once more, for the photos that come through the API,
 and writes the picture alone, under a neutral name. The original is not kept.
 
-`_slicebook.json` and the notes written in the library contain the name of nobody.
+`_slicebook.json` and the notes written in the library contain the name of nobody, except the author of a model when someone wrote it in the
+project.
 
 ### Public links
 
-Whoever has a link sees the project without an account. The page shows titles, the description, the
-good version of each file, and, unless its owner says otherwise, notes, links and photos. It never shows
+Whoever has a link sees the project without an account. The page shows titles, the description, the author, the licence and the page of the
+model when they were written, the good version of each file, and, unless its owner says otherwise, notes, links and photos. It never shows
 accounts, dates, version comments, other versions, prints nor printers.
 
 To show a large object, the page gets a light copy of it, which holds a shape and colours.
@@ -121,6 +127,7 @@ Comparing two versions reads all their settings, in both files, when someone ask
 | Order of the projects | `slicebook.order` | Remember the choice. Never sent to the server. | Until the browser data is cleared |
 | Files that this browser could not draw | `slicebook.undrawable` | Not offer them at every visit. Identifiers without names, 200 at most, never sent to the server. | Until the browser data is cleared |
 | Language | `slicebook.locale` | Remember the choice. Never sent to the server. | Until the browser data is cleared |
+| Format of the labels | `slicebook.label` | Remember the choice. Never sent to the server. | Until the browser data is cleared |
 | Slicers of this computer | `slicebook.slicers` | Open files in them. Never sent to the server. | Until none is chosen |
 
 Over HTTPS, the browser also keeps the page that says **Offline**: its scripts, its styles, its fonts and its texts, about half a
@@ -159,7 +166,8 @@ links.
 ## Sent elsewhere
 
 Nothing by default. The interface and the public pages load no font, script or image from another
-site. The QR code of two-step sign-in is drawn by the browser.
+site. The QR codes of two-step sign-in and of labels are drawn by the browser. The code of a label holds the address of your Slicebook and
+identifiers without names: whoever reads it without an account only sees the page to sign in. Its words are for everyone who holds the object.
 
 An integration talks to one address, the one that an administrator typed, once it is switched on in
 Settings > Integrations:

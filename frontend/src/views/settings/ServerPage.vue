@@ -3,7 +3,7 @@ import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { useAction } from '@/api/action';
-import { api, type InstanceSettings, type Updates, unwrap } from '@/api/client';
+import { api, type InstanceSettings, type ServerStorage, type Updates, unwrap } from '@/api/client';
 import HelpTip from '@/components/HelpTip.vue';
 import ReleasesDialog from '@/components/ReleasesDialog.vue';
 import UiDialog from '@/components/UiDialog.vue';
@@ -16,12 +16,13 @@ import UiSetting from '@/components/UiSetting.vue';
 import UiStatus from '@/components/UiStatus.vue';
 import UiSwitch from '@/components/UiSwitch.vue';
 import { connection } from '@/browser';
-import { useDates } from '@/i18n/format';
+import { useDates, useSizes } from '@/i18n/format';
 import { useSession } from '@/stores/session';
 import { isDevelopment } from '@/updates';
 
 const { t } = useI18n();
 const { moment } = useDates();
+const size = useSizes();
 const loading = useAction();
 const saving = useAction();
 const switching = useAction();
@@ -44,6 +45,24 @@ async function load(): Promise<void> {
   });
 }
 void load();
+
+/** Apart from the settings, which do not wait for the disks. */
+const storage = ref<ServerStorage>();
+const measuring = useAction();
+void measuring.run(async () => {
+  storage.value = await unwrap(api.GET('/api/v1/settings/storage'));
+});
+const FOLDERS = ['data', 'library'] as const;
+/** The room that is left is said once when both are on the same disk. */
+function taken(folder: (typeof FOLDERS)[number]): string {
+  if (!storage.value) return measuring.error.value ? '' : t('server.measuring');
+  const { used, free, total } = storage.value[folder];
+  if (free === null || total === null) return t('server.no_answer', { used: size(used) });
+  if (folder === 'library' && storage.value.same_disk) return t('server.taken_together', { used: size(used) });
+  return t('server.taken', { used: size(used), free: size(free), total: size(total) });
+}
+const filling = (folder: (typeof FOLDERS)[number]) =>
+  !!storage.value?.[folder].low && !(folder === 'library' && storage.value.same_disk);
 
 /** The setting whose window is open, and what is typed there. */
 const editing = ref<'proxies' | 'public_address' | 'audit_days' | 'trash_days' | 'max_upload'>();
@@ -145,6 +164,11 @@ async function save(): Promise<void> {
           />
         </template>
       </UiSetting>
+      <UiSetting v-for="folder in FOLDERS" :key="folder" :name="t(`server.${folder}`)" :error="measuring.error.value">
+        <template #help><HelpTip :topic="folder" :subject="t(`server.${folder}`)" /></template>
+        {{ taken(folder) }}
+        <UiStatus v-if="filling(folder)" class="full" kind="warning">{{ t('server.nearly_full') }}</UiStatus>
+      </UiSetting>
       <UiSetting :name="t('server.connection')">
         <template #help><HelpTip topic="connection" :subject="t('server.connection')" /></template>
         {{ t(`server.connection_${connection()}`) }}
@@ -245,5 +269,10 @@ async function save(): Promise<void> {
 .available {
   display: block;
   color: var(--text);
+}
+
+/* On a line of its own */
+.full {
+  display: flex;
 }
 </style>

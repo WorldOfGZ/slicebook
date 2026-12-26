@@ -5,6 +5,7 @@ import uuid
 from pathlib import Path
 
 from PIL import Image
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from slicebook.core.errors import AppError, ErrorCode
@@ -91,6 +92,7 @@ def _keep(  # noqa: PLR0913, PLR0917 - a photo and what it shows
             ),
             width=width,
             height=height,
+            size=len(encoded),
             framing=framing,
             print_id=print_id,
             created_by=user.id,
@@ -153,6 +155,29 @@ def preview(project: Project, photo_id: uuid.UUID) -> Path:
         picture.save(draft, "JPEG", quality=QUALITY, optimize=True, progressive=True)
         draft.replace(path)
     return path
+
+
+def weigh(db: Session) -> None:
+    """Write down the size of the photos that came before it was kept."""
+    rows = db.execute(
+        select(Photo.id, Project.folder, Photo.filename)
+        .join(Project, Photo.project_id == Project.id)
+        .where(Photo.size.is_(None))
+    ).all()
+    # The library may be slow: nothing waits for the database meanwhile.
+    db.rollback()
+    if not rows:
+        return
+    library.check_present()
+    sizes = {
+        photo_id: library.size(folder, library.PHOTOS, name) for photo_id, folder, name in rows
+    }
+    for photo_id, size in sizes.items():
+        # Not a change that someone made: its date stays.
+        db.execute(
+            update(Photo).where(Photo.id == photo_id).values(size=size, updated_at=Photo.updated_at)
+        )
+    db.commit()
 
 
 def change(

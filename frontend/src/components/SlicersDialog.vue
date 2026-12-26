@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { watch } from 'vue';
+import { ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { SLICERS } from '@/slicers';
 import { usePreferences } from '@/stores/preferences';
 
+import SlicerSetup from './SlicerSetup.vue';
+import UiButton from './UiButton.vue';
 import UiDialog from './UiDialog.vue';
 import UiSwitch from './UiSwitch.vue';
 
@@ -16,14 +18,17 @@ const props = defineProps<{
 }>();
 const { t } = useI18n();
 const preferences = usePreferences();
+/** The other way round has a window of its own, which takes the place of this one. */
+const sending = ref(false);
 
 watch(open, (now) => {
+  sending.value = false;
   if (now && !preferences.slicers.length && props.proposed) preferences.setSlicer(props.proposed, true);
 });
 </script>
 
 <template>
-  <UiDialog v-model:open="open" :title="t('slicers.title')" :text="t('slicers.text')">
+  <UiDialog :open="open && !sending" :title="t('slicers.title')" :text="t('slicers.text')" @update:open="open = false">
     <ul>
       <li v-for="{ id, name, opens, asks } in SLICERS" :key="id">
         <span>
@@ -41,6 +46,15 @@ watch(open, (now) => {
     </ul>
     <p class="muted">{{ t('slicers.others') }}</p>
     <div class="actions"><slot /></div>
+    <section>
+      <h3>{{ t('from_slicer.title') }}</h3>
+      <p>{{ t('from_slicer.text') }}</p>
+      <div><UiButton @click="sending = true">{{ t('from_slicer.set_up') }}</UiButton></div>
+    </section>
+  </UiDialog>
+  <!-- People go back and forth between it and their slicer: a click next to it does not close it. -->
+  <UiDialog :open="open && sending" :title="t('from_slicer.title')" kept @update:open="open = false">
+    <SlicerSetup />
   </UiDialog>
 </template>
 
@@ -75,5 +89,12 @@ strong {
 
 .actions:empty {
   display: none;
+}
+
+section {
+  display: grid;
+  gap: var(--space-2);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
 }
 </style>

@@ -11,7 +11,7 @@ import { Stage } from '@/three/stage';
 import LibraryView from '@/views/LibraryView.vue';
 import ProjectView from '@/views/project/ProjectView.vue';
 
-import { EMPTY, fail, open, serve, signedIn } from './server';
+import { EMPTY, fail, NOBODY, open, serve, signedIn, TAKEN } from './server';
 
 // What draws needs a graphics card: the end-to-end tests cover it.
 vi.mock('@/three/reader', () => ({ load: vi.fn(), compare: vi.fn(), prepare: vi.fn() }));
@@ -59,8 +59,8 @@ const PLATE: ProjectFile = {
 
 const project = (...files: ProjectFile[]): Project => ({
   id: 'p1', title: 'Camera mount', description: '', status: 'active', role: 'owner', tags: [],
-  cover: null, folder: 'camera-mount', created_at: '2026-12-21T18:00:00Z', updated_at: '2026-12-21T18:00:00Z',
-  files, notes: [], photos: [], links: [], hardware: [], complete: EMPTY, made: null, prints: [],
+  cover: null, folder: 'camera-mount', ...NOBODY, size: TAKEN, created_at: '2026-12-21T18:00:00Z', updated_at: '2026-12-21T18:00:00Z',
+  files, notes: [], photos: [], links: [], hardware: [], complete: EMPTY, made: null, planned: [], prints: [],
   members: [{ user_id: 'owner-id', username: 'owner', role: 'owner' }],
 });
 

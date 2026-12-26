@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field, IPvAnyNetwork, StringConstraints
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from slicebook.core.errors import AppError, ErrorCode
 from slicebook.core.http import trust_proxies
 from slicebook.core.logging import Level, set_level
 from slicebook.models import AuditAction, Setting, User
@@ -48,6 +49,12 @@ def _rows(db: Session) -> Sequence[Setting]:
 def read(db: Session) -> InstanceSettings:
     """The settings in force."""
     return InstanceSettings.model_validate({row.key: row.value for row in _rows(db)})
+
+
+def check_journal(db: Session) -> None:
+    """Refuse when the print journal is switched off."""
+    if not read(db).print_journal:
+        raise AppError(ErrorCode.JOURNAL_OFF, "The print journal is switched off", 409)
 
 
 def write(db: Session, actor: User, settings: InstanceSettings) -> None:

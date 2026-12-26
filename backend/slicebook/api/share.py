@@ -72,6 +72,10 @@ def open_share(db: Db, secret: str, key: KeyQuery = None) -> PublicView:
     return PublicView(
         title=shown[0][0].name if alone else project.title,
         description="" if alone else project.description,
+        # Whatever is shown: a licence often asks to name who made it.
+        designer=project.designer,
+        license=project.license,
+        origin=project.origin,
         first=next(
             (shares.label(share, file.id) for file, _ in shown if file.id == project.cover), None
         ),

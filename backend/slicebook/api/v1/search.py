@@ -89,6 +89,7 @@ class ImportFolder(BaseModel):
     exported: bool = Field(description="Exported by Slicebook: its history comes with it")
     missing: list[str] = Field(description="Files that the export names, and that are not there")
     job: ImportJob | None
+    newer: bool = Field(description="Exported by a newer Slicebook: it cannot be imported here")
 
 
 class NewImport(BaseModel):
@@ -125,6 +126,7 @@ def list_imports(_caller: AdminDep) -> list[ImportFolder]:
             exported=found.exported,
             missing=found.missing[:100],
             job=_job(found.job) if found.job else None,
+            newer=found.newer,
         )
         for found in imports.look()
     ]

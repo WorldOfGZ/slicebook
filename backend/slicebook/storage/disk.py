@@ -3,8 +3,10 @@
 import errno
 import os
 import shutil
+import stat
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
+from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO
 
@@ -17,6 +19,23 @@ logger = get_logger(__name__)
 _FULL = {errno.ENOSPC, errno.EDQUOT}
 # Kept free, so that the database can still write.
 _RESERVE = 100 * 1024 * 1024
+# A tenth of a small disk, and this much of a large one, is when people are told.
+_LOW = 5 * 10**9
+
+
+@dataclass(frozen=True)
+class Room:
+    """What is left on a disk, in bytes."""
+
+    free: int
+    total: int
+    # The same for two folders of one disk.
+    device: int
+
+    @property
+    def low(self) -> bool:
+        """Whether it is nearly full."""
+        return self.free < min(self.total / 10, _LOW)
 
 
 @contextmanager
@@ -43,6 +62,29 @@ def check_room(folder: Path, size: int) -> None:
     with reported():
         if shutil.disk_usage(folder).free < size + _RESERVE:
             raise _full()
+
+
+def room(folder: Path) -> Room | None:
+    """What is left on the disk of a folder, unless it does not answer."""
+    try:
+        found = shutil.disk_usage(folder)
+        return Room(found.free, found.total, folder.stat().st_dev)
+    except OSError:
+        return None
+
+
+def used(path: str | os.PathLike[str]) -> int:
+    """What a file or a folder takes, in bytes. For /data only: a network share would take long."""
+    total = 0
+    # Files come and go while they are counted, and a disk may have folders of its own.
+    with suppress(OSError):
+        found = os.lstat(path)
+        if not stat.S_ISDIR(found.st_mode):
+            return found.st_size
+        with os.scandir(path) as inside:
+            for one in inside:
+                total += used(one)
+    return total
 
 
 def settle(writer: BinaryIO) -> None:

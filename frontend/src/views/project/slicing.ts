@@ -1,6 +1,6 @@
 import { useI18n } from 'vue-i18n';
 
-import type { Details, Slicing } from '@/api/client';
+import type { Details, Loaded, Slicing } from '@/api/client';
 import { useMeasures } from '@/i18n/format';
 
 /** A setting in words. Its parts are what may change apart from the rest: "15%", "grid". */
@@ -72,7 +72,7 @@ export function useSlicing() {
       subject: 'filament',
       name: type ?? t('slicing.filament'),
       parts: [profile ?? t('slicing.filament_unknown')],
-      more: several && known(nozzle) && known(bed) ? t('slicing.with_bed', { nozzle: celsius(nozzle), bed: heat(bed) }) : undefined,
+      more: several && known(nozzle) && known(bed) ? heats({ nozzle, bed }) : undefined,
     }));
   }
 
@@ -169,6 +169,11 @@ export function useSlicing() {
     return new Map(found.map((one) => [one.subject, one]));
   }
 
+  /** Of one filament, on one line: "245 C, bed 70 C". */
+  const heats = ({ nozzle, bed }: Pick<Loaded, 'nozzle' | 'bed'>) =>
+    known(nozzle) && known(bed) ? t('slicing.with_bed', { nozzle: celsius(nozzle), bed: heat(bed) }) : celsius(nozzle ?? 0);
+  const surface = (value: string) => word('bed', value);
+
   /** What changed among them. What stays the same at the end of a line is not said again. */
   function changes(details: Details, previous: Details): Change[] {
     const [now, before] = [lines(details), lines(previous)];
@@ -188,5 +193,5 @@ export function useSlicing() {
     });
   }
 
-  return { essentials, reminders, groups, changes };
+  return { essentials, reminders, groups, changes, heats, surface };
 }

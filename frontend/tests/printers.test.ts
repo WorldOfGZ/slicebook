@@ -10,7 +10,7 @@ import PrintersPage from '@/views/settings/PrintersPage.vue';
 
 import en from '@/locales/en.json';
 
-import { EMPTY, agree, fail, open, serve, signedIn } from './server';
+import { agree, EMPTY, fail, NOBODY, open, serve, signedIn, TAKEN } from './server';
 
 vi.mock('@/three/read', () => ({ formatOf: () => undefined }));
 
@@ -53,7 +53,7 @@ const version = {
   details: { slicer: null, printer: 'Another', nozzle: null, layer_height: null, bed: [], personal: [], plates: [plate(1), plate(2)] },
 };
 const PROJECT = {
-  ...SUMMARY, description: '', cover: null, folder: 'game', created_at: SUMMARY.updated_at, notes: [], photos: [], links: [], hardware: [], complete: EMPTY, made: null, prints: [],
+  ...SUMMARY, description: '', cover: null, folder: 'game', ...NOBODY, size: TAKEN, created_at: SUMMARY.updated_at, notes: [], photos: [], links: [], hardware: [], complete: EMPTY, made: null, planned: [], prints: [],
   members: [], files: [{ id: 'f1', name: 'game.3mf', role: 'mesh', color: null, cleaned: true, versions: [version] }],
 } as unknown as Project;
 const OFFER: Offer = {

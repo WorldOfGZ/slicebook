@@ -8,11 +8,12 @@ from contextlib import asynccontextmanager, contextmanager, suppress
 from fastapi import FastAPI
 
 from slicebook import __version__
-from slicebook.api import handover, share, v1
+from slicebook.api import handover, sending, share, v1
 from slicebook.api.errors import install_error_handlers
 from slicebook.api.web import install_frontends
 from slicebook.core.config import get_settings
 from slicebook.core.database import get_engine, open_database, upgrade_database
+from slicebook.core.errors import AppError
 from slicebook.core.http import (
     MAX_BODY,
     ClientMiddleware,
@@ -20,7 +21,16 @@ from slicebook.core.http import (
     SecurityHeadersMiddleware,
 )
 from slicebook.core.logging import configure_logging, get_logger
-from slicebook.services import backups, checkup, instance, setup, spools, updates, upkeep
+from slicebook.services import (
+    backups,
+    checkup,
+    instance,
+    photos,
+    setup,
+    spools,
+    updates,
+    upkeep,
+)
 from slicebook.services.analysis import Reader
 from slicebook.services.printers import Watcher
 from slicebook.storage import library
@@ -91,6 +101,24 @@ async def _copy_daily() -> None:
         await asyncio.sleep(_HOUR)
 
 
+def _weigh_photos() -> None:
+    with open_database() as db:
+        photos.weigh(db)
+
+
+async def _weigh_photos_daily() -> None:
+    while True:
+        pause = _DAY
+        try:
+            await _to_the_end(_weigh_photos)
+        except AppError:
+            # The library is away: the storage layer has logged it.
+            pause = _HOUR
+        except Exception as exc:
+            logger.error("size of the photos", error=type(exc).__name__, exc_info=exc)
+        await asyncio.sleep(pause)
+
+
 def _settle_spools() -> bool:
     with open_database() as db:
         return spools.settle(db)
@@ -134,6 +162,7 @@ async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
         asyncio.create_task(_look_for_updates_daily()),
         asyncio.create_task(_copy_daily()),
         asyncio.create_task(_settle_spools_daily()),
+        asyncio.create_task(_weigh_photos_daily()),
     ]
     reader = Reader()
     watcher = Watcher()
@@ -166,6 +195,7 @@ def create_app() -> FastAPI:
     install_error_handlers(app)
     app.include_router(v1.router)
     app.include_router(handover.router)
+    app.include_router(sending.router)
     app.include_router(share.router)
     static_dir = get_settings().static_dir
     if static_dir.is_dir():

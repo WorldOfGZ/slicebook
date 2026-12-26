@@ -3,6 +3,7 @@ import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch 
 import { useI18n } from 'vue-i18n';
 
 import { isPlain } from '@/browser';
+import CreditLine from '@/components/CreditLine.vue';
 import FileName from '@/components/FileName.vue';
 import MarkdownText from '@/components/MarkdownText.vue';
 import UiButton from '@/components/UiButton.vue';
@@ -99,6 +100,7 @@ onBeforeUnmount(() => window.removeEventListener('popstate', onBack));
       <header>
         <h1>{{ view.title }}</h1>
         <p v-if="view.description" class="description">{{ view.description }}</p>
+        <CreditLine :of="view" />
         <div v-if="view.files.length > 1">
           <UiButton variant="primary" :href="address('all')" download :busy="asked === 'all'" @click="take('all', $event)">
             {{ t('share.download_all') }}

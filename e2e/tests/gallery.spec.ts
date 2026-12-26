@@ -32,6 +32,33 @@ test('help opens on tap or hover and closes with the keyboard', async ({ page, i
   await expect(tip).toBeHidden();
 });
 
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`a long list with colours is searched, in ${colorScheme}`, async ({ page, checkAccessibility, isMobile }) => {
+    await page.emulateMedia({ colorScheme });
+    const field = page.getByRole('button', { name: /^Spool/ });
+    await expect(field).toContainText('Yellow');
+    await (isMobile ? field.tap() : field.click());
+    const search = page.getByRole('textbox', { name: 'Find a spool' });
+    // On a phone, its keyboard would cover the list.
+    await (isMobile ? expect(search).not.toBeFocused() : expect(search).toBeFocused());
+    await checkAccessibility();
+    const panel = page.getByRole('dialog', { name: 'Spool' });
+    const box = () => panel.evaluate((node) => {
+      const { top, right, bottom, left, height } = node.getBoundingClientRect();
+      return { inside: top >= 0 && left >= 0 && right <= innerWidth && bottom <= innerHeight, height: Math.round(height) };
+    });
+    const before = await box();
+    expect(before.inside).toBe(true);
+    await search.fill('BLACK');
+    await expect(panel.getByRole('option')).toHaveText(/^Black/);
+    // Nothing moves under the finger while someone types.
+    expect(await box()).toEqual(before);
+    await search.press('Enter');
+    await expect(panel).toBeHidden();
+    await expect(field).toContainText('Black');
+  });
+}
+
 test('the dialog keeps the focus and gives it back', async ({ page }) => {
   const opener = page.getByRole('button', { name: 'Open' });
   // With the keyboard, like whoever needs the focus back: Safari gives it to no button that is touched.

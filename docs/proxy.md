@@ -39,6 +39,7 @@ server {
     ssl_certificate_key /etc/ssl/prints.example.com.key;
 
     # Files come in pieces of 8 MB. With a lower limit they still pass, only slower.
+    # A slicer sends a file in one go: for that, give its largest size, such as 500m.
     client_max_body_size 16m;
 
     location / {
@@ -76,6 +77,8 @@ No port to open on your router. Add a
 
 - Cloudflare decrypts what goes through: it can see your files, your passwords and your links. That is how the
   service works, and a choice to make knowingly.
+- A slicer that [sends a file](projects.md#send-from-a-slicer) does it in one go, and the free plan stops at 100 MB. At home, give the slicer the
+  local address.
 - It adds the script of its Web Analytics to pages by default. Slicebook forbids it, so it does not run, but turn it
   [off](https://developers.cloudflare.com/web-analytics/get-started/) to keep the console of the browser clean.
 
@@ -126,7 +129,8 @@ examples.
 Authelia, Authentik, Cloudflare Access, a simple password: you can ask for one more sign-in before Slicebook. Leave two
 paths out of it. Everything else can stay behind.
 
-- **`/s/*`** is where public links are, and where a slicer gets the file that you open in it.
+- **`/s/*`** is where public links are, where a slicer gets the file that you open in it, and where it
+  [sends its own](projects.md#send-from-a-slicer). Slicebook checks the link, the address or the token by itself.
 - **`/icons/*`** only holds the icon of Slicebook. An iPhone asks for it without saying that you are signed in, and the
   application would have no icon on the home screen. If it is there already, remove it, then add it again.
 

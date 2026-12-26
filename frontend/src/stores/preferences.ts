@@ -1,12 +1,15 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 
+import { LABEL_FORMATS, type LabelFormat } from '@/label';
+
 export const THEMES = ['system', 'light', 'dark'] as const;
 export type Theme = (typeof THEMES)[number];
 
 const THEME_KEY = 'slicebook.theme';
 const LOCALE_KEY = 'slicebook.locale';
 const SLICERS_KEY = 'slicebook.slicers';
+const LABEL_KEY = 'slicebook.label';
 
 // Storage can be blocked by the browser: preferences then last until the page is closed.
 function read(key: string): string | null {
@@ -63,5 +66,13 @@ export const usePreferences = defineStore('preferences', () => {
   }
   const preferSlicer = (id: string) => keepSlicers([id, ...slicers.value.filter((one) => one !== id)]);
 
-  return { theme, locale, slicers, setTheme, setLocale, setSlicer, preferSlicer };
+  /** The labels of the printer of this computer. */
+  const known = read(LABEL_KEY);
+  const label = ref<LabelFormat>(LABEL_FORMATS.find((one) => one === known) ?? 'small');
+  function setLabel(value: LabelFormat): void {
+    label.value = value;
+    write(LABEL_KEY, value);
+  }
+
+  return { theme, locale, slicers, label, setTheme, setLocale, setSlicer, preferSlicer, setLabel };
 });

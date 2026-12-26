@@ -38,6 +38,30 @@ export const SLICERS: readonly Slicer[] = [
   { id: 'qidi-studio', name: 'QIDI Studio', signs: /qidi/i, opens: PROJECTS, asks: true, link: open('qidistudio') },
 ];
 
+/**
+ * Slicers that can send here what they slice, as their source code said in December 2026
+ * (docs/adr/0044). Each step repeats the words that the slicer itself shows.
+ */
+export interface Sender {
+  id: string;
+  name: string;
+  /** The kind of printer to choose in it. */
+  host: string;
+  /** Where its settings are: those of PrusaSlicer are elsewhere. */
+  steps: 'orca' | 'prusa';
+  /** Its own names for the same buttons. */
+  says: 'orca' | 'bambu' | 'prusa';
+  /** With some printers, it hides these settings. */
+  limit?: 'orca' | 'snapmaker' | 'bambu';
+}
+
+export const SENDERS: readonly [Sender, ...Sender[]] = [
+  { id: 'orcaslicer', name: 'OrcaSlicer', host: 'Octo/Klipper', steps: 'orca', says: 'orca', limit: 'orca' },
+  { id: 'prusaslicer', name: 'PrusaSlicer', host: 'OctoPrint', steps: 'prusa', says: 'prusa' },
+  { id: 'snapmaker-orca', name: 'Snapmaker Orca', host: 'Octo/Klipper', steps: 'orca', says: 'orca', limit: 'snapmaker' },
+  { id: 'bambu-studio', name: 'Bambu Studio', host: 'OctoPrint', steps: 'orca', says: 'bambu', limit: 'bambu' },
+];
+
 /** Slicers are programs for computers. An iPad says that it is a Mac, but a Mac has no touch screen. */
 export function hasSlicers(browser: Pick<Navigator, 'userAgent' | 'maxTouchPoints'> = navigator): boolean {
   const { userAgent, maxTouchPoints } = browser;

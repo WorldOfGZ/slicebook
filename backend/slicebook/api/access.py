@@ -66,6 +66,8 @@ def signed_in(request: Request, db: Db, bearer: Bearer, cookie: Cookie) -> Calle
             # Counted for the address: a new one for each request would never reach its own limit.
             limits.requests.take(limits.address_key(client_address.get()))
             raise AppError(ErrorCode.SIGNED_OUT, "Unknown, expired or revoked token", 401)
+        if token.scope == Scope.SEND:
+            raise AppError(ErrorCode.FORBIDDEN, "This token only sends files from a slicer", 403)
         if changes and token.scope == Scope.READ:
             raise AppError(ErrorCode.FORBIDDEN, "This token can only read", 403)
         if token.project_id and not _in_project(request, token.project_id):

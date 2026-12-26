@@ -6,7 +6,7 @@ import { type Browser, expect, type Page, test as base } from '@playwright/test'
 
 /** The administrator that install.setup.ts creates, and their signed-in browser. */
 export const OWNER = { username: 'owner', password: 'correct horse battery' };
-export const OWNER_STATE = 'test-results/owner.json';
+export const OWNER_STATE = process.env.OWNER_STATE ?? 'test-results/owner.json';
 
 /**
  * The tests send the same few files to one instance, again and again: answer that this is known, as

@@ -216,6 +216,15 @@ def undrawn(db: Session, user: User) -> list[tuple[FileVersion, ProjectFile, Pro
     ]
 
 
+@dataclass(frozen=True)
+class Credit:
+    """Who designed a model, its licence and its page. None of them is known from a file alone."""
+
+    designer: str | None = None
+    license: str | None = None
+    origin: str | None = None
+
+
 def create(db: Session, user: User, title: str, description: str, status: ProjectStatus) -> Project:
     """Create a project and its folder."""
     if user.role == Role.VIEWER:
@@ -247,10 +256,11 @@ def change(  # noqa: PLR0913 - the fields of a project
     db: Session,
     project_id: uuid.UUID,
     *,
-    title: str | None,
-    description: str | None,
-    status: ProjectStatus | None,
+    title: str | None = None,
+    description: str | None = None,
+    status: ProjectStatus | None = None,
     tags: list[str] | None = None,
+    credit: Credit | None = None,
 ) -> Project:
     """Change what is said about a project. A new title renames its folder."""
     with changes.to(db, project_id) as project:
@@ -262,12 +272,19 @@ def change(  # noqa: PLR0913 - the fields of a project
             project.status = status
         if tags is not None:
             project.tags = clean_tags(tags)
+        if credit is not None:
+            name(project, credit)
     return project
 
 
-def tag(db: Session, project_id: uuid.UUID, tags: list[str]) -> Project:
-    """Choose the tags of a project."""
-    return change(db, project_id, title=None, description=None, status=None, tags=tags)
+def name(project: Project, credit: Credit) -> None:
+    """Write who designed a model. What is absent stays as it is."""
+    if credit.designer is not None:
+        project.designer = credit.designer
+    if credit.license is not None:
+        project.license = credit.license
+    if credit.origin is not None:
+        project.origin = credit.origin
 
 
 def choose_cover(db: Session, project_id: uuid.UUID, item_id: uuid.UUID | None) -> Project:

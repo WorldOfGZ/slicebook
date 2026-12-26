@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import { api, type Project, type Spool, unwrap } from '@/api/client';
+import { api, type Planned, type Project, type Spool, unwrap, type WorkedSettings } from '@/api/client';
 import PrintResult from '@/components/PrintResult.vue';
 import ProjectPicture from '@/components/ProjectPicture.vue';
 import UiButton from '@/components/UiButton.vue';
@@ -12,9 +12,10 @@ import { useDates, useMeasures } from '@/i18n/format';
 import { canOpen, hasSlicers } from '@/slicers';
 import { useSession } from '@/stores/session';
 
-import { lastTime, supplies, takes } from './again';
+import { lastTime, otherwise, supplies, takes } from './again';
 import DownloadButton from './DownloadButton.vue';
 import { type Chosen, currentOf, madeOf, pictureOf } from './files';
+import LaterButton from './LaterButton.vue';
 import SlicerButton from './SlicerButton.vue';
 import { useSlicing } from './slicing';
 import SupplyList from './SupplyList.vue';
@@ -30,11 +31,11 @@ const props = defineProps<{
   editable: boolean;
 }>();
 const open = defineModel<boolean>('open', { required: true });
-const emit = defineEmits<{ write: [plate?: number] }>();
+const emit = defineEmits<{ write: [plate?: number]; planned: [line: Planned] }>();
 const { t } = useI18n();
 const { day } = useDates();
 const { duration, money } = useMeasures();
-const { reminders } = useSlicing();
+const { heats, reminders } = useSlicing();
 const session = useSession();
 
 const details = computed(() => props.chosen.version.details);
@@ -82,6 +83,30 @@ watch(
   { immediate: true },
 );
 const wanted = computed(() => supplies(takes(plate.value, last.value), spools.value ?? []));
+
+/** What each filament printed well with, by its name and its material. */
+const worked = ref(new Map<string, WorkedSettings[]>());
+const filamentOf = ({ name, material }: Spool) => `${name} ${material}`;
+watch(wanted, (now) => {
+  if (session.journal !== 'used') return;
+  for (const { spool } of now) {
+    if (!spool || worked.value.has(filamentOf(spool))) continue;
+    const { name, material } = spool;
+    worked.value.set(filamentOf(spool), []);
+    unwrap(api.GET('/api/v1/prints/settings', { params: { query: { name, material } } })).then(
+      (found) => worked.value.set(filamentOf(spool), found),
+      // The rest is still worth reading.
+      () => undefined,
+    );
+  }
+});
+/** When a filament is known to print well with something else than what the file asks for. */
+const notes = computed(() =>
+  wanted.value.map(({ spool }) => {
+    const found = spool && details.value && otherwise(worked.value.get(filamentOf(spool)) ?? [], details.value, spool.material);
+    return found ? t('reprint.worked', { heats: heats(found.best), own: heats(found.own) }, found.best.prints) : undefined;
+  }),
+);
 
 /** Some slicers give no picture: what the file was made from says as much. */
 const picture = computed(() => {
@@ -134,7 +159,7 @@ const openable = computed(() => hasSlicers() && canOpen(props.chosen.file.name))
       <div class="answers">
         <section v-if="wanted.some(({ row }) => row.material || Number(row.grams))">
           <h3>{{ t('spools.title') }}</h3>
-          <SupplyList :supplies="wanted" :known="!!spools && !away" />
+          <SupplyList :supplies="wanted" :known="!!spools && !away" :notes="notes" />
           <p v-if="away" class="muted" role="status">{{ t('reprint.away') }}</p>
         </section>
         <section v-if="settings.length">
@@ -155,6 +180,7 @@ const openable = computed(() => hasSlicers() && canOpen(props.chosen.file.name))
 
     <template #actions>
       <UiButton v-if="editable" class="note" @click="emit('write', at)">{{ t('prints.add') }}</UiButton>
+      <LaterButton v-if="editable" :project="project" :chosen="chosen" :plate="at" @added="emit('planned', $event)" />
       <SlicerButton v-if="openable" class="main" :project="project" :chosen="chosen" />
       <DownloadButton v-else class="main" variant="primary" :project="project" :chosen="chosen" />
     </template>

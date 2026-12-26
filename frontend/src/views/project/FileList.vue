@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, useTemplateRef, watch } from 'vue';
-import { useI18n } from 'vue-i18n';
+import { I18nT, useI18n } from 'vue-i18n';
 
 import type { Project, ProjectFile } from '@/api/client';
 import FileName from '@/components/FileName.vue';
@@ -11,6 +11,7 @@ import UiSelect from '@/components/UiSelect.vue';
 import { useSizes } from '@/i18n/format';
 
 import { currentOf } from './files';
+import SizeLink from './SizeLink.vue';
 
 /**
  * All the files of a project, always in the same order. The list keeps its size whatever it holds:
@@ -104,7 +105,10 @@ watch([() => props.current, role], reveal, { flush: 'post' });
 <template>
   <section :aria-label="t('files.all')">
     <div class="head">
-      <h2>{{ t('files.count', project.files.length) }}</h2>
+      <I18nT keypath="files.count_size" tag="h2" scope="global">
+        <template #count>{{ t('files.count', project.files.length) }}</template>
+        <template #size><SizeLink :size="project.size" /></template>
+      </I18nT>
       <UiSelect
         v-if="roles.length > 1"
         v-model="role"

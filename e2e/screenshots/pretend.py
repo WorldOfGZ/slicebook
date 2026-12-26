@@ -29,6 +29,8 @@ ENDED_ALREADY = Path("/tmp/ended")  # noqa: S108 - in a container of its own
 PRICES = {"PETG": 24.0, "PLA": 21.0, "TPU": 32.0}
 ON_SALE = {"Graphite": 19.9}
 LIBRARY = Path("/library")
+# The names in another language, when there are some.
+WORDS = Path("/tmp/words.json")  # noqa: S108 - the same
 # What is printed now, and what ended a moment ago.
 NOW = ("arm_PETG_2h18m.gcode", LIBRARY / "camera-mount/arm.gcode/v001_arm.gcode")
 ENDED = ("gear_PETG_1h38m.gcode", LIBRARY / "feeder-gear/gear.gcode/v001_gear.gcode")
@@ -42,11 +44,11 @@ def colors(color):
     return {"color_hex": color}
 
 
-def spool(number, about):
+def spool(number, about, words):
     name, material, color, left, place, days = about
     used = None if days is None else f"2026-12-{max(1, 22 - days):02d}T10:00:00"
     filament = {
-        "name": name,
+        "name": words.get(name, name),
         "vendor": {"name": "Halden"},
         "material": material,
         "price": ON_SALE.get(name, PRICES[material]),
@@ -58,7 +60,7 @@ def spool(number, about):
         "registered": "2026-01-05T10:00:00Z",
         "filament": filament,
         "remaining_weight": left,
-        "location": place,
+        "location": words.get(place, place),
         "last_used": used,
     }
 
@@ -67,7 +69,8 @@ def spoolman(path, _query):
     if path == "/api/v1/info":
         return {"version": "0.27.1", "db_type": "sqlite"}
     if path == "/api/v1/spool":
-        return [spool(number, about) for number, about in enumerate(SPOOLS, 1)]
+        words = json.loads(WORDS.read_text()) if WORDS.exists() else {}
+        return [spool(number, about, words) for number, about in enumerate(SPOOLS, 1)]
     return {}
 
 

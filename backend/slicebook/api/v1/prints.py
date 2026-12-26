@@ -23,8 +23,9 @@ from slicebook.schemas.projects import (
     RecentFile,
     Source,
     UsedSpool,
+    WorkedSettings,
 )
-from slicebook.services import accounts, consumption, costs, made, prints, rights, spools
+from slicebook.services import accounts, consumption, costs, made, prints, rights, spools, worked
 
 in_project = APIRouter(prefix="/projects/{project_id}/prints", tags=["prints"])
 router = APIRouter(tags=["prints"])
@@ -206,6 +207,21 @@ def add_up_filament(
     """The filament that the prints the caller can see used, and what of it gave nothing."""
     found = consumption.add_up(db, caller.user, between, spool)
     return FilamentUse.model_validate(found, from_attributes=True)
+
+
+@router.get("/prints/settings", operation_id="listWorkedSettings")
+def list_worked_settings(
+    db: Db,
+    caller: CallerDep,
+    name: Annotated[str, Query(max_length=200, description="Of the filament, as its spools say")],
+    material: Annotated[str | None, Query(max_length=100)] = None,
+) -> list[WorkedSettings]:
+    """The settings that a filament printed well with, those that were used most first.
+
+    They come from the files of the good prints that the caller can see.
+    """
+    found = worked.with_filament(db, caller.user, name, material)
+    return [WorkedSettings.model_validate(one) for one in found]
 
 
 @router.get("/recent-files", operation_id="listRecentFiles")

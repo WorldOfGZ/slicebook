@@ -22,7 +22,7 @@ DOCS = ROOT / "docs"
 INDEX = DOCS / "README.md"
 # Notes of projects, written as people do.
 EXAMPLES = DOCS / "examples" / "library"
-AT_THE_ROOT = ("README.md", "CLAUDE.md", "CONTRIBUTING.md", "SECURITY.md")
+AT_THE_ROOT = ("README.md", "CLAUDE.md", "CONTRIBUTING.md", "ROADMAP.md", "SECURITY.md")
 FENCE = re.compile(r"^( *)```.*?^\1```$", re.MULTILINE | re.DOTALL)
 CODE = re.compile(r"`[^`\n]+`")
 # In Markdown, or in the few tags that give a picture its size or its theme.

@@ -24,7 +24,7 @@ those of the last good one. Each plate that came out well has its date, which sh
 Time and filament in the details of a file are always what the slicer expected. When you write a print down yourself, correct
 them in **Details** if you want the difference: a [printer](#printers) that is linked does it for you.
 
-Once there is a print, **Prints** in the menu lists all of yours, and the home page shows the last ones: choose one
+Once there is a print, or something [to print](#what-to-print-next), **Prints** in the menu lists all of yours, and the home page shows the last ones: choose one
 to open its project, on the file that was printed. **See the print** then goes to its line.
 
 A mistake, such as the wrong spool? **Change** corrects a print or deletes it, on the page of its project or in **Prints**.
@@ -61,11 +61,49 @@ When a friend wants one too, months later, **Print again** on the page of a proj
 - how it went the last time, with what you wrote then
 - the spool to use, the same one or one like it, and whether enough is left. If it is too light, the window says how much is missing,
   and names another spool that has enough. This needs [Spoolman](integrations.md#spoolman)
-- the main settings, the time and the cost.
+- the main settings, the time and the cost. If this filament only went well at other temperatures on this printer, the window says which
+  ones: [the settings that went well](#the-settings-that-went-well).
 
 ![The window that prints again: the object, the last print, the spool and what is left on it, the settings, the time and the cost](images/print-again.webp)
 
 It then gives the file, or opens it in your slicer. **Write a print down** is there for afterwards, on the same file and the same plate.
+
+### A label on a box or an object
+
+**Print a label**, in the menu of the project, makes one with a QR code. Months later, scan it with a phone: once signed in, **Print again** opens on
+the version that was printed. The label also says the project, the file and its version, the filament and its weight, the height of the layers and the
+nozzle, which is often enough without a phone.
+
+![The window of a label: its QR code, the project, the file, the filament and the main settings](images/label.webp)
+
+Choose the format of your labels: 50 x 30 mm, 62 x 29 mm, or an A4 sheet of 24 labels of 70 x 37 mm. For a sheet that is already started, **First place** says
+where to begin. The last format is remembered on this computer. In the window of the browser, choose this size of paper, no margins and a scale
+of 100%.
+
+- The code leads to the [public address](proxy.md) of Slicebook, or to the one of the page without it. Open Slicebook at the address that
+  your phone uses, and not at `localhost`.
+- It is not a public link: whoever finds the object without an account only sees the page to sign in.
+- If the address of Slicebook changes, print the labels again.
+
+## What to print next
+
+Something to print once a printer is free? **Print later**, in the window of **Print again**, puts it on a list. Choose it twice to print it twice.
+A file that is not sliced has the button on its page.
+
+**To print**, next to **Journal** at the top of **Prints**, shows the list:
+
+- each file with how many times it is to be printed, its time and its filament. Its project opens the window of **Print again**, with
+  the settings and the button that opens the file in your slicer
+- **Filament for the whole list**, against what is left on each spool. A spool may be enough for each print and not for all of them: the
+  page says how much is missing, and names another spool that has enough. This needs [Spoolman](integrations.md#spoolman).
+
+![The list of what is to be printed, and the filament that all of it takes](images/planned.webp)
+
+A good print that you write down is taken off, whichever version of the file it was. One that failed stays. The number can be corrected at any
+time, and **Take off the list** removes a line.
+
+It is a reminder. Nothing is sent to a printer, and no filament is set aside. Everyone sees the same list, for the projects that they can open.
+An older version stays as it was asked for, and the page says when another one is the good one.
 
 ## Printers
 
@@ -112,6 +150,12 @@ under each one how it was found:
 
 When there is a doubt, nothing is chosen, and the likeliest spools come first in the list. You can always choose another one.
 
+The list shows the colours of each spool, what is left on it and its place. **Not enough** marks those that hold less than this print
+takes. When there are more than a few, type what you know of the spool: its colour, brand, material, place or number in Spoolman. "yellow
+petg" finds every yellow PETG, whatever their makers call them.
+
+![The list of spools: a search, then the most likely ones and the others, each with its colours, what is left and its place](images/spools.webp)
+
 The **Filament** page shows your spools on their shelves: their colour, what is left, what runs out and whether another one waits.
 It also says which prints each one was used for.
 
@@ -142,6 +186,17 @@ read its numbers.
 - Each person sees the prints of their projects. An administrator sees all of them.
 
 The card of a spool says the same of this spool, and how long what is left lasts if you go on at this pace.
+
+### The settings that went well
+
+The card of a spool lists the temperatures that its filament printed well with: the nozzle, the bed and its surface, on which printer, how many good prints had
+them, and the last one. The most used come first.
+
+- Nothing has to be typed. The settings come from the files of the prints that you wrote down as **Good**, and need a file that says them, from
+  OrcaSlicer, Bambu Studio, PrusaSlicer or their relatives.
+- They are those of the filament and not of the spool: the next spool of the same one, with the same name in Spoolman, has them from the start.
+- With several filaments of the same material in one file, nothing says which one was used where: this print is left out.
+- They come from the file. What someone changes on the screen of a printer is not known.
 
 ### When a spool is gone
 

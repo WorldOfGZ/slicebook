@@ -42,6 +42,14 @@ What you wrote yourself is shown as it is. Read your notes and the names of your
 
 A link that does not work any more looks exactly like one that never existed.
 
+### Author and licence
+
+Files are given without the name of their author, and many licences, such as CC BY, ask to name them. Write the
+[author, the licence and the page](projects.md#author-and-licence) in the project: every link then shows them, also when it gives one file only.
+
+The window that creates the link says when a file names an author and the project does not, and when the licence that you gave seems to keep the
+files to yourself. It is up to you: nothing is refused.
+
 ## From home, for someone elsewhere
 
 A link made on `http://192.168.1.20:8020` only opens on your network, and says so. To make links that work

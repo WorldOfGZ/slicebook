@@ -75,11 +75,12 @@ def _same(before: dict[str, Any], after: dict[str, Any]) -> None:
 def test_a_project_comes_back_as_it_was(admin: Browser) -> None:
     """With its files, its history and its people."""
     before = _full(admin)
+    photo = (folder(before) / "_attachments" / "photo.jpg").stat().st_size
     admin.send("DELETE", f"/projects/{before['id']}")
     assert not folder(before).exists()
     (entry,) = _trash(admin)
     assert (entry["kind"], entry["title"], entry["project"]) == ("project", "Desk lamp", None)
-    assert (entry["size"], entry["deleted_by"]) == (len(CUBE) + len(TALLER), "owner")
+    assert (entry["size"], entry["deleted_by"]) == (len(CUBE) + len(TALLER) + photo, "owner")
     assert _kept() == ["photo.jpg", "v001_bracket.stl", "v002_bracket.stl"]
 
     _restore(admin)

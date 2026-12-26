@@ -1,4 +1,4 @@
-import { DOMWrapper, flushPromises } from '@vue/test-utils';
+import { DOMWrapper, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 
 import { useSession } from '@/stores/session';
@@ -211,7 +211,8 @@ describe('API tokens', () => {
     await open(TokensPage, { role: 'member' });
     await click('New token');
     const [scope, reach, lifetime] = dialog().findAll('select');
-    expect(scope?.findAll('option')).toHaveLength(2);
+    expect(scope?.findAll('option')).toHaveLength(3);
+    expect(dialog().text()).not.toContain('Otherwise it waits on the home page.');
     await scope?.setValue('write');
     await reach?.setValue('p1');
     await lifetime?.setValue('never');
@@ -222,6 +223,27 @@ describe('API tokens', () => {
     await click('I copied it', dialog());
     await click('New token');
     expect(dialog().find('textarea').exists()).toBe(false);
+  });
+
+  it('says where a slicer sends its files', async () => {
+    const requests = serve({
+      'GET /me/tokens': [],
+      'GET /projects': [{ id: 'p1', title: 'Lamp' }],
+      'POST /me/tokens': { token: TOKENS[0], secret: 'sb_secret' },
+    });
+    await open(TokensPage, { role: 'member' });
+    await click('New token');
+    await dialog().get('select').setValue('send');
+    expect(dialog().text()).toContain('Otherwise it waits on the home page.');
+    await submit(dialog().get('form'), 'OrcaSlicer');
+    const asked = requests.find(({ route }) => route === 'POST /me/tokens');
+    expect(asked?.body).toEqual({ name: 'OrcaSlicer', scope: 'send', days: 90, project_id: null });
+    expect(dialog().text()).toContain('In Host Type, choose Octo/Klipper.');
+    // The key is there already.
+    expect(dialog().text()).not.toContain('Make the key');
+    expect(dialog().findAll('textarea').map((one) => one.element.value)).toEqual([
+      `${window.location.origin}/s/send`, 'sb_secret',
+    ]);
   });
 
   it('revokes one', async () => {
@@ -329,11 +351,18 @@ describe('server settings', () => {
   const UPDATES = { enabled: null, checked_at: null, problem: null, installed: '1.0.0', available: null, page: null, releases: [], notes: [] };
   const settings = { trusted_proxies: ['172.18.0.1/32'], audit_days: 45, trash_days: 14, print_journal: true, max_upload_mb: 500, public_address: null };
 
+  const DISKS = {
+    data: { used: 1_200_000_000, free: 45_000_000_000, total: 120_000_000_000, low: false },
+    library: { used: 38_000_000_000, free: 1_200_000_000_000, total: 4_000_000_000_000, low: false },
+    same_disk: false,
+  };
+
   /** A server that keeps what it is told. */
-  const server = () => {
+  const server = (disks: unknown = DISKS) => {
     let kept: unknown = settings;
     return serve({
       'GET /settings': () => ({ settings: kept, seen_address: '192.0.2.7' }),
+      'GET /settings/storage': disks,
       'GET /updates': UPDATES,
       'PUT /settings': (body: unknown) => (kept = body),
       'GET /session': signedIn(),
@@ -399,6 +428,50 @@ describe('server settings', () => {
     expect(requests.find(({ route }) => route === 'PUT /settings')?.body).toEqual({ ...settings, trash_days: 7 });
   });
 
+  /** What the page says of the two folders. */
+  const folders = (wrapper: VueWrapper) =>
+    ['Data', 'Library'].map((name) => {
+      const row = wrapper.findAll('.setting').find((one) => one.get('h3').text() === name);
+      return row?.get('.value').text();
+    });
+
+  it('says what Slicebook takes, and what is left', async () => {
+    server();
+    expect(folders(await open(ServerPage))).toEqual([
+      '1.2 GB taken, 45 GB left of 120 GB',
+      '38 GB taken, 1.2 TB left of 4 TB',
+    ]);
+  });
+
+  it('says once what is left on a disk that both share, and that it fills up', async () => {
+    const full = { free: 4_000_000_000, total: 120_000_000_000, low: true };
+    server({ data: { used: 1_200_000_000, ...full }, library: { used: 38_000_000_000, ...full }, same_disk: true });
+    expect(folders(await open(ServerPage))).toEqual([
+      '1.2 GB taken, 4 GB left of 120 GB This disk is nearly full. The next files may be refused.',
+      '38 GB taken, on the same disk as the data',
+    ]);
+  });
+
+  it('does not wait for a disk that does not answer', async () => {
+    const away = { ...DISKS, library: { used: 38_000_000_000, free: null, total: null, low: false } };
+    let answer: (disks: unknown) => void = () => undefined;
+    server(() => new Promise((resolve) => (answer = resolve)));
+    const wrapper = await open(ServerPage);
+    expect(wrapper.text()).toContain('172.18.0.1/32');
+    expect(folders(wrapper)).toEqual(['Being worked out', 'Being worked out']);
+    answer(away);
+    await flushPromises();
+    expect(folders(wrapper)[1]).toBe('38 GB taken. The disk does not answer.');
+  });
+
+  it('goes on without the disks', async () => {
+    server(fail(503, 'unavailable'));
+    const wrapper = await open(ServerPage);
+    expect(folders(wrapper)).toEqual(['', '']);
+    expect(wrapper.text()).toContain('172.18.0.1/32');
+    expect(wrapper.findAll('.setting [role="alert"]')).toHaveLength(2);
+  });
+
   it('changes the largest file accepted', async () => {
     const requests = server();
     const wrapper = await open(ServerPage);
@@ -412,6 +485,7 @@ describe('server settings', () => {
   it('keeps what was typed when the server refuses it', async () => {
     serve({
       'GET /settings': { settings, seen_address: null },
+      'GET /settings/storage': DISKS,
       'GET /updates': UPDATES,
       'PUT /settings': fail(422, 'invalid_request'),
     });
@@ -423,7 +497,7 @@ describe('server settings', () => {
   });
 
   it('does not show settings it could not read', async () => {
-    serve({ 'GET /settings': fail(503, 'unavailable'), 'GET /updates': UPDATES });
+    serve({ 'GET /settings': fail(503, 'unavailable'), 'GET /settings/storage': DISKS, 'GET /updates': UPDATES });
     const wrapper = await open(ServerPage);
     expect(wrapper.find('button').exists()).toBe(false);
     expect(wrapper.text()).toContain('its database does not respond');

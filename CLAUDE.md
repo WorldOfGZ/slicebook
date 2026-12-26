@@ -51,6 +51,7 @@ ruff format . && ruff check . && pyright
 python scripts/validate_i18n.py && python scripts/check_docs.py
 (cd frontend && npm run lint && npm test && npm run build)
 docker build -t slicebook:e2e --build-arg DEV_UI=1 . && sh docker/check.sh slicebook:e2e
+python scripts/check_update.py slicebook:e2e    # after a migration: updates every published version
 ```
 
 After a visible change: `npm run screenshots` in `e2e/` takes the pictures of the documentation again.

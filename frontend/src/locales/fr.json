@@ -236,6 +236,23 @@
     "title": "Coûts et vente",
     "total": "Coût total"
   },
+  "credit": {
+    "by": "conçu par {name}",
+    "designer": "Qui l'a conçu",
+    "license": "Licence",
+    "license_name": "Nom de la licence",
+    "origin": "Page d'origine",
+    "origin_hint": "Son adresse sur le site où vous l'avez trouvé.",
+    "other": "Une autre",
+    "page": "page d'origine",
+    "reserved": "tous droits réservés",
+    "reserved_long": "Tous droits réservés",
+    "says": "{file} indique : {credit}",
+    "text": "Pour un modèle que vous n'avez pas dessiné vous-même. Les liens publics du projet le montrent aussi : une licence demande souvent de citer l'auteur.",
+    "title": "Auteur et licence",
+    "unknown": "Non précisée",
+    "use": "Reprendre"
+  },
   "errors": {
     "already_set_up": "Cette instance a déjà un compte. Connectez-vous.",
     "changed_meanwhile": "Quelqu'un a modifié cette note entre-temps. Copiez votre texte, rechargez la page, puis réessayez.",
@@ -244,6 +261,7 @@
     "copy_failed": "La base de données n'a pas pu être copiée. Le journal technique dit pourquoi.",
     "csrf_failed": "Cette page n'est plus à jour. Rechargez-la, puis réessayez.",
     "disk_full": "Il n'y a plus assez de place sur le disque du serveur.",
+    "export_too_new": "Ce projet a été exporté par un Slicebook plus récent, et une partie serait perdue ici. Mettez ce Slicebook à jour, puis importez-le.",
     "file_damaged": "Ce fichier a changé sur le disque depuis son envoi. Il n'a pas été restauré.",
     "file_missing": "Ce fichier n'est plus dans la bibliothèque. Quelqu'un l'a peut-être déplacé ou supprimé à la main.",
     "forbidden": "Votre compte ne permet pas de faire cela.",
@@ -357,6 +375,9 @@
     "used_part": "Utilisé",
     "view": "Ce qui est affiché",
     "watch": "À surveiller",
+    "worked": "Réglages qui ont marché",
+    "worked_last": "La dernière : {project}, {date}",
+    "worked_prints": "{n} impression réussie | {n} impressions réussies",
     "zero": "Son prix est à zéro dans {source}. Celui de son filament compte à la place.",
     "zero_of": "Prix à zéro dans {source} : {names}. Celui du filament compte à la place."
   },
@@ -379,6 +400,7 @@
     "content": "Contenu",
     "cost": "Coût",
     "count": "{n} fichier | {n} fichiers",
+    "count_size": "{count}, {size}",
     "delete": "Supprimer le fichier",
     "delete_text": "Il part à la corbeille avec sa version. Vous pourrez l'y retrouver, jusqu'à ce qu'elle se vide. | Il part à la corbeille avec ses {n} versions. Vous pourrez l'y retrouver, jusqu'à ce qu'elle se vide.",
     "delete_title": "Supprimer {name} ?",
@@ -482,6 +504,59 @@
     "sparkle": "Pailletée",
     "translucent": "Translucide"
   },
+  "from_slicer": {
+    "address": "Nom d'hôte, adresse IP ou URL",
+    "after": "Le fichier attend ensuite sur l'accueil, dans {to_sort}, où vous choisissez son projet.",
+    "connection": {
+      "orca": "Connexion",
+      "prusa": "Ajouter une imprimante physique"
+    },
+    "host": "Dans {type}, choisissez {host}. Puis copiez cette adresse et cette clé :",
+    "host_type": "Type d'hôte",
+    "key": "Clé API / Mot de passe",
+    "key_once": "Affichée seulement maintenant. Si vous la perdez, créez-en une autre.",
+    "key_text": "Avec cette clé, le slicer envoie des fichiers en votre nom, et ne peut rien faire d'autre. Elle marche jusqu'à ce que vous la révoquiez, dans {tokens}.",
+    "limit": {
+      "bambu": "Seulement avec une imprimante d'une autre marque que Bambu Lab : pour celles-ci, Bambu Studio cache ce réglage. OrcaSlicer l'a.",
+      "orca": "Avec une imprimante Bambu Lab, cochez d'abord \"Utiliser un hôte d'impression tiers\" dans les réglages de l'imprimante, en affichant les réglages avancés. L'icône de l'étape 1 apparaît alors.",
+      "snapmaker": "Pas avec une Snapmaker U1 : pour celle-ci, Snapmaker Orca cache ce réglage. OrcaSlicer l'a."
+    },
+    "make_key": "Créer la clé",
+    "name": {
+      "orca": "En haut de la fenêtre, tapez un autre nom, par exemple \"Slicebook\". Cela crée une copie de l'imprimante : avec le même nom, la vôtre perdrait l'adresse qu'elle a déjà.",
+      "prusa": "Donnez-lui un nom, par exemple \"Slicebook\"."
+    },
+    "ok": "OK",
+    "open": {
+      "orca": "Choisissez votre imprimante, puis cliquez sur l'icône de signal à côté d'elle, {connection}.",
+      "prusa": "Dans le menu à côté de l'imprimante, choisissez {connection}."
+    },
+    "refused": {
+      "bambu": "Imprimer",
+      "orca": "Envoyer & Imprimer",
+      "prusa": "Télécharger et Imprimer"
+    },
+    "set_up": "Régler l'envoi",
+    "slicer": "Votre slicer",
+    "start": {
+      "orca": "Imprimer",
+      "prusa": "Envoyer à l'imprimante"
+    },
+    "test": {
+      "bambu": "Test",
+      "orca": "Tester",
+      "prusa": "Test"
+    },
+    "text": "Dans l'autre sens, un slicer peut envoyer ici ce qu'il vient de slicer, sans fichier à exporter. C'est à régler une seule fois.",
+    "title": "Envoyer depuis un slicer",
+    "try": "Cliquez sur {test}, puis sur {ok} quand cela marche.",
+    "upload": {
+      "bambu": "Téléverser",
+      "orca": "Envoyer",
+      "prusa": "Télécharger"
+    },
+    "use": "Ensuite, pour chaque fichier : choisissez cette imprimante, slicez, cliquez sur {start}, puis sur {upload} dans la fenêtre qui s'ouvre. Pas sur {refused} : Slicebook ne lance jamais une impression."
+  },
   "front": {
     "later": "Plus tard",
     "sign_in": "Me reconnecter",
@@ -494,7 +569,9 @@
     "backup": "Faite pendant que vous travaillez, sans arrêter Slicebook. Les 7 dernières sont gardées. Ce que vous supprimez y reste jusqu'à ce que de plus récentes les remplacent.",
     "cleaned": "Le fichier d'origine n'est jamais donné : les visiteurs reçoivent une copie sans auteur, identifiant de compte, dates, dossiers de votre ordinateur, noms de vos profils ni adresse d'imprimante.",
     "connection": "En HTTP, quelqu'un sur le même réseau pourrait lire votre mot de passe. Chez vous, c'est à vous d'en juger. Avant d'ouvrir Slicebook à Internet, placez-le derrière un proxy ou un tunnel en HTTPS.",
+    "data": "Le dossier /data : la base de données et ses copies, les images que Slicebook dessine et les fichiers en cours d'envoi.",
     "journal": "Rien n'est noté tout seul : seules les impressions que l'on choisit de noter y figurent. Désactivé, ce qui était noté est conservé, sans être affiché.",
+    "library": "Le dossier /library : vos fichiers avec toutes leurs versions, vos photos et vos notes, corbeille comprise. Ce que vous y avez déposé à la main n'est pas compté.",
     "log_level": "Normal suffit la plupart du temps. Pour comprendre un problème : choisissez Détaillé, refaites ce qui ne marche pas, puis revenez ici. Les lignes les plus anciennes laissent la place aux nouvelles : le disque ne se remplit jamais.",
     "max_upload": "Les fichiers sont envoyés par morceaux : la limite de votre proxy ne compte pas, seule celle-ci s'applique.",
     "personal": "Certains slicers écrivent ces informations dans leurs fichiers. Votre fichier reste tel quel, mais elles sont retirées des copies partagées publiquement.",
@@ -579,6 +656,25 @@
     "text": "Choisissez le nom et le mot de passe qui serviront à vous connecter.",
     "title": "On vous invite"
   },
+  "label": {
+    "code": "QR code de {name}",
+    "count": "Nombre",
+    "first": "Première place",
+    "first_hint": "De 1 à 24, de gauche à droite, pour une planche déjà entamée.",
+    "format": "Format",
+    "format_sheet": "Planche A4, 24 étiquettes de 70 x 37 mm",
+    "format_small": "50 x 30 mm",
+    "format_wide": "62 x 29 mm",
+    "layer": "couche {value}",
+    "leads": "Le code mène à {address}. Sans compte, on n'y voit que la page de connexion.",
+    "local": "Cette adresse ne marche que sur cet ordinateur. Ouvrez Slicebook à l'adresse que votre téléphone utilise, ou donnez une adresse publique dans les réglages.",
+    "nozzle": "buse {value}",
+    "open": "Imprimer une étiquette",
+    "paper": "Dans la fenêtre d'impression, choisissez cette taille de papier, sans marges et à l'échelle 100 %.",
+    "print": "Imprimer",
+    "text": "Pour une boîte ou un objet. Son code ouvre tout ce qu'il faut pour le réimprimer.",
+    "title": "Étiquette"
+  },
   "library": {
     "empty": "Aucun projet pour l'instant",
     "empty_text": "Un projet réunit les fichiers d'un objet, toutes leurs versions, vos notes et vos photos.",
@@ -599,6 +695,7 @@
     "order_changed": "Modifiés récemment",
     "order_created": "Créés récemment",
     "order_name": "De A à Z",
+    "order_size": "Les plus lourds d'abord",
     "scale": "Taille des objets",
     "scale_fitted": "Ajustée",
     "scale_same": "Même échelle",
@@ -789,6 +886,21 @@
     "title": "Photos",
     "untitled": "Photo"
   },
+  "planned": {
+    "add": "Imprimer plus tard",
+    "copies": "Fois à imprimer",
+    "each": "{what} à chaque fois",
+    "empty": "Sur la page d'un projet, choisissez Réimprimer, puis Imprimer plus tard. Un fichier qui n'est pas slicé a ce bouton sur sa page.",
+    "empty_title": "Rien à imprimer",
+    "filament": "Filament pour toute la liste",
+    "remove": "Retirer de la liste",
+    "see": "Voir la liste",
+    "text": "Ce que vous voulez imprimer ensuite. Rien n'est envoyé à une imprimante, et chaque impression réussie que vous notez est retirée.",
+    "there": "Sur la liste, une fois | Sur la liste, {n} fois",
+    "times": "Une fois | {n} fois",
+    "title": "À imprimer",
+    "unknown": "{n} fichier n'est pas slicé : son temps et son filament ne sont pas comptés. | {n} fichiers ne sont pas slicés : leur temps et leur filament ne sont pas comptés."
+  },
   "preferences": {
     "language": "Langue",
     "text": "Dans ce navigateur uniquement",
@@ -902,6 +1014,7 @@
     "good": "La bonne version de {name} est la v{number}",
     "grams": "Filament (g)",
     "hours": "Heures",
+    "journal": "Journal",
     "lost": "Perdu : {part} sur {weight}",
     "lost_failed": "{n} impression ratée | {n} impressions ratées",
     "lost_grams": "Filament perdu (g)",
@@ -941,6 +1054,7 @@
     "title": "Impressions",
     "touch": "Touchez un objet de la plaque pour l'ajouter ou le retirer.",
     "unknown_cost": "coût inconnu",
+    "view": "Ce qui est affiché",
     "what_failed": "Qu'est-ce qui a raté ?",
     "when": "Date",
     "without_cost": "{n} impression n'a pas de coût. | {n} impressions n'ont pas de coût.",
@@ -989,7 +1103,8 @@
     "time_cost": "Temps et coût",
     "time_expected": "{time} prévues",
     "time_last": "{time} la dernière fois",
-    "title": "Réimprimer"
+    "title": "Réimprimer",
+    "worked": "Avec ce filament, {n} impression a réussi à {heats}. Ce fichier demande {own}. | Avec ce filament, {n} impressions ont réussi à {heats}. Ce fichier demande {own}."
   },
   "roles": {
     "admin": "Administrateur",
@@ -1025,21 +1140,28 @@
     "connection_clear": "HTTP, sans chiffrement. À passer en HTTPS avant d'ouvrir à Internet.",
     "connection_device": "HTTP, sans quitter cet appareil",
     "connection_encrypted": "HTTPS, chiffrée",
+    "data": "Données",
     "days": "{count} jours",
     "journal": "Journal d'impressions",
     "journal_off": "Désactivé",
     "journal_on": "Activé",
     "journal_switch": "Proposer de noter les impressions",
+    "library": "Bibliothèque",
     "lifetime": "Effacer les entrées après",
     "max_upload": "Taille maximale d'un fichier",
     "max_upload_mb": "Taille en Mo",
+    "measuring": "Calcul en cours",
     "megabytes": "{count} Mo",
+    "nearly_full": "Ce disque est presque plein. Les prochains fichiers pourraient être refusés.",
+    "no_answer": "{used} pris. Le disque ne répond pas.",
     "no_proxy": "Aucun",
     "no_public_address": "Aucune. Les liens publics reprennent l'adresse de la page.",
     "proxies": "Proxys de confiance",
     "proxies_hint": "Adresses ou réseaux, séparés par des virgules. Le serveur vous voit comme {address} : si c'est votre proxy, ajoutez-le ici.",
     "public_address": "Adresse publique",
     "public_address_hint": "Par exemple https://prints.exemple.fr. Laissez vide pour reprendre l'adresse de la page.",
+    "taken": "{used} pris, {free} libres sur {total}",
+    "taken_together": "{used} pris, sur le même disque que les données",
     "text": "Ces réglages s'appliquent aussitôt, sans redémarrage.",
     "title": "Serveur",
     "trash_days": "Durée de la corbeille",
@@ -1074,6 +1196,7 @@
     "copied": "Je l'ai copié",
     "create": "Créer le lien",
     "created": "créé le {date}",
+    "credited": "L'auteur, la licence et la page que vous avez indiqués sont montrés aussi.",
     "days": "Valable",
     "days_30": "30 jours",
     "days_365": "1 an",
@@ -1092,6 +1215,7 @@
     "gate_set": "Indiquer l'adresse publique",
     "gate_text": "Vous avez ouvert Slicebook en HTTP, sans chiffrement.",
     "gate_title": "Pour partager, passez en HTTPS",
+    "kept": "La licence que vous avez indiquée ne semble pas permettre de donner les fichiers : {license}",
     "lasting": "sans date de fin",
     "link": "Votre lien, affiché seulement maintenant",
     "local": "Cette adresse ne fonctionne que sur votre réseau. Pour un visiteur extérieur, ouvrez Slicebook à son adresse publique et créez le lien depuis là.",
@@ -1112,6 +1236,7 @@
     "share": "Partager",
     "text": "Toute personne qui a un lien voit le projet, sans compte. Retirez ceux qui ne servent plus.",
     "title": "Liens publics",
+    "unnamed": "Un fichier nomme son auteur, et les copies ne le nomment plus. Si la licence demande de le citer, indiquez-le d'abord dans le projet.",
     "until": "jusqu'au {date}",
     "version": "Seulement {name}, v{number}",
     "what": "Ce qui est partagé"
@@ -1139,6 +1264,17 @@
     "stay_on": "Pendant 30 jours après votre dernière visite. À éviter sur un ordinateur partagé.",
     "submit": "Me connecter",
     "title": "Connexion"
+  },
+  "sizes": {
+    "documents": "Documents et autres",
+    "files": "Fichiers 3D",
+    "notes": "Notes",
+    "other_versions": "Autres versions",
+    "photos": "Photos",
+    "pictures": "Images faites par Slicebook",
+    "text": "Ce qui est dans la corbeille n'est pas compté.",
+    "title": "Place prise par le projet",
+    "total": "Total"
   },
   "slicers": {
     "absent": "Absent",
@@ -1280,6 +1416,8 @@
   "spools": {
     "add": "Ajouter une bobine",
     "away": "Les bobines ne répondent pas. L'impression peut être notée sans elles.",
+    "find": "Chercher une bobine",
+    "find_by": "Couleur, marque, matière, place",
     "from_color": "D'après la couleur du fichier.",
     "from_printer": "D'après l'imprimante.",
     "from_use": "D'après sa dernière utilisation.",
@@ -1289,11 +1427,13 @@
     "likely": "Les plus probables",
     "loaded": "Dans l'imprimante : {material}.",
     "none": "Sans bobine",
+    "not_found": "Aucune bobine ne correspond.",
     "others": "Les autres",
     "several": "Les bobines les plus probables sont en tête de liste.",
     "short": "Il ne reste que {weight} sur cette bobine.",
     "spool": "Bobine {number}",
     "title": "Filament",
+    "too_light": "Pas assez",
     "wanted": "Le fichier demande du {material}."
   },
   "status": {
@@ -1332,8 +1472,10 @@
     "scope": "Droits",
     "scope_admin": "Administration",
     "scope_read": "Lecture seule",
+    "scope_send": "Envoyer des fichiers depuis un slicer",
     "scope_write": "Lecture et écriture",
     "secret": "Votre jeton, affiché seulement maintenant",
+    "send_reach": "Avec un seul projet, chaque fichier s'y range tout seul. Sinon, il attend sur l'accueil.",
     "text": "Un jeton permet à un script ou à une autre application d'utiliser Slicebook en votre nom, sans votre mot de passe. Il n'a jamais plus de droits que vous.",
     "title": "Jetons d'API",
     "unused": "jamais utilisé",

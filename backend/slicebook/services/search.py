@@ -1,4 +1,4 @@
-"""Search in titles, descriptions, tags, hardware, file names, comments, notes and links.
+"""Search in titles, descriptions, tags, designers, hardware, file names, comments, notes and links.
 
 A home library is small: reading its texts is fast enough, and there is no index to keep right.
 """
@@ -140,11 +140,18 @@ def _read(db: Session) -> defaultdict[uuid.UUID, _Content]:
 
 
 def _in_project(project: Project, content: _Content, words: list[str]) -> Iterator[Hit]:
-    texts = (project.title, project.description, *project.tags, *content.hardware)
+    texts = (
+        project.title,
+        project.description,
+        *project.tags,
+        project.designer,
+        *content.hardware,
+    )
     if _holds(" ".join(texts), words):
         excerpt = (
             _excerpt(project.description, words)
             or _excerpt(", ".join(content.hardware), words)
+            or _excerpt(project.designer, words)
             or ", ".join(project.tags)
         )
         yield Hit(HitKind.PROJECT, project, project.title, excerpt)

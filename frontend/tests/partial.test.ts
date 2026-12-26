@@ -9,7 +9,7 @@ import { lostOf, numbered } from '@/views/project/pieces';
 import PrintDialog from '@/views/project/PrintDialog.vue';
 import WhatFailed from '@/views/project/WhatFailed.vue';
 
-import { EMPTY, open, serve } from './server';
+import { EMPTY, NOBODY, open, serve, TAKEN } from './server';
 
 vi.mock('@/three/read', () => ({ formatOf: () => undefined }));
 
@@ -27,9 +27,9 @@ const COST: Cost = {
   total: 7.7, currency: 'EUR', parts: { filament: 7, failures: 0.63 }, basis: {}, sale: null, filaments: [],
 };
 const projectOf = (plates: Plate[], prints: Print[] = [], cost: Cost | null = COST): Project => ({
-  id: 'p1', title: 'Figure', description: '', status: 'active', role: 'owner', tags: [], cover: null, folder: 'figure',
+  id: 'p1', title: 'Figure', description: '', status: 'active', role: 'owner', tags: [], cover: null, folder: 'figure', ...NOBODY, size: TAKEN,
   created_at: '2026-12-21T18:00:00Z', updated_at: '2026-12-21T18:00:00Z', notes: [], links: [], hardware: [], complete: EMPTY,
-  made: null, prints, photos: [], members: [],
+  made: null, planned: [], prints, photos: [], members: [],
   files: [{
     id: 'f1', name: 'figure.gcode', role: 'sliced', color: null, cleaned: true, good: null, quantity: 1, yields: 1,
     versions: [{

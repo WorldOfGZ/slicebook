@@ -5,10 +5,11 @@ from collections.abc import Mapping
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, Response
 from starlette.exceptions import HTTPException
 
 from slicebook.core.errors import AppError, ErrorCode
+from slicebook.core.http import SEND_PREFIX
 from slicebook.core.logging import get_logger
 from slicebook.schemas.common import ApiError, FieldError
 
@@ -38,9 +39,12 @@ def _tell_the_log(request: Request, **why: str) -> None:
     request.state.why = why
 
 
-async def _app_error(request: Request, exc: Exception) -> JSONResponse:
+async def _app_error(request: Request, exc: Exception) -> Response:
     assert isinstance(exc, AppError)  # noqa: S101 - registered for this type only
     _tell_the_log(request, code=exc.code.value)
+    if request.url.path.startswith(SEND_PREFIX):
+        # A slicer shows the whole answer to who pressed its button.
+        return PlainTextResponse(exc.message, exc.status_code, exc.headers)
     return _response(exc.status_code, ApiError(code=exc.code, message=exc.message), exc.headers)
 
 

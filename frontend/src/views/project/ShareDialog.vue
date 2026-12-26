@@ -16,9 +16,10 @@ import UiSecret from '@/components/UiSecret.vue';
 import UiSelect from '@/components/UiSelect.vue';
 import UiSwitch from '@/components/UiSwitch.vue';
 
+import { keepsFiles, RESERVED } from '@/licenses';
 import { useSession } from '@/stores/session';
 
-import type { Chosen } from './files';
+import { type Chosen, currentOf } from './files';
 
 /** Creates a public link to a project, says what it shows, and withdraws those that exist. */
 const DAYS = ['7', '30', '365', 'never'] as const;
@@ -52,12 +53,30 @@ const targets = computed(() => {
 });
 const lives = computed(() => DAYS.map((value) => ({ value, label: t(`shares.days_${value}`) })));
 
+const given = computed<Chosen[]>(() => {
+  if (what.value === 'version' && props.chosen) return [props.chosen];
+  return props.project.files.flatMap((file) => {
+    const version = currentOf(file);
+    return version ? [{ file, version }] : [];
+  });
+});
 /** What leaves as it is. People decide, knowing it. */
 const asTheyAre = computed(() =>
-  (what.value === 'version' && props.chosen ? [props.chosen.file] : props.project.files)
-    .filter(({ cleaned }) => !cleaned)
-    .map((file) => file.name),
+  given.value.filter(({ file }) => !file.cleaned).map(({ file }) => file.name),
 );
+/** A licence often asks to name the author, whom the copies do not name any more. */
+const credited = computed(() => !!(props.project.designer || props.project.license || props.project.origin));
+const unnamed = computed(
+  () =>
+    !props.project.designer &&
+    given.value.some(({ file, version }) => file.cleaned && version.details?.personal?.includes('author')),
+);
+/** The name of a licence that keeps the files to whoever got them. */
+const kept = computed(() => {
+  const { license } = props.project;
+  if (!keepsFiles(license)) return undefined;
+  return license === RESERVED ? t('credit.reserved') : license;
+});
 
 const path = computed(() => ({ path: { project_id: props.project.id } }));
 const load = () =>
@@ -121,6 +140,9 @@ async function create(): Promise<void> {
           {{ t('shares.cleaned') }}
           <HelpTip topic="cleaned" :subject="t('shares.cleaned')" />
         </p>
+        <p v-if="credited">{{ t('shares.credited') }}</p>
+        <p v-if="unnamed">{{ t('shares.unnamed') }}</p>
+        <p v-if="kept"><strong>{{ t('shares.kept', { license: kept }) }}</strong></p>
         <p v-if="asTheyAre.length"><strong>{{ t('shares.not_cleaned', { names: asTheyAre.join(', ') }) }}</strong></p>
       </div>
       <UiSelect v-model="days" :label="t('shares.days')" :options="lives" />
