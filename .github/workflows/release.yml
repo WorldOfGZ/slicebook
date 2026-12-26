@@ -92,6 +92,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The notes show the pictures that came since the version before.
+          fetch-depth: 0
+      # The one that the server is written for: its code reads the changelog.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+      # Before anything is published, in case the changelog says nothing.
+      - name: Write the release notes
+        run: python scripts/release_notes.py "$VERSION" > release_notes.md
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -106,16 +115,11 @@ jobs:
           if [ "$major" != 0 ]; then tags+=("$major"); fi
           docker buildx imagetools create "${tags[@]/#/--tag=$GHCR_IMAGE:}" \
             "$GHCR_IMAGE:build-amd64" "$GHCR_IMAGE:build-arm64"
-      - name: Write the release notes
-        run: |
-          {
-            python3 scripts/changelog_release.py --extract
-            printf '\n\n## Image\n\n    docker pull %s:%s\n' "$GHCR_IMAGE" "$VERSION"
-          } > release_notes.md
       - uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
+          name: Slicebook ${{ env.VERSION }}
           body_path: release_notes.md
-          # Opens a discussion about the release. The category must exist under that name.
+          # Opens a discussion with the same title and text. The category must exist under that name.
           discussion_category_name: Announcements
 
   cleanup:

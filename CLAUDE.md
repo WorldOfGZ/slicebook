@@ -47,7 +47,7 @@ From the root, with the virtual environment in `.venv` (see `CONTRIBUTING.md`):
 
 ```bash
 ruff format . && ruff check . && pyright
-(cd backend && pytest)
+python scripts/test_backend.py    # the whole suite in parts. For one file: cd backend && pytest tests/...
 python scripts/validate_i18n.py && python scripts/check_docs.py
 (cd frontend && npm run lint && npm test && npm run build)
 docker build -t slicebook:e2e --build-arg DEV_UI=1 . && sh docker/check.sh slicebook:e2e

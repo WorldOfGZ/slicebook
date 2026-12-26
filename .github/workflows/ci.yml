@@ -29,8 +29,8 @@ jobs:
       - run: ruff check .
       # pyrightconfig.json names the local .venv, which CI does not have.
       - run: pyright --pythonpath "$(which python)"
-      - run: pytest
-        working-directory: backend
+      # The whole suite, in parts that run at the same time.
+      - run: python scripts/test_backend.py
       - run: python scripts/validate_i18n.py
 
   frontend:
