@@ -407,3 +407,57 @@ test('a project says what is missing, and what its prints without a cost came to
   // Left as it was for the tests that come next.
   await call('PUT', '/integrations/cost', { enabled: false });
 });
+
+test('a price is written once, for every project that takes the item', async ({ page, checkAccessibility }) => {
+  const mark = Date.now().toString(36);
+  const screw = `M3 x 12 ${mark}`;
+  await page.goto('/settings/integrations');
+  const cost = page.getByRole('switch', { name: 'Cost' });
+  await cost.click();
+  await expect(cost).toBeChecked();
+
+  await page.goto('/projects/articles');
+  await page.getByRole('button', { name: 'New item' }).click();
+  const form = page.getByRole('dialog', { name: 'New item' });
+  await form.getByLabel('Name').fill(screw);
+  await form.getByLabel('Price paid, in EUR').fill('6');
+  await form.getByLabel('For how many').fill('100');
+  await expect(form).toContainText('€0.06 each');
+  await checkAccessibility();
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('complementary', { name: 'Chosen item' })).toContainText(/€0\.06 each\s*€6\.00 for 100/);
+
+  const list = page.getByRole('region', { name: 'Parts list' });
+  const supplies = page.getByRole('dialog', { name: 'Add supplies' });
+  for (const title of [`Shelf ${mark}`, `Lamp ${mark}`]) {
+    await createProject(page, title);
+    await list.getByRole('button', { name: 'Add supplies' }).click();
+    await supplies.getByLabel('Find an item').fill(mark);
+    await supplies.getByRole('button', { name: `One more: ${screw}` }).click();
+    await supplies.getByLabel(`How many: ${screw}`).fill('10');
+    await supplies.getByLabel(`How many: ${screw}`).press('Tab');
+    await expect(supplies).toContainText('€0.60 for each object');
+    await supplies.getByRole('button', { name: 'Add to the project' }).click();
+    await expect(list.getByRole('listitem').filter({ hasText: screw })).toContainText(/€0\.06 each.*€0\.60/);
+  }
+  // The shop asks for more: said from one project, it counts in the other one.
+  await list.getByRole('button', { name: `Change: ${screw}` }).click();
+  await page.getByRole('dialog', { name: screw }).getByRole('button', { name: 'Change the item' }).click();
+  const edited = page.getByRole('dialog', { name: 'Change the item' });
+  await expect(edited).toContainText('The cost of 2 projects follows this price.');
+  await edited.getByLabel('Price paid, in EUR').fill('9');
+  await edited.getByRole('button', { name: 'Save' }).click();
+  await expect(edited).toBeHidden();
+  // Back where one was: how many the project takes.
+  await page.keyboard.press('Escape');
+  await expect(list.getByRole('listitem').filter({ hasText: screw })).toContainText('€0.90');
+  await page.goto('/projects');
+  await page.getByRole('link', { name: `Shelf ${mark}` }).click();
+  await expect(list.getByRole('listitem').filter({ hasText: screw })).toContainText('€0.90');
+  await checkAccessibility();
+
+  // Left as it was for the tests that come next.
+  await page.goto('/settings/integrations');
+  await cost.click();
+  await expect(cost).not.toBeChecked();
+});

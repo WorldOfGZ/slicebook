@@ -48,6 +48,13 @@ export function useMeasures() {
     /** The price of one unit: a kWh costs 0.1985. */
     rate: (value: number, currency: string) =>
       new Intl.NumberFormat(locale.value, { style: 'currency', currency, maximumFractionDigits: 4 }).format(value),
+    /** What one costs when a hundred are bought at once: 0.035, which cents alone would call 0.04. */
+    each: (value: number, currency: string) =>
+      new Intl.NumberFormat(locale.value, {
+        style: 'currency',
+        currency,
+        ...(value > 0 && value < 0.1 && { maximumFractionDigits: value < 0.01 ? 4 : 3 }),
+      }).format(value),
     /** What something was bought for, without cents that nobody typed: "1000 €". */
     price: (value: number, currency: string) =>
       new Intl.NumberFormat(locale.value, { style: 'currency', currency, trailingZeroDisplay: 'stripIfInteger' }).format(value),

@@ -23,6 +23,8 @@ _TOLD: dict[str, str] = {
         name: "contributions"
         for name in (
             "account_links",
+            "article_categories",
+            "articles",
             "file_versions",
             "files",
             "hardware",
@@ -92,6 +94,9 @@ def test_the_export_tells_everything_that_someone_made(
     """With what they wrote, whether it is in a project or in the trash."""
     alice = invite("alice")
     invite("bob")
+    # Every account sees them, whatever becomes of the projects.
+    bearing = {"name": "Bearing 608", "category": "Bearings", "shape": "bearing"}
+    assert alice.send("POST", "/articles", bearing).status_code == 201
     project = new_project(alice, description="On the desk")
     path = f"/projects/{project['id']}"
     _work(alice, project)
@@ -110,6 +115,9 @@ def test_the_export_tells_everything_that_someone_made(
         ("planned", "Desk lamp", "bracket.stl, v1", "", False),
         ("upload", None, "", "", False),
         ("access", "Desk lamp", "", "", False),
+        ("article", None, "Screw", "", False),
+        ("article", None, "Bearing 608", "", False),
+        ("category", None, "Bearings", "", False),
     ]
     export = _export(alice)
     assert sorted(_made(export), key=str) == sorted(kept, key=str)
@@ -129,7 +137,9 @@ def test_the_export_tells_everything_that_someone_made(
     deleted = _made(_export(alice))
     for kind, *words, _in_trash in kept:
         # What waits to be printed, and an upload that is not complete, go with their file.
-        if kind not in {"planned", "upload", "file", "version"}:
+        if kind in {"article", "category"}:
+            assert (kind, *words, False) in deleted
+        elif kind not in {"planned", "upload", "file", "version"}:
             assert (kind, *words, True) in deleted, kind
 
 
@@ -153,6 +163,7 @@ def test_every_kind_is_tested() -> None:
     assert {kind.value for kind in Kind} == {
         *("project", "access", "file", "version", "note", "photo", "link", "print", "hardware"),
         *("planned", "upload", "deletion", "account", "invitation", "printer", "setting"),
+        *("article", "category"),
     }
 
 
@@ -171,8 +182,10 @@ def test_a_project_that_someone_left_keeps_its_words(
     admin.send("DELETE", f"{path}/members/{_id(admin, 'alice')}")
     export = _export(alice)
     assert export["contributions"]
+    # Every account sees the articles.
     assert {(one["project"], one["name"], one["text"]) for one in export["contributions"]} == {
-        (None, "", "")
+        (None, "", ""),
+        (None, "Screw", ""),
     }
     assert "Private plans" not in str(export["contributions"])
 

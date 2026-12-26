@@ -109,5 +109,5 @@ machine) can be taken while it runs, if `data` is in it as one piece.
 
 Each project folder also holds its history, in `_slicebook.json`. If `data` is lost with its copies, start with a new instance and
 an empty library, copy the old project folders into `library/_import`, and
-[import them](library.md#import-folders). Files, versions, comments, notes, photos, links, tags, hardware and prints
+[import them](library.md#import-folders). Files, versions, comments, notes, photos, links, tags, supplies and prints
 come back. Accounts, public links and settings do not.

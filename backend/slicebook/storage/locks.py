@@ -10,6 +10,8 @@ from weakref import WeakValueDictionary
 LIBRARY = uuid.UUID(int=0)
 # For what decides who runs the instance.
 ACCOUNTS = uuid.UUID(int=2)
+# For the articles that projects share. It may be taken with a project held, and never before one.
+ARTICLES = uuid.UUID(int=3)
 
 _guard = Lock()
 _locks: WeakValueDictionary[uuid.UUID, Lock] = WeakValueDictionary()

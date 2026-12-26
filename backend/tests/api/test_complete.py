@@ -122,9 +122,11 @@ def test_hardware_is_corrected_deleted_and_brought_back(admin: Browser) -> None:
     assert one["name"] == "M3 screw"
     path = f"/projects/{project['id']}/hardware/{one['id']}"
     body = {"name": "M4 screw", "quantity": 3}
-    changed = {"id": one["id"], **body, "price": None}
-    assert admin.send("PUT", path, body).json() == changed
-    assert manifest(project)["hardware"] == [{**body, "price": None}]
+    changed = admin.send("PUT", path, body).json()
+    assert changed == {**one, **body, "article_id": changed["article_id"], "price": None}
+    assert changed["article_id"] != one["article_id"]
+    about = {"pack": 1, "reference": "", "link": "", "category": "", "shape": None}
+    assert manifest(project)["hardware"] == [{**body, "price": None, **about}]
     assert admin.send("DELETE", path).status_code == 204
     assert (reload(admin, project)["hardware"], manifest(project)["hardware"]) == ([], [])
     (entry,) = admin.send("GET", "/trash").json()
@@ -156,25 +158,23 @@ def test_hardware_makes_sense(admin: Browser, body: dict[str, Any]) -> None:
     )
 
 
-def test_what_was_typed_elsewhere_is_proposed(
-    admin: Browser, invite: Callable[..., Browser]
-) -> None:
-    """With its last price, and only from the projects that one can see."""
+def test_what_was_typed_elsewhere_is_known(admin: Browser, invite: Callable[..., Browser]) -> None:
+    """The same thing whatever its case, with its last price, and to every account."""
     lamp, hook = new_project(admin), new_project(admin, "Wall hook")
     _add(admin, lamp, name="M3 screw", price=0.05)
     _add(admin, lamp, name="Bearing 608", price=1.2)
     _add(admin, hook, name="m3 SCREW", price=0.07)
     # Without a price, the one before still says something.
     _add(admin, hook, name="M3 Screw", price=None)
-    assert admin.send("GET", "/hardware").json() == [
-        {"name": "Bearing 608", "price": 1.2},
-        {"name": "M3 Screw", "price": 0.07},
-    ]
+    known = [{"name": "Bearing 608", "price": 1.2}, {"name": "M3 screw", "price": 0.07}]
+    assert admin.send("GET", "/hardware").json() == known
+    # Twice in one project is once, with both.
+    screw, (same,) = reload(admin, lamp)["hardware"][0], reload(admin, hook)["hardware"]
+    assert same == {**screw, "id": same["id"], "quantity": 16, "price": 0.07}
     guest = invite("guest")
-    assert guest.send("GET", "/hardware").json() == []
+    assert guest.send("GET", "/hardware").json() == known
     member = {"username": "guest", "role": "viewer"}
     assert admin.send("PUT", f"/projects/{hook['id']}/members", member).status_code == 200
-    assert guest.send("GET", "/hardware").json() == [{"name": "M3 Screw", "price": 0.07}]
     refused = guest.send("POST", f"/projects/{hook['id']}/hardware", {"name": "a", "quantity": 1})
     assert refused.status_code == 403
 

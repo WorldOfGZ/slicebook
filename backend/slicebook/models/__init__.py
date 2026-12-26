@@ -9,6 +9,7 @@ from slicebook.models.account import (
     User,
     WebSession,
 )
+from slicebook.models.article import Article, ArticleCategory, ArticleShape
 from slicebook.models.audit import AuditAction, AuditEntry
 from slicebook.models.base import Base
 from slicebook.models.integration import IntegrationConfig
@@ -44,6 +45,9 @@ __all__ = [
     "AccountLink",
     "Analysis",
     "ApiToken",
+    "Article",
+    "ArticleCategory",
+    "ArticleShape",
     "AuditAction",
     "AuditEntry",
     "Base",

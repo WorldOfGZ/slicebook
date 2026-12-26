@@ -22,6 +22,8 @@
   /* Lines */
   --line: light-dark(#b0b7b9, #4b5459);
   --line-control: light-dark(#626a6e, #98a1a5);
+  /* The inside of a cabinet, behind its drawers */
+  --recess: light-dark(#b0b7b9, #1d2123);
 
   /* The main action of a screen, and the current item. A fill, never a text colour. */
   --action: #f2b71c;
@@ -46,6 +48,13 @@
   /* QR codes, the same in both themes */
   --qr-ink: #000000;
   --qr-paper: #ffffff;
+
+  /* Drawings of articles, the same in both themes: matte metal, its outline and its holes */
+  --metal: #8b9498;
+  --metal-light: #a9b1b4;
+  --metal-dark: #737c80;
+  --metal-line: #626a6e;
+  --metal-hole: #3f464a;
 
   /* Type */
   --font: 'Archivo Variable', 'Helvetica Neue', Arial, sans-serif;

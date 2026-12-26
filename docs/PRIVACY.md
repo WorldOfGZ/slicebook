@@ -32,11 +32,12 @@ All of it is in `/data`, in the database unless stated otherwise. Files, notes a
 | People of a project, and their role | Decide who sees it. Its people and the administrators read these names. | Until they are taken out, or the account is deleted |
 | The name a file had when it was sent as a version of another one | Find it again under the name it has on a computer. Not shown on public pages. | Until the version is deleted |
 | Who sent a version | Tell a team who to ask. Shown with the username of the moment. | Until the version is deleted, see the next line |
-| Who made each project, file, note, photo, link, print and line of hardware, who asked for a print, and who let someone in | Give everyone [their data](#export-and-deletion). Not shown, except in the lines of this list that say so | As long as the thing itself. Once the account is deleted, an identifier without a name is left. It says nothing but when the account was created |
+| Who made each project, file, note, photo, link, print, item and category of the supplies, who took one in a project, who asked for a print, and who let someone in | Give everyone [their data](#export-and-deletion). Not shown, except in the lines of this list that say so | As long as the thing itself. Once the account is deleted, an identifier without a name is left. It says nothing but when the account was created |
 | The author of a model, its licence and its page, **only when someone wrote them** in the project. Shown to its people and on its public links, written in its `_slicebook.json` and in its export. A 3MF may propose the name of its author: it is read when someone opens the window, and not kept | Name who made it, as many licences ask | Until someone empties it, or the project is erased |
 | Files, notes, links | What Slicebook is for. Kept as they were sent: a 3MF may name its author. | Until they are deleted, then in the trash |
 | What a note said before each change, and when. **Not who changed it.** Shown to those who can change the note, and never on a public page, in an export or in `/library` | Bring back a paragraph that was deleted | Until the note is erased, or someone empties its history |
-| Hardware of a project: name, quantity, price. The names and the last prices are proposed to the people of that project in their other ones. Never on a public page | Know what a complete object takes, and costs | Until it is deleted, then in the trash |
+| Supplies: name, category, reference, link, price. **Every account sees them**, with the projects that take them among those that it sees, and only how many others do. What was typed in a project before 0.5 is on this list too. Never on a public page. The server does not visit the link | Say once, for every project, what something is and costs | Until someone deletes it, once no project takes it |
+| What a project takes of the supplies, and how many. Never on a public page | Know what a complete object takes, and costs | Until it is deleted, then in the trash, with what was known of it |
 | What a sliced file says: time, filament, printer, the names of the objects of each plate, their weight and their outline, a fingerprint of the picture of each plate, and **which kinds of personal data it holds** (account, author, dates, folders, names of profiles). That data is not copied, except the next line. | Show it, and warn before sharing | Until the version is deleted |
 | The settings of a print, with the **names of the profiles** it was sliced with, which people sometimes name after themselves. Only the people of the project read them | Print again, and tell what changed | Until the version is deleted |
 | Pictures, sizes and light copies of objects, in `/data/pictures`. A light copy holds a shape and colours, nothing else. | Show the library, and large objects on small devices | Until the version is erased |
@@ -109,7 +110,7 @@ delete their account.
 
 The download is a JSON file. It holds the account, its sessions, tokens and links, the files without a project, the projects that it
 belongs to, what the activity log says about it, and each thing that the person made: projects, files, versions, notes, photos, prints,
-hardware, and what they put in the trash, with their words and the dates. Two things are left out. The words of a project that the
+supplies, and what they put in the trash, with their words and the dates. Two things are left out. The words of a project that the
 person does not see any more, since others may have written them. And the names and addresses of other people. The files
 themselves come with the export of a project.
 

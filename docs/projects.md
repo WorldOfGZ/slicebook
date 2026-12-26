@@ -49,7 +49,7 @@ files say is not kept.
 
 [Public links](sharing.md#author-and-licence) show them too.
 
-The search bar, at the top of every page, looks in titles, tags, authors, files, hardware, comments, notes and links. All the words
+The search bar, at the top of every page, looks in titles, tags, authors, files, supplies, comments, notes and links. All the words
 must be there, in any order, with or without accents: `lamp arm` finds the arm of the lamp.
 
 ## Files
@@ -130,7 +130,7 @@ Cura only gives the height of its layers. A 3MF that you save in PrusaSlicer has
 A lamp takes four times one plate, once another, and eight screws. **Parts list**, between the photos and the links of a project, adds
 up what one complete object takes. **See what it takes**, under the cost of a sliced file, leads to it.
 
-![A complete object: how many times each file is printed, the hardware, and what all of it costs](images/complete.webp)
+![A complete object: how many times each file is printed, the supplies, and what all of it costs](images/complete.webp)
 
 **Change**, on the line of a file, asks what this file is to one object. **Change the file**, in the menu of a file, asks it too.
 
@@ -150,12 +150,38 @@ one of the two. The files that were there before this rule are left as they are.
 Printing the same file ten times changes nothing to it: that makes ten objects, and Slicebook never takes it for one that needs ten
 prints.
 
-- **Add hardware** writes down what is not printed: screws, magnets, a bulb. Give it a quantity and, if you know it, the price of one.
-  A name that you typed in another project is proposed, with its price. There is no stock to keep.
-- With [Cost](integrations.md#cost) switched on, the total says what an object costs and what it sells for. An article without a price says so on
+- **Add supplies** takes what is not printed: screws, magnets, a bulb. Press **+** on each item as many times as an object needs it, or type the
+  number, then **Add to the project**. What you look for and is not there can be described right away.
+- **Change**, on the line of an item, says how many an object takes. **Change the item**, in the same window, changes its name or its price for
+  [every project](#supplies).
+- With [Cost](integrations.md#cost) switched on, the total says what an object costs and what it sells for. An item without a price says so on
   its line, and is not counted.
 
-Only sliced files have a time, a weight and a cost. Public links show neither quantities nor hardware.
+Only sliced files have a time, a weight and a cost. Public links show neither quantities nor supplies.
+
+## Supplies
+
+What you buy ready made is described once, and serves in every project. **Supplies**, at the top of **Projects**, shows all of it as drawers, one row
+for each category. That view comes with the first item, which you can describe from the **Parts list** of a project.
+
+![Supplies in their drawers, and the card of a screw with its price and its projects](images/supplies.webp)
+
+Open a drawer to see what an item costs, where it is bought and which projects take it. **Change** corrects it, and **New item** describes another one:
+
+- **Name**: what it is and its size, such as `M3 x 12 screw` or `6 x 3 mm magnet`. The drawing follows the size, and a drawer leaves out the word
+  that its category says already. A name is there once, whatever its capitals, its accents and its spaces.
+- **Category**: any word of yours. A new one gets a drawing from its name, and you can choose another among twelve. **Change**, next to a
+  category, renames it or changes its drawing. It goes away with its last item.
+- **Reference** and **Link**: what the shop calls it, and where to buy it again. Both are optional. Slicebook never opens the link by itself.
+- **Price paid** and **For how many**: 6 for a box of 100, and Slicebook works out the price of one. They are there once
+  [Cost](integrations.md#cost) is switched on.
+
+A new price counts at once in every project that takes the item. Prints that were written down do not change.
+
+An item that a project takes cannot be deleted: remove it from the project first. There is no stock to keep.
+
+Everyone who has an account sees the supplies and their prices, and those who can only view cannot change them. An item names the projects that you
+see. Of the others, it only says how many there are.
 
 ## Versions
 

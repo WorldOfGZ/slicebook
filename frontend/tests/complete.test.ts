@@ -2,7 +2,7 @@ import { DOMWrapper, flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { Cost, Project, ProjectFile, Version } from '@/api/client';
+import type { Article, Articles, Cost, Project, ProjectFile, Version } from '@/api/client';
 import { router } from '@/router';
 import { useSession } from '@/stores/session';
 import ProjectView from '@/views/project/ProjectView.vue';
@@ -27,8 +27,16 @@ const file = (name: string, role: ProjectFile['role'], quantity: number, yields 
   id: name, name, role, color: null, cleaned: true, good: null, quantity, yields, versions,
 });
 const counted = (name: string, seconds: number, grams: number, total: number | null) => ({ file_id: name, number: 1, seconds, grams, total });
-const SCREW = { id: 'h1', name: 'M3 screw', quantity: 8, price: 0.05 };
-const MAGNET = { id: 'h2', name: 'Magnet', quantity: 2, price: null };
+const SCREW = { id: 'h1', article_id: 'screw', name: 'M3 screw', quantity: 8, price: 0.05, reference: 'DIN 912', link: 'https://www.screws.example/m3' };
+const MAGNET = { id: 'h2', article_id: 'magnet', name: 'Magnet', quantity: 2, price: null, reference: '', link: '' };
+const article = (id: string, name: string, more: Partial<Article> = {}): Article => ({
+  id, name, category_id: null, reference: '', link: '', price: null, pack: 1, each: null, uses: [], elsewhere: 0, ...more,
+});
+const BEARING = article('bearing', 'Bearing 608', { price: 1.2, each: 1.2 });
+const ARTICLES: Articles = {
+  articles: [article('screw', 'M3 screw', { price: 5, pack: 100, each: 0.05, uses: [{ project_id: 'p1', project: 'Lamp', quantity: 8 }] }), article('magnet', 'Magnet'), BEARING],
+  categories: [], currency: 'EUR',
+};
 const FILES = [file('arm.gcode', 'sliced', 4), file('base.gcode', 'sliced', 1), file('trial.gcode', 'sliced', 0), file('arm.stl', 'mesh', 1)];
 const COMPLETE = {
   files: [counted('arm.gcode', 37440, 164.8, 3.28), counted('base.gcode', 9360, 41.2, 0.82)],
@@ -41,7 +49,7 @@ async function visit(more: Partial<Project> = {}, routes: Parameters<typeof serv
     created_at: '2026-12-21T18:00:00Z', updated_at: '2026-12-21T18:00:00Z', files: FILES, notes: [], photos: [], links: [], prints: [],
     hardware: [SCREW, MAGNET], complete: COMPLETE, made: null, planned: [], members: [{ user_id: 'owner-id', username: 'owner', role: 'owner' }], ...more,
   };
-  const requests = serve({ 'GET /projects/p1': project, 'GET /hardware': [], ...routes });
+  const requests = serve({ 'GET /projects/p1': project, 'GET /articles': ARTICLES, ...routes });
   setActivePinia(createPinia());
   useSession().apply(signedIn());
   await router.push('/projects/p1');
@@ -72,6 +80,14 @@ const field = (label: string) => {
   if (!found) throw new Error(`no field "${label}"`);
   return dialog().get<HTMLInputElement>(`#${found.attributes('for')}`);
 };
+/** In the window that adds articles */
+const drawer = (name: string) => {
+  const found = dialog().findAll('.drawer').find((one) => one.get('.visually-hidden').text() === name);
+  if (!found) throw new Error(`no drawer "${name}"`);
+  return found;
+};
+const many = (name: string, what = 'How many') => drawer(name).get<HTMLInputElement>(`[aria-label="${what}: ${name}"]`);
+const bar = () => dialog().get('.bar').text();
 /** The answers of what a file is to an object: the chosen one, its number and what it means. */
 const answer = () => {
   const chosen = dialog().findAll<HTMLInputElement>('[type="radio"]').find(({ element }) => element.checked);
@@ -91,7 +107,7 @@ describe('a complete object', () => {
       '4 x | arm.gcode | 10 h 24 min, 165 g | €3.28',
       '1 x | base.gcode | 2 h 36 min, 41 g | €0.82',
       '0 x | trial.gcode | Not counted',
-      '8 x | M3 screw | €0.05 each | €0.40',
+      '8 x | M3 screw | €0.05 each, ref. DIN 912, screws.example | €0.40',
       '2 x | Magnet | No price',
       'Total | 13 h 00 min, 206 g | €4.50',
       '€9.00',
@@ -122,12 +138,15 @@ describe('a complete object', () => {
 
   it('says how many, without a word of money, while nothing works costs out', async () => {
     const free = { ...COMPLETE, files: COMPLETE.files.map((one) => ({ ...one, total: null })), total: null, price: null, currency: null };
-    await visit({ complete: free });
+    await visit({ complete: free }, { 'GET /articles': { ...ARTICLES, currency: null } });
     expect(lines()).toEqual([
-      '4 x | arm.gcode | 10 h 24 min, 165 g', '1 x | base.gcode | 2 h 36 min, 41 g', '0 x | trial.gcode | Not counted', '8 x | M3 screw', '2 x | Magnet', 'Total | 13 h 00 min, 206 g',
+      '4 x | arm.gcode | 10 h 24 min, 165 g', '1 x | base.gcode | 2 h 36 min, 41 g', '0 x | trial.gcode | Not counted', '8 x | M3 screw | ref. DIN 912, screws.example', '2 x | Magnet', 'Total | 13 h 00 min, 206 g',
     ]);
-    await click('Add hardware');
-    expect(dialog().findAll('label').map((one) => one.text())).toEqual(['Name', 'Quantity']);
+    await click('Add supplies');
+    await click('One more: Magnet', dialog());
+    expect(dialog().text()).not.toMatch(/€|price/i);
+    await click('New item', dialog());
+    expect(dialog().findAll('label').map((one) => one.text())).toEqual(['Name', 'Category', 'Reference', 'Link']);
   });
 
   it('is only an invitation while a single print makes it all', async () => {
@@ -179,7 +198,7 @@ describe('a complete object', () => {
     await visit({ files: [], hardware: [], complete: EMPTY });
     expect(lines()).toEqual([]);
     expect(list()?.text()).toContain('Screws, inserts, magnets');
-    expect(list()?.text()).toContain('Add hardware');
+    expect(list()?.text()).toContain('Add supplies');
   });
 
   it('shows everything and changes nothing for someone who can only look', async () => {
@@ -188,50 +207,113 @@ describe('a complete object', () => {
     expect(list()?.findAll('button').map((one) => one.attributes('aria-label') ?? one.text())).toEqual([]);
   });
 
-  it('proposes what was typed for another project, with its price', async () => {
-    const requests = await visit({}, {
-      'GET /hardware': [{ name: 'Bearing 608', price: 1.2 }, { name: 'Glue', price: null }], 'POST /projects/p1/hardware': SCREW,
-    });
-    await click('Add hardware');
-    expect(dialog().findAll('option').map((one) => one.attributes('value'))).toEqual(['Bearing 608', 'Glue']);
-    await field('Name').setValue('Bearing 608');
-    expect(field('Price of one, in EUR').element.value).toBe('1.2');
-    // A price that someone typed stays.
-    await field('Price of one, in EUR').setValue('0.9');
-    await field('Name').setValue('Glue');
-    await field('Name').setValue('Bearing 608');
-    await field('Quantity').setValue('2');
-    await save();
-    expect(requests.find(({ route }) => route === 'POST /projects/p1/hardware')?.body).toEqual({ name: 'Bearing 608', quantity: 2, price: 0.9 });
+  it('takes several articles of the list in one go', async () => {
+    const requests = await visit({}, { 'POST /projects/p1/articles': [] });
+    await click('Add supplies');
+    expect(dialog().text()).toContain('Nothing chosen');
+    // What is there already is said, and what is chosen comes on top of it.
+    expect(drawer('M3 screw').text()).toContain('8 in the project');
+    expect(drawer('Bearing 608').text()).not.toContain('in the project');
+    await click('One more: M3 screw', dialog());
+    await click('One more: M3 screw', dialog());
+    await click('One more: Magnet', dialog());
+    expect(bar()).toContain('2 items');
+    expect(bar()).toContain('€0.10 for each object, 1 without a price');
+    await many('M3 screw').setValue('4');
+    await many('Magnet').setValue('many');
+    expect(many('Magnet').element.value).toBe('1');
+    await many('Bearing 608', 'One more').trigger('click');
+    // Gone with its number, and the keyboard goes on from the button that stays.
+    await click('One less: Bearing 608', dialog());
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('One more: Bearing 608');
+    await click('Add to the project', dialog());
+    expect(requests.find(({ route }) => route === 'POST /projects/p1/articles')?.body).toEqual([
+      { article_id: 'screw', quantity: 4 }, { article_id: 'magnet', quantity: 1 },
+    ]);
     expect(closed()).toBe(true);
+    // The page reads the project again.
+    expect(requests.at(-1)?.route).toBe('GET /projects/p1');
   });
 
-  it('can be typed without that help', async () => {
-    const requests = await visit({}, { 'GET /hardware': fail(500, 'internal'), 'POST /projects/p1/hardware': SCREW });
-    await click('Add hardware');
-    await field('Name').setValue('Glue');
+  it('says a price of less than a cent, and a number that is not too large', async () => {
+    await visit({}, { 'GET /articles': { ...ARTICLES, articles: [{ ...ARTICLES.articles[0], price: 0.4, pack: 100, each: 0.004 }] } });
+    await click('Add supplies');
+    await click('One more: M3 screw', dialog());
+    expect(bar()).toContain('€0.004 for each object');
+    await many('M3 screw').setValue('99999');
+    expect(many('M3 screw').element.value).toBe('9999');
+    await many('M3 screw').setValue('0');
+    expect(bar()).toContain('Nothing chosen');
+  });
+
+  it('describes one that is not on the list yet, and takes it', async () => {
+    const nut = { ...BEARING, id: 'nut', name: 'Nut M3' };
+    let known = ARTICLES;
+    const requests = await visit({}, { 'GET /articles': () => known, 'POST /articles': nut, 'POST /projects/p1/articles': fail(503, 'library_unavailable') });
+    await click('Add supplies');
+    await dialog().get('[type="search"]').setValue('m3 SCREW');
+    // It is there already, however it is written.
+    expect(dialog().findAll('button').map((one) => one.text())).toContain('New item');
+    await dialog().get('[type="search"]').setValue('Nut M3');
+    expect(dialog().text()).toContain('No item matches.');
+    await click('Create "Nut M3"', dialog());
+    expect(field('Name').element.value).toBe('Nut M3');
+    known = { ...ARTICLES, articles: [...ARTICLES.articles, nut] };
     await save();
-    expect(requests.find(({ route }) => route === 'POST /projects/p1/hardware')?.body).toEqual({ name: 'Glue', quantity: 1, price: null });
+    // Back to the first window, with one of it.
+    expect(dialog().get('h2').text()).toBe('Add supplies');
+    expect(many('Nut M3').element.value).toBe('1');
+    await click('Add to the project', dialog());
+    expect(dialog().find('.bar [role="alert"]').exists()).toBe(true);
+    expect(requests.at(-1)?.body).toEqual([{ article_id: 'nut', quantity: 1 }]);
   });
 
-  it('is corrected, and a refusal is said', async () => {
+  it('starts the list when there is none, and says when it cannot be read', async () => {
+    await visit({}, { 'GET /articles': { articles: [], categories: [], currency: 'EUR' } });
+    await click('Add supplies');
+    expect(dialog().text()).toContain('describe each of them once');
+    expect(dialog().text()).not.toContain('No item matches.');
+    await click('Close', dialog());
+    await visit({}, { 'GET /articles': fail(503, 'unavailable') });
+    await list()?.findAll('button').find((one) => one.text() === 'Add supplies')?.trigger('click');
+    await flushPromises();
+    expect(dialog().get('[role="alert"]').text()).toContain('Try again');
+  });
+
+  it('changes how many of an article it takes, and a refusal is said', async () => {
     let refused = true;
-    const requests = await visit({}, { 'PUT /projects/p1/hardware/h1': () => (refused ? fail(503, 'library_unavailable') : SCREW) });
+    const requests = await visit({}, { 'PATCH /projects/p1/hardware/h1': () => (refused ? fail(503, 'library_unavailable') : SCREW) });
     await click('Change: M3 screw');
-    expect([field('Name'), field('Quantity'), field('Price of one, in EUR')].map(({ element }) => element.value)).toEqual(['M3 screw', '8', '0.05']);
-    await field('Price of one, in EUR').setValue('');
+    expect(dialog().get('h2').text()).toBe('M3 screw');
+    expect(field('Number for one object').element.value).toBe('8');
+    await field('Number for one object').setValue('6');
     await save();
     expect(dialog().find('[role="alert"]').exists()).toBe(true);
     refused = false;
     await save();
-    expect(requests.filter(({ route }) => route.startsWith('PUT')).at(-1)?.body).toEqual({ name: 'M3 screw', quantity: 8, price: null });
+    expect(requests.filter(({ route }) => route.startsWith('PATCH')).at(-1)?.body).toEqual({ quantity: 6 });
     expect(closed()).toBe(true);
+  });
+
+  it('leads to the article itself, which is the same for every project', async () => {
+    const requests = await visit({}, { 'PUT /articles/screw': ARTICLES.articles[0] });
+    await click('Change: M3 screw');
+    await field('Number for one object').setValue('6');
+    await click('Change the item', dialog());
+    expect(dialog().get('h2').text()).toBe('Change the item');
+    expect(field('Name').element.value).toBe('M3 screw');
+    await field('Reference').setValue('ISO 4762');
+    await save();
+    expect(requests.find(({ route }) => route === 'PUT /articles/screw')?.body).toMatchObject({ reference: 'ISO 4762', price: 5, pack: 100 });
+    // The window under it kept what was typed.
+    expect(dialog().get('h2').text()).toBe('M3 screw');
+    expect(field('Number for one object').element.value).toBe('6');
   });
 
   it('loses a line after a question', async () => {
     const requests = await visit({}, { 'DELETE /projects/p1/hardware/h1': undefined });
     await click('Change: M3 screw');
-    await agree(requests, () => click('Delete', dialog()), 'Delete M3 screw?', 'Delete');
+    await agree(requests, () => click('Remove', dialog()), 'Remove M3 screw?', 'Remove');
     expect(requests.some(({ route }) => route === 'DELETE /projects/p1/hardware/h1')).toBe(true);
   });
 

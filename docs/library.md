@@ -18,7 +18,7 @@ library/
 - Each file has a folder, with all its versions.
 - `_notes` holds your notes, `_attachments` your photos.
 - `_waiting`, next to the projects, holds the files that nobody [sorted](projects.md#files-without-a-project) yet.
-- `_slicebook.json` holds what names cannot say: comments, dates, prints, links, hardware, the good version of a
+- `_slicebook.json` holds what names cannot say: comments, dates, prints, links, supplies, the good version of a
   file, how many of it an object takes, what stands for the project.
 
 **Look, copy, but do not change anything there by hand.** Slicebook knows its files by their place: one that is
@@ -55,6 +55,9 @@ it into `library/_import` of any instance and import it: its history comes back.
 What comes back is checked. A file that the export names and that is not in the folder is told before you start, for
 example when the archive was not fully unpacked. A version whose content is no longer the one that was exported is
 imported, then named so that you can look at it, and its original is never erased.
+
+Supplies come back with their price, their reference, their link and their category. When yours has one with the same name, it keeps what it
+says, and only takes a price if it had none.
 
 An export from a newer Slicebook than yours is not imported: what is new in it would be lost without a word. Its folder
 stays as it is. [Update](update.md) your Slicebook, then import it.

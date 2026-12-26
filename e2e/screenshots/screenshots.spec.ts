@@ -60,6 +60,30 @@ const ORDER = [
   'Camera mount', 'Home server case', 'Spiral vase', 'Feeder gear', 'Drawer tray', 'Oven knob', 'Wall hook', 'Cable clip, 18 mm',
 ];
 
+/** Name, category, drawing, reference, price of how many, and how many some projects take. */
+const SHOP = 'https://www.example.com/';
+const SUPPLIES: [string, string, string, string, number | null, number, Record<string, number>][] = [
+  ['M3 x 8 screw', 'Screws', 'screw', 'DIN 912', 5, 100, { 'Drawer tray': 4, 'Home server case': 6 }],
+  ['M3 x 12 screw', 'Screws', 'screw', 'DIN 912', 6, 100, { 'Home server case': 8, 'Wall hook': 2 }],
+  ['M4 x 16 countersunk screw', 'Screws', 'screw', 'DIN 7991', 4.5, 50, { 'Wall hook': 2 }],
+  ['M5 x 25 screw', 'Screws', 'screw', 'DIN 912', 7, 50, { 'Oven knob': 1 }],
+  ['M3 x 5.7 threaded insert', 'Threaded inserts', 'insert', 'IF-M3-57', 9, 100, { 'Home server case': 8 }],
+  ['M4 x 8.1 threaded insert', 'Threaded inserts', 'insert', 'IF-M4-81', 6, 50, { 'Wall hook': 2 }],
+  ['Magnet 6 x 3 mm', 'Magnets', 'disc', 'N35', 2.4, 20, { 'Drawer tray': 4, 'Cable clip, 18 mm': 2 }],
+  ['Magnet 10 x 2 mm', 'Magnets', 'disc', 'N52', 3.6, 20, {}],
+  ['Bearing 608', 'Bearings', 'bearing', '608-2RS', 8.5, 10, { 'Feeder gear': 1 }],
+  ['Ball head', 'Photo', 'box', '', 7.5, 1, {}],
+];
+/** Described once, before anyone needs them in the pictures. */
+async function describeSupplies(api: Api, projects: Map<string, Project>): Promise<void> {
+  for (const [name, category, shape, reference, price, pack, uses] of SUPPLIES) {
+    const { id } = await api.call<{ id: string }>('POST', '/articles', { name, category, shape, reference, link: SHOP, price, pack });
+    for (const [title, quantity] of Object.entries(uses)) {
+      await api.call('POST', `/projects/${projects.get(title)?.id}/articles`, [{ article_id: id, quantity }]);
+    }
+  }
+}
+
 /** People, integrations and a printer at work. */
 async function furnish(api: Api, projects: Map<string, Project>): Promise<void> {
   for (const [username, role] of [['sam', 'member'], ['noor', 'viewer']] as const) {
@@ -91,6 +115,7 @@ async function furnish(api: Api, projects: Map<string, Project>): Promise<void> 
   await expect.poll(printing, { timeout: 30_000 }).toBe('printing');
   inside('touch', '/tmp/ended');
   await expect.poll(async () => (await api.call<unknown[]>('GET', '/offers')).length, { timeout: 60_000 }).toBe(1);
+  await describeSupplies(api, projects);
   sql(...ORDER.map((title, at) => `UPDATE projects SET updated_at = '2026-12-${20 - at} 10:00:00' WHERE title = '${title}'`));
 }
 
@@ -281,9 +306,11 @@ test('the pictures of the documentation', async ({ browser }) => {
   // What the whole mount takes: two arms, and what is not printed.
   const sliced = camera.files.find((one) => one.name === 'arm.gcode');
   await api.call('PATCH', `/projects/${camera.id}/files/${sliced?.id}`, { quantity: 2 });
-  for (const [name, quantity, price] of [['M3 x 12 screw', 4, 0.06], ['M3 threaded insert', 4, 0.09], ['Ball head', 1, 7.5]]) {
-    await api.call('POST', `/projects/${camera.id}/hardware`, { name, quantity, price });
-  }
+  const { articles } = await api.call<{ articles: { id: string; name: string }[] }>('GET', '/articles');
+  const taken = Object.entries({ 'M3 x 12 screw': 4, 'M3 x 5.7 threaded insert': 4, 'Ball head': 1 });
+  await api.call('POST', `/projects/${camera.id}/articles`, taken.map(([name, quantity]) => (
+    { article_id: articles.find((one) => one.name === name)?.id, quantity }
+  )));
   await page.goto(mount);
   const parts = page.getByRole('region', { name: 'Parts list' });
   await expect(parts.getByText('Ball head')).toBeVisible();
@@ -292,6 +319,11 @@ test('the pictures of the documentation', async ({ browser }) => {
   await button(parts, 'Change: arm.gcode').click();
   await expect(dialog(page).getByLabel('Number of prints')).toHaveValue('2');
   await album.take(page, 'complete-part', await around(dialog(page)));
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto(`${ADDRESS}/projects/articles`);
+  await page.getByRole('main').getByRole('button', { name: 'M3 x 12 screw' }).click();
+  await expect(page.getByRole('complementary', { name: 'Chosen item' })).toContainText('Used in 3 projects');
+  await album.take(page, 'supplies');
 
   // Settings.
   await api.call('POST', '/library/check');

@@ -294,7 +294,7 @@ describe('what a project cost', () => {
     ]);
     first.wrapper.unmount();
     const bought = await show(prints, { made: { ...made, objects: 1 }, complete: { ...EMPTY, hardware: 2 } });
-    expect(bought.lines[0]).toBe('One object comes to€7.121 complete object, without the hardware');
+    expect(bought.lines[0]).toBe('One object comes to€7.121 complete object, without the supplies');
   });
 
   it('says what the first object waits for, and leads to what it takes', async () => {

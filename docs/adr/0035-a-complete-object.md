@@ -15,9 +15,10 @@ costs was worked out by hand, on a paper that nobody found again when the price 
   of what is on a plate, and does not guess which pieces an object needs.
 - **Only sliced files have a time, a weight and a cost.** The quantity of a mesh is shown next to it, for whoever slices it. The version
   that stands for the file counts ([ADR 0032](0032-the-good-version.md)).
-- **What is not printed is a list**: a name, a quantity and, if someone knows it, the price of one. It belongs to its project.
+- **What is not printed is a list**: a name, a quantity and, if someone knows it, the price of one. It belongs to its project. *Superseded*
+  by [ADR 0048](0048-one-list-of-supplies.md): the project keeps the quantity, and the rest is said once for all of them.
 - **There is no stock.** A name typed in a project is proposed in the others, with its last price. Changing one changes no other
-  project, and nothing is counted down.
+  project, and nothing is counted down. *Superseded* by [ADR 0048](0048-one-list-of-supplies.md), except that there is still no stock.
 - **The total adds what is known, and says what is not.** An article without a price says so on its line, and a file that someone left
   out keeps its own. Nothing passes for free without a word.
 - The cost and the sale follow the rules of a print, for all of it at once: the integration gets the work and what the hardware

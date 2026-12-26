@@ -1,64 +1,81 @@
-"""What is bought ready made for an object, such as its screws and its magnets (docs/adr/0035)."""
+"""What is bought ready made for an object, such as its screws and its magnets (docs/adr/0035).
+
+A project says how many it takes. What each one is, and its price, is said once for all of them
+(services/articles.py).
+"""
 
 import uuid
-from dataclasses import dataclass
+from collections.abc import Sequence
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from slicebook.models import Hardware, Project, ProjectRole, TrashKind, User
-from slicebook.services import changes, copies, trash
-
-
-@dataclass(frozen=True)
-class Article:
-    """Something that can be bought, and the price of one."""
-
-    name: str
-    price: float | None
-
-
-def known(db: Session, user: User) -> list[Article]:
-    """What is in the projects that someone can see, by name, with the last price that it got."""
-    rows = db.scalars(
-        select(Hardware)
-        .join(Project, Hardware.project_id == Project.id)
-        .where(copies.open_to(user, *ProjectRole))
-        .order_by(Hardware.updated_at.desc(), Hardware.id.desc())
-    )
-    found: dict[str, Article] = {}
-    for one in rows:
-        key = one.name.casefold()
-        if key not in found or found[key].price is None:
-            found[key] = Article(found[key].name if key in found else one.name, one.price)
-    return sorted(found.values(), key=lambda article: article.name.casefold())
+from slicebook.core.errors import AppError, ErrorCode
+from slicebook.models import Article, Hardware, TrashKind, User
+from slicebook.services import articles, changes, trash
 
 
 def add(
-    db: Session, project_id: uuid.UUID, user: User, article: Article, quantity: int
-) -> Hardware:
-    """Add something to the hardware of an object."""
-    with changes.to(db, project_id) as project:
-        one = Hardware(
-            name=article.name, quantity=quantity, price=article.price, created_by=user.id
-        )
-        project.hardware.append(one)
-    return one
+    db: Session, project_id: uuid.UUID, user: User, wanted: Sequence[tuple[uuid.UUID, int]]
+) -> list[Hardware]:
+    """Take articles of the list, each so many times. What the object has already adds up."""
+    with changes.to(db, project_id) as project, articles.alone():
+        lines = [
+            articles.need(project, articles.find(db, article_id), quantity, user.id)
+            for article_id, quantity in wanted
+        ]
+        db.commit()
+    return lines
 
 
-def change(
-    db: Session, project_id: uuid.UUID, hardware_id: uuid.UUID, article: Article, quantity: int
+def add_named(  # noqa: PLR0913, PLR0917 - what someone types
+    db: Session, project_id: uuid.UUID, user: User, name: str, quantity: int, price: float | None
 ) -> Hardware:
-    """Correct it."""
+    """The same by its name, for who does not know the list."""
+    with changes.to(db, project_id) as project, articles.alone():
+        line = articles.need(project, _named(db, user, name, price), quantity, user.id)
+        db.commit()
+    return line
+
+
+def change(  # noqa: PLR0913, PLR0917 - what someone types
+    db: Session,
+    project_id: uuid.UUID,
+    user: User,
+    hardware_id: uuid.UUID,
+    name: str,
+    quantity: int,
+    price: float | None,
+) -> Hardware:
+    """Take another article instead, or another number of it."""
+    with changes.to(db, project_id) as project, articles.alone():
+        line = changes.child(project.hardware, hardware_id)
+        article = _named(db, user, name, price)
+        if any(one.article_id == article.id for one in project.hardware if one is not line):
+            raise AppError(ErrorCode.ARTICLE_EXISTS, "Another line has this article", 409)
+        line.article, line.quantity = article, quantity
+        db.commit()
+    return line
+
+
+def _named(db: Session, user: User, name: str, price: float | None) -> Article:
+    """The article that someone names, with the price of one. No price changes nothing."""
+    article = articles.pick(db, user.id, articles.Described(name, price=price))
+    if price is not None and price != article.each:
+        articles.cost(db, article, price)
+    return article
+
+
+def count(db: Session, project_id: uuid.UUID, hardware_id: uuid.UUID, quantity: int) -> Hardware:
+    """Say how many an object takes."""
     with changes.to(db, project_id) as project:
-        one = changes.child(project.hardware, hardware_id)
-        one.name, one.quantity, one.price = article.name, quantity, article.price
-    return one
+        line = changes.child(project.hardware, hardware_id)
+        line.quantity = quantity
+    return line
 
 
 def delete(db: Session, project_id: uuid.UUID, actor: User, hardware_id: uuid.UUID) -> None:
-    """Move it to the trash."""
+    """Move it to the trash. The article stays on the list."""
     with changes.to(db, project_id) as project:
-        one = changes.child(project.hardware, hardware_id)
-        content = trash.content_of(hardware=[one])
-        trash.put(db, project, actor, kind=TrashKind.HARDWARE, title=one.name, content=content)
+        line = changes.child(project.hardware, hardware_id)
+        content = trash.content_of(hardware=[line])
+        trash.put(db, project, actor, kind=TrashKind.HARDWARE, title=line.name, content=content)

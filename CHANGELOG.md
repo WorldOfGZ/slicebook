@@ -7,7 +7,9 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 
 ### Features
 
-- None.
+- Screws, inserts, magnets and all that is bought ready made are described once for every project, with a price, a reference, a link and a category.
+  **Supplies**, at the top of **Projects**, shows them in drawers, each with a drawing that follows its size. The categories are yours.
+- **Add supplies**, in the **Parts list** of a project, takes several of them in one go. A price that changes counts in every project at once.
 
 ### Fixes
 
@@ -15,7 +17,12 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 
 ### Breaking changes
 
-- None.
+- The hardware that you typed in your projects becomes that list. The same name in several projects is now one item, with the last price that
+  someone typed: the cost of some projects may change.
+- Everyone who has an account sees the names and the prices of that list, also of what was typed in a project that they do not see. They never
+  learn which project it is. Read the list after the update if a name says too much.
+- For scripts, `/projects/{project_id}/hardware` still takes a name and a price, and the price is now the one of every project. `PUT` on a line takes
+  another item instead of renaming it: use `/articles` for that.
 
 ## 0.4.0 (2026-12-26)
 

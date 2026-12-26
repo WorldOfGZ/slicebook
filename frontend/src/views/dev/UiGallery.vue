@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 
+import type { Article, ArticleShape } from '@/api/client';
+import ArticleCabinet from '@/components/ArticleCabinet.vue';
 import HelpTip from '@/components/HelpTip.vue';
 import LabelCard from '@/components/LabelCard.vue';
 import NewPasswordField from '@/components/NewPasswordField.vue';
 import ProjectPicture from '@/components/ProjectPicture.vue';
+import ShapePicker from '@/components/ShapePicker.vue';
 import SpoolPicture from '@/components/SpoolPicture.vue';
 import MaterialPrices from '@/components/MaterialPrices.vue';
 import SumBox from '@/components/SumBox.vue';
@@ -14,6 +17,7 @@ import UiDialog from '@/components/UiDialog.vue';
 import UiEmpty from '@/components/UiEmpty.vue';
 import UiField from '@/components/UiField.vue';
 import UiFieldGroups from '@/components/UiFieldGroups.vue';
+import UiFind from '@/components/UiFind.vue';
 import UiForm from '@/components/UiForm.vue';
 import UiMenu from '@/components/UiMenu.vue';
 import UiNotice from '@/components/UiNotice.vue';
@@ -34,7 +38,8 @@ import { LABEL_FORMATS } from '@/label';
 
 const COLOURS = [
   'surface-page', 'surface-raised', 'surface-hover', 'text', 'text-muted', 'line',
-  'line-control', 'action', 'success', 'warning', 'danger', 'change', 'change-removed',
+  'line-control', 'recess', 'action', 'success', 'warning', 'danger', 'change', 'change-removed',
+  'metal', 'metal-light', 'metal-dark', 'metal-line', 'metal-hole',
 ];
 const SIZES = ['xs', 'sm', 'md', 'lg', 'xl', 'display'];
 const MATERIALS = [
@@ -92,6 +97,23 @@ const SPOOLS = {
 };
 const prices = ref<Record<string, string>>({ 'materials/PETG': '22' });
 const SUMS = [{ name: 'Wear', amount: '0.20 EUR' }, { name: 'One hour', amount: '0.23 EUR' }];
+
+const CATEGORIES = [
+  { id: 'screws', name: 'Screws', shape: 'screw' as const },
+  { id: 'magnets', name: 'Magnets', shape: 'disc' as const },
+];
+const article = (name: string, category_id: string | null, each: number | null): Article => ({
+  id: name, name, category_id, reference: '', link: '', price: each, pack: 1, each, uses: [], elsewhere: 0,
+});
+const ARTICLES = [
+  article('Screw M3 x 8', 'screws', 0.05),
+  article('Screw M3 x 12, countersunk', 'screws', 0.06),
+  article('Magnet 6 x 3 mm', 'magnets', 0.12),
+  article('Something whose maker gave it a very long name', null, null),
+];
+const opened = ref<string | null>('Magnet 6 x 3 mm');
+const shape = ref<ArticleShape>('nut');
+const looked = ref('');
 
 const name = ref('Support camera');
 const chosen = ref(true);
@@ -188,6 +210,13 @@ const dialog = ref(false);
           <UiSwatch :color="spool.color" :look="spool.look" /> {{ about }}
         </li>
       </ul>
+    </section>
+
+    <section>
+      <h2>Articles</h2>
+      <UiFind v-model="looked" label="Find an article" hint="Name, reference, category" />
+      <ArticleCabinet :articles="ARTICLES" :categories="CATEGORIES" currency="EUR" :current="opened" inside @open="opened = $event.id" />
+      <div class="form"><ShapePicker v-model="shape" /></div>
     </section>
 
     <section>

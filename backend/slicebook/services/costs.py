@@ -295,6 +295,12 @@ def complete(db: Session, project: Project, estimate: Estimate) -> Complete:
     )
 
 
+def currency(db: Session) -> str | None:
+    """The one of the prices. None while no integration works costs out."""
+    found = _bought(db, 0)
+    return found["currency"] if found else None
+
+
 def _bought(db: Session, price: float) -> Cost | None:
     """What the integration makes of the hardware, or None while there is none."""
     provider = integrations.switched_on(db, CostProvider)

@@ -441,10 +441,10 @@ def test_what_is_added_to_an_export_changes_its_number(admin: Browser) -> None:
         "prints[].": "printed_at result cause file number plate printer seconds grams lost cost "
         "notes failed_pieces spools photos[]",
         "links[].": "title url",
-        "hardware[].": "name quantity price",
+        "hardware[].": "name quantity price pack reference link category shape",
     }
     expected = {f".{start}{name}" for start, names in known.items() for name in names.split()}
-    assert (changes.FORMAT, _names(manifest(project))) == (2, expected)
+    assert (changes.FORMAT, _names(manifest(project))) == (3, expected)
 
 
 @pytest.mark.parametrize("damaged", [False, True])

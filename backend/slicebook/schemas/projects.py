@@ -26,6 +26,7 @@ from slicebook.models import (
 from slicebook.schemas.accounts import Username
 from slicebook.schemas.filament import FilamentLook
 from slicebook.schemas.shapes import Color, Picture, Shape, Side
+from slicebook.services.articles import MOST
 
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 Description = Annotated[str, StringConstraints(strip_whitespace=True, max_length=5000)]
@@ -440,31 +441,55 @@ class ProjectLink(BaseModel):
     url: str
 
 
-class NewHardware(BaseModel):
-    """Something bought ready made for the object, such as its screws."""
+type HowMany = Annotated[int, Field(ge=1, le=MOST)]
 
-    name: Title
-    quantity: int = Field(ge=1, le=9999)
+
+class NewHardware(BaseModel):
+    """Something bought ready made for the object, by its name."""
+
+    name: Title = Field(description="The one of an article, which is made when there is none")
+    quantity: HowMany
     price: float | None = Field(
-        default=None, ge=0, le=100_000, description="Of one, in the currency of the costs"
+        default=None,
+        ge=0,
+        le=100_000,
+        description="Of one, in the currency of the costs. It becomes the price of the article "
+        "for every project. Null leaves the one that it has",
     )
 
 
-class Hardware(NewHardware):
-    """One line of the hardware of an object."""
+class NeededArticle(BaseModel):
+    """An article of the list, that an object takes."""
+
+    article_id: uuid.UUID
+    quantity: HowMany
+
+
+class HardwareCount(BaseModel):
+    """How many of an article an object takes."""
+
+    quantity: HowMany
+
+
+class Hardware(BaseModel):
+    """One line of the hardware of an object: how many of an article, and what is known of it."""
 
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
+    article_id: uuid.UUID
+    name: str
+    quantity: int
+    price: float | None = Field(description="Of one, in the currency of the costs")
+    reference: str
+    link: str = Field(description="Where it is bought. The server never visits it")
 
 
-class Article(BaseModel):
-    """Hardware of another project, to type it again in one go."""
-
-    model_config = ConfigDict(from_attributes=True)
+class KnownHardware(BaseModel):
+    """An article, and the price of one. GET /articles says more of it."""
 
     name: str
-    price: float | None = Field(description="The last one that it got")
+    price: float | None
 
 
 class CountedFile(BaseModel):
