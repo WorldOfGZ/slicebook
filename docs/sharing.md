@@ -33,19 +33,33 @@ On the page of a project that you own, choose **Share**.
 
 The link is shown once. If you lose it, create another one and withdraw the first.
 
-**Settings > Public links** lists yours, says how many times each one served, and withdraws them. A link stops at
-once when it is withdrawn, when the project is deleted, when who made it loses the project, or when sharing is stopped for everyone.
+**Settings > Public links** lists those of the projects that you own, or all of them for an administrator. It says how many times each one served,
+which ones do not work any more, and withdraws them. The window of **Share** shows those of its project.
+
+A link stops:
+
+- when it is withdrawn, when its time is over, or when it served as many times as it could
+- when the project is deleted. A project that comes back from the trash has no link any more: create new ones
+- when the version that it shows is deleted. It works again once that version comes back from the trash
+- when who made it does not own the project any more, or when their account is disabled. It works again when they get their rights back
+- when an administrator stops sharing for everyone, until it is allowed again.
+
+A link to the whole project follows it: a new file, a note or another [good version](projects.md#versions) shows as soon as it is there. A link to one version never
+changes. The choices of a
+link cannot be changed: withdraw it and create another one.
+
+Only an [owner](projects.md#work-with-others) of the project creates and withdraws its links.
 
 ## What visitors see
 
-The title, the description, the good version of each file, and the notes, photos and links if you left them. At the bottom of the page, who to
-contact, if an administrator wrote it.
+The title, the description, the good version of each file, and the notes, photos and links if you left them. **Download everything** gives all the files in
+one archive. At the bottom of the page, who to contact, if an administrator wrote it.
 
 ![The public page of a project](images/visitor.webp)
 
 On a phone, they get the same page, with the object to turn with a finger.
 
-They never see accounts, dates, comments of versions, other versions, prints, printers nor costs.
+They never see accounts, dates, comments of versions, other versions, prints and their photos, printers, supplies, quantities nor costs.
 
 **Files are cleaned copies.** Slicers write a lot in them: the name of an account, folders of your computer, the
 address and the key of your printer. A photo taken with a phone says where you live. The copies that visitors get do not have it, in 3MF,
@@ -54,7 +68,8 @@ create the link. The [full list](PRIVACY.md#what-is-removed-from-the-files-of-a-
 
 What you wrote yourself is shown as it is. Read your notes and the names of your files again before you share.
 
-A link that does not work any more looks exactly like one that never existed.
+A link that does not work any more looks exactly like one that never existed: **This link leads nowhere**. With a password, a visitor types it once, and again
+after 12 hours or when the page is loaded again.
 
 ### Author and licence
 

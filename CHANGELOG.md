@@ -10,10 +10,11 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - Screws, inserts, magnets and all that is bought ready made are described once for every project, with a price, a reference, a link and a category.
   **Supplies**, at the top of **Projects**, shows them in drawers, each with a drawing that follows its size. The categories are yours.
 - **Add supplies**, in the **Parts list** of a project, takes several of them in one go. A price that changes counts in every project at once.
+- The documentation has short answers to common questions, every message with what to do, and every setting, limit and format in one page.
 
 ### Fixes
 
-- None.
+- An imported folder with more than 5000 files says how many are left out, before you start and once it is done. They were left without a word.
 
 ### Breaking changes
 

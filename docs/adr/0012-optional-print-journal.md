@@ -1,6 +1,7 @@
 # 0012 - The print journal is optional and never automatic
 
-Accepted, 2026-12-21
+Accepted, 2026-12-21. Completed by [ADR 0029](0029-jobs-nobody-knows.md), where people say which project a job comes from, and by
+[ADR 0045](0045-what-to-print-next.md), a list of what to print.
 
 ## Context
 

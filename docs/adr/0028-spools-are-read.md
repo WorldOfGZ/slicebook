@@ -1,6 +1,7 @@
 # 0028 - Spools are read, and never written
 
 Accepted, 2026-12-23. Replaces a part of [ADR 0020](0020-integration-contract.md).
+Completed by [ADR 0031](0031-spools-of-a-print.md), [ADR 0042](0042-a-bambu-lab-printer.md) and [ADR 0043](0043-what-a-filament-looks-like.md).
 
 ## Context
 

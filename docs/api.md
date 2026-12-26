@@ -103,7 +103,7 @@ An error always has the same shape:
 { "code": "too_large", "message": "Larger than the limit set for this server", "fields": [] }
 ```
 
-Rely on `code`, which does not change. `message` is for people. `fields` says which values are wrong, without
+Rely on `code`, which does not change. [Messages](messages.md) says what each one means. `message` is for people. `fields` says which values are wrong, without
 repeating them.
 
 | Status | Meaning |

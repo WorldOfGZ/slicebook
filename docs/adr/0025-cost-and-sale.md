@@ -1,6 +1,6 @@
 # 0025 - What a print costs is not what it sells for
 
-Accepted, 2026-12-23
+Accepted, 2026-12-23. Completed by [ADR 0035](0035-a-complete-object.md) and [ADR 0038](0038-what-failed-on-a-plate.md).
 
 ## Context
 

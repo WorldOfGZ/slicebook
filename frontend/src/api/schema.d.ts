@@ -3846,6 +3846,11 @@ export interface components {
              * @description Exported by a newer Slicebook: it cannot be imported here
              */
             newer: boolean;
+            /**
+             * Beyond
+             * @description How many files would stay there: there are too many for one
+             */
+            beyond: number;
         };
         /**
          * ImportJob
@@ -3869,6 +3874,11 @@ export interface components {
              * @description Versions that came, but whose content is not what the export says
              */
             changed: string[];
+            /**
+             * Beyond
+             * @description How many files stay where they are: there were too many for one project
+             */
+            beyond: number;
             error: components["schemas"]["ErrorCode"] | null;
         };
         /**

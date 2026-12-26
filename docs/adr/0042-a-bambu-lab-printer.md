@@ -11,7 +11,7 @@ developer mode and without an AMS, during three prints:
 - By itself, the printer only says what changes. Its whole state has to be asked, with a message called `pushall`.
 - It has no history. It shows the last print until the next one, without saying when it ended.
 - Bambu Studio does not send the project. It sends another 3MF, with the G-code and without the objects, often under a name that says
-  nothing: a project saved as `Cube` is `Cube`. The pictures that the slicer drew of each plate are in both, byte for byte.
+  nothing: a project saved as `Cube.3mf` arrives as `Cube`. The pictures that the slicer drew of each plate are in both, byte for byte.
 - Its certificate is signed by Bambu Lab, and holds its serial number.
 - Files are read slowly, about 100 KB a second, and only from their first byte.
 

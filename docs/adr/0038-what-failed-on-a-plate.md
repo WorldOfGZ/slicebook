@@ -2,6 +2,7 @@
 
 Accepted, 2026-12-24. Completes [ADR 0021](0021-printers-are-read.md), [ADR 0025](0025-cost-and-sale.md) and
 [ADR 0035](0035-a-complete-object.md).
+Completed by [ADR 0039](0039-several-objects-at-once.md), [ADR 0040](0040-a-complete-object-without-a-cost.md) and [ADR 0041](0041-one-plate-for-two-printers.md).
 
 ## Context
 

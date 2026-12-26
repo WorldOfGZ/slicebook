@@ -1,6 +1,7 @@
 # 0035 - A complete object is counted from its files
 
 Accepted, 2026-12-24. Completes [ADR 0025](0025-cost-and-sale.md).
+Completed by [ADR 0038](0038-what-failed-on-a-plate.md), [ADR 0039](0039-several-objects-at-once.md), [ADR 0041](0041-one-plate-for-two-printers.md) and [ADR 0048](0048-one-list-of-supplies.md).
 
 ## Context
 

@@ -48,7 +48,8 @@ Works out what a sliced file and a print cost you, and what to sell them for, on
 
 | Setting | What it is |
 | --- | --- |
-| **Kilogram of filament** | Your usual price, for materials that have [no price of their own](#what-each-filament-costs) |
+| **Currency** | Its three letters, such as EUR, USD or CHF. EUR at first. Amounts are never converted, and prints written down before keep theirs |
+| **Kilogram of filament** | Your usual price, for materials that have [no price of their own](#what-each-filament-costs). 20 at first |
 | **Average power, in watts** and **Price of a kWh** | The electricity, for as long as the file says. [Each printer](#what-each-printer-costs) may have its own power |
 | **Preparation, in minutes** and **Your hourly rate** | Your time, for each plate. With 10 minutes at 15 an hour, it costs 2.50 |
 | **Wear, for an hour** | The price of a printer divided by the hours that you expect from it, for those that do not have [their own](#what-each-printer-costs) |
@@ -67,7 +68,7 @@ Costs are shown in the details of a sliced file, on the page of a project and on
 
 A file with four filaments has four prices. For each one, Slicebook takes the first of these that it knows:
 
-1. In Spoolman, the spool of the same material whose colour is the nearest.
+1. In Spoolman, the spool of the same material whose colour is almost the same. When none is close enough, the next line applies.
 2. What your other spools of that material usually cost.
 3. The price that you typed for it, under **Price of a kilogram, by material**. The materials of your sliced files are there
    by themselves. Those that Spoolman prices have nothing to fill in.
@@ -139,7 +140,7 @@ that your sliced files name are there too, linked or not: **Set up** gives them 
 
 ## When it does not work
 
-The settings say why, next to the integration.
+The settings say why, next to the integration. [Messages](messages.md#integrations-and-printers) has every one of them, and these are the most common:
 
 | Message | What to do |
 | --- | --- |

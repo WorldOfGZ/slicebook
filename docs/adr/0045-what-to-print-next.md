@@ -34,7 +34,7 @@ programs have a queue, which sends files to printers. Slicebook commands none ([
 
 ## Alternatives
 
-- **A page of its own**: one more entry in a menu that already has six.
+- **A page of its own**: one more entry in a menu that has enough of them.
 - **A list for each person**: two people of the same house would print the same part.
 - **A status of the project, "to print"**: it says neither which file nor how many, and nothing takes it away.
 - **Filament set aside for each line**: a number that is wrong as soon as someone prints something else.

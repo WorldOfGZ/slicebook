@@ -1,6 +1,6 @@
 # 0010 - File versions are immutable and numbered
 
-Accepted, 2026-12-21
+Accepted, 2026-12-21. Completed by [ADR 0032](0032-the-good-version.md) and [ADR 0037](0037-copies-and-checks.md).
 
 ## Context
 

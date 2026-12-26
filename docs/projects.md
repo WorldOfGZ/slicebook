@@ -6,7 +6,7 @@ A project holds the files of an object, all their versions, your notes and your 
 
 ![Eight projects, their objects drawn at the same scale](images/library.webp)
 
-**Projects** lists those that you can see. Objects are drawn at the same scale, so that a clip looks smaller than a
+**Projects** lists those that you can see, without the archived ones until you ask for them. Objects are drawn at the same scale, so that a clip looks smaller than a
 lamp: **Fitted** makes them all as large as their frame.
 
 A project is an idea, in progress, done or archived. Change it under its title, on its own page.
@@ -312,12 +312,17 @@ you have invited someone:
 | **Editor** | Also change files, notes, photos, links and prints |
 | **Owner** | Also share, choose people, delete the project |
 
-Nobody else sees the project, except administrators.
+Nobody else sees the project, except administrators. [Who may do what](reference.md#who-may-do-what) has the whole list, with what the role of an account
+adds or takes away.
 
 ## The trash
 
 What you delete goes to the trash for 30 days, then is erased from the disk. **Trash**, in the menu next to the title
 of the list and of each project, brings it back or erases it at once. **Settings > Server** changes the duration.
+
+- A project comes back with its files, versions, notes, photos, links, supplies, prints and people. Its [public links](sharing.md) do not: create new ones.
+- What was deleted from a project that is in the trash itself comes back after that project.
+- When the name was taken in the meantime, what comes back gets another one, such as `lamp-2`.
 
 Files in the trash still take room on the disk.
 

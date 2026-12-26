@@ -1,6 +1,7 @@
 # 0001 - FastAPI backend in Python
 
-Accepted, 2026-12-21
+Accepted, 2026-12-21. Two things that it expected went otherwise: printers that run Moonraker are asked every few seconds, without a WebSocket
+([ADR 0021](0021-printers-are-read.md)), and browsers read the geometry of objects, without trimesh ([ADR 0016](0016-browser-draws.md)).
 
 ## Context
 

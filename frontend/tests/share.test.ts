@@ -503,11 +503,11 @@ describe('search', () => {
 describe('import', () => {
   const FOLDER: ImportFolder = {
     name: 'Old mounts', title: 'Old mounts', files: [{ name: 'arm.stl', versions: 2 }],
-    notes: 1, photos: 0, size: 3_000_000, exported: false, missing: [], job: null, newer: false,
+    notes: 1, photos: 0, size: 3_000_000, exported: false, missing: [], job: null, newer: false, beyond: 0,
   };
 
   it('shows what a folder becomes, then follows the import', async () => {
-    const job = { state: 'done', done: 3, total: 3, project_id: 'p1', error: null, left: ['fake.stl'], changed: [] };
+    const job = { state: 'done', done: 3, total: 3, project_id: 'p1', error: null, left: ['fake.stl'], changed: [], beyond: 0 };
     let folders = [FOLDER];
     const requests = serve({
       'GET /imports': () => folders,
@@ -533,9 +533,32 @@ describe('import', () => {
     expect(wrapper.find('.warning').exists()).toBe(false);
   });
 
+  it('says how many files would stay, then how many did', async () => {
+    const job = { state: 'running', done: 0, total: 5000, project_id: null, error: null, left: [], changed: [], beyond: 340 };
+    let folders = [{ ...FOLDER, beyond: 340 }];
+    serve({ 'GET /imports': () => folders });
+    const wrapper = await open(ImportPage);
+    const warnings = () => wrapper.findAll('.warning').map((one) => one.text());
+    const before = 'Too many files for one project. 340 files would stay in "_import": divide the folder before you start.';
+    expect(warnings()).toEqual([before]);
+    await click('Import Old mounts');
+    expect(page.get('[role="dialog"]').text()).toContain(before);
+
+    folders = [{ ...FOLDER, beyond: 340, job } as ImportFolder];
+    await click('Refresh');
+    expect(warnings()).toEqual([before]);
+
+    // The originals were erased, and what stayed fits in another project.
+    folders = [{ ...FOLDER, beyond: 0, job: { ...job, state: 'done', beyond: 1 } } as ImportFolder];
+    await click('Refresh');
+    expect(warnings()).toEqual([
+      '1 file was not imported, because there were too many for one project. It is still in "_import".',
+    ]);
+  });
+
   it('names what is not as it was exported', async () => {
     const job = {
-      state: 'done', done: 1, total: 1, project_id: 'p1', error: null, left: [], changed: ['arm.stl/v001_arm.stl'],
+      state: 'done', done: 1, total: 1, project_id: 'p1', error: null, left: [], changed: ['arm.stl/v001_arm.stl'], beyond: 0,
     } as const;
     serve({
       'GET /imports': [{ ...FOLDER, exported: true, missing: ['arm.stl/v002_arm.stl'], job }] as unknown as ImportFolder[],

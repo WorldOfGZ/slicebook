@@ -687,6 +687,8 @@
     "prints": "Dernières impressions"
   },
   "imports": {
+    "beyond": "Trop de fichiers pour un seul projet. {n} fichier resterait dans \"_import\" : divisez le dossier avant de commencer. | Trop de fichiers pour un seul projet. {n} fichiers resteraient dans \"_import\" : divisez le dossier avant de commencer.",
+    "beyond_done": "{n} fichier n'a pas été importé, car il y en avait trop pour un seul projet. Il est encore dans \"_import\". | {n} fichiers n'ont pas été importés, car il y en avait trop pour un seul projet. Ils sont encore dans \"_import\".",
     "changed": "Importés, mais différents de ce qui avait été exporté. Ouvrez-les pour vérifier, leurs originaux restent dans \"_import\" : {names}",
     "content": "{files}, {notes}, {photos}",
     "done": "Importé.",

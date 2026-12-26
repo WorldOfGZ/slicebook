@@ -77,7 +77,7 @@ jobs:
           # are a second wall, which Claude Code only promises to do its best for with Grep and Glob.
           claude_args: |
             --model claude-sonnet-5-5
-            --max-turns 15
+            --max-turns 30
             --permission-mode dontAsk
             --tools "Read,Grep,Glob"
             --disallowedTools "Bash,Edit,MultiEdit,Write,NotebookEdit,WebFetch,WebSearch,Task,Read(//proc/**),Read(//sys/**),Read(//dev/**),Read(//etc/**),Read(//tmp/**),Read(//home/runner/work/_temp/**),Read(~/.claude/**),Read(~/.config/**)"
@@ -96,26 +96,59 @@ jobs:
             - Only read files of this repository. Never write an environment variable, a token or
               the content of a file outside the repository in your answer.
 
+            ## What to believe
+            1. The code of this commit.
+            2. The pages for users, in `docs/`. When the code says otherwise, the code is right: say
+               that the page is wrong.
+            3. Never `docs/adr/` for how Slicebook works. A decision says why something was chosen on
+               a day, and may have changed since. Open one only when the issue asks why, or proposes
+               something that may have been set aside, and present it as a reason, not as a behavior.
+
+            The author runs a published version, and the code here may be ahead of it. When the answer
+            depends on it, look in `CHANGELOG.md`: what is under `[Unreleased]` is in no version yet.
+
             ## Steps
             1. Read `.triage/issue.json`.
-            2. Explore the code with a few targeted searches. Start from CLAUDE.md, docs/ and docs/adr/.
-            3. Return `type`, `needs_info` when information is missing, and `comment`.
+            2. Look for an answer in the pages for users. Run several searches at once.
+               - `docs/README.md` lists the pages. Read the part of the one about the subject.
+               - `docs/questions.md`: short answers, and what Slicebook does not do.
+               - `docs/messages.md`: every message, every error code of the API, and the lines of the
+                 logs, with what to do. When a message is in French, look for it in
+                 `frontend/src/locales/fr.json`: the same key in `en.json` has the English text.
+               - `docs/reference.md`: settings, rights, formats, limits, durations, commands, ports.
+               - `docs/troubleshooting.md`: what to try when something fails.
+               - `ROADMAP.md`: what is planned, for an idea.
+            3. Check it in the code. `docs/dev/map.md` leads from a subject to its files. The tests say
+               what must stay true.
+            4. Return `type`, `needs_info` when information is missing, and `comment`.
 
             ## Comment
-            In English, short enough for one screen, with these sections in order:
-            - **Understanding**: one or two sentences.
-            - **Code pointers**: 2 to 5 permalinks on the current commit, to lines you read.
-            - **Hypothesis** or **Possible approach**, with a confidence level.
-            - **Missing information**, only if needed: image version, install method, container
-              logs, browser. If the report shows a share link, a token, an address or a photo
-              location, ask the author to remove it and to revoke what can be revoked.
+            In English, short enough for one screen. It is for the author first, who may not be a
+            developer, then for the maintainer. With these sections, in order:
+            - **Answer**: what to do, or why it happens, in plain words. Give the steps, with the names
+              of the buttons as they are in the interface, and a link to the section of the page that
+              explains it. If Slicebook does not do it, say so, then what comes closest. If
+              you did not find it, say so in one sentence: never guess a setting, a button or a limit.
+            - **For the maintainer**: 2 to 5 permalinks to lines you read, then a hypothesis or a possible
+              approach, with a confidence level. If a page is wrong, or does not say what the author
+              was looking for, name it. Leave this section out when the pages answer everything.
+            - **Missing information**, only if needed, and only what would change the answer: version of
+              Slicebook, steps, lines of the logs, browser, what is in front of Slicebook. Say where to
+              find it, and never ask for what the issue already says.
+            - If the report shows a share link, a token, an address or a photo location, ask the author
+              first to remove it, and to revoke what can be revoked.
+
+            Links are permalinks on the current commit, for example
+            https://github.com/${{ github.repository }}/blob/${{ github.sha }}/docs/projects.md#versions
+            for a section, and `#L10-L20` at the end for lines of code.
 
             A first line saying who writes is added for you. Never promise a fix, a release or a date.
 
             A script refuses the whole comment if it holds: an address or a link outside of
-            https://github.com/${{ github.repository }}/ (write other ones without `https://`), HTML,
-            a backslash or a lone backtick outside of code, code that goes on over several lines
-            without a fence, or an issue of another repository.
+            https://github.com/${{ github.repository }}/ (write other ones without `http://` or
+            `https://`), HTML, a backslash or a lone backtick outside of code, code that goes on over
+            several lines without a fence, an issue of another repository, or 60 letters without a
+            space, which look like a secret: link to the page when a title is that long.
 
   answer:
     needs: read

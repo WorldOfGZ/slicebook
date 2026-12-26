@@ -36,6 +36,7 @@ void load();
 onBeforeUnmount(() => clearTimeout(again));
 
 const working = ({ job }: ImportFolder) => !!job && ['waiting', 'running'].includes(job.state);
+const finished = ({ job }: ImportFolder) => job?.state === 'done';
 const describe = ({ files, notes, photos, size: bytes }: ImportFolder) =>
   [
     t('imports.files', files.length),
@@ -82,10 +83,17 @@ async function start(): Promise<void> {
         <UiStatus v-if="row.missing.length" kind="warning">
           {{ t('imports.missing', { names: row.missing.join(', ') }) }}
         </UiStatus>
+        <!-- Once it is imported, its job says what stayed. -->
+        <UiStatus v-if="row.beyond && !finished(row)" kind="warning">
+          {{ t('imports.beyond', { n: row.beyond }, row.beyond) }}
+        </UiStatus>
         <template v-if="row.job">
           <UiStatus v-if="working(row)">{{ t('imports.running', { done: row.job.done, total: row.job.total }) }}</UiStatus>
           <UiStatus v-else-if="row.job.error" kind="danger">{{ t(`errors.${row.job.error}`) }}</UiStatus>
           <UiStatus v-else kind="success">{{ t('imports.done') }}</UiStatus>
+          <UiStatus v-if="row.job.beyond && finished(row)" kind="warning">
+            {{ t('imports.beyond_done', { n: row.job.beyond }, row.job.beyond) }}
+          </UiStatus>
           <UiStatus v-if="row.job.changed.length" kind="warning">
             {{ t('imports.changed', { names: row.job.changed.join(', ') }) }}
           </UiStatus>
@@ -105,6 +113,7 @@ async function start(): Promise<void> {
 
   <UiDialog :open="!!chosen" :title="t('imports.import_one', { name: chosen?.name })" @update:open="choose()">
     <UiForm :submit="t('imports.import')" :busy="starting.busy.value" :error="starting.error.value" @submit="start">
+      <UiNotice v-if="chosen?.beyond" kind="warning">{{ t('imports.beyond', { n: chosen.beyond }, chosen.beyond) }}</UiNotice>
       <UiField v-model="title" :label="t('project.title')" maxlength="120" required autocomplete="off" />
       <ul v-if="chosen" class="files">
         <li v-for="file in chosen.files.slice(0, 30)" :key="file.name">

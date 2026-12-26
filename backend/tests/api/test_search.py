@@ -24,7 +24,7 @@ from library import (
 )
 
 from slicebook.core.config import get_settings
-from slicebook.services import changes, search
+from slicebook.services import changes, imports, search
 
 
 def _find(browser: Browser, words: str) -> list[tuple[str, str]]:
@@ -379,6 +379,34 @@ def test_an_old_folder_becomes_a_project(admin: Browser) -> None:
     assert project["notes"][0]["content"] == "Print it flat"
     assert (root / "arm_v1.stl").exists()
     assert (folder(project) / "arm.stl" / "v001_arm.stl").read_bytes() == CUBE
+
+
+def test_files_past_the_most_are_counted_and_stay(
+    admin: Browser, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Before and after. What stays can then be imported too."""
+    monkeypatch.setattr(imports, "_MOST", 3)
+    root = _waiting() / "big"
+    (root / "parts").mkdir(parents=True)
+    # Neither counted nor taken.
+    (root / ".hidden.stl").write_bytes(CUBE)
+    for name in ("a.stl", "b.stl", "note.txt", "parts/c.stl", "parts/d.stl"):
+        (root / name).write_bytes(CUBE)
+    (found,) = admin.send("GET", "/imports").json()
+    assert ([file["name"] for file in found["files"]], found["notes"]) == (["a.stl", "b.stl"], 1)
+    assert found["beyond"] == 2
+    job = _import(admin, "big", "Big", remove=True)
+    assert (job["state"], job["done"], job["total"], job["beyond"]) == ("done", 3, 3, 2)
+    assert job["left"] == []
+    assert sorted(path.name for path in root.rglob("*.*")) == [".hidden.stl", "c.stl", "d.stl"]
+    (found,) = admin.send("GET", "/imports").json()
+    assert (len(found["files"]), found["beyond"], found["job"]["beyond"]) == (2, 0, 2)
+    job = _import(admin, "big", "The rest", remove=True)
+    assert (job["total"], job["beyond"]) == (2, 0)
+    assert sorted(file["name"] for file in _project_named(admin, "The rest")["files"]) == [
+        "c.stl",
+        "d.stl",
+    ]
 
 
 def test_only_what_waits_can_be_imported(

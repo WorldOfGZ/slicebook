@@ -687,6 +687,8 @@
     "prints": "Last prints"
   },
   "imports": {
+    "beyond": "Too many files for one project. {n} file would stay in \"_import\": divide the folder before you start. | Too many files for one project. {n} files would stay in \"_import\": divide the folder before you start.",
+    "beyond_done": "{n} file was not imported, because there were too many for one project. It is still in \"_import\". | {n} files were not imported, because there were too many for one project. They are still in \"_import\".",
     "changed": "Imported, but no longer what was exported. Open them to check, their originals stay in \"_import\": {names}",
     "content": "{files}, {notes}, {photos}",
     "done": "Imported.",
