@@ -38,7 +38,9 @@ class Share(BaseModel):
     downloads: int
     max_downloads: int | None
     extras: bool
-    works: bool = Field(description="False once expired or used up")
+    works: bool = Field(
+        description="False once expired or used up, or when who made it may not share any more"
+    )
 
 
 class NewShareLink(BaseModel):
@@ -111,6 +113,7 @@ class PublicView(BaseModel):
     notes: list[PublicNote]
     photos: list[PublicPhoto]
     links: list[PublicLink]
+    contact: str = Field(description="Who answers for this instance, when an administrator said")
 
 
 class Unlock(BaseModel):

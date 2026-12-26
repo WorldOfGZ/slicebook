@@ -1,5 +1,7 @@
 """Opening the application: first account, sign-in, one-time links."""
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends, Request, Response, status
 
 from slicebook import __version__
@@ -33,6 +35,11 @@ from slicebook.services.instance import InstanceSettings
 public = APIRouter(tags=["session"])
 guarded = APIRouter(tags=["session"], dependencies=[Depends(limit_guesses)])
 private = APIRouter(tags=["session"])
+_SHARING: dict[bool | None, Literal["on", "off", "unset"]] = {
+    True: "on",
+    False: "off",
+    None: "unset",
+}
 
 
 def _signed_in(
@@ -56,6 +63,8 @@ def _signed_in(
         planned=wanted,
         features=integrations.features(db),
         public_address=settings.public_address,
+        sharing=_SHARING[settings.public_sharing],
+        contact=settings.contact,
         version=_version(settings, user) if user.role == Role.ADMIN else None,
     )
 
@@ -110,8 +119,13 @@ def sign_out(response: Response, db: Db, caller: CallerDep) -> None:
 @guarded.post("/links/read", operation_id="readLink")
 def read_link(db: Db, body: LinkSecret) -> LinkInfo:
     """Tell what a one-time link does, without using it."""
-    link = links.find(db, body.secret)
-    return LinkInfo(purpose=link.purpose, username=link.user.username if link.user else None)
+    link, settings = links.find(db, body.secret), instance.read(db)
+    return LinkInfo(
+        purpose=link.purpose,
+        username=link.user.username if link.user else None,
+        contact=settings.contact,
+        audit_days=settings.audit_days,
+    )
 
 
 @guarded.post("/links/join", operation_id="join", status_code=status.HTTP_201_CREATED)

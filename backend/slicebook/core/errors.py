@@ -35,6 +35,7 @@ class ErrorCode(StrEnum):
     NAME_TAKEN = "name_taken"
     NOT_FOUND = "not_found"
     PASSWORD_REQUIRED = "password_required"  # noqa: S105 - the name of an error
+    SHARING_OFF = "sharing_off"
     SIGNED_OUT = "signed_out"
     TOO_LARGE = "too_large"
     TOO_MANY_ATTEMPTS = "too_many_attempts"

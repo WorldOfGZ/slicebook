@@ -1,6 +1,8 @@
 """Shared fixtures: every test runs against its own data directory and static files."""
 
+import threading
 from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -10,11 +12,11 @@ from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
 from starlette.types import ASGIApp
 
+from slicebook import main
 from slicebook.core import crypto, http, limits
 from slicebook.core.config import get_settings
 from slicebook.core.database import get_engine
 from slicebook.integrations.spoolman import looks
-from slicebook.main import create_app
 from slicebook.services import backups, checkup, handovers, integrations, passwords, updates
 
 PASSWORD = "correct horse battery"
@@ -72,17 +74,38 @@ def static_dir(tmp_path: Path) -> Path:
     return root
 
 
-@pytest.fixture
-def client() -> Iterator[TestClient]:
-    """The API alone, database migrated."""
-    with TestClient(create_app(), raise_server_exceptions=False) as test_client:
+@contextmanager
+def _started(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
+    """An instance that has looked for the copy of the day, and made none: it has no account yet.
+
+    It does so in the background. On a busy computer, it would find the account that a test has just
+    created, and make a copy that the test knows nothing of.
+    """
+    looked, copy = threading.Event(), main._copy
+
+    def look() -> None:
+        try:
+            copy()
+        finally:
+            looked.set()
+
+    monkeypatch.setattr(main, "_copy", look)
+    with TestClient(main.create_app(), raise_server_exceptions=False) as test_client:
+        assert looked.wait(30), "nobody looked for the copy of the day"
         yield test_client
 
 
 @pytest.fixture
-def web_client(static_dir: Path) -> Iterator[TestClient]:
+def client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
+    """The API alone, database migrated."""
+    with _started(monkeypatch) as test_client:
+        yield test_client
+
+
+@pytest.fixture
+def web_client(static_dir: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     """The API with both frontends."""
-    with TestClient(create_app(), raise_server_exceptions=False) as test_client:
+    with _started(monkeypatch) as test_client:
         yield test_client
 
 

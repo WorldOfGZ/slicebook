@@ -24,6 +24,7 @@ const pages = computed(() => [
         { to: '/settings/logs', name: 'logs' },
       ]
     : []),
+  { to: '/settings/about', name: 'about' },
 ]);
 
 /** On a phone the list is wider than the screen: keep the current page in sight. */

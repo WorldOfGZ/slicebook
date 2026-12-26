@@ -4,6 +4,9 @@ This page is for people who run Slicebook. It lists the personal data the applic
 where, and for how long. Whoever runs an instance is responsible for its data. The project never
 receives any.
 
+If other people use yours, tell them who you are: **Who to contact**, in Settings > Server, is shown to everyone with an account, to
+whoever is invited, and on public pages. It is up to you, and empty until you fill it in.
+
 The principles are in [ADR 0011](adr/0011-privacy-by-design.md). This list describes **what exists
 in the code today**, and grows with it.
 
@@ -14,20 +17,22 @@ All of it is in `/data`, in the database unless stated otherwise. Files, notes a
 
 | Data | Why | Kept |
 | --- | --- | --- |
-| Username | Sign in, and tell people apart. No e-mail address and no real name are asked for. | Until the account is deleted |
+| Username | Sign in, and tell people apart. No e-mail address and no real name are asked for. | Until the account is deleted. A disabled account is kept too, without limit |
 | Password | Sign in. Only an Argon2id hash is stored. Its strength is worked out in the browser, and neither sent nor stored. | Until it is changed |
 | The last version of Slicebook whose changes an administrator read | Tell them once, whichever device they use | Until the account is deleted |
+| Who runs the instance, and how to reach them, **only when an administrator wrote it** | Tell people who to ask. Shown to every account, to whoever is invited, and on public pages | Until an administrator changes it |
 | Two-step secret and recovery codes | Check the second step. The secret is encrypted, the codes are stored as fingerprints. | Until two-step sign-in is turned off |
 | Sessions: fingerprints, whether to stay signed in, the dates of opening, of last use, and when the password was last typed | Recognise a signed-in browser, and a copy of its key. Neither its address nor its name is stored. | Until signed out. At most 30 days after the last use and 90 days in all, or 1 hour after the last use without **Stay signed in** |
 | API tokens: a fingerprint, a name, the rights, the dates of creation, expiry and last use (to the day) | Let a script or a slicer in, and show which ones still serve | Until revoked, or the account is deleted |
 | One-time links: a fingerprint, their purpose | Invite someone, or replace a forgotten password | Until used or revoked, 7 days at most for an invitation and 1 day for a password |
-| Public links: a fingerprint, the project, a name chosen by their owner, the dates of creation and end, the password as a hash, the number of downloads, and who created them | Share a project, and show what is open. **Nothing is kept about visitors.** | Until withdrawn, or the account of their creator or the project is deleted. An expired link stays in the list until then |
+| Public links: a fingerprint, the project, a name chosen by their owner, the dates of creation and end, the password as a hash, the number of downloads, and who created them | Share a project, and show what is open. **Nothing is kept about visitors.** | Until withdrawn, or the account of their creator or the project is deleted. An expired link stays in the list until then, and so do all of them when public sharing is stopped |
 | Cleaned copies of shared files, in `/data/pictures` | Give them without personal data | 7 days, then made again if they are asked for |
-| Activity log: action, account, date, **address of the client**, titles of deleted projects and files | Notice an intrusion or a mistake. Only administrators see it. | 90 days, adjustable in Settings > Server |
+| Activity log: action, account, date, **address of the client**, titles of deleted projects and files | Notice an intrusion or a mistake. Only administrators see it. | 90 days, adjustable in Settings > Server. The name, the address and the details go sooner, with the account that they are about |
 | Logs: what was asked of the server and how it went, errors of the server and of the pages, in `/data/logs`. **No address, no username, no file name**, see [below](#logs) | Understand a problem, and show it to someone who helps. Only administrators read them. | 14 days at most, and the last 2 MB. Emptied at any time in Settings > Logs |
 | People of a project, and their role | Decide who sees it. Its people and the administrators read these names. | Until they are taken out, or the account is deleted |
 | The name a file had when it was sent as a version of another one | Find it again under the name it has on a computer. Not shown on public pages. | Until the version is deleted |
-| Who sent a version | Tell a team who to ask. Shown with the username of the moment. An identifier without a name is left when the account is deleted. | Until the version is deleted |
+| Who sent a version | Tell a team who to ask. Shown with the username of the moment. | Until the version is deleted, see the next line |
+| Who made each project, file, note, photo, link, print and line of hardware, who asked for a print, and who let someone in | Give everyone [their data](#export-and-deletion). Not shown, except in the lines of this list that say so | As long as the thing itself. Once the account is deleted, an identifier without a name is left. It says nothing but when the account was created |
 | The author of a model, its licence and its page, **only when someone wrote them** in the project. Shown to its people and on its public links, written in its `_slicebook.json` and in its export. A 3MF may propose the name of its author: it is read when someone opens the window, and not kept | Name who made it, as many licences ask | Until someone empties it, or the project is erased |
 | Files, notes, links | What Slicebook is for. Kept as they were sent: a 3MF may name its author. | Until they are deleted, then in the trash |
 | What a note said before each change, and when. **Not who changed it.** Shown to those who can change the note, and never on a public page, in an export or in `/library` | Bring back a paragraph that was deleted | Until the note is erased, or someone empties its history |
@@ -45,13 +50,16 @@ All of it is in `/data`, in the database unless stated otherwise. Files, notes a
 | Photos | Show the result. Only the picture is kept, see below. A small copy is in `/data/previews`. | Until they are deleted, then in the trash |
 | Trash: what was deleted, by whom and when. Its files are in `/library/.trash`. | Undo a mistake | 30 days, adjustable in Settings > Server, or until someone erases it |
 | Copies of the database, in `/data/backups`. They hold everything this list says is in the database. | Undo an update that went wrong. Made only before an update that changes the database. | The last 3, for 30 days at most. What is deleted meanwhile, an account for example, stays in them until then |
-| Daily copies of the database **with its key**, in `/data/backups/daily`. They hold everything this list says is in the database, and what it takes to read it | Get everything back after a mistake or a disk that dies. On by default, switched off in Settings > Backup | The last 7. What is deleted, an account for example, stays in them until 7 newer ones are made: a week, when Slicebook runs every day. The copies that you take elsewhere are yours to delete |
+| Daily copies of the database **with its key**, in `/data/backups/daily`. They hold everything this list says is in the database, and what it takes to read it | Get everything back after a mistake or a disk that dies. On by default, switched off in Settings > Backup | The last 7. What is deleted, an account for example, stays in them until 7 newer ones are made: a week, when Slicebook runs every day. Once the daily copy is switched off, those that are there go after 30 days, the ones made by hand included. The copies that you take elsewhere are yours to delete |
 | The last check of the library: its date, and which versions or photos were missing or damaged, without their names | Say it again when the page is opened | Until the next check |
 | Files sent without a project: their name, their size, a fingerprint, the date, what the file says and its picture, in `/library/_waiting` and `/data/pictures` | Say later where they go. **Only who sent them sees them**, administrators do not. Whoever can read the disk of the server can open them, as every file | Until they are sorted, taken away, or the account is deleted |
 | Files being sent, in `/data/uploads` | Survive a lost connection | Until they are complete, one day at most |
 | Setup code, in `/data/setup-code` | Prove who owns a new instance | Until the first account is created |
 
 A username typed wrongly at sign-in is not recorded: people sometimes type their password there.
+
+Putting an older copy of the database back also brings back the accounts, the links and the prints that were deleted since. Delete them
+again: nothing in the copy says that they were.
 
 Addresses are also held in memory for a few minutes, to limit attempts and requests. So is the address where a
 slicer fetches a file that someone opens in it: it gives that version alone, for 5 minutes, and leaves no
@@ -79,23 +87,39 @@ project.
 
 ### Public links
 
-Whoever has a link sees the project without an account. The page shows titles, the description, the author, the licence and the page of the
+Nobody can create one until an administrator allows it in Settings > Server, on the server as in the interface. Once stopped there,
+every link stops at the same moment, whoever made it.
+
+Whoever has a link sees the project without an account. The page shows who runs the instance if an administrator wrote it, titles, the description, the author, the licence and the page of the
 model when they were written, the good version of each file, and, unless its owner says otherwise, notes, links and photos. It never shows
 accounts, dates, version comments, other versions, prints nor printers.
 
 To show a large object, the page gets a light copy of it, which holds a shape and colours.
 
 Files are given as copies without author, account identifier, dates, folders of a computer, names of
-personal profiles, nor address or key of a printer: 3MF, G-code (text and binary), STEP, STL and OBJ. Other formats are given
+personal profiles, nor address or key of a printer: 3MF, G-code (text and binary), STEP, STL and OBJ. A photo that was sent among the
+files, in JPEG, PNG or WebP, is given without the place where it was taken. Other formats are given
 as they are, and the window that creates the link names them. The text of notes, names and
 descriptions is shown as it was written: reread it before sharing.
 
 ### Export and deletion
 
 In Settings > Account, each person can download everything the instance knows about them, and
-delete their account. Deletion removes the account, its sessions, tokens and links, and the files that have no project yet. Entries of the
-activity log lose the name, the address and the details, and only say that something happened.
-Projects stay, in the hands of the administrators: whoever does not want that deletes them first.
+delete their account.
+
+The download is a JSON file. It holds the account, its sessions, tokens and links, the files without a project, the projects that it
+belongs to, what the activity log says about it, and each thing that the person made: projects, files, versions, notes, photos, prints,
+hardware, and what they put in the trash, with their words and the dates. Two things are left out. The words of a project that the
+person does not see any more, since others may have written them. And the names and addresses of other people. The files
+themselves come with the export of a project.
+
+Someone whose account is disabled cannot sign in to do it: an administrator does it for them, with **Download their data** in **Manage**, in
+Settings > People. The activity log says so. The names of the files that wait are not in that one, because administrators do not see them.
+
+Deletion removes the account, its sessions, tokens and links, and the files that have no project yet. Entries of the
+activity log lose the name, the address and the details, the one of the deletion included, and only say that something happened.
+Projects stay, in the hands of the administrators: whoever does not want that deletes them first. The daily copies of the database keep
+the account until newer ones take their place.
 
 ### What is removed from the files of a public link
 
@@ -105,6 +129,9 @@ Projects stay, in the hands of the administrators: whoever does not want that de
 | G-code, binary or not | Date, names of personal profiles, addresses and keys of printers, scripts, notes of the slicer |
 | STEP | Name of the file, people, companies, addresses and dates |
 | STL, OBJ | Every free text: comments, names of objects, material files |
+| JPEG, PNG, WebP | Where and when the photo was taken, the camera, the author, every text. The picture and its colours stay as they are, and so does the side that is up |
+
+A file that has one of these names and turns out to be something else is not given at all.
 
 A SolidWorks or FreeCAD file often holds the name of its author and folders of their computer. Its page says so. Nothing can
 be removed from it without damaging it: share an export instead.
@@ -187,3 +214,6 @@ name `Slicebook`, and nothing else: neither the version in use nor anything of t
 asks the question once, and Settings > Server changes the answer.
 
 Public pages never show costs, selling prices, spools nor prints, and never make an integration speak.
+
+The buttons of **About**, in the settings, lead to GitHub and Ko-fi. Nothing is asked from them until someone clicks, and the browser does
+not tell them where the click came from.

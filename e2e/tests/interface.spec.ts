@@ -13,6 +13,7 @@ const PAGES = [
   ['/settings/server', 'Server'],
   ['/settings/activity', 'Activity'],
   ['/settings/logs', 'Logs'],
+  ['/settings/about', 'About Slicebook'],
 ] as const;
 
 test.describe('signed in', () => {

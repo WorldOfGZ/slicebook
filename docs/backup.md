@@ -3,7 +3,8 @@
 Two things to copy, and nothing to stop:
 
 - The database: Slicebook makes a copy of it every day, in `data/backups/daily`. It holds the accounts, the projects, the notes, the
-  prints and the settings, with the key that protects them. The last 7 are kept.
+  prints and the settings, with the key that protects them. The last 7 are kept. If you switch the daily copy off, those that are there are
+  deleted after 30 days, the ones that you made by hand included: take elsewhere what you want to keep.
 - The library: your files, in `library`. They never change once they are there, so any tool can copy them at any time.
 
 These copies are on the same disk as Slicebook. **Take both folders elsewhere.** Another machine, a NAS, an external disk.
@@ -52,6 +53,8 @@ has them.
 
 What was done since that copy is lost, but its files stay in `library`. A project that was created since is still a folder there: move
 it into `library/_import` to [bring it back](library.md#import-folders).
+
+What was deleted since that copy is back too, accounts and public links included. If someone asked you to delete theirs, delete it again.
 
 ### On a new one
 

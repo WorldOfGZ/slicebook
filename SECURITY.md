@@ -31,6 +31,7 @@ Slicebook is meant to be reachable from the internet, but does not require it.
 - The container runs as an ordinary user, without any privilege and with a read-only system.
 - A project is only visible to its people and to administrators. For anyone else it does not exist.
   A token can be limited to one project.
+- Nobody can make a public link until an administrator allows it, and one button stops them all.
 - Public links hold a random secret, last 30 days by default, and give copies of files without
   personal data. One that does not work answers exactly like one that never existed. It stops with the
   rights of who made it: someone who is sent away keeps no way in.

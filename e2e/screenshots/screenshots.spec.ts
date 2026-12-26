@@ -263,6 +263,11 @@ test('the pictures of the documentation', async ({ browser }) => {
   await album.take(page, 'print', await around(dialog(page)));
   await button(dialog(page), /^Spool 1/).click();
   await album.take(page, 'spools', await around(page.getByRole('dialog', { name: 'Spool 1' })));
+  await page.goto(`${ADDRESS}/settings/server?allow=sharing`);
+  await dialog(page).getByLabel('Who to contact (optional)').fill('Alex, alex@example.com');
+  await album.take(page, 'allow-sharing', await around(dialog(page)));
+  await button(dialog(page), 'Allow sharing').click();
+  await expect(dialog(page)).toBeHidden();
   await page.goto(`${mount}?file=${arm?.id}`);
   await button(page, 'Share').click();
   await album.take(page, 'share', await around(dialog(page)));
@@ -302,7 +307,7 @@ test('the pictures of the documentation', async ({ browser }) => {
   };
   await page.route('**/api/v1/settings/storage', (route) => route.fulfill({ json: disks }));
   for (const name of ['integrations', 'people', 'printers', 'backup', 'server'] as const) {
-    await page.setViewportSize({ width: 1060, height: name === 'server' ? 1120 : 1000 });
+    await page.setViewportSize({ width: 1060, height: name === 'server' ? 1280 : 1000 });
     await page.goto(`${ADDRESS}/settings/${name}`);
     await expect(page.locator('.sections h2').first()).toBeVisible();
     if (name === 'server') await expect(page.getByText('1.2 TB left')).toBeVisible();

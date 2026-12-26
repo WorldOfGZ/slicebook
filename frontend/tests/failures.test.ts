@@ -39,7 +39,7 @@ describe('every page', () => {
   }, PATIENCE);
 
   /** These ask nothing when they open, or say in another way that they know nothing. */
-  const SILENT = ['/sign-in', '/setup', '/join', '/new-password', '/settings', '/search', '/dev/ui', '/:path(.*)*'];
+  const SILENT = ['/sign-in', '/setup', '/join', '/new-password', '/settings', '/settings/about', '/search', '/dev/ui', '/:path(.*)*'];
 
   it.each(PAGES.filter(({ path }) => !SILENT.includes(path)))(
     'says that the server is in trouble: $path',

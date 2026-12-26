@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from slicebook.integrations.contract import Capability
 from slicebook.models import AuditAction, LinkPurpose, ProjectRole, Role, Scope, User
+from slicebook.services.contributions import Kind
 
 Username = Annotated[
     str,
@@ -79,6 +80,11 @@ class SessionState(BaseModel):
         default=[], description="What the integrations that are switched on can do"
     )
     public_address: str | None = Field(default=None, description="Where public links lead")
+    sharing: Literal["on", "off", "unset"] = Field(
+        default="unset",
+        description="Whether public links can be made. Unset until an administrator says",
+    )
+    contact: str = Field(default="", description="Who answers for this instance")
     version: VersionState | None = Field(default=None, description="For administrators only")
 
 
@@ -214,6 +220,8 @@ class LinkInfo(BaseModel):
 
     purpose: LinkPurpose
     username: str | None
+    contact: str = Field(description="Who answers for this instance, when an administrator said")
+    audit_days: int = Field(description="How long a sign-in is remembered, with its address")
 
 
 class Join(LinkSecret):
@@ -270,9 +278,22 @@ class LeftFile(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
-    name: str
+    name: str = Field(description="Empty in an export asked for by an administrator")
     size: int = Field(description="In bytes")
     created_at: datetime
+
+
+class Contribution(BaseModel):
+    """Something that has an account for its author, as it is now."""
+
+    kind: Kind
+    created_at: datetime
+    project: str | None = Field(
+        description="Null when it is about none, or when the account does not see it any more"
+    )
+    name: str = Field(description="Empty without a project")
+    text: str = Field(description="A comment, a note, a caption, an address or a description")
+    in_trash: bool
 
 
 class SignedInBrowser(BaseModel):
@@ -297,4 +318,7 @@ class AccountExport(BaseModel):
     projects: list[Membership]
     shares: list[SharedProject]
     waiting: list[LeftFile]
-    activity: list[Activity]
+    contributions: list[Contribution] = Field(description="What it made, the oldest first")
+    activity: list[Activity] = Field(
+        description="What it did, and what was done to it. Other people are not named"
+    )

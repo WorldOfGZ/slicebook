@@ -29,11 +29,26 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <LinkGate :secret="secret" purpose="invite">
+  <LinkGate v-slot="{ contact, days }" :secret="secret" purpose="invite">
     <h1>{{ t('join.title') }}</h1>
     <p>{{ t('join.text') }}</p>
     <UiForm :submit="t('join.submit')" :busy="busy" :error="error" @submit="submit">
       <AccountFields v-model:username="username" v-model:password="password" />
     </UiForm>
+    <!-- Before there is an account: whoever is invited did not install this. -->
+    <div class="kept">
+      <p>{{ t('join.kept', { days: t('server.days', { count: days }) }) }}</p>
+      <p v-if="contact">{{ t('join.contact', { contact }) }}</p>
+    </div>
   </LinkGate>
 </template>
+
+<style scoped>
+.kept {
+  display: grid;
+  gap: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+</style>

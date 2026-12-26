@@ -70,6 +70,7 @@ const VIEW: PublicView = {
   notes: [{ title: 'Assembly', content: 'Glue it' }],
   photos: [{ id: 'ph1', caption: 'Front', width: 600, height: 800, framing: 20 }],
   links: [{ title: 'Screw', url: 'https://example.com/screw' }],
+  contact: '',
 };
 
 describe('public page', () => {
@@ -125,6 +126,13 @@ describe('public page', () => {
     expect(line.findAll('a').map((one) => one.attributes('href'))).toEqual([
       'https://creativecommons.org/licenses/by-nc/4.0/', 'https://example.com/12',
     ]);
+  });
+
+  it('says who runs the site, when there is someone to name', async () => {
+    const { wrapper } = await visit({ 'GET /s/s3cret/data': { ...VIEW, contact: 'Kim, kim@example.com' } });
+    expect(wrapper.get('footer').text()).toBe('Who runs this site: Kim, kim@example.comShared with Slicebook');
+    const { wrapper: other } = await visit({ 'GET /s/s3cret/data': VIEW });
+    expect(other.get('footer').text()).toBe('Shared with Slicebook');
   });
 
   it('opens on the file that stands for the project', async () => {
@@ -270,7 +278,9 @@ describe('sharing', () => {
   it('says what leaves, then shows the address once', async () => {
     const requests = await ask();
     expect(dialog().text()).toContain('Never shown: accounts, dates');
-    expect(dialog().text()).toContain('given as they are: plan.pdf');
+    // One sentence: "all are clean" next to "these are not" would say both.
+    expect(dialog().text()).toContain('Files are given without personal information, except these: plan.pdf.');
+    expect(dialog().text()).not.toContain('without personal information.');
     await dialog().get('form').trigger('submit');
     await flushPromises();
     expect(requests.find(({ route }) => route.startsWith('POST'))?.body).toEqual({
@@ -320,6 +330,22 @@ describe('sharing', () => {
     expect(requests.find(({ route }) => route.startsWith('POST'))?.body).toEqual({
       version: { file_id: 'arm', number: 2 }, name: 'Bob', days: null, password: 'sesame', max_downloads: 3, extras: true,
     });
+  });
+
+  it.each<['off' | 'unset' | 'on', 'admin' | 'member', string]>([
+    ['unset', 'admin', 'Those that are there still work. Allow public sharing'],
+    ['off', 'member', 'No link works until an administrator allows it again.'],
+    ['on', 'admin', ''],
+  ])('says what became of the links when sharing is %s, to a %s', async (sharing, role, says) => {
+    serve({ 'GET /shares': [SHARE] });
+    const wrapper = await open(SharesPage, { role });
+    useSession().sharing = sharing;
+    await flushPromises();
+    expect(wrapper.find('.notice').exists()).toBe(!!says);
+    if (says) expect(wrapper.get('.notice').text()).toContain(says);
+    expect(wrapper.find('.notice a').exists()).toBe(role === 'admin' && !!says);
+    // They can still be withdrawn.
+    expect(wrapper.text()).toContain('Withdraw');
   });
 
   it('lists every link and withdraws one', async () => {

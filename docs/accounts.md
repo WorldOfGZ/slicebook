@@ -5,7 +5,8 @@ An account is a username and a password. Slicebook asks for no e-mail address, a
 ## Invite someone
 
 In **Settings > People**, choose **Invite someone** and a role, then pass the link on yourself. It works once, for 7
-days.
+days. The page that it opens says what is kept about whoever joins, and who runs the instance if you filled in **Who to contact** in
+**Settings > Server**.
 
 ![The accounts of an instance, and their roles](images/settings-people.webp)
 
@@ -87,8 +88,12 @@ earlier state, from a backup for example, does the same.
 
 ## Your data
 
-**Settings > Account** gives you everything that the instance knows about you, and deletes your account.
-[Privacy](PRIVACY.md) lists what is stored, why, and for how long.
+**Settings > Account** gives you everything that the instance knows about you: your account, what you made in each project, and what the
+activity log says about you. It also deletes your account, and says who runs the instance when an administrator wrote it.
+[Privacy](PRIVACY.md#export-and-deletion) lists what is stored, why, and for how long.
+
+Someone whose account is disabled may ask for their data too. In **Settings > People**, **Manage** then has **Download their data**: pass the
+file on to them. The activity log keeps a trace of it.
 
 Administrators have an activity log in **Settings > Activity**: sign-ins, and changes to accounts and settings. It
 deletes itself after 90 days, or the time that you choose. What the application itself does is elsewhere, in

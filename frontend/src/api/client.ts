@@ -23,6 +23,7 @@ export type InstanceSettings = Schemas['InstanceSettings'];
 export type Integration = Schemas['IntegrationView'];
 export type LibraryCheck = Schemas['LibraryCheck'];
 export type Link = Schemas['Link'];
+export type LinkInfo = Schemas['LinkInfo'];
 export type Material = Schemas['MaterialView'];
 export type LogEntry = Schemas['LogEntry'];
 export type LogLevel = Schemas['Level'];

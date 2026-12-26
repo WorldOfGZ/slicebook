@@ -24,7 +24,7 @@ You can skip versions. When an update changes the database, Slicebook first keep
 ## Know about new versions
 
 The home page asks the question once. If you say yes, your server asks GitHub for the last version, once a day and
-when it starts. GitHub sees the IP address of your connection, and nothing about your instance. Nothing updates by
+when it starts. GitHub sees the IP address of your connection and the name `Slicebook`, and nothing about your instance. Nothing updates by
 itself.
 
 Administrators then see a label when a version is out. It opens what changed since yours, with what to do before

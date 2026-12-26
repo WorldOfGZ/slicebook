@@ -26,7 +26,7 @@ from slicebook.schemas.shares import (
     PublicView,
     Unlock,
 )
-from slicebook.services import archives, files, photos, shares
+from slicebook.services import archives, files, instance, photos, shares
 from slicebook.storage import pictures
 
 router = APIRouter(prefix="/s/{secret}", tags=["public"], dependencies=[Depends(limit_requests)])
@@ -96,6 +96,7 @@ def open_share(db: Db, secret: str, key: KeyQuery = None) -> PublicView:
         links=[PublicLink(title=link.title, url=link.url) for link in project.links]
         if extras
         else [],
+        contact=instance.read(db).contact,
     )
 
 

@@ -1844,6 +1844,28 @@ export interface paths {
         patch: operations["updateUser"];
         trace?: never;
     };
+    "/api/v1/users/{user_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export User
+         * @description Everything the instance knows about someone who cannot sign in any more, to hand it over.
+         *
+         *     Only for a disabled account: the others do it themselves.
+         */
+        post: operations["exportUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users/{user_id}/two-step": {
         parameters: {
             query?: never;
@@ -2694,7 +2716,15 @@ export interface components {
             shares: components["schemas"]["SharedProject"][];
             /** Waiting */
             waiting: components["schemas"]["LeftFile"][];
-            /** Activity */
+            /**
+             * Contributions
+             * @description What it made, the oldest first
+             */
+            contributions: components["schemas"]["Contribution"][];
+            /**
+             * Activity
+             * @description What it did, and what was done to it. Other people are not named
+             */
             activity: components["schemas"]["Activity"][];
         };
         /**
@@ -2788,7 +2818,7 @@ export interface components {
          * @description Every recorded action. The interface translates it: ``activity.actions.<action>``.
          * @enum {string}
          */
-        AuditAction: "access_given" | "access_removed" | "account_created" | "account_deleted" | "account_disabled" | "account_enabled" | "instance_set_up" | "integration_changed" | "item_deleted" | "item_erased" | "item_restored" | "link_created" | "link_revoked" | "logs_cleared" | "password_changed" | "password_reset" | "project_deleted" | "recovery_code_used" | "role_changed" | "session_copied" | "settings_changed" | "share_created" | "share_revoked" | "signed_in" | "sign_in_failed" | "token_created" | "token_revoked" | "two_step_off" | "two_step_on";
+        AuditAction: "access_given" | "access_removed" | "account_created" | "account_deleted" | "account_disabled" | "account_enabled" | "account_exported" | "instance_set_up" | "integration_changed" | "item_deleted" | "item_erased" | "item_restored" | "link_created" | "link_revoked" | "logs_cleared" | "password_changed" | "password_reset" | "project_deleted" | "recovery_code_used" | "role_changed" | "session_copied" | "settings_changed" | "share_created" | "share_revoked" | "signed_in" | "sign_in_failed" | "token_created" | "token_revoked" | "two_step_off" | "two_step_on";
         /**
          * BackupCopy
          * @description A copy of the database and of its key.
@@ -2816,7 +2846,7 @@ export interface components {
             daily: boolean;
             /**
              * Copies
-             * @description The last one first. 7 are kept
+             * @description The last one first. 7 are kept, for 30 days once `daily` is off
              */
             copies: components["schemas"]["BackupCopy"][];
             /** @description Why the last one could not be made */
@@ -2972,6 +3002,35 @@ export interface components {
              * @description Null while no integration works costs out: nobody asks for a price then
              */
             currency: string | null;
+        };
+        /**
+         * Contribution
+         * @description Something that has an account for its author, as it is now.
+         */
+        Contribution: {
+            kind: components["schemas"]["slicebook__services__contributions__Kind"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Project
+             * @description Null when it is about none, or when the account does not see it any more
+             */
+            project: string | null;
+            /**
+             * Name
+             * @description Empty without a project
+             */
+            name: string;
+            /**
+             * Text
+             * @description A comment, a note, a caption, an address or a description
+             */
+            text: string;
+            /** In Trash */
+            in_trash: boolean;
         };
         Copies: number;
         /**
@@ -3177,7 +3236,7 @@ export interface components {
          * @description Every code the API can return.
          * @enum {string}
          */
-        ErrorCode: "already_set_up" | "changed_meanwhile" | "code_required" | "confirm_password" | "copy_failed" | "csrf_failed" | "disk_full" | "export_too_new" | "file_damaged" | "file_missing" | "forbidden" | "integration_failed" | "internal" | "invalid_request" | "job_gone" | "journal_off" | "last_admin" | "last_owner" | "library_unavailable" | "link_unknown" | "method_not_allowed" | "name_taken" | "not_found" | "password_required" | "signed_out" | "too_large" | "too_many_attempts" | "unavailable" | "unknown_account" | "unreadable_photo" | "username_taken" | "wrong_code" | "wrong_content" | "wrong_credentials" | "wrong_extension" | "wrong_password" | "wrong_settings" | "wrong_setup_code";
+        ErrorCode: "already_set_up" | "changed_meanwhile" | "code_required" | "confirm_password" | "copy_failed" | "csrf_failed" | "disk_full" | "export_too_new" | "file_damaged" | "file_missing" | "forbidden" | "integration_failed" | "internal" | "invalid_request" | "job_gone" | "journal_off" | "last_admin" | "last_owner" | "library_unavailable" | "link_unknown" | "method_not_allowed" | "name_taken" | "not_found" | "password_required" | "sharing_off" | "signed_out" | "too_large" | "too_many_attempts" | "unavailable" | "unknown_account" | "unreadable_photo" | "username_taken" | "wrong_code" | "wrong_content" | "wrong_credentials" | "wrong_extension" | "wrong_password" | "wrong_settings" | "wrong_setup_code";
         /**
          * FailedPiece
          * @description An object that failed, on a plate whose others are good.
@@ -3639,6 +3698,17 @@ export interface components {
              */
             public_address?: string | null;
             /**
+             * Public Sharing
+             * @description Whether projects can be shared with public links. Null until an administrator says: the links that are there still work, and nobody makes a new one. False stops them all, until it is true again
+             */
+            public_sharing?: boolean | null;
+            /**
+             * Contact
+             * @description Who answers for this instance, and how to reach them. Shown to every account, to whoever is invited, and on public pages
+             * @default
+             */
+            contact: string;
+            /**
              * Max Upload Mb
              * @description Largest file accepted
              * @default 500
@@ -3762,17 +3832,14 @@ export interface components {
             key: string;
         };
         /**
-         * Kind
-         * @description What to type in a field.
-         * @enum {string}
-         */
-        Kind: "text" | "url" | "secret" | "number" | "materials";
-        /**
          * LeftFile
          * @description A file that an account sent, and that has no project yet.
          */
         LeftFile: {
-            /** Name */
+            /**
+             * Name
+             * @description Empty in an export asked for by an administrator
+             */
             name: string;
             /**
              * Size
@@ -3829,6 +3896,16 @@ export interface components {
             purpose: components["schemas"]["LinkPurpose"];
             /** Username */
             username: string | null;
+            /**
+             * Contact
+             * @description Who answers for this instance, when an administrator said
+             */
+            contact: string;
+            /**
+             * Audit Days
+             * @description How long a sign-in is remembered, with its address
+             */
+            audit_days: number;
         };
         /**
          * LinkPurpose
@@ -5433,6 +5510,11 @@ export interface components {
             photos: components["schemas"]["PublicPhoto"][];
             /** Links */
             links: components["schemas"]["PublicLink"][];
+            /**
+             * Contact
+             * @description Who answers for this instance, when an administrator said
+             */
+            contact: string;
         };
         Quantity: number;
         /**
@@ -5641,6 +5723,19 @@ export interface components {
              * @description Where public links lead
              */
             public_address?: string | null;
+            /**
+             * Sharing
+             * @description Whether public links can be made. Unset until an administrator says
+             * @default unset
+             * @enum {string}
+             */
+            sharing: "on" | "off" | "unset";
+            /**
+             * Contact
+             * @description Who answers for this instance
+             * @default
+             */
+            contact: string;
             /** @description For administrators only */
             version?: components["schemas"]["VersionState"] | null;
         };
@@ -5679,7 +5774,7 @@ export interface components {
         SettingField: {
             /** Name */
             name: string;
-            kind: components["schemas"]["Kind"];
+            kind: components["schemas"]["slicebook__services__integration_settings__Kind"];
             /** Required */
             required: boolean;
             /**
@@ -5800,7 +5895,7 @@ export interface components {
             extras: boolean;
             /**
              * Works
-             * @description False once expired or used up
+             * @description False once expired or used up, or when who made it may not share any more
              */
             works: boolean;
         };
@@ -6700,6 +6795,18 @@ export interface components {
             project: string;
         };
         Yields: number;
+        /**
+         * Kind
+         * @description What someone did, or made.
+         * @enum {string}
+         */
+        slicebook__services__contributions__Kind: "project" | "file" | "version" | "note" | "photo" | "link" | "print" | "hardware" | "planned" | "access" | "deletion" | "upload" | "account" | "invitation" | "printer" | "setting";
+        /**
+         * Kind
+         * @description What to type in a field.
+         * @enum {string}
+         */
+        slicebook__services__integration_settings__Kind: "text" | "url" | "secret" | "number" | "materials";
     };
     responses: never;
     parameters: never;
@@ -13167,6 +13274,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Account"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    exportUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountExport"];
                 };
             };
             /** @description Unauthorized */

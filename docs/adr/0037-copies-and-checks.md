@@ -21,6 +21,8 @@ can copy them, but a disk that fails or a file deleted by hand says nothing, and
   gained by a second copy on the same disk.
 - **A copy on the same disk is not a backup.** The page and the documentation say it: it is what to take elsewhere. Slicebook sends it
   nowhere.
+- **Once the daily copy is switched off, those that are there go after 30 days**, the ones made by hand included (since 0.4). No newer one
+  takes their place any more, and they would keep accounts that were deleted since. 30 days is what the copies made by updates last.
 - **What can be made again is not in it either**: pictures, previews, light copies. When a copy was put back without them, sliced files
   are read again, and the interface proposes to draw the objects.
 - **An older copy puts the library back in order.** Each copy carries a mark. The first start on it looks for the files that are not

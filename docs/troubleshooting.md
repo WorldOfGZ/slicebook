@@ -117,9 +117,11 @@ The slicer shows the answer of Slicebook, after a number.
 
 | What happens | What to do |
 | --- | --- |
+| **Share** says **Sharing is not allowed for now** | An administrator allows it once, in **Settings > Server**: see [Allow it once](sharing.md#allow-it-once) |
 | The link starts with `http://192.168...` | Give the **Public address** in **Settings > Server**, then create a new link |
 | Visitors are asked to sign in by my proxy | It must let `/s/*` through: [Your own sign-in in front](proxy.md#your-own-sign-in-in-front) |
 | A link worked, and does not any more | It has ended, was withdrawn, served as many times as it could, or who made it lost the project. **Settings > Public links** says which |
+| No link works any more | An administrator stopped **Public sharing** in **Settings > Server**. They all come back when it is allowed again |
 
 ## Integrations and printers
 

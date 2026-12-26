@@ -1,7 +1,12 @@
 import { DOMWrapper, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 
+import funding from '../../.github/FUNDING.yml?raw';
+
+import { LINKS } from '@/about';
+import { router } from '@/router';
 import { useSession } from '@/stores/session';
+import AboutPage from '@/views/settings/AboutPage.vue';
 import AccountPage from '@/views/settings/AccountPage.vue';
 import ActivityPage from '@/views/settings/ActivityPage.vue';
 import PeoplePage from '@/views/settings/PeoplePage.vue';
@@ -42,13 +47,56 @@ describe('settings menu', () => {
     const names = async (role: 'admin' | 'member') =>
       (await open(SettingsView, { role })).findAll('nav a').map((link) => link.text());
     expect(await names('admin')).toEqual([
-      'Account', 'Public links', 'API tokens', 'People', 'Printers', 'Integrations', 'Import', 'Backup', 'Server', 'Activity', 'Logs',
+      'Account', 'Public links', 'API tokens', 'People', 'Printers', 'Integrations', 'Import', 'Backup', 'Server', 'Activity', 'Logs', 'About',
     ]);
-    expect(await names('member')).toEqual(['Account', 'Public links', 'API tokens']);
+    expect(await names('member')).toEqual(['Account', 'Public links', 'API tokens', 'About']);
+  });
+});
+
+describe('about', () => {
+  it('leads to the project, and asks nothing by itself', async () => {
+    const requests = serve({});
+    const wrapper = await open(AboutPage, { role: 'member' });
+    const links = wrapper.findAll('a').map((one) => [one.attributes('aria-label'), one.attributes('href')]);
+    expect(links).toEqual([
+      ['GitHub: Source code', LINKS.source],
+      ['Read: Licence', LINKS.license],
+      ['Read: Privacy', LINKS.privacy],
+      ['GitHub: A problem or an idea', LINKS.issues],
+      ['GitHub: Give it a star', LINKS.source],
+      ['GitHub Sponsors: Make a donation', LINKS.sponsors],
+      ['Ko-fi: Make a donation', LINKS.kofi],
+    ]);
+    // Those sites do not learn where this instance is.
+    for (const link of wrapper.findAll('a')) {
+      expect([link.attributes('target'), link.attributes('rel')]).toEqual(['_blank', 'noopener noreferrer']);
+    }
+    expect(requests).toEqual([]);
+    expect(wrapper.text()).not.toContain('Version');
+  });
+
+  it('gives the version to administrators, who are the only ones told', async () => {
+    const wrapper = await open(AboutPage);
+    useSession().version = { installed: '0.4.0', available: null, asked: true, read: null };
+    await flushPromises();
+    expect(wrapper.text()).toContain('Version0.4.0');
+  });
+
+  it('asks for donations where the repository does', () => {
+    const accounts = Object.fromEntries([...funding.matchAll(/^(\w+): *(\S+)$/gm)].map(([, site, name]) => [site, name]));
+    expect(accounts).toEqual({ github: LINKS.sponsors.split('/').at(-1), ko_fi: LINKS.kofi.split('/').at(-1) });
   });
 });
 
 describe('own account', () => {
+  it('says who runs the instance, when an administrator said so', async () => {
+    const wrapper = await open(AccountPage);
+    expect(wrapper.text()).not.toContain('Who runs this instance');
+    useSession().contact = 'Kim, kim@example.com';
+    await flushPromises();
+    expect(wrapper.text()).toContain('Who runs this instanceKim, kim@example.com');
+  });
+
   it('changes the name', async () => {
     serve({ 'PATCH /me': { ...OWNER, username: 'boss' } });
     const wrapper = await open(AccountPage);
@@ -336,6 +384,28 @@ describe('people', () => {
     expect(requests.map(({ route }) => route)).toContain('DELETE /users/guest-id/two-step');
   });
 
+  it('hands over the data of someone who cannot sign in', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:data');
+    URL.revokeObjectURL = vi.fn();
+    const names: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      names.push(this.download);
+    });
+    const requests = await manage({
+      'GET /users': [OWNER, { ...GUEST, active: false }],
+      'POST /users/guest-id/export': { account: GUEST },
+    });
+    await click('Download their data', dialog());
+    expect(requests.map(({ route }) => route)).toContain('POST /users/guest-id/export');
+    expect(names).toEqual(['slicebook-guest.json']);
+    expect(page.find('[role="dialog"]').exists()).toBe(true);
+  });
+
+  it('leaves the data of the others to them', async () => {
+    await manage({});
+    expect(dialog().text()).not.toContain('Download their data');
+  });
+
   it('asks before deleting', async () => {
     const requests = await manage({ 'DELETE /users/guest-id': undefined });
     await click('Delete account', dialog());
@@ -349,7 +419,7 @@ describe('people', () => {
 
 describe('server settings', () => {
   const UPDATES = { enabled: null, checked_at: null, problem: null, installed: '1.0.0', available: null, page: null, releases: [], notes: [] };
-  const settings = { trusted_proxies: ['172.18.0.1/32'], audit_days: 45, trash_days: 14, print_journal: true, max_upload_mb: 500, public_address: null };
+  const settings = { trusted_proxies: ['172.18.0.1/32'], audit_days: 45, trash_days: 14, print_journal: true, max_upload_mb: 500, public_address: null, public_sharing: null, contact: '' };
 
   const DISKS = {
     data: { used: 1_200_000_000, free: 45_000_000_000, total: 120_000_000_000, low: false },
@@ -369,6 +439,47 @@ describe('server settings', () => {
     });
   };
 
+  it('allows public sharing in a window that says what it means, and stops it at once', async () => {
+    const requests = server();
+    const wrapper = await open(ServerPage);
+    const sent = () => requests.filter(({ route }) => route === 'PUT /settings').map(({ body }) => body);
+    expect(wrapper.text()).toContain('Not allowed yet: nobody can create a public link');
+    await click('Allow: Public sharing');
+    expect(dialog().get('h2').text()).toBe('Allow public sharing');
+    expect(dialog().text()).toContain('You answer for what is published here.');
+    expect(dialog().text()).toContain('Shown on public pages, on invitations and in every account.');
+    expect(sent()).toEqual([]);
+    await submit(dialog().get('form'), ' Kim, kim@example.com ');
+    const allowed = { ...settings, public_sharing: true, contact: 'Kim, kim@example.com' };
+    expect(sent()).toEqual([allowed]);
+    expect(requests.map(({ route }) => route)).toContain('GET /session');
+    expect(wrapper.text()).toContain('the owner of a project can create a public link');
+    expect(wrapper.text()).toContain('Kim, kim@example.com');
+    // Another setting changes neither of them.
+    await click('Change: Largest file accepted');
+    await submit(dialog().get('form'), '2000');
+    expect(sent().at(-1)).toEqual({ ...allowed, max_upload_mb: 2000 });
+    await click('Stop: Public sharing');
+    expect(page.find('[role="dialog"]').exists()).toBe(false);
+    expect(sent().at(-1)).toEqual({ ...allowed, max_upload_mb: 2000, public_sharing: false });
+    expect(wrapper.text()).toContain('Stopped: no public link works');
+    // Who to contact changes nothing of it.
+    await click('Change: Who to contact');
+    await submit(dialog().get('form'), '');
+    expect(sent().at(-1)).toMatchObject({ public_sharing: false, contact: '' });
+    expect(wrapper.text()).toContain('Nobody named');
+  });
+
+  it('opens that window for who comes from a button that shares', async () => {
+    server();
+    await router.push('/settings/server?allow=sharing');
+    await open(ServerPage);
+    await vi.waitFor(() => expect(router.currentRoute.value.query).toEqual({}));
+    expect(dialog().get('h2').text()).toBe('Allow public sharing');
+    // Going back does not open it again.
+    expect(router.currentRoute.value.path).toBe('/settings/server');
+  });
+
   it('saves the proxies as a list', async () => {
     const requests = server();
     const wrapper = await open(ServerPage);
@@ -379,6 +490,8 @@ describe('server settings', () => {
     expect(requests.find(({ route }) => route === 'PUT /settings')?.body).toEqual({
       trusted_proxies: ['10.0.0.1', '2001:db8::/32'],
       public_address: null,
+      public_sharing: null,
+      contact: '',
       audit_days: 45,
       trash_days: 14,
       print_journal: true,

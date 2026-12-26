@@ -106,6 +106,7 @@ function save(): void {
   <BrowsersDialog v-model:open="browsing" />
 
   <UiSection :title="t('account.data')" rows>
+    <UiSetting v-if="session.contact" :name="t('account.contact')">{{ session.contact }}</UiSetting>
     <UiSetting
       :name="t('account.export')"
       :action="t('common.download')"

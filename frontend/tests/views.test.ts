@@ -124,12 +124,23 @@ describe('one-time links', () => {
 
   it('creates an account from an invitation', async () => {
     const requests = serve({
-      'POST /links/read': { purpose: 'invite', username: null },
+      'POST /links/read': { purpose: 'invite', username: null, contact: '', audit_days: 90 },
       'POST /links/join': signedIn({ username: 'guest', role: 'member' }),
     });
-    await fill(await openLink('/join#s3cret', JoinView), 'guest', PASSWORD);
+    const wrapper = await openLink('/join#s3cret', JoinView);
+    // Before there is an account.
+    expect(wrapper.text()).toContain('the IP address of your sign-ins for 90 days');
+    expect(wrapper.text()).toContain('The administrators see every project.');
+    expect(wrapper.text()).not.toContain('Who runs this instance');
+    await fill(wrapper, 'guest', PASSWORD);
     expect(requests[1]?.body).toEqual({ secret: 's3cret', username: 'guest', password: PASSWORD });
     expect(useSession().account?.username).toBe('guest');
+  });
+
+  it('says who invites, when they gave a way to reach them', async () => {
+    serve({ 'POST /links/read': { purpose: 'invite', username: null, contact: 'Kim, kim@example.com', audit_days: 30 } });
+    const wrapper = await openLink('/join#s3cret', JoinView);
+    expect(wrapper.text()).toContain('Who runs this instance: Kim, kim@example.com');
   });
 
   it('chooses a new password, then asks to sign in', async () => {

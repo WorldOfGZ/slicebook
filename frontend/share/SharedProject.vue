@@ -181,7 +181,10 @@ onBeforeUnmount(() => window.removeEventListener('popstate', onBack));
         </section>
       </div>
     </div>
-    <footer class="muted">{{ t('share.made_with') }}</footer>
+    <footer class="muted">
+      <p v-if="view.contact">{{ t('share.contact', { contact: view.contact }) }}</p>
+      <p>{{ t('share.made_with') }}</p>
+    </footer>
   </main>
 </template>
 

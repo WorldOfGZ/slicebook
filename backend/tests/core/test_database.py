@@ -451,6 +451,33 @@ def test_sliced_files_are_read_again_for_their_objects() -> None:
         assert columns.isdisjoint({"failed_pieces", "lost"})
 
 
+def test_who_left_leaves_no_address() -> None:
+    """Of the entry that says it only: the others were cleaned at the time."""
+    _start_from("0037")
+    entries = {
+        "left": ("account_deleted", None),
+        "sent away by": ("account_deleted", ONE),
+        "stranger": ("sign_in_failed", None),
+    }
+    with get_engine().connect() as connection:
+        _fill(connection)
+        connection.execute(text("DELETE FROM audit_log"))
+        for name, (action, actor) in entries.items():
+            values = {"id": uuid.uuid7().hex, "action": action, "actor": actor, "detail": name}
+            query = (
+                "INSERT INTO audit_log (id, created_at, updated_at, action, actor_id, detail,"
+                " address) VALUES (:id, '2026-12-21', '2026-12-21', :action, :actor, :detail,"
+                " '203.0.113.77')"
+            )
+            connection.execute(text(query), values)
+        connection.commit()
+    command.upgrade(alembic_config(), "0038")
+    with get_engine().connect() as connection:
+        found = connection.execute(text("SELECT detail FROM audit_log WHERE address IS NOT NULL"))
+        assert sorted(found.scalars()) == ["sent away by", "stranger"]
+    command.downgrade(alembic_config(), "0037")
+
+
 def test_a_migration_that_fails_changes_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
     """The next start finds the database as it was, not half changed."""
     # The next one rebuilds a table that others refer to.

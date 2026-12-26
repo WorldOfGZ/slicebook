@@ -319,3 +319,57 @@ def test_a_texture_that_is_no_real_photo_says_nothing(tmp_path: Path, rest: byte
     sent = archive(**{"3D/Textures/photo.jpg": b"\xff\xd8" + rest})
     with zipfile.ZipFile(io.BytesIO(_clean(tmp_path, ".3mf", sent))) as cleaned:
         assert cleaned.read("3D/Textures/photo.jpg") == b"\xff\xd8\xff\xd9"
+
+
+def personal_photo(kind: str, orientation: int = 6) -> bytes:
+    """A photo as a phone sends it: where, when, by whom, and which side is up."""
+    exif = Image.Exif()
+    exif[ExifTags.Base.Artist] = "Somebody"
+    exif[ExifTags.Base.DateTime] = "2026:12:21 10:00:00"
+    exif[ExifTags.Base.Orientation] = orientation
+    exif.get_ifd(ExifTags.IFD.GPSInfo).update({1: "N", 2: (48.0, 51.0, 29.0)})
+    return picture((32, 24), kind, exif=exif, xmp=b"<x>Somebody</x>") + b"Somebody after the end"
+
+
+@pytest.mark.parametrize(
+    ("extension", "kind"),
+    [(".jpg", "JPEG"), (".jpeg", "JPEG"), (".png", "PNG"), (".webp", "WEBP")],
+)
+def test_a_photo_does_not_say_where_it_was_taken(tmp_path: Path, extension: str, kind: str) -> None:
+    """Sent as a file of the project and not as a photo, it is the same one, without its notes."""
+    sent = personal_photo(kind)
+    before = Image.open(io.BytesIO(sent))
+    assert before.getexif().get_ifd(ExifTags.IFD.GPSInfo), "the test sends a position"
+    cleaned = _clean(tmp_path, extension, sent)
+    assert b"Somebody" not in cleaned
+    assert b"2026" not in cleaned
+    after = Image.open(io.BytesIO(cleaned))
+    assert before.tobytes() == after.tobytes(), "the same picture, to the last point"
+    assert after.format == kind
+    # Browsers turn the first ones by themselves, and a phone counts on it.
+    upright = {} if kind == "WEBP" else {ExifTags.Base.Orientation: 6}
+    assert dict(after.getexif()) == upright
+
+
+@pytest.mark.parametrize("kind", ["JPEG", "PNG"])
+def test_a_photo_that_is_upright_gets_nothing_more(tmp_path: Path, kind: str) -> None:
+    """Nor does one whose notes make no sense."""
+    extension = names.split(f"a.{kind.lower()}")[1]
+    for orientation in (1, 0, 9, 500):
+        cleaned = _clean(tmp_path, extension, personal_photo(kind, orientation))
+        assert not dict(Image.open(io.BytesIO(cleaned)).getexif())
+    short = personal_photo(kind).replace(b"II*\0\x08\0\0\0", b"II*\0\xff\xff\xff\xff")
+    short = short.replace(b"MM\0*\0\0\0\x08", b"MM\0*\xff\xff\xff\xff")
+    assert short != personal_photo(kind)
+    assert b"Somebody" not in _clean(tmp_path, extension, short)
+
+
+@pytest.mark.parametrize("extension", [".jpg", ".png", ".webp"])
+@pytest.mark.parametrize(
+    "content",
+    [b"", b"Somebody", b"\xff\xd8Somebody", b"\x89PNG\r\n\x1a\nSomebody", b"RIFF1234WEBPSomebody"],
+)
+def test_what_is_no_photo_is_refused(tmp_path: Path, extension: str, content: bytes) -> None:
+    """Nobody can say what it holds, so a link does not give it."""
+    with pytest.raises(ValueError, match="not a photo"):
+        _clean(tmp_path, extension, content)

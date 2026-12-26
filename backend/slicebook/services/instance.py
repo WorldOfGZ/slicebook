@@ -15,6 +15,7 @@ from slicebook.services import audit
 
 # An origin: Slicebook cannot live in a folder of a site.
 _ADDRESS = r"^https?://[^\s/?#@]+$"
+_ONE_LINE = r"^[^\x00-\x1f]*$"
 
 
 class InstanceSettings(BaseModel):
@@ -30,6 +31,19 @@ class InstanceSettings(BaseModel):
         Field(
             default=None, description="Where visitors reach Slicebook. Public links start with it"
         )
+    )
+    public_sharing: bool | None = Field(
+        default=None,
+        description="Whether projects can be shared with public links. Null until an administrator "
+        "says: the links that are there still work, and nobody makes a new one. False stops them "
+        "all, until it is true again",
+    )
+    contact: Annotated[
+        str, StringConstraints(strip_whitespace=True, max_length=200, pattern=_ONE_LINE)
+    ] = Field(
+        default="",
+        description="Who answers for this instance, and how to reach them. Shown to every account, "
+        "to whoever is invited, and on public pages",
     )
     max_upload_mb: int = Field(default=500, ge=1, le=100_000, description="Largest file accepted")
     check_updates: bool | None = Field(

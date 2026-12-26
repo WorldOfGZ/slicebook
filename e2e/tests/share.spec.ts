@@ -80,6 +80,7 @@ test('a visitor sees a project when a proxy only opens /s/', async ({ browser, p
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
   await expect(page.getByRole('img', { name: 'arm.stl' })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole('button', { name: 'Enlarge' })).toBeVisible();
+  await expect(page.getByText('Who runs this site: The workshop, workshop@example.com')).toBeVisible();
   await checkAccessibility();
 
   await page.getByRole('button', { name: 'Enlarge' }).click();

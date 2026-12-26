@@ -19,6 +19,7 @@
     "wrong_password": "Ce n'est pas votre mot de passe actuel."
   },
   "share": {
+    "contact": "Qui gère ce site : {contact}",
     "download": "Télécharger",
     "download_all": "Tout télécharger",
     "download_failed": "Ce téléchargement n'a pas marché. Réessayez plus tard, ou prévenez la personne qui vous a donné ce lien.",

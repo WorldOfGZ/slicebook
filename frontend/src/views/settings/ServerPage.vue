@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRoute, useRouter } from 'vue-router';
 
 import { useAction } from '@/api/action';
 import { api, type InstanceSettings, type ServerStorage, type Updates, unwrap } from '@/api/client';
@@ -44,7 +45,14 @@ async function load(): Promise<void> {
     updates.value = known;
   });
 }
-void load();
+const route = useRoute();
+const router = useRouter();
+void load().then(() => {
+  // From a button that shares, greyed until then.
+  if (route.query.allow !== 'sharing') return;
+  if (settings.value && !settings.value.public_sharing) edit('sharing');
+  void router.replace({ query: {} });
+});
 
 /** Apart from the settings, which do not wait for the disks. */
 const storage = ref<ServerStorage>();
@@ -65,9 +73,10 @@ const filling = (folder: (typeof FOLDERS)[number]) =>
   !!storage.value?.[folder].low && !(folder === 'library' && storage.value.same_disk);
 
 /** The setting whose window is open, and what is typed there. */
-const editing = ref<'proxies' | 'public_address' | 'audit_days' | 'trash_days' | 'max_upload'>();
+const editing = ref<'proxies' | 'public_address' | 'sharing' | 'contact' | 'audit_days' | 'trash_days' | 'max_upload'>();
 const proxies = ref('');
 const publicAddress = ref('');
+const contact = ref('');
 const auditDays = ref('');
 const trashDays = ref('');
 const maxUpload = ref('');
@@ -77,6 +86,7 @@ function edit(name?: typeof editing.value): void {
   saving.error.value = undefined;
   proxies.value = settings.value?.trusted_proxies.join(', ') ?? '';
   publicAddress.value = settings.value?.public_address ?? '';
+  contact.value = settings.value?.contact ?? '';
   auditDays.value = String(settings.value?.audit_days);
   trashDays.value = String(settings.value?.trash_days);
   maxUpload.value = String(settings.value?.max_upload_mb);
@@ -99,15 +109,23 @@ const sooner = computed(() => {
 });
 
 /** A switch applies at once, without a window. */
-async function switchJournal(on: boolean): Promise<void> {
-  const known = settings.value;
-  if (!known) return;
-  const body = { ...known, print_journal: on };
-  await switching.run(async () => {
+const change = (action: typeof switching, what: Partial<InstanceSettings>) =>
+  action.run(async () => {
+    if (!settings.value) return;
+    const body = { ...settings.value, ...what };
     settings.value = await unwrap(api.PUT('/api/v1/settings', { body }));
     await session.load();
   });
-}
+const switchJournal = (on: boolean) => change(switching, { print_journal: on });
+
+/** Allowing it opens a window, which says what it means. Stopping it does not wait. */
+const stopping = useAction();
+const sharing = computed(() => {
+  const allowed = settings.value?.public_sharing;
+  return allowed ? 'on' : allowed === false ? 'off' : 'unset';
+});
+const changeSharing = () =>
+  sharing.value === 'on' ? change(stopping, { public_sharing: false }) : edit('sharing');
 
 /** The first answer comes at once, or the reason why there is none. */
 const asking = useAction();
@@ -132,6 +150,8 @@ async function save(): Promise<void> {
     trusted_proxies: proxies.value.split(/[\s,;]+/).filter(Boolean),
     // People copy it from their browser, with a slash at the end.
     public_address: publicAddress.value.trim().replace(/\/+$/, '') || null,
+    contact: contact.value.trim(),
+    public_sharing: editing.value === 'sharing' || settings.value.public_sharing,
     audit_days: Number(auditDays.value),
     trash_days: Number(trashDays.value),
     max_upload_mb: Number(maxUpload.value),
@@ -177,6 +197,20 @@ async function save(): Promise<void> {
         <template #help><HelpTip topic="public_address" :subject="t('server.public_address')" /></template>
         {{ settings.public_address || t('server.no_public_address') }}
       </UiSetting>
+      <UiSetting
+        :name="t('server.sharing')"
+        :action="t(sharing === 'on' ? 'server.sharing_stop' : 'server.sharing_allow')"
+        :busy="stopping.busy.value"
+        :error="stopping.error.value"
+        @act="changeSharing"
+      >
+        <template #help><HelpTip topic="sharing" :subject="t('server.sharing')" /></template>
+        {{ t(`server.sharing_${sharing}`) }}
+      </UiSetting>
+      <UiSetting :name="t('server.contact')" :action="t('common.change')" @act="edit('contact')">
+        <template #help><HelpTip topic="contact" :subject="t('server.contact')" /></template>
+        {{ settings.contact || t('server.no_contact') }}
+      </UiSetting>
       <UiSetting :name="t('server.proxies')" :action="t('common.change')" @act="edit('proxies')">
         <template #help><HelpTip topic="proxies" :subject="t('server.proxies')" /></template>
         {{ settings.trusted_proxies.join(', ') || t('server.no_proxy') }}
@@ -210,12 +244,12 @@ async function save(): Promise<void> {
 
   <UiDialog
     :open="!!editing"
-    :title="t(`server.${editing ?? 'proxies'}`)"
+    :title="t(`server.${editing === 'sharing' ? 'sharing_title' : (editing ?? 'proxies')}`)"
     :text="t(`help.${editing ?? 'proxies'}`)"
     @update:open="edit()"
   >
     <UiForm
-      :submit="t('common.save')"
+      :submit="t(editing === 'sharing' ? 'server.sharing_yes' : 'common.save')"
       :busy="saving.busy.value"
       :error="saving.error.value"
       @submit="save"
@@ -239,6 +273,14 @@ async function save(): Promise<void> {
         autocomplete="off"
         spellcheck="false"
         maxlength="300"
+      />
+      <UiField
+        v-else-if="editing === 'contact' || editing === 'sharing'"
+        v-model="contact"
+        :label="t(editing === 'sharing' ? 'server.contact_optional' : 'server.contact')"
+        :hint="t(editing === 'sharing' ? 'server.contact_where' : 'server.contact_hint')"
+        autocomplete="off"
+        maxlength="200"
       />
       <UiField
         v-else-if="editing === 'max_upload'"

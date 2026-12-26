@@ -54,10 +54,12 @@ describe('the copy of the database', () => {
     });
     const daily = wrapper.get('[role="switch"]');
     expect(daily.attributes('aria-checked')).toBe('true');
+    expect(wrapper.text()).not.toContain('They are deleted after 30 days.');
     await daily.trigger('click');
     await flushPromises();
     expect(requests.find(({ route }) => route === 'PUT /settings')?.body).toEqual({ trash_days: 7, daily_copy: false });
     expect(wrapper.get('[role="switch"]').attributes('aria-checked')).toBe('false');
+    expect(wrapper.text()).toContain('kept in data/backups/daily. They are deleted after 30 days.');
   });
 
   it('says when the server does not answer', async () => {

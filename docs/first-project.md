@@ -38,7 +38,8 @@ You changed the object? On its page, choose **Add a version** and pick the new f
 
 A public link opens the project in any browser, without an account.
 
-1. On the page of the project, choose **Share**.
+1. On the page of the project, choose **Share**. The first time, it asks an administrator to
+   [allow public sharing](sharing.md#allow-it-once): if that is you, it takes you there.
 2. Check **What is shared**: the whole project, or a single version.
 3. Choose how long it works, then **Create the link**.
 4. Copy the link: it is shown only once.

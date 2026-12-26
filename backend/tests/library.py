@@ -18,8 +18,11 @@ import httpx2
 import pytest
 from conftest import Browser
 from PIL import Image
+from sqlalchemy import select
 
 from slicebook.core.config import get_settings
+from slicebook.core.database import open_database
+from slicebook.models import Setting
 
 CUBE = b"solid cube\nfacet normal 0 0 1\nendfacet\nendsolid cube\n"
 TALLER = CUBE.replace(b"cube", b"taller")
@@ -100,6 +103,17 @@ def new_project(browser: Browser, title: str = "Desk lamp", **fields: object) ->
     answer = browser.send("POST", "/projects", {"title": title, **fields})
     assert answer.status_code == 201, answer.text
     return answer.json()
+
+
+def allow_sharing(allowed: bool | None = True) -> None:
+    """What an administrator says of public links, or not yet."""
+    with open_database() as db:
+        row = db.scalar(select(Setting).where(Setting.key == "public_sharing"))
+        if row is None:
+            row = Setting(key="public_sharing", value=None)
+            db.add(row)
+        row.value = allowed
+        db.commit()
 
 
 def light(points: int = 3, triangles: int = 1, colors: int = 0) -> bytes:

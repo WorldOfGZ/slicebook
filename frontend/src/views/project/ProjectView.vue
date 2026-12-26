@@ -402,11 +402,19 @@ const labelled = computed(() => reprint.value || chosen.value);
 const labelling = ref(false);
 
 const shareVisible = ref(false);
-/** Over plain HTTP, a link rarely works for a visitor: say why before. */
-const gated = computed(() =>
-  session.publicAddress ? !session.publicAddress.startsWith('https:') : connection() !== 'encrypted',
+/** Nobody shares before an administrator allows it. Over plain HTTP, a link rarely works for a visitor: say why before. */
+const gated = computed(
+  () =>
+    session.sharing !== 'on' ||
+    (session.publicAddress ? !session.publicAddress.startsWith('https:') : connection() !== 'encrypted'),
 );
 const gateVisible = ref(false);
+async function share(): Promise<void> {
+  // An administrator may have allowed it since.
+  if (session.sharing !== 'on') await session.load();
+  gateVisible.value = gated.value;
+  shareVisible.value = !gated.value;
+}
 const editing = ref(false);
 const sharing = ref(false);
 const deleting = ref(false);
@@ -631,7 +639,7 @@ function drop(files: File[]): void {
           v-if="file && isOwner"
           :variant="gated ? 'muted' : 'secondary'"
           :aria-haspopup="gated ? 'dialog' : undefined"
-          @click="gated ? (gateVisible = true) : (shareVisible = true)"
+          @click="share"
         >
           {{ t('shares.share') }}
         </UiButton>
