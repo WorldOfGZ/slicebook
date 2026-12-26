@@ -7,6 +7,20 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 
 ### Features
 
+- None.
+
+### Fixes
+
+- None.
+
+### Breaking changes
+
+- None.
+
+## 0.4.0 (2026-12-26)
+
+### Features
+
 - Spools show their colours in the list when you write a print down, with what is left and where they are. From seven choices on,
   a search finds one by its colour, brand, material or place.
 - The page of a project says what it takes on the disks, documents, photos and older versions included: click on the size to see what it
