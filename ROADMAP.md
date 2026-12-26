@@ -17,22 +17,10 @@ the fixes.
 Until then, the numbers start with 0 and things move fast: keep a [backup](docs/backup.md), and read what changed before an
 [update](docs/update.md).
 
-## Next: 0.4.0
+## Next: 0.5.0
 
 No date is promised. Something you miss?
 [Say what you are trying to do](https://github.com/WorldOfGZ/slicebook/issues/new/choose).
-
-- [x] A spool found faster when a print is written down: its colours in the list, and a search
-- [x] A sliced file sent straight from OrcaSlicer
-- [x] The settings that worked with each filament, from the prints that went well
-- [x] A list of what to print next, with the filament that it takes and what is left. Nothing is sent to a printer
-- [x] A label with a QR code, for a box or an object, that leads to what it takes to print it again
-- [x] The author and the licence of a model, shown when it is shared
-- [x] The room that a project takes, and what is left on the disks of the data and of the library
-- [x] An import that says no to a project written by a newer version, instead of losing a part of it
-- [x] Updates from every published version, tried before each release
-
-## Then: 0.5.0
 
 - [ ] Screws, inserts and other parts shared by all projects, each with one price, a reference, a link and a category
 
@@ -45,6 +33,7 @@ No date is promised. Something you miss?
 | 0.3.0 | 2026-12-24 | Everything it takes to print again: settings, costs, the good version, daily copies, an application to install |
 | 0.3.1 | 2026-12-24 | Clearer home and project pages, and files on a NAS that are no longer wrongly said to be missing |
 | 0.3.2 | 2026-12-25 | Bambu Lab printers, and spools drawn with all their colours |
+| 0.4.0 | 2026-12-26 | Files sent from a slicer, a list of what to print, labels with a QR code, and public links that an administrator allows first |
 
 ## Done
 
@@ -60,6 +49,9 @@ No date is promised. Something you miss?
 - [x] Files sent first and sorted later, also shared from an Android phone (0.3.0)
 - [x] A warning when the same file is already there (0.3.0)
 - [x] The list of projects limited to a tag, and in the order you choose (0.3.0)
+- [x] The author, the licence and the page of a model, shown when it is shared (0.4.0)
+- [x] The room that a project takes, documents, photos and older versions included (0.4.0)
+- [x] An import that says no to a project written by a newer version, instead of losing a part of it (0.4.0)
 
 ### Objects in 3D
 
@@ -76,6 +68,9 @@ No date is promised. Something you miss?
 - [x] Settings of the slicer, read and compared (0.3.0)
 - [x] The good version: the one to print and to share (0.3.0)
 - [x] One window with all it takes to print something again (0.3.0)
+- [x] Sliced files sent straight from OrcaSlicer, PrusaSlicer and some others (0.4.0)
+- [x] The temperatures that worked with each filament, from the prints that went well (0.4.0)
+- [x] A label with a QR code, for a box or an object, that leads to what it takes to print it again (0.4.0)
 
 ### Print journal, optional
 
@@ -83,6 +78,8 @@ No date is promised. Something you miss?
 - [x] What failed on a plate, object by object (0.3.0)
 - [x] Several prints written down at once, or filled in from the printer (0.3.0)
 - [x] Statistics of filament, by month, filament and material (0.3.0)
+- [x] A spool found by its colours or with a search, when a print is written down (0.4.0)
+- [x] A list of what to print next, with the filament that it takes and what is left. Nothing is sent to a printer (0.4.0)
 
 ### Costs, optional
 
@@ -106,6 +103,9 @@ No date is promised. Something you miss?
 - [x] Files cleaned of what they say about you, for whoever opens a link (0.1.0)
 - [x] Accounts without an e-mail address, roles, invitations and two-step sign-in (0.1.0)
 - [x] API with tokens, which can be limited to one project (0.1.0)
+- [x] Public links that an administrator allows first, and can stop all at once (0.4.0)
+- [x] Who to contact, on public pages, on invitations and in every account, when it is filled in (0.4.0)
+- [x] Everything that you made, in one download, also for someone whose account is disabled (0.4.0)
 
 ### Running it
 
@@ -116,3 +116,5 @@ No date is promised. Something you miss?
 - [x] A copy of the database every day, without stopping (0.3.0)
 - [x] A check of every file of the library, on demand (0.3.0)
 - [x] An application to install on a phone or a computer (0.3.0)
+- [x] What Slicebook takes on its disks, what is left, and a warning when one is nearly full (0.4.0)
+- [x] Updates from every published version, tried before each release (0.4.0)
