@@ -40,6 +40,8 @@ const routes: RouteRecordRaw[] = [
     path: '/projects',
     children: [
       { path: '', component: () => import('@/views/LibraryView.vue') },
+      // Before the page of a project, which any other word would open
+      { path: 'articles', component: () => import('@/views/LibraryView.vue'), props: { view: 'articles' } },
       { path: ':id', component: () => import('@/views/project/ProjectView.vue') },
     ],
   },

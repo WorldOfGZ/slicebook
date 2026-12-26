@@ -53,3 +53,4 @@ decision that changes gets a new file that replaces the old one, which stays, ma
 | [0045](0045-what-to-print-next.md) | What to print next is a list, and not a queue |
 | [0046](0046-labels.md) | A label is printed by the browser, and says nothing in its code |
 | [0047](0047-an-administrator-allows-sharing.md) | An administrator allows public links, once for the instance |
+| [0048](0048-one-list-of-supplies.md) | What is bought is one list for all projects |

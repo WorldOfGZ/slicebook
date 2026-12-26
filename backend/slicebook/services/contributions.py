@@ -16,6 +16,8 @@ from sqlalchemy.orm import Session
 
 from slicebook.models import (
     AccountLink,
+    Article,
+    ArticleCategory,
     FileVersion,
     Hardware,
     Note,
@@ -55,6 +57,8 @@ class Kind(StrEnum):
     # An upload that is not complete.
     UPLOAD = "upload"
     # Of the whole instance.
+    ARTICLE = "article"
+    CATEGORY = "category"
     ACCOUNT = "account"
     INVITATION = "invitation"
     PRINTER = "printer"
@@ -99,6 +103,8 @@ _OF_THE_INSTANCE: dict[Kind, type[Any]] = {
     Kind.PRINTER: Printer,
     Kind.SETTING: Setting,
 }
+# Every account sees them.
+_SHARED: dict[Kind, type[Any]] = {Kind.ARTICLE: Article, Kind.CATEGORY: ArticleCategory}
 
 
 def of(db: Session, user: User) -> list[Contribution]:
@@ -122,14 +128,18 @@ def _say(kind: Kind, row: Mapping[str, Any], project: str | None, words: Words) 
     )
 
 
+def _read(row: Any, words: Words) -> dict[str, Any]:
+    return {column: getattr(row, column) for column in ("created_at", *words) if column}
+
+
 def _in_projects(db: Session, user: User) -> Iterator[Contribution]:
     query = rights.visible(select(Project.id, Project.title), user)
     titles: dict[uuid.UUID, str] = {project_id: title for project_id, title in db.execute(query)}
     for project in db.scalars(select(Project).where(Project.created_by == user.id)):
-        yield _say(Kind.PROJECT, vars(project), titles.get(project.id), _PROJECT)
+        yield _say(Kind.PROJECT, _read(project, _PROJECT), titles.get(project.id), _PROJECT)
     for kind, model, words in (*_HELD.values(), (Kind.FILE, ProjectFile, _FILE)):
         for row in db.scalars(select(model).where(model.created_by == user.id)):
-            yield _say(kind, vars(row), titles.get(row.project_id), words)
+            yield _say(kind, _read(row, words), titles.get(row.project_id), words)
     versions = select(FileVersion, FileVersion.number, ProjectFile.name, ProjectFile.project_id)
     planned = select(Planned, FileVersion.number, ProjectFile.name, ProjectFile.project_id)
     for kind, rows, words in (
@@ -182,7 +192,10 @@ def _held(kind: TrashKind, content: trash.Content) -> Iterator[tuple[Kind, trash
 
 
 def _in_the_instance(db: Session, user: User) -> Iterator[Contribution]:
-    """When, and nothing else: the names are those of other people, or of the instance."""
+    """When, and nothing else where the names are those of other people, or of the instance."""
+    for kind, model in _SHARED.items():
+        for row in db.scalars(select(model).where(model.created_by == user.id)):
+            yield Contribution(kind=kind, created_at=row.created_at, name=row.name)
     for kind, model in _OF_THE_INSTANCE.items():
         dates = select(model.created_at).where(model.created_by == user.id)
         yield from (Contribution(kind=kind, created_at=date) for date in db.scalars(dates))

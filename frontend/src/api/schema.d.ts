@@ -721,9 +721,31 @@ export interface paths {
         put?: never;
         /**
          * Add Hardware
-         * @description Add something bought ready made, such as screws.
+         * @description Add something bought ready made, such as screws, by its name.
+         *
+         *     What the project has already is needed more times.
          */
         post: operations["addHardware"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/articles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take Articles
+         * @description Add articles of the list. What the project has already is needed more times.
+         */
+        post: operations["takeArticles"];
         delete?: never;
         options?: never;
         head?: never;
@@ -740,18 +762,22 @@ export interface paths {
         get?: never;
         /**
          * Update Hardware
-         * @description Correct it.
+         * @description Take the article that has this name instead. To rename an article, change the article.
          */
         put: operations["updateHardware"];
         post?: never;
         /**
          * Delete Hardware
-         * @description Move it to the trash.
+         * @description Move it to the trash. The article stays on the list.
          */
         delete: operations["deleteHardware"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Count Hardware
+         * @description Say how many the object takes.
+         */
+        patch: operations["countHardware"];
         trace?: never;
     };
     "/api/v1/hardware": {
@@ -762,13 +788,85 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List Articles
-         * @description The hardware of the projects that the caller can see, each name once with its last price.
+         * List Known Hardware
+         * @description The names of the articles, and the price of one.
          */
-        get: operations["listArticles"];
+        get: operations["listKnownHardware"];
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/articles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Articles
+         * @description Every article, with the projects that take it and that the caller sees.
+         */
+        get: operations["listArticles"];
+        put?: never;
+        /**
+         * Add Article
+         * @description Put an article on the list, for every project.
+         */
+        post: operations["addArticle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/articles/{article_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Article
+         * @description Correct an article, for every project that takes it.
+         */
+        put: operations["updateArticle"];
+        post?: never;
+        /**
+         * Delete Article
+         * @description Take an article off the list, for good. Refused while a project takes it.
+         */
+        delete: operations["deleteArticle"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/articles/categories/{category_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Article Category
+         * @description Rename a category, or have it look otherwise.
+         */
+        put: operations["updateArticleCategory"];
+        post?: never;
+        /**
+         * Delete Article Category
+         * @description Forget a category. Its articles stay, without one.
+         */
+        delete: operations["deleteArticleCategory"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2802,16 +2900,97 @@ export interface components {
         };
         /**
          * Article
-         * @description Hardware of another project, to type it again in one go.
+         * @description Something that is bought ready made. Every account sees it.
          */
         Article: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
             /** Name */
             name: string;
+            /** Category Id */
+            category_id: string | null;
+            /** Reference */
+            reference: string;
+            /** Link */
+            link: string;
             /**
              * Price
-             * @description The last one that it got
+             * @description Of a pack, in the currency of the costs
              */
             price: number | null;
+            /** Pack */
+            pack: number;
+            /**
+             * Each
+             * @description The price of one
+             */
+            each: number | null;
+            /**
+             * Uses
+             * @description The projects that take it and that the caller sees
+             */
+            uses: components["schemas"]["ArticleUse"][];
+            /**
+             * Elsewhere
+             * @description How many others take it
+             */
+            elsewhere: number;
+        };
+        /**
+         * ArticleCategory
+         * @description A word that puts articles together. It goes with its last article.
+         */
+        ArticleCategory: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            shape: components["schemas"]["ArticleShape"];
+        };
+        /**
+         * ArticleShape
+         * @description What the articles of a category look like. The interface draws them.
+         * @enum {string}
+         */
+        ArticleShape: "screw" | "nut" | "washer" | "insert" | "disc" | "bearing" | "spring" | "rod" | "cable" | "board" | "bottle" | "box";
+        /**
+         * ArticleUse
+         * @description A project that takes an article.
+         */
+        ArticleUse: {
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /**
+             * Project
+             * @description Its title
+             */
+            project: string;
+            /** Quantity */
+            quantity: number;
+        };
+        /**
+         * Articles
+         * @description All the articles, by name.
+         */
+        Articles: {
+            /** Articles */
+            articles: components["schemas"]["Article"][];
+            /** Categories */
+            categories: components["schemas"]["ArticleCategory"][];
+            /**
+             * Currency
+             * @description Null while no integration works costs out: nobody asks for a price then
+             */
+            currency: string | null;
         };
         /**
          * AuditAction
@@ -2891,6 +3070,15 @@ export interface components {
          * @enum {string}
          */
         Capability: "filament_source" | "cost_provider" | "printer_source";
+        CategoryName: string;
+        /**
+         * CategoryUpdate
+         * @description Rename a category, or have it look otherwise.
+         */
+        CategoryUpdate: {
+            name: components["schemas"]["CategoryName"];
+            shape: components["schemas"]["ArticleShape"];
+        };
         /**
          * Cause
          * @description Why a print failed, as far as one can tell.
@@ -3236,7 +3424,7 @@ export interface components {
          * @description Every code the API can return.
          * @enum {string}
          */
-        ErrorCode: "already_set_up" | "changed_meanwhile" | "code_required" | "confirm_password" | "copy_failed" | "csrf_failed" | "disk_full" | "export_too_new" | "file_damaged" | "file_missing" | "forbidden" | "integration_failed" | "internal" | "invalid_request" | "job_gone" | "journal_off" | "last_admin" | "last_owner" | "library_unavailable" | "link_unknown" | "method_not_allowed" | "name_taken" | "not_found" | "password_required" | "sharing_off" | "signed_out" | "too_large" | "too_many_attempts" | "unavailable" | "unknown_account" | "unreadable_photo" | "username_taken" | "wrong_code" | "wrong_content" | "wrong_credentials" | "wrong_extension" | "wrong_password" | "wrong_settings" | "wrong_setup_code";
+        ErrorCode: "already_set_up" | "article_exists" | "article_used" | "category_exists" | "changed_meanwhile" | "code_required" | "confirm_password" | "copy_failed" | "csrf_failed" | "disk_full" | "export_too_new" | "file_damaged" | "file_missing" | "forbidden" | "integration_failed" | "internal" | "invalid_request" | "job_gone" | "journal_off" | "last_admin" | "last_owner" | "library_unavailable" | "link_unknown" | "method_not_allowed" | "name_taken" | "not_found" | "password_required" | "sharing_off" | "signed_out" | "too_large" | "too_many_attempts" | "unavailable" | "unknown_account" | "unreadable_photo" | "username_taken" | "wrong_code" | "wrong_content" | "wrong_credentials" | "wrong_extension" | "wrong_password" | "wrong_settings" | "wrong_setup_code";
         /**
          * FailedPiece
          * @description An object that failed, on a plate whose others are good.
@@ -3514,9 +3702,19 @@ export interface components {
         };
         /**
          * Hardware
-         * @description One line of the hardware of an object.
+         * @description One line of the hardware of an object: how many of an article, and what is known of it.
          */
         Hardware: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Article Id
+             * Format: uuid
+             */
+            article_id: string;
             /** Name */
             name: string;
             /** Quantity */
@@ -3525,12 +3723,21 @@ export interface components {
              * Price
              * @description Of one, in the currency of the costs
              */
-            price?: number | null;
+            price: number | null;
+            /** Reference */
+            reference: string;
             /**
-             * Id
-             * Format: uuid
+             * Link
+             * @description Where it is bought. The server never visits it
              */
-            id: string;
+            link: string;
+        };
+        /**
+         * HardwareCount
+         * @description How many of an article an object takes.
+         */
+        HardwareCount: {
+            quantity: components["schemas"]["HowMany"];
         };
         /**
          * Health
@@ -3595,6 +3802,7 @@ export interface components {
              */
             server: string;
         };
+        HowMany: number;
         /**
          * ImportFile
          * @description A file that a folder would give.
@@ -3830,6 +4038,16 @@ export interface components {
         Key: {
             /** Key */
             key: string;
+        };
+        /**
+         * KnownHardware
+         * @description An article, and the price of one. GET /articles says more of it.
+         */
+        KnownHardware: {
+            /** Name */
+            name: string;
+            /** Price */
+            price: number | null;
         };
         /**
          * LeftFile
@@ -4099,17 +4317,73 @@ export interface components {
             files: number;
         };
         /**
-         * NewHardware
-         * @description Something bought ready made for the object, such as its screws.
+         * NeededArticle
+         * @description An article of the list, that an object takes.
          */
-        NewHardware: {
+        NeededArticle: {
+            /**
+             * Article Id
+             * Format: uuid
+             */
+            article_id: string;
+            quantity: components["schemas"]["HowMany"];
+        };
+        /**
+         * NewArticle
+         * @description Describe an article. Changing one replaces all of it.
+         */
+        NewArticle: {
             /** Name */
             name: string;
-            /** Quantity */
-            quantity: number;
+            /**
+             * Category
+             * @description Its name. One that nobody wrote yet is made
+             * @default
+             */
+            category: string;
+            /**
+             * @description What a category looks like when it is made
+             * @default box
+             */
+            shape: components["schemas"]["ArticleShape"];
+            /**
+             * Reference
+             * @description As the shop or the standard calls it, such as DIN 912
+             * @default
+             */
+            reference: string;
+            /**
+             * Link
+             * @description Where it is bought. The server never visits it
+             * @default
+             */
+            link: string;
             /**
              * Price
-             * @description Of one, in the currency of the costs
+             * @description Of a pack, in the currency of the costs
+             */
+            price?: number | null;
+            /**
+             * Pack
+             * @description How many are in a pack
+             * @default 1
+             */
+            pack: number;
+        };
+        /**
+         * NewHardware
+         * @description Something bought ready made for the object, by its name.
+         */
+        NewHardware: {
+            /**
+             * Name
+             * @description The one of an article, which is made when there is none
+             */
+            name: string;
+            quantity: components["schemas"]["HowMany"];
+            /**
+             * Price
+             * @description Of one, in the currency of the costs. It becomes the price of the article for every project. Null leaves the one that it has
              */
             price?: number | null;
         };
@@ -5713,6 +5987,12 @@ export interface components {
              */
             planned: boolean;
             /**
+             * Articles
+             * @description Whether there is any article
+             * @default false
+             */
+            articles: boolean;
+            /**
              * Features
              * @description What the integrations that are switched on can do
              * @default []
@@ -6800,7 +7080,7 @@ export interface components {
          * @description What someone did, or made.
          * @enum {string}
          */
-        slicebook__services__contributions__Kind: "project" | "file" | "version" | "note" | "photo" | "link" | "print" | "hardware" | "planned" | "access" | "deletion" | "upload" | "account" | "invitation" | "printer" | "setting";
+        slicebook__services__contributions__Kind: "project" | "file" | "version" | "note" | "photo" | "link" | "print" | "hardware" | "planned" | "access" | "deletion" | "upload" | "article" | "category" | "account" | "invitation" | "printer" | "setting";
         /**
          * Kind
          * @description What to type in a field.
@@ -9253,6 +9533,68 @@ export interface operations {
             };
         };
     };
+    takeArticles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NeededArticle"][];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Hardware"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     updateHardware: {
         parameters: {
             query?: never;
@@ -9373,14 +9715,21 @@ export interface operations {
             };
         };
     };
-    listArticles: {
+    countHardware: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                hardware_id: string;
+                project_id: string;
+            };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HardwareCount"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -9388,7 +9737,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Article"][];
+                    "application/json": components["schemas"]["Hardware"];
                 };
             };
             /** @description Unauthorized */
@@ -9407,6 +9756,405 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listKnownHardware: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnownHardware"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listArticles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Articles"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    addArticle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewArticle"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Article"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    updateArticle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                article_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewArticle"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Article"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    deleteArticle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                article_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    updateArticleCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategoryUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleCategory"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    deleteArticleCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
             /** @description Too Many Requests */

@@ -9,6 +9,7 @@ from sqlalchemy import JSON, Float, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from slicebook.models.account import User, text_enum
+from slicebook.models.article import Article
 from slicebook.models.base import Base, UtcDateTime
 
 _FOLDER = String(120)
@@ -302,15 +303,36 @@ class ProjectLink(Base):
 
 
 class Hardware(Base):
-    """What is bought ready made for the object, such as screws (docs/adr/0035)."""
+    """How many of an article the object takes (docs/adr/0035). The article says the rest."""
 
     __tablename__ = "hardware"
+    __table_args__ = (UniqueConstraint("project_id", "article_id"),)
 
     project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
-    name: Mapped[str] = mapped_column(String(120))
+    article_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("articles.id"))
     quantity: Mapped[int]
-    # Of one, in the currency of the costs (integrations/cost).
-    price: Mapped[float | None] = mapped_column(Float, default=None)
+
+    article: Mapped[Article] = relationship(lazy="joined", innerjoin=True)
+
+    @property
+    def name(self) -> str:
+        """What it is."""
+        return self.article.name
+
+    @property
+    def price(self) -> float | None:
+        """Of one."""
+        return self.article.each
+
+    @property
+    def reference(self) -> str:
+        """As the shop or the standard calls it."""
+        return self.article.reference
+
+    @property
+    def link(self) -> str:
+        """Where it is bought."""
+        return self.article.link
 
 
 class Share(Base):

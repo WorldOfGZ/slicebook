@@ -12,6 +12,9 @@ class ErrorCode(StrEnum):
     """Every code the API can return."""
 
     ALREADY_SET_UP = "already_set_up"
+    ARTICLE_EXISTS = "article_exists"
+    ARTICLE_USED = "article_used"
+    CATEGORY_EXISTS = "category_exists"
     CHANGED_MEANWHILE = "changed_meanwhile"
     CODE_REQUIRED = "code_required"
     CONFIRM_PASSWORD = "confirm_password"  # noqa: S105 - the name of an error

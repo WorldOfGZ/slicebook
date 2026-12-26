@@ -22,7 +22,7 @@ Until then, the numbers start with 0 and things move fast: keep a [backup](docs/
 No date is promised. Something you miss?
 [Say what you are trying to do](https://github.com/WorldOfGZ/slicebook/issues/new/choose).
 
-- [ ] Screws, inserts and other parts shared by all projects, each with one price, a reference, a link and a category
+- [x] Screws, inserts and other parts shared by all projects, each with one price, a reference, a link and a category
 
 ## Versions
 

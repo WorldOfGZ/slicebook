@@ -12,12 +12,16 @@ import UiNotice from '@/components/UiNotice.vue';
 import UiSegments from '@/components/UiSegments.vue';
 import UiSelect from '@/components/UiSelect.vue';
 import { useMeasures } from '@/i18n/format';
+import { useScreen } from '@/screen';
 import { useSession } from '@/stores/session';
 
+import ArticlesPanel from './articles/ArticlesPanel.vue';
 import EmptyLibrary from './EmptyLibrary.vue';
 import MissingPictures from './MissingPictures.vue';
 import ProjectDialog from './project/ProjectDialog.vue';
 
+/** Everyone's projects, and beside them what they share: the articles that are bought for them. */
+const props = withDefaults(defineProps<{ view?: 'projects' | 'articles' }>(), { view: 'projects' });
 const { t, locale } = useI18n();
 const session = useSession();
 const { error, run } = useAction();
@@ -37,9 +41,24 @@ const standing = computed(
   () => projects.value?.filter(({ status }) => (filter.value === 'current' ? status !== 'archived' : status === filter.value)) ?? [],
 );
 
-/** In the address, so that a tag can be linked to. */
 const route = useRoute();
 const router = useRouter();
+
+/** Articles come with the first one that a project takes: until then, there is no list to go to. */
+const both = computed(() => session.articles || props.view === 'articles');
+const views = computed(() => [
+  { value: 'projects' as const, label: t('library.title') },
+  { value: 'articles' as const, label: t('articles.title') },
+]);
+const showing = computed({
+  get: () => props.view,
+  set: (value) => void router.push(value === 'articles' ? '/projects/articles' : '/projects'),
+});
+/** On a phone, the title and the two views fill their line: the button goes to the lists. */
+const wide = useScreen('(width >= 40rem)');
+const inTitle = computed(() => showing.value === 'projects' && !!projects.value?.length && (wide.value || !both.value));
+
+/** In the address, so that a tag can be linked to. */
 const tag = computed({
   get: () => route.query.tag?.toString() ?? '',
   set: (value) => void router.replace({ query: { ...route.query, tag: value || undefined } }),
@@ -106,7 +125,7 @@ const load = () =>
   run(async () => {
     projects.value = await unwrap(api.GET('/api/v1/projects'));
   });
-void load();
+watch(showing, (now) => now === 'projects' && !projects.value && void load(), { immediate: true });
 
 /** Objects at the same scale by default, as they would stand side by side. */
 const SCALE = 'slicebook.scale';
@@ -135,8 +154,8 @@ const ruler = computed(() => {
   const length = [200, 100, 50, 20, 10, 5].find((mm) => mm * perMm <= 90) ?? 1;
   return { length, width: length * perMm };
 });
-const measure = () => (tile.value = list.value?.querySelector('li')?.clientWidth ?? 0);
-watch([shown, scale], () => nextTick(measure), { flush: 'post' });
+const measure = () => (tile.value = list.value?.querySelector('li')?.clientWidth ?? tile.value);
+watch([shown, scale, showing], () => nextTick(measure), { flush: 'post' });
 onMounted(() => window.addEventListener('resize', measure));
 onBeforeUnmount(() => window.removeEventListener('resize', measure));
 </script>
@@ -145,17 +164,19 @@ onBeforeUnmount(() => window.removeEventListener('resize', measure));
   <header>
     <div class="title">
       <h1>{{ t('library.title') }}</h1>
-      <UiMenu v-if="projects && menu.length" :label="t('library.menu')" :items="menu" />
+      <UiMenu v-if="(projects || showing === 'articles') && menu.length" :label="t('library.menu')" :items="menu" />
     </div>
-    <UiButton v-if="canCreate && projects?.length" variant="primary" @click="creating = true">
+    <UiButton v-if="canCreate && inTitle" variant="primary" @click="creating = true">
       {{ t('library.new') }}
     </UiButton>
+    <UiSegments v-if="both" v-model="showing" :label="t('library.view')" :options="views" />
   </header>
 
-  <div v-if="projects?.length" class="tools">
+  <div v-if="showing === 'projects' && projects?.length" class="tools">
     <UiSelect v-model="filter" class="choice" :label="t('library.filter')" :options="filters" bare />
     <UiSelect v-if="tags.length > 1" v-model="tag" class="choice" :label="t('library.tag')" :options="tags" bare />
     <UiSelect v-model="order" class="choice" :label="t('library.order')" :options="orders" bare />
+    <UiButton v-if="canCreate && !inTitle" class="choice" variant="primary" @click="creating = true">{{ t('library.new') }}</UiButton>
     <div v-if="widest" class="scale">
       <span v-if="ruler" class="ruler">
         <span class="line" :style="{ width: `${ruler.width}px` }" />{{ millimetres(ruler.length) }}
@@ -163,17 +184,21 @@ onBeforeUnmount(() => window.removeEventListener('resize', measure));
       <UiSegments v-model="scale" :label="t('library.scale')" :options="scales" />
     </div>
   </div>
+  <!-- It goes on drawing while one looks at the articles. -->
   <MissingPictures v-if="canCreate && projects?.length" ref="pictures" @drawn="load" />
-  <UiNotice v-if="error" kind="danger">{{ t(`errors.${error}`) }}</UiNotice>
-  <UiNotice v-else-if="order === 'size' && weighing.error.value" kind="danger">{{ t(`errors.${weighing.error.value}`) }}</UiNotice>
-  <EmptyLibrary v-if="projects?.length === 0" @create="creating = true" />
-  <p v-else-if="shown?.length === 0" class="nothing">
-    <span class="muted">{{ t('library.none') }}</span>
-    <button v-if="tag || filter !== 'current'" type="button" class="link" @click="seeAll">{{ t('library.see_all') }}</button>
-  </p>
-  <div v-else-if="shown" ref="list">
-    <ProjectTiles :projects="shown" :share-of="shareOf" :sizes="order === 'size' ? sizes : undefined" />
-  </div>
+  <ArticlesPanel v-if="showing === 'articles'" />
+  <template v-else>
+    <UiNotice v-if="error" kind="danger">{{ t(`errors.${error}`) }}</UiNotice>
+    <UiNotice v-else-if="order === 'size' && weighing.error.value" kind="danger">{{ t(`errors.${weighing.error.value}`) }}</UiNotice>
+    <EmptyLibrary v-if="projects?.length === 0" @create="creating = true" />
+    <p v-else-if="shown?.length === 0" class="nothing">
+      <span class="muted">{{ t('library.none') }}</span>
+      <button v-if="tag || filter !== 'current'" type="button" class="link" @click="seeAll">{{ t('library.see_all') }}</button>
+    </p>
+    <div v-else-if="shown" ref="list">
+      <ProjectTiles :projects="shown" :share-of="shareOf" :sizes="order === 'size' ? sizes : undefined" />
+    </div>
+  </template>
 
   <ProjectDialog v-model:open="creating" @saved="$router.push(`/projects/${$event.id}`)" />
 </template>
@@ -187,11 +212,20 @@ header,
   gap: var(--space-3);
 }
 
+/* On a phone, the two views stand beside the title, or under it where they would cut it in two. */
+header {
+  gap: var(--space-3) var(--space-2);
+}
+
 .title {
   display: flex;
   flex: 1;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1);
+}
+
+h1 {
+  white-space: nowrap;
 }
 
 /* On a phone, two on a line */
@@ -245,6 +279,14 @@ header,
 }
 
 @media (width >= 40rem) {
+  header {
+    gap: var(--space-3);
+  }
+
+  .title {
+    gap: var(--space-2);
+  }
+
   .choice {
     flex: none;
     max-width: 16rem;

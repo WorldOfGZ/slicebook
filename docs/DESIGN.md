@@ -101,6 +101,16 @@ Everything else is grey. The yellow is the application's own: it does not follow
 - What a file is to one object is asked with four answers, one under the other, and not with a number that would have to be zero or a
   tenth. The two that need a number have it at the end of their line, already filled in, and nothing moves when the answer changes.
   Chosen by the maintainer in December 2026, among three.
+- What is bought ready made stands in the drawers of a cabinet, one row for each category, as in a workshop. It is a second view of
+  **Projects**, next to the title, and not a page of the menu. Chosen by the maintainer in December 2026, among three.
+- A drawer says in large what makes an item different from its neighbours, which is its size, and the rest of its name in small. What
+  an item costs and who takes it are on a card beside the cabinet, or in a window on a small screen. The open drawer is pulled out
+  and lighter, with a dark outline: the yellow stays on the main button.
+- The pictures are twelve drawings made by code, in the grey of metal in both themes. Their length and their width follow the size
+  in the name, so that an M3 x 30 is longer than an M3 x 8. Categories are free: a new one gets a drawing from its words, and anyone can choose
+  another. No photo, no upload. Approved by the maintainer in December 2026.
+- Adding supplies to a project opens the same cabinet with a stepper in each drawer. A bar at the bottom counts what was chosen and what
+  it costs, and its button is only there once there is something to add.
 - The old versions of a note are dates on the left and the text on the right, one above the other on a phone. The text is shown as
   it reads, and not as it was typed. Chosen by the maintainer in December 2026, among three.
 - What is erased for good, or takes an access away, asks too, and says what goes and who can bring it back. The question

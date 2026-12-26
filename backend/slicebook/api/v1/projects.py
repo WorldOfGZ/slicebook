@@ -3,7 +3,7 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, BackgroundTasks, Body, Query, status
 from fastapi.responses import StreamingResponse
 
 from slicebook.api.access import CallerDep, Db, EditorDep, OwnerDep, ViewerDep
@@ -14,13 +14,15 @@ from slicebook.core.errors import AppError, ErrorCode
 from slicebook.models import CENTRED, Project, ProjectRole, ProjectStatus, User
 from slicebook.models import Note as NoteRow
 from slicebook.schemas.projects import (
-    Article,
     Complete,
     CountedFile,
     CreditProposal,
     Hardware,
+    HardwareCount,
+    KnownHardware,
     Made,
     Member,
+    NeededArticle,
     NewHardware,
     NewMember,
     NewNote,
@@ -39,6 +41,8 @@ from slicebook.schemas.projects import (
 )
 from slicebook.services import (
     archives,
+    articles,
+    changes,
     costs,
     credits,
     hardware,
@@ -51,7 +55,7 @@ from slicebook.services import (
 )
 
 router = APIRouter(prefix="/projects", tags=["projects"])
-articles = APIRouter(prefix="/hardware", tags=["projects"])
+known = APIRouter(prefix="/hardware", tags=["projects"])
 _CREATED = status.HTTP_201_CREATED
 _DONE = status.HTTP_204_NO_CONTENT
 
@@ -318,32 +322,60 @@ def delete_project_link(db: Db, access: EditorDep, link_id: uuid.UUID) -> None:
 
 
 @router.post("/{project_id}/hardware", operation_id="addHardware", status_code=_CREATED)
-def add_hardware(db: Db, access: EditorDep, body: NewHardware) -> Hardware:
-    """Add something bought ready made, such as screws."""
-    article = hardware.Article(body.name, body.price)
-    one = hardware.add(db, access.project.id, access.user, article, body.quantity)
-    return Hardware.model_validate(one)
+def add_hardware(db: Db, access: EditorDep, body: NewHardware, tasks: BackgroundTasks) -> Hardware:
+    """Add something bought ready made, such as screws, by its name.
+
+    What the project has already is needed more times.
+    """
+    line = hardware.add_named(
+        db, access.project.id, access.user, body.name, body.quantity, body.price
+    )
+    tasks.add_task(changes.catch_up_later)
+    return Hardware.model_validate(line)
+
+
+@router.post("/{project_id}/articles", operation_id="takeArticles", status_code=_CREATED)
+def take_articles(
+    db: Db,
+    access: EditorDep,
+    body: Annotated[list[NeededArticle], Body(min_length=1, max_length=200)],
+) -> list[Hardware]:
+    """Add articles of the list. What the project has already is needed more times."""
+    wanted = [(one.article_id, one.quantity) for one in body]
+    lines = hardware.add(db, access.project.id, access.user, wanted)
+    return [Hardware.model_validate(line) for line in lines]
 
 
 @router.put("/{project_id}/hardware/{hardware_id}", operation_id="updateHardware")
 def update_hardware(
-    db: Db, access: EditorDep, hardware_id: uuid.UUID, body: NewHardware
+    db: Db, access: EditorDep, hardware_id: uuid.UUID, body: NewHardware, tasks: BackgroundTasks
 ) -> Hardware:
-    """Correct it."""
-    article = hardware.Article(body.name, body.price)
-    one = hardware.change(db, access.project.id, hardware_id, article, body.quantity)
-    return Hardware.model_validate(one)
+    """Take the article that has this name instead. To rename an article, change the article."""
+    line = hardware.change(
+        db, access.project.id, access.user, hardware_id, body.name, body.quantity, body.price
+    )
+    tasks.add_task(changes.catch_up_later)
+    return Hardware.model_validate(line)
+
+
+@router.patch("/{project_id}/hardware/{hardware_id}", operation_id="countHardware")
+def count_hardware(
+    db: Db, access: EditorDep, hardware_id: uuid.UUID, body: HardwareCount
+) -> Hardware:
+    """Say how many the object takes."""
+    line = hardware.count(db, access.project.id, hardware_id, body.quantity)
+    return Hardware.model_validate(line)
 
 
 @router.delete(
     "/{project_id}/hardware/{hardware_id}", operation_id="deleteHardware", status_code=_DONE
 )
 def delete_hardware(db: Db, access: EditorDep, hardware_id: uuid.UUID) -> None:
-    """Move it to the trash."""
+    """Move it to the trash. The article stays on the list."""
     hardware.delete(db, access.project.id, access.user, hardware_id)
 
 
-@articles.get("", operation_id="listArticles")
-def list_articles(db: Db, caller: CallerDep) -> list[Article]:
-    """The hardware of the projects that the caller can see, each name once with its last price."""
-    return [Article.model_validate(one) for one in hardware.known(db, caller.user)]
+@known.get("", operation_id="listKnownHardware")
+def list_known_hardware(db: Db) -> list[KnownHardware]:
+    """The names of the articles, and the price of one."""
+    return [KnownHardware(name=one.name, price=one.each) for one in articles.by_name(db)]

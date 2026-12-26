@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
 
 import { plateOf } from '../plate';
-import { box, createProject, expect, join, OWNER_STATE, test } from './fixtures';
+import { box, createProject, expect, fits, join, OWNER_STATE, test } from './fixtures';
 
 const STL = 'application/octet-stream';
 
@@ -29,16 +29,6 @@ async function add(page: Page, files: Record<string, Buffer>, submit = 'Send'): 
   const chosen = Object.entries(files).map(([name, buffer]) => ({ name, mimeType: STL, buffer }));
   await page.getByRole('dialog').getByLabel('Choose').first().setInputFiles(chosen);
   await page.getByRole('dialog').getByRole('button', { name: submit }).click();
-}
-
-async function fits(page: Page): Promise<void> {
-  const before = page.viewportSize();
-  for (const width of [320, 390, 844, 1024, 1440, 2560]) {
-    await page.setViewportSize({ width, height: 800 });
-    const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    expect(extra, `${width} px`).toBe(0);
-  }
-  if (before) await page.setViewportSize(before);
 }
 
 test.describe('the owner', () => {
@@ -75,20 +65,51 @@ test.describe('the owner', () => {
     await expect(list).toContainText('3 h 00');
     await expect(list).toContainText('65 g');
 
-    await list.getByRole('button', { name: 'Add hardware' }).click();
-    const article = page.getByRole('dialog', { name: 'Add hardware' });
-    await article.getByLabel('Name').fill(`Screw ${mark}`);
-    await article.getByLabel('Quantity').fill('8');
+    // Nobody described this screw yet: what was looked for becomes its name, and one is taken.
+    const screw = `Screw ${mark}`;
+    await list.getByRole('button', { name: 'Add supplies' }).click();
+    const supplies = page.getByRole('dialog', { name: 'Add supplies' });
+    await expect(supplies.getByRole('button', { name: 'Add to the project' })).toHaveCount(0);
+    await supplies.getByLabel('Find an item').fill(screw);
+    await supplies.getByRole('button', { name: `Create "${screw}"` }).click();
+    const article = page.getByRole('dialog', { name: 'New item' });
+    await expect(article.getByLabel('Name')).toHaveValue(screw);
     await checkAccessibility();
     await article.getByRole('button', { name: 'Save' }).click();
-    await expect(list.getByRole('listitem').filter({ hasText: `Screw ${mark}` })).toContainText('8 x');
+    await expect(article).toBeHidden();
+    const many = supplies.getByLabel(`How many: ${screw}`);
+    await expect(many).toHaveValue('1');
+    await supplies.getByRole('button', { name: `One more: ${screw}` }).click();
+    await expect(many).toHaveValue('2');
+    await many.fill('8');
+    await many.press('Tab');
+    await checkAccessibility();
+    await fits(page);
+    await supplies.getByRole('button', { name: 'Add to the project' }).click();
+    await expect(supplies).toBeHidden();
+    const line = list.getByRole('listitem').filter({ hasText: screw });
+    await expect(line).toContainText('8 x');
     await checkAccessibility();
     await fits(page);
 
-    await list.getByRole('button', { name: `Change: Screw ${mark}` }).click();
-    await page.getByRole('dialog', { name: 'Change the hardware' }).getByRole('button', { name: 'Delete' }).click();
-    await page.getByRole('dialog', { name: `Delete Screw ${mark}?` }).getByRole('button', { name: 'Delete' }).click();
-    await expect(list).not.toContainText(`Screw ${mark}`);
+    // What is there already is said, and what is added comes on top of it.
+    await list.getByRole('button', { name: 'Add supplies' }).click();
+    await supplies.getByLabel('Find an item').fill(mark);
+    await expect(supplies.getByRole('listitem').filter({ hasText: screw })).toContainText('8 in the project');
+    await supplies.getByRole('button', { name: `One more: ${screw}` }).click();
+    await supplies.getByRole('button', { name: 'Add to the project' }).click();
+    await expect(line).toContainText('9 x');
+
+    await list.getByRole('button', { name: `Change: ${screw}` }).click();
+    const count = page.getByRole('dialog', { name: screw });
+    await count.getByLabel('Number for one object').fill('4');
+    await checkAccessibility();
+    await count.getByRole('button', { name: 'Save' }).click();
+    await expect(line).toContainText('4 x');
+    await list.getByRole('button', { name: `Change: ${screw}` }).click();
+    await count.getByRole('button', { name: 'Remove' }).click();
+    await page.getByRole('dialog', { name: `Remove ${screw}?` }).getByRole('button', { name: 'Remove' }).click();
+    await expect(list).not.toContainText(screw);
 
     // Nothing changes when someone gives up.
     await list.getByRole('button', { name: 'Change: base.gcode' }).click();

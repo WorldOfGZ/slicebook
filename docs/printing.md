@@ -220,7 +220,7 @@ printer.
 From two prints on, a project shows two amounts above them:
 
 - **One object comes to** is what you spent for the complete objects, divided by how many there are. What failed on the way is in it.
-  Good parts that still wait for the others are not, and neither is the hardware. It follows how many times
+  Good parts that still wait for the others are not, and neither are the supplies. It follows how many times
   [an object takes each file](projects.md#the-parts-list).
 - **Spent in all** is the sum of all the prints. **See the details** tells how much of it was filament, electricity, wear and preparation.
 

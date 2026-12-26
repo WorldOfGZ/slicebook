@@ -478,6 +478,91 @@ def test_who_left_leaves_no_address() -> None:
     command.downgrade(alembic_config(), "0037")
 
 
+def test_lines_that_say_the_same_share_an_article() -> None:
+    """With the last name and the last price, and a step back gives them to each line."""
+    _start_from("0038")
+    lines = [
+        ("lamp", "M3 screw", 8, 0.05, "21"),
+        ("lamp", "Vis à tête fraisée", 2, None, "21"),
+        ("hook", "m3 SCREW", 4, 0.07, "22"),
+        ("hook", "Vis a tete fraisee", 9000, 0.1, "20"),
+        ("hook", "vis  à tête fraisée", 1500, None, "23"),
+        ("lamp", "Écrou M4 \N{MULTIPLICATION SIGN} 3", 1, 0.2, "20"),
+        ("hook", "ecrou M4x3", 1, None, "24"),
+    ]
+    projects = {name: uuid.uuid7().hex for name in ("lamp", "hook", "empty")}
+    with get_engine().connect() as connection:
+        _fill(connection)
+        connection.execute(text("DELETE FROM hardware"))
+        columns = [one["name"] for one in inspect(connection).get_columns("projects")]
+        for name, project in projects.items():
+            told = {"id": f"'{project}'", "title": f"'{name}'", "folder": f"'{name}'"}
+            told["copies_due"] = "0"
+            copied = ", ".join(told.get(one, one) for one in columns)
+            query = (
+                f"INSERT INTO projects ({', '.join(columns)}) "  # noqa: S608
+                f"SELECT {copied} FROM projects WHERE id = '{ONE}'"
+            )
+            connection.execute(text(query))
+        for project, name, quantity, price, day in lines:
+            connection.execute(
+                text(
+                    "INSERT INTO hardware (id, project_id, name, quantity, price, created_at, "
+                    "updated_at, created_by) VALUES (:id, :project, :name, :quantity, :price, "
+                    "'2026-12-01 00:00:00.000000', :day, 'someone')"
+                ),
+                {
+                    "id": uuid.uuid7().hex,
+                    "project": projects[project],
+                    "name": name,
+                    "quantity": quantity,
+                    "price": price,
+                    "day": f"2026-12-{day} 00:00:00.000000",
+                },
+            )
+        connection.commit()
+
+    def read(query: str) -> list[tuple[Any, ...]]:
+        with get_engine().connect() as connection:
+            return sorted(tuple(row) for row in connection.execute(text(query)))
+
+    command.upgrade(alembic_config(), "0039")
+    nut = "ecrou M4x3"
+    assert read("SELECT name, price, pack, created_by FROM articles") == [
+        (nut, 0.2, 1, "someone"),
+        ("m3 SCREW", 0.07, 1, "someone"),
+        ("vis  à tête fraisée", 0.1, 1, "someone"),
+    ]
+    needed = [
+        ("hook", nut, 1),
+        ("hook", "m3 SCREW", 4),
+        # As many as a line may say.
+        ("hook", "vis  à tête fraisée", 9999),
+        ("lamp", nut, 1),
+        ("lamp", "m3 SCREW", 8),
+        ("lamp", "vis  à tête fraisée", 2),
+    ]
+    query = (
+        "SELECT projects.title, articles.name, hardware.quantity FROM hardware "
+        "JOIN projects ON projects.id = project_id JOIN articles ON articles.id = article_id"
+    )
+    assert read(query) == needed
+    late = "SELECT title FROM projects WHERE copies_due AND title != 'text'"
+    assert read(late) == [("hook",), ("lamp",)]
+    with get_engine().connect() as connection:
+        connection.execute(
+            text("UPDATE articles SET price = 7, pack = 100 WHERE name = :nut"), {"nut": nut}
+        )
+        connection.commit()
+    command.downgrade(alembic_config(), "0038")
+    prices = {nut: 0.07, "m3 SCREW": 0.07, "vis  à tête fraisée": 0.1}
+    query = (
+        "SELECT projects.title, name, quantity, price FROM hardware "
+        "JOIN projects ON projects.id = project_id"
+    )
+    assert read(query) == [(*line, prices[line[1]]) for line in needed]
+
+
 def test_a_migration_that_fails_changes_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
     """The next start finds the database as it was, not half changed."""
     # The next one rebuilds a table that others refer to.

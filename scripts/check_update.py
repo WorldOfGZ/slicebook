@@ -195,7 +195,10 @@ def fill(instance: Instance, version: tuple[int, ...]) -> tuple[Person, Person, 
     owner = Person(instance)
     account = {"username": "alex", "password": PASSWORD}
     owner.ask("POST", "/setup", {"code": instance.command("setup-code"), **account})
-    owner.ask("PUT", "/settings", {"trash_days": 45, "audit_days": 60})
+    settings = {"trash_days": 45, "audit_days": 60}
+    # Since 0.4.0, nobody shares before an administrator allows it.
+    sharing = {"public_sharing": True} if version >= (0, 4, 0) else {}
+    owner.ask("PUT", "/settings", {**settings, **sharing})
     owner.ask("PUT", "/integrations/cost", {"enabled": True, "settings": PRICES})
 
     invitation = owner.ask("POST", "/links", {"role": "member"})

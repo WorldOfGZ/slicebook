@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends
 from slicebook.api.access import limit_requests, signed_in
 from slicebook.api.v1 import (
     activity,
+    articles,
     files,
     health,
     integrations,
@@ -41,7 +42,8 @@ for part in (
     session.private,
     me.router,
     projects.router,
-    projects.articles,
+    projects.known,
+    articles.router,
     files.router,
     files.everywhere,
     waiting.router,

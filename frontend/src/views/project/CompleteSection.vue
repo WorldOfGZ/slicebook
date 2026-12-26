@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, ref, useId } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { useAction } from '@/api/action';
-import { api, type Article, type Hardware, type Project, type ProjectFile, unwrap } from '@/api/client';
+import { api, type Articles, type Hardware, type Project, type ProjectFile, unwrap } from '@/api/client';
+import { MOST, shopOf } from '@/articles';
 import CostLink from '@/components/CostLink.vue';
 import FileName from '@/components/FileName.vue';
 import UiButton from '@/components/UiButton.vue';
@@ -12,7 +13,10 @@ import UiDialog from '@/components/UiDialog.vue';
 import UiField from '@/components/UiField.vue';
 import UiForm from '@/components/UiForm.vue';
 import UiSection from '@/components/UiSection.vue';
+import { useMeasures } from '@/i18n/format';
+import ArticleDialog from '@/views/articles/ArticleDialog.vue';
 
+import AddArticles from './AddArticles.vue';
 import { addsUp, isSum, objectsOf, type Share, useComplete } from './complete';
 import { currentOf } from './files';
 import PartField from './PartField.vue';
@@ -42,30 +46,36 @@ const files = computed(() => [
     .filter(({ role, quantity }) => role === 'sliced' && !quantity)
     .map((file) => ({ file, about: t('files.no_part'), amount: undefined, cost: undefined, title: file.name })),
 ]);
+const { each } = useMeasures();
+/** What one costs, and how a shop finds it. */
+function describe(one: Hardware): string {
+  const { currency } = complete.value;
+  const cost = one.price === null ? t('complete.unpriced') : currency && t('complete.each', { price: each(one.price, currency) });
+  // The price of a single one is at the end of its line already.
+  const useful = currency && (one.price === null || one.quantity > 1);
+  return [useful && cost, one.reference && t('articles.ref', { reference: one.reference })].filter(Boolean).join(', ');
+}
 const bought = computed(() =>
   props.project.hardware.map((one) => ({
     one,
-    about: complete.value.currency && (one.price == null ? t('complete.unpriced') : one.quantity > 1 && t('complete.each', { price: price(one.price) })),
-    amount: one.price == null ? undefined : price(one.price * one.quantity),
+    about: describe(one),
+    amount: one.price === null ? undefined : price(one.price * one.quantity),
   })),
 );
 const worth = computed(() => addsUp(props.project));
 
-const HARDWARE = '/api/v1/projects/{project_id}/hardware';
-const ONE = `${HARDWARE}/{hardware_id}` as const;
+const ONE = '/api/v1/projects/{project_id}/hardware/{hardware_id}';
 
 /** Over the list: how many times a file counts, or an article. */
+const adding = ref(false);
 const changing = ref(false);
 const removing = ref(false);
 const counted = ref<ProjectFile>();
-const edited = ref<Hardware>();
 const share = ref<Share>({ quantity: 1, yields: 1 });
-const name = ref('');
+/** By its number: it may be described otherwise while its window is open. */
+const edited = ref<string>();
+const line = computed(() => props.project.hardware.find(({ id }) => id === edited.value));
 const quantity = ref('1');
-const each = ref('');
-/** What was typed in other projects, to type it again in one go. */
-const articles = ref<Article[]>([]);
-const listId = useId();
 
 function count(file: ProjectFile): void {
   counted.value = file;
@@ -74,23 +84,12 @@ function count(file: ProjectFile): void {
   changing.value = true;
 }
 
-function edit(one?: Hardware): void {
+function edit(one: Hardware): void {
   counted.value = undefined;
-  edited.value = one;
-  name.value = one?.name ?? '';
-  quantity.value = String(one?.quantity ?? 1);
-  each.value = one?.price?.toString() ?? '';
+  edited.value = one.id;
+  quantity.value = String(one.quantity);
   error.value = undefined;
   changing.value = true;
-  // The list is a help: without it, one types.
-  void unwrap(api.GET('/api/v1/hardware')).then((found) => (articles.value = found), () => undefined);
-}
-
-/** A name that is known brings its price, unless one was typed. */
-function choose(typed: string): void {
-  name.value = typed;
-  const known = articles.value.find((one) => one.name === typed);
-  if (known?.price && !each.value) each.value = String(known.price);
 }
 
 async function change(work: () => Promise<unknown>): Promise<void> {
@@ -101,27 +100,29 @@ async function change(work: () => Promise<unknown>): Promise<void> {
 const pathOf = (one: Hardware) => ({ path: { project_id: props.project.id, hardware_id: one.id } });
 
 function save(): Promise<void> {
-  const [file, one] = [counted.value, edited.value];
+  const [file, one] = [counted.value, line.value];
   if (file) {
     const params = { path: { project_id: props.project.id, file_id: file.id } };
     return change(() => unwrap(api.PATCH('/api/v1/projects/{project_id}/files/{file_id}', { params, body: share.value })));
   }
-  // A field that is empty gives an empty text, and a number once something is typed in it.
-  const body = {
-    name: name.value,
-    quantity: Number(quantity.value),
-    price: String(each.value) === '' ? null : Number(each.value),
-  };
-  return change(() =>
-    one
-      ? unwrap(api.PUT(ONE, { params: pathOf(one), body }))
-      : unwrap(api.POST(HARDWARE, { params: { path: { project_id: props.project.id } }, body })),
-  );
+  // Someone else took it out meanwhile.
+  if (!one) return change(() => Promise.resolve());
+  return change(() => unwrap(api.PATCH(ONE, { params: pathOf(one), body: { quantity: Number(quantity.value) } })));
 }
 const remove = (one: Hardware) => change(() => unwrap(api.DELETE(ONE, { params: pathOf(one) })));
 function askToRemove(): void {
   error.value = undefined;
   removing.value = true;
+}
+
+/** The article itself, which is the same for every project. The window of its line stays under it. */
+const describing = ref(false);
+const list = ref<Articles>();
+const article = computed(() => list.value?.articles.find(({ id }) => id === line.value?.article_id));
+async function describeIt(): Promise<void> {
+  describing.value = await run(async () => {
+    list.value = await unwrap(api.GET('/api/v1/articles'));
+  });
 }
 </script>
 
@@ -129,7 +130,7 @@ function askToRemove(): void {
   <!-- What leads here from the details of a file finds it by its name. -->
   <UiSection v-if="editable || worth" id="complete" :title="t('complete.title')" tabindex="-1">
     <template v-if="editable" #action>
-      <UiButton @click="edit()">{{ t('complete.add') }}</UiButton>
+      <UiButton @click="adding = true">{{ t('complete.add') }}</UiButton>
     </template>
     <ul v-if="files.length || bought.length">
       <li v-for="{ file, about, amount, cost, title } in files" :key="file.id">
@@ -154,7 +155,10 @@ function askToRemove(): void {
         <span class="times">{{ t('complete.times', { n: one.quantity }) }}</span>
         <span class="text">
           <span>{{ one.name }}</span>
-          <span v-if="about" class="muted">{{ about }}</span>
+          <span v-if="about || one.link" class="muted">
+            {{ about && one.link ? `${about},` : about }}
+            <a v-if="one.link" :href="one.link" target="_blank" rel="noopener noreferrer">{{ shopOf(one.link) }}</a>
+          </span>
         </span>
         <span class="amount">{{ amount }}</span>
         <UiButton
@@ -180,50 +184,33 @@ function askToRemove(): void {
     <p v-if="!bought.length" class="muted">{{ t('complete.empty') }}</p>
   </UiSection>
 
-  <UiDialog v-model:open="changing" :title="counted?.name ?? t(edited ? 'complete.edit' : 'complete.add')">
-    <UiForm v-if="counted" :submit="t('common.save')" :busy="busy" :error="error" @submit="save">
-      <PartField v-model="share" :objects="objectsOf(counted)" />
-    </UiForm>
-    <UiForm v-else :submit="t('common.save')" :busy="busy" :error="error" @submit="save">
-      <UiField
-        :model-value="name"
-        :label="t('complete.name')"
-        :list="listId"
-        maxlength="120"
-        required
-        autocomplete="off"
-        @update:model-value="choose"
-      />
-      <datalist :id="listId">
-        <option v-for="one in articles" :key="one.name" :value="one.name" />
-      </datalist>
-      <div class="numbers">
-        <UiField v-model="quantity" :label="t('complete.quantity')" type="number" inputmode="numeric" min="1" max="9999" required />
-        <UiField
-          v-if="complete.currency"
-          v-model="each"
-          :label="t('complete.price', { currency: complete.currency })"
-          :hint="t('complete.price_hint')"
-          type="number"
-          inputmode="decimal"
-          min="0"
-          max="100000"
-          step="any"
-        />
-      </div>
-      <template v-if="edited" #actions>
-        <UiButton variant="danger-quiet" :busy="busy" @click="askToRemove">{{ t('common.delete') }}</UiButton>
+  <UiDialog v-model:open="changing" :title="counted?.name ?? line?.name ?? ''">
+    <UiForm :submit="t('common.save')" :busy="busy" :error="removing ? undefined : error" @submit="save">
+      <PartField v-if="counted" v-model="share" :objects="objectsOf(counted)" />
+      <UiField v-else v-model="quantity" :label="t('complete.quantity')" type="number" inputmode="numeric" min="1" :max="MOST" required />
+      <template v-if="!counted" #actions>
+        <UiButton :busy="busy" @click="describeIt">{{ t('articles.edit') }}</UiButton>
+        <UiButton variant="danger-quiet" :busy="busy" @click="askToRemove">{{ t('complete.remove') }}</UiButton>
       </template>
     </UiForm>
   </UiDialog>
+  <AddArticles v-if="adding" v-model:open="adding" :project="project" @changed="emit('changed')" />
+  <ArticleDialog
+    v-if="describing && list && article"
+    v-model:open="describing"
+    :article="article"
+    :categories="list.categories"
+    :currency="list.currency"
+    @saved="emit('changed')"
+  />
   <UiConfirm
     v-model:open="removing"
-    :title="t('complete.delete_title', { name: edited?.name })"
+    :title="t('complete.delete_title', { name: line?.name })"
     :text="t('complete.delete_text')"
-    :action="t('common.delete')"
+    :action="t('complete.remove')"
     :busy="busy"
     :error="error"
-    @confirm="edited && remove(edited)"
+    @confirm="line && remove(line)"
   />
 </template>
 
@@ -291,16 +278,5 @@ li {
 
 strong {
   font-weight: var(--weight-strong);
-}
-
-/* As in UiFieldGroups: a label on two lines, or a hint, never makes stairs. */
-.numbers {
-  --field-span: span 3;
-  --field-lines: subgrid;
-  --field-label: end;
-
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-1) var(--space-3);
 }
 </style>

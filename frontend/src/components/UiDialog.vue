@@ -22,6 +22,11 @@ const props = withDefaults(
     wide?: boolean;
     /** Whether a click next to the window leaves it open. Without a word, a form does. */
     kept?: boolean;
+    /**
+     * For a long list to choose from. Of what it holds, only the second element scrolls, between the
+     * first one and the last one, and the window keeps its height whatever is found.
+     */
+    framed?: boolean;
   }>(),
   { text: undefined, kept: undefined },
 );
@@ -47,7 +52,7 @@ function onOutside(event: Event): void {
   <DialogRoot v-model:open="open">
     <DialogPortal>
       <DialogOverlay class="overlay" />
-      <DialogContent class="dialog" :class="{ wide }" @interact-outside="onOutside">
+      <DialogContent class="dialog" :class="{ wide, framed }" @interact-outside="onOutside">
         <header ref="top">
           <DialogTitle as="h2">{{ title }}</DialogTitle>
           <DialogClose as-child><UiClose /></DialogClose>
@@ -103,6 +108,15 @@ function onOutside(event: Event): void {
   .dialog :deep(*) {
     scrollbar-width: thin;
     scrollbar-color: var(--line-control) transparent;
+  }
+}
+
+/* A small phone on its side has no room for a frame: everything scrolls there. */
+@media (height >= 30rem) {
+  .dialog.framed {
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    height: min(85dvh, 60rem);
+    overflow: hidden;
   }
 }
 

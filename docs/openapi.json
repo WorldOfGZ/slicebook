@@ -3288,7 +3288,7 @@
           "projects"
         ],
         "summary": "Add Hardware",
-        "description": "Add something bought ready made, such as screws.",
+        "description": "Add something bought ready made, such as screws, by its name.\n\nWhat the project has already is needed more times.",
         "operationId": "addHardware",
         "security": [
           {
@@ -3374,13 +3374,115 @@
         }
       }
     },
+    "/api/v1/projects/{project_id}/articles": {
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Take Articles",
+        "description": "Add articles of the list. What the project has already is needed more times.",
+        "operationId": "takeArticles",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/NeededArticle"
+                },
+                "minItems": 1,
+                "maxItems": 200,
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Hardware"
+                  },
+                  "title": "Response Takearticles"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/projects/{project_id}/hardware/{hardware_id}": {
       "put": {
         "tags": [
           "projects"
         ],
         "summary": "Update Hardware",
-        "description": "Correct it.",
+        "description": "Take the article that has this name instead. To rename an article, change the article.",
         "operationId": "updateHardware",
         "security": [
           {
@@ -3475,12 +3577,112 @@
           }
         }
       },
+      "patch": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Count Hardware",
+        "description": "Say how many the object takes.",
+        "operationId": "countHardware",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "hardware_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Hardware Id"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HardwareCount"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Hardware"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
       "delete": {
         "tags": [
           "projects"
         ],
         "summary": "Delete Hardware",
-        "description": "Move it to the trash.",
+        "description": "Move it to the trash. The article stays on the list.",
         "operationId": "deleteHardware",
         "security": [
           {
@@ -3564,9 +3766,9 @@
         "tags": [
           "projects"
         ],
-        "summary": "List Articles",
-        "description": "The hardware of the projects that the caller can see, each name once with its last price.",
-        "operationId": "listArticles",
+        "summary": "List Known Hardware",
+        "description": "The names of the articles, and the price of one.",
+        "operationId": "listKnownHardware",
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -3574,10 +3776,10 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/Article"
+                    "$ref": "#/components/schemas/KnownHardware"
                   },
                   "type": "array",
-                  "title": "Response Listarticles"
+                  "title": "Response Listknownhardware"
                 }
               }
             }
@@ -3621,6 +3823,474 @@
             "APIKeyCookie": []
           }
         ]
+      }
+    },
+    "/api/v1/articles": {
+      "get": {
+        "tags": [
+          "articles"
+        ],
+        "summary": "List Articles",
+        "description": "Every article, with the projects that take it and that the caller sees.",
+        "operationId": "listArticles",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Articles"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "articles"
+        ],
+        "summary": "Add Article",
+        "description": "Put an article on the list, for every project.",
+        "operationId": "addArticle",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewArticle"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Article"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/articles/{article_id}": {
+      "put": {
+        "tags": [
+          "articles"
+        ],
+        "summary": "Update Article",
+        "description": "Correct an article, for every project that takes it.",
+        "operationId": "updateArticle",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "article_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Article Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewArticle"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Article"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "articles"
+        ],
+        "summary": "Delete Article",
+        "description": "Take an article off the list, for good. Refused while a project takes it.",
+        "operationId": "deleteArticle",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "article_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Article Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/articles/categories/{category_id}": {
+      "put": {
+        "tags": [
+          "articles"
+        ],
+        "summary": "Update Article Category",
+        "description": "Rename a category, or have it look otherwise.",
+        "operationId": "updateArticleCategory",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "category_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Category Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArticleCategory"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "articles"
+        ],
+        "summary": "Delete Article Category",
+        "description": "Forget a category. Its articles stay, without one.",
+        "operationId": "deleteArticleCategory",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "category_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Category Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/projects/{project_id}/uploads": {
@@ -13579,9 +14249,34 @@
       },
       "Article": {
         "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
           "name": {
             "type": "string",
             "title": "Name"
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
+          "reference": {
+            "type": "string",
+            "title": "Reference"
+          },
+          "link": {
+            "type": "string",
+            "title": "Link"
           },
           "price": {
             "anyOf": [
@@ -13593,16 +14288,160 @@
               }
             ],
             "title": "Price",
-            "description": "The last one that it got"
+            "description": "Of a pack, in the currency of the costs"
+          },
+          "pack": {
+            "type": "integer",
+            "title": "Pack"
+          },
+          "each": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Each",
+            "description": "The price of one"
+          },
+          "uses": {
+            "items": {
+              "$ref": "#/components/schemas/ArticleUse"
+            },
+            "type": "array",
+            "title": "Uses",
+            "description": "The projects that take it and that the caller sees"
+          },
+          "elsewhere": {
+            "type": "integer",
+            "title": "Elsewhere",
+            "description": "How many others take it"
           }
         },
         "type": "object",
         "required": [
+          "id",
           "name",
-          "price"
+          "category_id",
+          "reference",
+          "link",
+          "price",
+          "pack",
+          "each",
+          "uses",
+          "elsewhere"
         ],
         "title": "Article",
-        "description": "Hardware of another project, to type it again in one go."
+        "description": "Something that is bought ready made. Every account sees it."
+      },
+      "ArticleCategory": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "shape": {
+            "$ref": "#/components/schemas/ArticleShape"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "shape"
+        ],
+        "title": "ArticleCategory",
+        "description": "A word that puts articles together. It goes with its last article."
+      },
+      "ArticleShape": {
+        "type": "string",
+        "enum": [
+          "screw",
+          "nut",
+          "washer",
+          "insert",
+          "disc",
+          "bearing",
+          "spring",
+          "rod",
+          "cable",
+          "board",
+          "bottle",
+          "box"
+        ],
+        "title": "ArticleShape",
+        "description": "What the articles of a category look like. The interface draws them."
+      },
+      "ArticleUse": {
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Project Id"
+          },
+          "project": {
+            "type": "string",
+            "title": "Project",
+            "description": "Its title"
+          },
+          "quantity": {
+            "type": "integer",
+            "title": "Quantity"
+          }
+        },
+        "type": "object",
+        "required": [
+          "project_id",
+          "project",
+          "quantity"
+        ],
+        "title": "ArticleUse",
+        "description": "A project that takes an article."
+      },
+      "Articles": {
+        "properties": {
+          "articles": {
+            "items": {
+              "$ref": "#/components/schemas/Article"
+            },
+            "type": "array",
+            "title": "Articles"
+          },
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/ArticleCategory"
+            },
+            "type": "array",
+            "title": "Categories"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency",
+            "description": "Null while no integration works costs out: nobody asks for a price then"
+          }
+        },
+        "type": "object",
+        "required": [
+          "articles",
+          "categories",
+          "currency"
+        ],
+        "title": "Articles",
+        "description": "All the articles, by name."
       },
       "AuditAction": {
         "type": "string",
@@ -13755,6 +14594,28 @@
         ],
         "title": "Capability",
         "description": "What an integration can do."
+      },
+      "CategoryName": {
+        "type": "string",
+        "maxLength": 60,
+        "minLength": 1
+      },
+      "CategoryUpdate": {
+        "properties": {
+          "name": {
+            "$ref": "#/components/schemas/CategoryName"
+          },
+          "shape": {
+            "$ref": "#/components/schemas/ArticleShape"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "shape"
+        ],
+        "title": "CategoryUpdate",
+        "description": "Rename a category, or have it look otherwise."
       },
       "Cause": {
         "type": "string",
@@ -14421,6 +15282,9 @@
         "type": "string",
         "enum": [
           "already_set_up",
+          "article_exists",
+          "article_used",
+          "category_exists",
           "changed_meanwhile",
           "code_required",
           "confirm_password",
@@ -15055,24 +15919,28 @@
       },
       "Hardware": {
         "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "article_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Article Id"
+          },
           "name": {
             "type": "string",
-            "maxLength": 120,
-            "minLength": 1,
             "title": "Name"
           },
           "quantity": {
             "type": "integer",
-            "maximum": 9999.0,
-            "minimum": 1.0,
             "title": "Quantity"
           },
           "price": {
             "anyOf": [
               {
-                "type": "number",
-                "maximum": 100000.0,
-                "minimum": 0.0
+                "type": "number"
               },
               {
                 "type": "null"
@@ -15081,20 +15949,41 @@
             "title": "Price",
             "description": "Of one, in the currency of the costs"
           },
-          "id": {
+          "reference": {
             "type": "string",
-            "format": "uuid",
-            "title": "Id"
+            "title": "Reference"
+          },
+          "link": {
+            "type": "string",
+            "title": "Link",
+            "description": "Where it is bought. The server never visits it"
           }
         },
         "type": "object",
         "required": [
+          "id",
+          "article_id",
           "name",
           "quantity",
-          "id"
+          "price",
+          "reference",
+          "link"
         ],
         "title": "Hardware",
-        "description": "One line of the hardware of an object."
+        "description": "One line of the hardware of an object: how many of an article, and what is known of it."
+      },
+      "HardwareCount": {
+        "properties": {
+          "quantity": {
+            "$ref": "#/components/schemas/HowMany"
+          }
+        },
+        "type": "object",
+        "required": [
+          "quantity"
+        ],
+        "title": "HardwareCount",
+        "description": "How many of an article an object takes."
       },
       "Health": {
         "properties": {
@@ -15214,6 +16103,11 @@
         "type": "object",
         "title": "Host",
         "description": "What slicers read to know that somebody is there."
+      },
+      "HowMany": {
+        "type": "integer",
+        "maximum": 9999.0,
+        "minimum": 1.0
       },
       "ImportFile": {
         "properties": {
@@ -15681,6 +16575,32 @@
         ],
         "title": "Key",
         "description": "Goes with every request of a link that has a password."
+      },
+      "KnownHardware": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "price"
+        ],
+        "title": "KnownHardware",
+        "description": "An article, and the price of one. GET /articles says more of it."
       },
       "LeftFile": {
         "properties": {
@@ -16228,7 +17148,26 @@
         "title": "NamedPrinter",
         "description": "A printer that sliced files are made for, and that was not described yet."
       },
-      "NewHardware": {
+      "NeededArticle": {
+        "properties": {
+          "article_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Article Id"
+          },
+          "quantity": {
+            "$ref": "#/components/schemas/HowMany"
+          }
+        },
+        "type": "object",
+        "required": [
+          "article_id",
+          "quantity"
+        ],
+        "title": "NeededArticle",
+        "description": "An article of the list, that an object takes."
+      },
+      "NewArticle": {
         "properties": {
           "name": {
             "type": "string",
@@ -16236,11 +17175,32 @@
             "minLength": 1,
             "title": "Name"
           },
-          "quantity": {
-            "type": "integer",
-            "maximum": 9999.0,
-            "minimum": 1.0,
-            "title": "Quantity"
+          "category": {
+            "type": "string",
+            "maxLength": 60,
+            "title": "Category",
+            "description": "Its name. One that nobody wrote yet is made",
+            "default": ""
+          },
+          "shape": {
+            "$ref": "#/components/schemas/ArticleShape",
+            "description": "What a category looks like when it is made",
+            "default": "box"
+          },
+          "reference": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Reference",
+            "description": "As the shop or the standard calls it, such as DIN 912",
+            "default": ""
+          },
+          "link": {
+            "type": "string",
+            "maxLength": 2000,
+            "pattern": "^(https?://[^\\s]+)?$",
+            "title": "Link",
+            "description": "Where it is bought. The server never visits it",
+            "default": ""
           },
           "price": {
             "anyOf": [
@@ -16254,7 +17214,49 @@
               }
             ],
             "title": "Price",
-            "description": "Of one, in the currency of the costs"
+            "description": "Of a pack, in the currency of the costs"
+          },
+          "pack": {
+            "type": "integer",
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Pack",
+            "description": "How many are in a pack",
+            "default": 1
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "NewArticle",
+        "description": "Describe an article. Changing one replaces all of it."
+      },
+      "NewHardware": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "description": "The one of an article, which is made when there is none"
+          },
+          "quantity": {
+            "$ref": "#/components/schemas/HowMany"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price",
+            "description": "Of one, in the currency of the costs. It becomes the price of the article for every project. Null leaves the one that it has"
           }
         },
         "type": "object",
@@ -16263,7 +17265,7 @@
           "quantity"
         ],
         "title": "NewHardware",
-        "description": "Something bought ready made for the object, such as its screws."
+        "description": "Something bought ready made for the object, by its name."
       },
       "NewImport": {
         "properties": {
@@ -19734,6 +20736,12 @@
             "description": "Whether something is to be printed",
             "default": false
           },
+          "articles": {
+            "type": "boolean",
+            "title": "Articles",
+            "description": "Whether there is any article",
+            "default": false
+          },
           "features": {
             "items": {
               "$ref": "#/components/schemas/Capability"
@@ -22099,6 +23107,8 @@
           "access",
           "deletion",
           "upload",
+          "article",
+          "category",
           "account",
           "invitation",
           "printer",

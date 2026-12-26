@@ -10,7 +10,7 @@ import os
 import re
 import uuid
 from collections import defaultdict
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -34,17 +34,18 @@ from slicebook.core.logging import get_logger
 from slicebook.integrations.contract import Finish
 from slicebook.models import (
     CENTRED,
+    ArticleShape,
     Cause,
     FileRole,
     FileVersion,
-    Hardware,
+    Project,
     ProjectFile,
     ProjectStatus,
     Result,
     User,
 )
 from slicebook.schemas.shapes import Side
-from slicebook.services import changes, files, notes, photos, prints, projects, spools
+from slicebook.services import articles, changes, files, notes, photos, prints, projects, spools
 from slicebook.storage import disk, library, names
 
 logger = get_logger(__name__)
@@ -190,8 +191,14 @@ class _Link(_Known):
 
 class _Hardware(_Known):
     name: Annotated[str, StringConstraints(min_length=1, max_length=120)]
-    quantity: Annotated[int, Field(ge=1, le=9999)] = 1
+    quantity: Annotated[int, Field(ge=1, le=articles.MOST)] = 1
+    # Of one until v0.4, which wrote nothing else.
     price: Annotated[float, Field(ge=0, le=100_000)] | None = None
+    pack: Annotated[int, Field(ge=1, le=100_000)] = 1
+    reference: Annotated[str, StringConstraints(max_length=80)] = ""
+    link: Annotated[str, StringConstraints(max_length=2000, pattern=r"^(https?://\S+)?$")] = ""
+    category: Annotated[str, StringConstraints(max_length=60)] = ""
+    shape: ArticleShape | None = None
 
 
 type _Color = Annotated[str, StringConstraints(pattern=r"^#[0-9a-f]{6}$")]
@@ -575,6 +582,8 @@ def _import(  # noqa: PLR0913 - what was asked
         attempt(path, keep)
     if about:
         _bring_history(db, project.id, user, about, kept)
+        # A price that nobody had given may be the one of other projects.
+        changes.catch_up(db)
     if remove:
         # What is not as it was exported may be all that is left of it.
         doubtful = {folder / name for name in job.changed}
@@ -588,6 +597,8 @@ def _bring_history(
     for link in about.links:
         notes.add_link(db, project_id, user, link.title, link.url)
     with changes.to(db, project_id) as project:
+        # First: nothing may be waiting to be saved.
+        _bring_hardware(db, project, user, about.hardware)
         project.tags = projects.clean_tags(about.tags)
         projects.name(project, projects.Credit(about.designer, about.license, about.origin))
         found = {names.key(file.name): file for file in project.files}
@@ -608,9 +619,6 @@ def _bring_history(
                 project.cover = file.id
         if about.cover and about.cover.photo:
             project.cover = kept.get(about.cover.photo)
-        project.hardware = [
-            Hardware(**one.model_dump(), created_by=user.id) for one in about.hardware
-        ]
         for one in about.prints:
             printed = _version(found, one.file, one.number)
             entry = prints.restore(
@@ -622,6 +630,18 @@ def _bring_history(
             for photo in project.photos:
                 if photo.id in {kept.get(name) for name in one.photos}:
                     photo.print_id = entry.id
+
+
+def _bring_hardware(
+    db: Session, project: Project, user: User, hardware: Iterable[_Hardware]
+) -> None:
+    """Its articles are the ones that have the same names here."""
+    with articles.alone():
+        for one in hardware:
+            described = articles.Described(**one.model_dump(exclude={"quantity"}))
+            article = articles.pick(db, user.id, described)
+            articles.need(project, article, one.quantity, user.id)
+        db.commit()
 
 
 def _version(

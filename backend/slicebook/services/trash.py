@@ -33,7 +33,7 @@ from slicebook.models import (
     User,
 )
 from slicebook.models.base import UtcDateTime, utc_now
-from slicebook.services import audit, changes, instance, rights
+from slicebook.services import articles, audit, changes, instance, rights
 from slicebook.storage import library, locks, names, pictures, previews
 
 type Content = dict[str, Any]
@@ -64,7 +64,16 @@ def content_of(  # noqa: PLR0913 - what a project holds
         "photos": [_dump(photo) for photo in photos],
         "links": [_dump(link) for link in links],
         "prints": [_dump(entry) for entry in prints],
-        "hardware": [_dump(one) for one in hardware],
+        "hardware": [
+            {
+                **_dump(one),
+                "name": one.name,
+                "price": one.price,
+                # In case nobody else needs it, and it goes meanwhile.
+                "article": changes.describe_article(one.article),
+            }
+            for one in hardware
+        ],
     }
 
 
@@ -147,9 +156,10 @@ def put(  # noqa: PLR0913 - what the entry says
     try:
         _move_in(entry, project.folder)
     except AppError:
-        _merge(db, project, content)
-        db.delete(entry)
-        db.commit()
+        with articles.alone():
+            _merge(db, project, content)
+            db.delete(entry)
+            db.commit()
         raise
     entry.moving = False
     detail = f"{project.title}: {title}"
@@ -268,10 +278,12 @@ def restore(db: Session, user: User, entry_id: uuid.UUID) -> uuid.UUID:
             _choose_places(project, entry)
             db.commit()
             _move_out(entry, project.folder)
-            _merge(db, project, entry.content)
-            db.delete(entry)
-            title = f"{project.title}: {title}"
-            audit.record(db, AuditAction.ITEM_RESTORED, user, detail=title)
+            with articles.alone():
+                _merge(db, project, entry.content)
+                db.delete(entry)
+                title = f"{project.title}: {title}"
+                audit.record(db, AuditAction.ITEM_RESTORED, user, detail=title)
+                db.commit()
     library.delete_if_empty(library.TRASH, entry_id.hex)
     return project_id
 
@@ -291,11 +303,12 @@ def _restore_project(db: Session, user: User, entry_id: uuid.UUID, project_id: u
         members = (_load(ProjectMember, member) for member in content["members"])
         project.members = [member for member in members if member.user_id in known]
         project.copies_due, project.updated_at = True, utc_now()
-        db.add(project)
-        _merge(db, project, content)
-        db.delete(entry)
-        audit.record(db, AuditAction.ITEM_RESTORED, user, detail=entry.title)
-        db.commit()
+        with articles.alone():
+            db.add(project)
+            _merge(db, project, content)
+            db.delete(entry)
+            audit.record(db, AuditAction.ITEM_RESTORED, user, detail=entry.title)
+            db.commit()
         changes.write_copies(db, project)
 
 
@@ -343,7 +356,10 @@ def _move_out(entry: TrashEntry, folder: str) -> None:
 
 
 def _merge(db: Session, project: Project, content: Content) -> None:
-    """Make the rows of an entry again, in a project that may have changed."""
+    """Make the rows of an entry again, in a project that may have changed.
+
+    Called alone with the articles, which hardware refers to.
+    """
     files = {file.id: file for file in project.files}
     for described in content["files"]:
         file = files.get(uuid.UUID(described["id"]))
@@ -365,7 +381,11 @@ def _merge(db: Session, project: Project, content: Content) -> None:
     project.links.extend(_load(ProjectLink, link) for link in content["links"])
     # Entries written before the journal existed have none, nor those before the hardware.
     project.prints.extend(_load(Print, entry) for entry in content.get("prints", []))
-    project.hardware.extend(_load(Hardware, one) for one in content.get("hardware", []))
+    for one in content.get("hardware", []):
+        article = articles.again(db, one)
+        if not articles.more(project, article, one["quantity"]):
+            line = _load(Hardware, one, article_id=article.id, article=article)
+            project.hardware.append(line)
     db.flush()
     # Read again in the right order: an old version comes back before the recent ones.
     db.expire(project, ["files", "notes", "photos", "links", "prints", "hardware"])

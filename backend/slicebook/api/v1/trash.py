@@ -3,12 +3,12 @@
 import uuid
 from datetime import timedelta
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, BackgroundTasks, status
 
 from slicebook.api.access import CallerDep, Db
 from slicebook.models import TrashEntry, TrashKind
 from slicebook.schemas.projects import Restored, TrashItem
-from slicebook.services import accounts, instance, trash
+from slicebook.services import accounts, changes, instance, trash
 
 router = APIRouter(prefix="/trash", tags=["trash"])
 _DONE = status.HTTP_204_NO_CONTENT
@@ -47,9 +47,14 @@ def list_trash(db: Db, caller: CallerDep) -> list[TrashItem]:
 
 
 @router.post("/{entry_id}/restore", operation_id="restoreTrash")
-def restore_trash(db: Db, caller: CallerDep, entry_id: uuid.UUID) -> Restored:
+def restore_trash(
+    db: Db, caller: CallerDep, entry_id: uuid.UUID, tasks: BackgroundTasks
+) -> Restored:
     """Put something back where it was."""
-    return Restored(project_id=trash.restore(db, caller.user, entry_id))
+    project_id = trash.restore(db, caller.user, entry_id)
+    # A price that nobody had given may be the one of other projects.
+    tasks.add_task(changes.catch_up_later)
+    return Restored(project_id=project_id)
 
 
 @router.delete("/{entry_id}", operation_id="eraseTrash", status_code=_DONE)

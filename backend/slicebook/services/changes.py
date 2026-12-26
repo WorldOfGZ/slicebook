@@ -15,15 +15,17 @@ from typing import Any
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+from slicebook.core.database import open_database
 from slicebook.core.errors import AppError, ErrorCode
-from slicebook.models import Base, Project, ProjectFile
+from slicebook.models import Article, Base, Hardware, Project, ProjectFile
 from slicebook.models.base import utc_now
 from slicebook.storage import library, locks, names
 
 # Of _slicebook.json. An older Slicebook refuses a higher number (services/imports.py), and loses
 # without a word what it does not know: the number goes up with each thing that is added.
 # 2: who designed the model, its licence and its page.
-FORMAT = 2
+# 3: what is known of each article, whose price is now the one of a pack.
+FORMAT = 3
 
 
 @contextmanager
@@ -75,6 +77,12 @@ def child[T: Base](of_project: Iterable[T], item_id: uuid.UUID) -> T:
     raise AppError(ErrorCode.NOT_FOUND, "Unknown item", 404)
 
 
+def catch_up_later() -> None:
+    """The same as below, once an answer is on its way: many projects may have the same price."""
+    with open_database() as db:
+        catch_up(db)
+
+
 def catch_up(db: Session) -> None:
     """Finish the renames that were interrupted, then write the copies that are late."""
     late = select(Project.id).where(Project.moving_from.is_not(None) | Project.copies_due)
@@ -106,6 +114,9 @@ def _repair(db: Session, project: Project) -> None:
 
 def write_copies(db: Session, project: Project) -> None:
     """Write the copies of a project. Called with its lock, once the change is saved."""
+    # Those do not wait for the project: they may have changed since it was read.
+    needed = select(Article).join(Hardware).where(Hardware.project_id == project.id)
+    db.scalars(needed.execution_options(populate_existing=True)).all()
     try:
         for note in project.notes:
             _copy(note.content, project.folder, library.NOTES, note.filename)
@@ -218,9 +229,21 @@ def _describe(project: Project) -> dict[str, Any]:
         ],
         "links": [{"title": link.title, "url": link.url} for link in project.links],
         "hardware": [
-            {"name": one.name, "quantity": one.quantity, "price": one.price}
+            {"name": one.name, "quantity": one.quantity, **describe_article(one.article)}
             for one in project.hardware
         ],
+    }
+
+
+def describe_article(article: Article) -> dict[str, Any]:
+    """What is known of an article besides its name, for who does not know it."""
+    return {
+        "price": article.price,
+        "pack": article.pack,
+        "reference": article.reference,
+        "link": article.link,
+        "category": article.category.name if article.category else "",
+        "shape": article.category.shape if article.category else None,
     }
 
 

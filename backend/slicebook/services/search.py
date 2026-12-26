@@ -15,6 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from slicebook.models import (
+    Article,
     FileVersion,
     Hardware,
     Note,
@@ -132,10 +133,9 @@ def _read(db: Session) -> defaultdict[uuid.UUID, _Content]:
         select(ProjectLink.project_id, ProjectLink.title, ProjectLink.url).order_by(ProjectLink.id)
     ):
         contents[project_id].links.append((title, url))
-    for project_id, name in db.execute(
-        select(Hardware.project_id, Hardware.name).order_by(Hardware.id)
-    ):
-        contents[project_id].hardware.append(name)
+    hardware = select(Hardware.project_id, Article.name, Article.reference).join(Article)
+    for project_id, *said in db.execute(hardware.order_by(Hardware.id)):
+        contents[project_id].hardware += filter(None, said)
     return contents
 
 

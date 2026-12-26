@@ -104,6 +104,19 @@ export async function fitsEveryScreen(page: Page): Promise<void> {
   if (before) await page.setViewportSize(before);
 }
 
+/** Check that a page, and the window over it if there is one, never goes past the side of the screen. */
+export async function fits(page: Page): Promise<void> {
+  const before = page.viewportSize();
+  for (const width of [320, 390, 844, 1024, 1440, 2560]) {
+    await page.setViewportSize({ width, height: 800 });
+    const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(extra, `${width} px`).toBe(0);
+    const dialog = page.getByRole('dialog');
+    if (await dialog.count()) expect(await dialog.last().evaluate((one) => one.scrollWidth - one.clientWidth), `window at ${width} px`).toBe(0);
+  }
+  if (before) await page.setViewportSize(before);
+}
+
 /** Fill the sign-in form and send it. */
 export async function signIn(page: Page, username: string, password: string): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
