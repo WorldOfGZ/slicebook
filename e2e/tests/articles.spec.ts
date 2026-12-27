@@ -15,42 +15,65 @@ test.describe('the owner', () => {
   test('supplies are described once, and projects take them', async ({ page, checkAccessibility }) => {
     test.slow();
     const mark = Date.now().toString(36);
-    const [screws, screw, nut] = [`Screws ${mark}`, `M3 x 12 ${mark}`, `M3 nut ${mark}`];
+    const [screws, screw, nut] = [`Screws ${mark}`, `M3 x 12 ${mark} screw`, `M3 nut ${mark}`];
 
-    // A category that nobody wrote yet comes with a drawing, that its words choose.
+    // A category in words of their own comes with a drawing, that its words choose.
     await page.goto('/projects/articles');
     await page.getByRole('button', { name: 'New item' }).click();
     const form = page.getByRole('dialog', { name: 'New item' });
-    await form.getByLabel('Name').fill(screw);
-    await form.getByLabel('Category', { exact: true }).fill(screws);
+    // Nothing is saved before one says what it is.
+    await form.getByLabel('Size').fill('M3');
+    await form.getByRole('button', { name: 'Save' }).click();
+    await expect(form.getByRole('radio').first()).toBeFocused();
+    await form.getByText('Other, or a category of your own').click();
+    await form.getByLabel('Name').fill(`Nut ${mark}`);
+    await form.getByLabel('Category, optional').fill(screws);
     await expect(form.getByText('Drawing: Screw')).toBeVisible();
     await form.getByRole('button', { name: 'Change the drawing' }).click();
     await form.getByText('Spring', { exact: true }).click();
     await expect(form.getByText('Drawing: Spring')).toBeVisible();
-    await expect(form.getByRole('radio')).toHaveCount(12);
+    await expect(form.getByRole('group', { name: 'Drawing' }).getByRole('radio')).toHaveCount(13);
     for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme });
       await checkAccessibility();
     }
     await fits(page);
-    await form.getByLabel('Reference').fill('DIN 912');
-    await form.getByLabel('Link').fill('https://www.example.com/m3x12');
+    await form.getByLabel('Name').fill(nut);
     await form.getByRole('button', { name: 'Save' }).click();
     await expect(form).toBeHidden();
     await expect(page.getByRole('heading', { name: screws })).toBeVisible();
 
-    // The next one finds the category in the list. A style that the security policy refuses would fail here.
+    // The next one finds it among the others. Its size and its category make its name.
     await page.getByRole('button', { name: 'New item' }).click();
-    await form.getByLabel('Name').fill(nut);
-    await form.getByRole('button', { name: 'Show the categories' }).click();
-    await expect(page.getByRole('option', { name: screws })).toBeVisible();
-    // The list hides the window from a screen reader while it is open, and belongs to no landmark.
-    await checkAccessibility('region', 'aria-hidden-focus');
-    await form.getByLabel('Category', { exact: true }).fill(screws.toUpperCase());
-    await page.getByRole('option', { name: screws }).click();
-    await expect(form.getByLabel('Category', { exact: true })).toHaveValue(screws);
-    // It is there already: nothing asks for its drawing.
-    await expect(form.getByRole('button', { name: 'Change the drawing' })).toHaveCount(0);
+    await form.getByText(screws, { exact: true }).click();
+    // Nothing says what one of them is called: the only one is a nut.
+    await expect(form.getByLabel('Size')).toHaveCount(0);
+    await form.getByText('Standoffs', { exact: true }).click();
+    await form.getByLabel('Size').fill('M2.5 x 11');
+    await expect(form.getByText('Its name will be M2.5 x 11 standoff')).toBeVisible();
+    await checkAccessibility();
+    await form.getByLabel('Size').fill('M3 x 12');
+    await form.getByLabel('Detail, optional').fill(mark);
+    await form.getByRole('button', { name: 'Change: Name' }).click();
+    await expect(form.getByLabel('Name')).toBeFocused();
+    await expect(form.getByLabel('Name')).toHaveValue(`M3 x 12 ${mark} standoff`);
+    await form.getByLabel('Name').fill(screw);
+    await form.getByText(screws, { exact: true }).click();
+    // What helps to buy it again is folded, and opens by itself for an address that is refused.
+    await expect(form.getByLabel('Link')).toBeHidden();
+    await form.getByText('Where to buy it again').click();
+    await form.getByLabel('Reference').fill('DIN 912');
+    await form.getByLabel('Link').fill('example.com/m3x12');
+    await form.getByText('Where to buy it again').click();
+    await expect(form.getByLabel('Link')).toBeHidden();
+    await form.getByRole('button', { name: 'Save' }).click();
+    await expect(form.getByLabel('Link')).toBeFocused();
+    await form.getByLabel('Link').fill('https://www.example.com/m3x12');
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme });
+      await checkAccessibility();
+    }
+    await fits(page);
     await form.getByRole('button', { name: 'Save' }).click();
     await expect(form).toBeHidden();
 
@@ -87,17 +110,35 @@ test.describe('the owner', () => {
     await page.getByRole('region', { name: 'Parts list' }).getByRole('button', { name: 'Add supplies' }).click();
     const supplies = page.getByRole('dialog', { name: 'Add supplies' });
     await supplies.getByLabel('Find an item').fill(mark);
+    await expect(supplies.getByRole('link', { name: 'Manage supplies' })).toHaveAttribute('href', '/projects/articles');
+    // An item is corrected where it is seen, without going to the list of all of them.
+    await supplies.getByRole('button', { name: `Change: ${screw}` }).click();
+    const corrected = page.getByRole('dialog', { name: 'Change the item' });
+    await corrected.getByLabel('Reference').fill('ISO 4762');
+    await corrected.getByRole('button', { name: 'Save' }).click();
+    await expect(corrected).toBeHidden();
+    await checkAccessibility();
+    await fits(page);
     await supplies.getByRole('button', { name: `One more: ${screw}` }).click();
     await supplies.getByRole('button', { name: 'Add to the project' }).click();
     await expect(supplies).toBeHidden();
     // From one view of the projects to the other.
     await page.goto('/projects');
+    const end = async (name: string) => {
+      const box = await page.getByRole('main').getByRole('button', { name, exact: true }).boundingBox();
+      return box && [box.x + box.width, box.y].map(Math.round);
+    };
+    const before = await end('New project');
     await page.getByRole('radio', { name: 'Supplies' }).check();
     await expect(page).toHaveURL('/projects/articles');
+    // On a computer, the main button only changes its words from one view to the other.
+    await expect(drawer(page, screw)).toBeVisible();
+    if ((page.viewportSize()?.width ?? 0) >= 640) expect(await end('New item')).toEqual(before);
     await find.fill(mark);
     await drawer(page, screw).click();
     const card = cardOf(page, screw);
     await expect(card).toContainText('Used in 1 project');
+    await expect(card).toContainText('ref. ISO 4762');
     await expect(card.getByRole('link', { name: 'example.com' })).toHaveAttribute('rel', 'noopener noreferrer');
     await checkAccessibility();
 

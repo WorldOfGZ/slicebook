@@ -98,11 +98,6 @@ def _named(db: Session, name: str) -> Article | None:
 # Reading it
 
 
-def any_known(db: Session) -> bool:
-    """Whether there is an article at all."""
-    return db.scalar(select(Article.id).limit(1)) is not None
-
-
 def by_name(db: Session) -> list[Article]:
     """Every article."""
     return sorted(_all(db), key=lambda one: key(one.name))

@@ -350,6 +350,11 @@ test('the pictures of the documentation', async ({ browser }) => {
   await page.getByRole('main').getByRole('button', { name: 'M3 x 12 screw' }).click();
   await expect(page.getByRole('complementary', { name: 'Chosen item' })).toContainText('Used in 3 projects');
   await album.take(page, 'supplies');
+  await button(page.getByRole('main'), 'New item').click();
+  await dialog(page).getByText('Standoffs', { exact: true }).click();
+  await dialog(page).getByLabel('Size').fill('M2.5 x 11');
+  await album.take(page, 'supply-new', await around(dialog(page)));
+  await page.keyboard.press('Escape');
 
   // Settings.
   await api.call('POST', '/library/check');

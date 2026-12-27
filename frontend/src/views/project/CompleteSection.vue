@@ -204,8 +204,7 @@ async function describeIt(): Promise<void> {
     v-if="describing && list && article"
     v-model:open="describing"
     :article="article"
-    :categories="list.categories"
-    :currency="list.currency"
+    :list="list"
     @saved="emit('changed')"
   />
   <UiConfirm

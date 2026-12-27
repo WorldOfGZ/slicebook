@@ -12,20 +12,45 @@ export type Drawing = Partial<Record<(typeof LAYERS)[number], string>>;
 
 /** All of them, each with a size that shows it well. */
 export const SAMPLES: Record<ArticleShape, string> = {
-  screw: 'M4 x 18',
+  screw: 'M4 x 16',
   nut: 'M6',
   washer: 'M6',
-  insert: 'M5',
-  disc: '12 x 4',
-  bearing: '',
-  spring: '8 x 22',
-  rod: '5 x 26',
+  insert: 'M3 x 5.7',
+  standoff: 'M3 x 15',
+  disc: '12 x 4 mm',
+  bearing: '608',
+  spring: '8 x 22 mm',
+  rod: '5 x 26 mm',
   cable: '',
   board: '',
   bottle: '',
   box: '',
 };
 export const SHAPES = Object.keys(SAMPLES) as ArticleShape[];
+
+const THREADS = ['M2', 'M2.5', 'M3', 'M4', 'M5', 'M6', 'M8'];
+/**
+ * What is told from its neighbours by a size, with the sizes that printed objects often take: M3 for most of
+ * them, M2.5 around electronics. They are the same in every language. Springs and rods have no usual size.
+ */
+export const SIZES: Partial<Record<ArticleShape, readonly string[]>> = {
+  screw: [
+    'M2 x 6', 'M2 x 8', 'M2 x 10', 'M2.5 x 5', 'M2.5 x 6', 'M2.5 x 8', 'M2.5 x 10', 'M2.5 x 12', 'M2.5 x 16', 'M3 x 6', 'M3 x 8', 'M3 x 10', 'M3 x 12', 'M3 x 16', 'M3 x 20', 'M3 x 25', 'M3 x 30',
+    'M4 x 8', 'M4 x 10', 'M4 x 12', 'M4 x 16', 'M4 x 20', 'M4 x 25', 'M5 x 10', 'M5 x 16', 'M5 x 20', 'M5 x 25', 'M6 x 16', 'M6 x 20', 'M8 x 20',
+  ],
+  nut: THREADS,
+  washer: THREADS,
+  insert: ['M2 x 4', 'M2.5 x 4', 'M2.5 x 5.7', 'M3 x 4', 'M3 x 5.7', 'M4 x 8.1', 'M5 x 9.5', 'M6 x 12.7'],
+  standoff: [
+    'M2 x 5', 'M2 x 10', 'M2.5 x 5', 'M2.5 x 6', 'M2.5 x 8', 'M2.5 x 10', 'M2.5 x 11', 'M2.5 x 12', 'M2.5 x 15', 'M2.5 x 20',
+    'M3 x 5', 'M3 x 6', 'M3 x 8', 'M3 x 10', 'M3 x 12', 'M3 x 15', 'M3 x 20', 'M3 x 25', 'M3 x 30', 'M4 x 10', 'M4 x 20',
+  ],
+  disc: ['5 x 2 mm', '6 x 2 mm', '6 x 3 mm', '8 x 2 mm', '8 x 3 mm', '10 x 2 mm', '10 x 3 mm', '12 x 3 mm', '15 x 3 mm', '20 x 3 mm'],
+  bearing: ['608', '623', '624', '625', '626', '688', '6001'],
+  spring: [],
+  rod: [],
+};
+export const isSized = (shape: ArticleShape): shape is Exclude<ArticleShape, 'cable' | 'board' | 'bottle' | 'box'> => shape in SIZES;
 
 /** A path whose numbers are not longer than what an eye can see. */
 const path = (parts: TemplateStringsArray, ...values: number[]): string =>
@@ -121,6 +146,22 @@ const DRAW: Record<ArticleShape, (sizes: Sizes, room: Room) => Drawing & { box: 
       marks: repeat(Math.floor(wide / 0.8) - 1, (at) => path`M${1.2 + at * 0.8} ${top}l-0.9 ${high}`),
     };
   },
+  standoff({ metric, first, second }, { most, floor, wide }) {
+    // A hexagon that lies on one of its sides, turned a little: two of its faces, and the hole of its end.
+    const d = most(metric || first || 3, 8);
+    const high = 1.6 * d + 0.7;
+    const [half, deep] = [high / 2, high * 0.23];
+    const long = most(second || 12, 32 - (32 * (2 * deep + 0.6)) / wide);
+    const y = floor - 1 - high;
+    const end = long + deep;
+    return {
+      box: { wide: end + deep, top: y, bottom: y + high },
+      dark: path`M0 ${y + half}h${long}l${deep / 2} ${half}h${-long}z`,
+      mid: path`M0 ${y + half}h${long}l${deep / 2} ${-half}h${-long}z`,
+      light: path`M${long} ${y + half}l${deep / 2} ${-half}h${deep}l${deep / 2} ${half}l${-deep / 2} ${half}h${-deep}z`,
+      hole: path`M${end - d * 0.2} ${y + half}a${d * 0.2} ${d / 2} 0 1 0 ${d * 0.4} 0a${d * 0.2} ${d / 2} 0 1 0 ${-d * 0.4} 0z`,
+    };
+  },
   disc({ first, second }, room) {
     const { box, dark, light } = drum(room, room.most(first || 8, 26), room.most(second || 3, 5));
     return { box, dark, light };
@@ -213,6 +254,7 @@ const TOLD: Partial<Record<ArticleShape, (sizes: Sizes) => number>> = {
   nut: ({ metric, first }) => metric || first,
   washer: ({ metric, first }) => metric || first,
   insert: ({ second }) => second,
+  standoff: ({ second }) => second,
   disc: ({ second }) => second,
   spring: ({ second }) => second,
   rod: ({ second }) => second,
@@ -239,6 +281,7 @@ const WORDS: [ArticleShape, string][] = [
   ['nut', 'ecrou|nut'],
   ['washer', 'rondelle|washer'],
   ['insert', 'insert'],
+  ['standoff', 'entretoise|standoff|spacer'],
   ['disc', 'aimant|magnet|disque|disc|disk|pile'],
   ['bearing', 'roulement|bearing'],
   ['spring', 'ressort|spring'],

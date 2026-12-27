@@ -151,7 +151,8 @@ Printing the same file ten times changes nothing to it: that makes ten objects, 
 prints.
 
 - **Add supplies** takes what is not printed: screws, magnets, a bulb. Press **+** on each item as many times as an object needs it, or type the
-  number, then **Add to the project**. What you look for and is not there can be described right away.
+  number, then **Add to the project**. What you look for and is not there can be described right away. **Change**, on a drawer, corrects an item
+  that is there, and **Manage supplies** leads to [all of them](#supplies).
 - **Change**, on the line of an item, says how many an object takes. **Change the item**, in the same window, changes its name or its price for
   [every project](#supplies).
 - With [Cost](integrations.md#cost) switched on, the total says what an object costs and what it sells for. An item without a price says so on
@@ -191,27 +192,34 @@ objects: the prints of the journal stay there, and do not count for the sheet an
 
 ![The sheet on paper: a picture of each print, the supplies at their real size, a ruler and a QR code](images/sheet-paper.webp)
 
-- Screws, inserts, magnets, nuts, washers, springs and rods whose name gives a size are drawn at their real size: lay a screw on the paper to
-  know which one it is. In the window of the browser, choose no margins and a scale of 100%. The ruler has to measure 5 cm.
+- Screws, nuts, washers, inserts, standoffs, magnets, springs and rods whose name gives a size are drawn at their real size: lay a screw on the
+  paper to know which one it is. In the window of the browser, choose no margins and a scale of 100%. The ruler has to measure 5 cm.
 - The QR code opens the sheet in Slicebook, once signed in, at the same address as [labels](printing.md#a-label-on-a-box-or-an-object). At `localhost`, there is
   none.
 
 ## Supplies
 
 What you buy ready made is described once, and serves in every project. **Supplies**, at the top of **Projects**, shows all of it as drawers, one row
-for each category. That view comes with the first item, which you can describe from the **Parts list** of a project.
+for each category. **Manage supplies**, in the window that adds them to a project, leads there too.
 
 ![Supplies in their drawers, and the card of a screw with its price and its projects](images/supplies.webp)
 
 Open a drawer to see what an item costs, where it is bought and which projects take it. **Change** corrects it, and **New item** describes another one:
 
-- **Name**: what it is and its size, such as `M3 x 12 screw` or `6 x 3 mm magnet`. The drawing follows the size, and a drawer leaves out the word
-  that its category says already. A name is there once, whatever its capitals, its accents and its spaces.
-- **Category**: any word of yours. A new one gets a drawing from its name, and you can choose another among twelve. **Change**, next to a
-  category, renames it or changes its drawing. It goes away with its last item.
-- **Reference** and **Link**: what the shop calls it, and where to buy it again. Both are optional. Slicebook never opens the link by itself.
+![A new item: a drawing for each kind, then its size, which makes its name](images/supply-new.webp)
+
+- **What is it?**: touch the drawing that looks like it. Your categories are there, and the usual ones that you do not have yet, such as **Screws**,
+  **Standoffs** or **Magnets**. **Other, or a category of your own**, under them, is for all the rest: write the category in your own words, or leave it
+  empty. A new one gets a drawing from its name, and you can choose another among thirteen. It is then a drawing to touch like the others.
+- **Size** and **Detail**: `M2.5 x 8` and `countersunk` are enough, and make the name. The usual sizes are proposed as you type, without those that you
+  have already, and any other one does too. **Change**, next to the name, lets you write it as you like. What has no size, such as electronics, only asks
+  for its **Name**. The drawing follows the size, and a name is there once, whatever its capitals, its accents and its spaces.
 - **Price paid** and **For how many**: 6 for a box of 100, and Slicebook works out the price of one. They are there once
   [Cost](integrations.md#cost) is switched on.
+- **Where to buy it again**: the **Reference** that the shop gives it, and a **Link**. Both are optional. Slicebook never opens the link by itself.
+
+If you have another word for something, rename its category with **Change**, next to it. You then write the whole name of one item, and the next ones
+take your word from it. That is also where its drawing changes. A category goes away with its last item.
 
 A new price counts at once in every project that takes the item. Prints that were written down do not change.
 

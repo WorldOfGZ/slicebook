@@ -419,6 +419,7 @@ test('a price is written once, for every project that takes the item', async ({ 
   await page.goto('/projects/articles');
   await page.getByRole('button', { name: 'New item' }).click();
   const form = page.getByRole('dialog', { name: 'New item' });
+  await form.getByText('Other, or a category of your own').click();
   await form.getByLabel('Name').fill(screw);
   await form.getByLabel('Price paid, in EUR').fill('6');
   await form.getByLabel('For how many').fill('100');

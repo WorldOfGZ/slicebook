@@ -29,7 +29,6 @@ const list = ref<Articles>();
 const load = () =>
   run(async () => {
     list.value = await unwrap(api.GET('/api/v1/articles'));
-    session.articles = !!list.value.articles.length;
   });
 void load();
 
@@ -74,12 +73,20 @@ async function onDeleted(): Promise<void> {
 }
 
 const category = ref<{ category: ArticleCategory; count: number }>();
+
+/** The page has the button of a new article next to its title, except on a phone. */
+const wide = useScreen('(width >= 40rem)');
+defineExpose({
+  /** Until the list is there, most have one: the button does not come and go from one view to the other. */
+  filled: computed(() => (list.value ? !!list.value.articles.length : !error.value)),
+  describe: () => edit(),
+});
 </script>
 
 <template>
   <div v-if="list?.articles.length" class="tools">
     <UiFind v-model="query" :label="t('articles.find')" :hint="t('articles.find_hint')" />
-    <UiButton v-if="editable" variant="primary" @click="edit()">{{ t('articles.new') }}</UiButton>
+    <UiButton v-if="editable && !wide" variant="primary" @click="edit()">{{ t('articles.new') }}</UiButton>
   </div>
   <UiNotice v-if="error" kind="danger">
     {{ t(`errors.${error}`) }}
@@ -141,8 +148,7 @@ const category = ref<{ category: ArticleCategory; count: number }>();
     v-if="describing && list"
     v-model:open="describing"
     :article="edited"
-    :categories="list.categories"
-    :currency="list.currency"
+    :list="list"
     @saved="onSaved"
     @deleted="onDeleted"
   />
@@ -220,12 +226,6 @@ ul {
 
 li .link {
   font-size: inherit;
-}
-
-@media (width >= 40rem) {
-  .tools .button {
-    --button-side: var(--space-6);
-  }
 }
 
 @media (width >= 64rem) {

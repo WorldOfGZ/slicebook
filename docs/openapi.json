@@ -14900,6 +14900,7 @@
           "nut",
           "washer",
           "insert",
+          "standoff",
           "disc",
           "bearing",
           "spring",
@@ -21284,12 +21285,6 @@
             "type": "boolean",
             "title": "Planned",
             "description": "Whether something is to be printed",
-            "default": false
-          },
-          "articles": {
-            "type": "boolean",
-            "title": "Articles",
-            "description": "Whether there is any article",
             "default": false
           },
           "features": {

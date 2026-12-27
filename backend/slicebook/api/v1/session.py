@@ -20,7 +20,6 @@ from slicebook.schemas.accounts import (
 )
 from slicebook.services import (
     accounts,
-    articles,
     instance,
     integrations,
     links,
@@ -62,7 +61,6 @@ def _signed_in(
         alone=accounts.only_one(db),
         journal=journal,
         planned=wanted,
-        articles=articles.any_known(db),
         features=integrations.features(db),
         public_address=settings.public_address,
         sharing=_SHARING[settings.public_sharing],

@@ -66,7 +66,6 @@ def _refused(browser: Browser, method: str, path: str, body: object = None) -> t
 def test_an_article_is_described_once(admin: Browser) -> None:
     """With the price of a pack, which is how it is sold."""
     assert _list(admin) == {"articles": [], "categories": [], "currency": None}
-    assert admin.send("GET", "/session").json()["articles"] is False
     screw = _article(admin)
     (category,) = _list(admin)["categories"]
     assert screw == {
@@ -78,7 +77,6 @@ def test_an_article_is_described_once(admin: Browser) -> None:
         "elsewhere": 0,
     }
     assert (category["name"], category["shape"]) == ("Screws", "screw")
-    assert admin.send("GET", "/session").json()["articles"] is True
     # The same category, written by someone else. What it looks like is known already.
     nut = _article(admin, name="Bearing 608", category=" screws ", shape="nut", price=None)
     assert (nut["category_id"], nut["each"]) == (category["id"], None)
@@ -443,5 +441,5 @@ def test_a_search_finds_a_reference(admin: Browser) -> None:
 
 
 def test_every_shape_has_a_name() -> None:
-    """The interface draws each one: frontend/src/articles.ts."""
-    assert len(ArticleShape) == 12
+    """The interface draws each one: frontend/src/drawings.ts."""
+    assert len(ArticleShape) == 13

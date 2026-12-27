@@ -146,7 +146,7 @@ describe('a complete object', () => {
     await click('One more: Magnet', dialog());
     expect(dialog().text()).not.toMatch(/€|price/i);
     await click('New item', dialog());
-    expect(dialog().findAll('label').map((one) => one.text())).toEqual(['Name', 'Category', 'Reference', 'Link']);
+    expect(dialog().findAll('label:not(fieldset *)').map((one) => one.text())).toEqual(['Size', 'Detail, optional', 'Reference', 'Link']);
   });
 
   it('is only an invitation while a single print makes it all', async () => {
@@ -266,6 +266,43 @@ describe('a complete object', () => {
     await click('Add to the project', dialog());
     expect(dialog().find('.bar [role="alert"]').exists()).toBe(true);
     expect(requests.at(-1)?.body).toEqual([{ article_id: 'nut', quantity: 1 }]);
+  });
+
+  it('corrects an article from the drawer, and the page follows when the object takes it', async () => {
+    let known = ARTICLES;
+    const requests = await visit({}, { 'GET /articles': () => known, 'PUT /articles/screw': ARTICLES.articles[0], 'PUT /articles/bearing': BEARING, 'DELETE /articles/bearing': undefined });
+    const reads = () => requests.filter(({ route }) => route === 'GET /projects/p1').length;
+    await click('Add supplies');
+    await click('One more: Bearing 608');
+    await click('Change: M3 screw', dialog());
+    expect(dialog().get('h2').text()).toBe('Change the item');
+    const before = reads();
+    await save();
+    expect(reads()).toBe(before + 1);
+    // Correcting one does not take it, and what was chosen stays.
+    expect(dialog().text()).toContain('1 item');
+    expect(page.findAll('.stepper.taken')).toHaveLength(1);
+    // The object takes no bearing: there is nothing to read again.
+    await click('Change: Bearing 608', dialog());
+    await save();
+    expect(reads()).toBe(before + 1);
+    // One that goes is not chosen any more.
+    await click('Change: Bearing 608', dialog());
+    known = { ...ARTICLES, articles: ARTICLES.articles.filter(({ id }) => id !== 'bearing') };
+    await click('Delete', dialog());
+    await click('Delete', dialog());
+    expect(dialog().get('h2').text()).toBe('Add supplies');
+    expect(dialog().text()).toContain('Nothing chosen');
+  });
+
+  it('leads to the list of all the articles, until something is chosen', async () => {
+    await visit();
+    await click('Add supplies');
+    const way = () => dialog().findAll('a').filter((one) => one.text() === 'Manage supplies');
+    expect(way().map((one) => one.attributes('href'))).toEqual(['/projects/articles']);
+    // Leaving would forget it.
+    await click('One more: Magnet');
+    expect(way()).toEqual([]);
   });
 
   it('starts the list when there is none, and says when it cannot be read', async () => {

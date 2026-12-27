@@ -3064,7 +3064,7 @@ export interface components {
          * @description What the articles of a category look like. The interface draws them.
          * @enum {string}
          */
-        ArticleShape: "screw" | "nut" | "washer" | "insert" | "disc" | "bearing" | "spring" | "rod" | "cable" | "board" | "bottle" | "box";
+        ArticleShape: "screw" | "nut" | "washer" | "insert" | "standoff" | "disc" | "bearing" | "spring" | "rod" | "cable" | "board" | "bottle" | "box";
         /**
          * ArticleUse
          * @description A project that takes an article.
@@ -6103,12 +6103,6 @@ export interface components {
              * @default false
              */
             planned: boolean;
-            /**
-             * Articles
-             * @description Whether there is any article
-             * @default false
-             */
-            articles: boolean;
             /**
              * Features
              * @description What the integrations that are switched on can do

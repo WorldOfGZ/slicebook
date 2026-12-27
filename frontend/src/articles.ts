@@ -14,22 +14,32 @@ const NUMBER = String.raw`\d+(?:[.,]\d+)?`;
 const BY = String.raw`(?: ?[x\u00d7] ?${NUMBER})`;
 const SIZE = new RegExp(String.raw`(?<![\w.,])(?:M${NUMBER}${BY}*|${NUMBER}${BY}+)(?: ?mm)?(?!\w)`, 'i');
 const stem = (word?: string) => plain(word ?? '').replace(/(?<=..)[sx]$/, '');
+const wordsOf = (text: string) => text.split(/\s+/).filter(Boolean);
+/** Where a name says its category, if it does: "Vis M3 x 12" under Vis, "M3 x 12 screw" under Screws. */
+function sayIn(words: string[], own: string[]): 'start' | 'end' | undefined {
+  const isOwn = (some: string[]) => own.length > 0 && own.every((word, at) => stem(word) === stem(some[at]));
+  if (words.length <= own.length) return undefined;
+  return isOwn(words) ? 'start' : isOwn(words.slice(-own.length)) ? 'end' : undefined;
+}
+
+/** What people call one article of a category, as they wrote it for another: "Vis", or "screw". */
+export function wordOf(category: string, names: readonly string[]): string {
+  const own = wordsOf(category);
+  for (const words of names.map(wordsOf)) {
+    const where = sayIn(words, own);
+    if (where) return (where === 'start' ? words.slice(0, own.length) : words.slice(-own.length)).join(' ');
+  }
+  return '';
+}
 
 /**
  * What a drawer says in large, and in small under it. Its row names the category already: what comes
  * first is what makes the article different from its neighbours, its size.
  */
 export function labelOf(name: string, category = ''): { label: string; detail: string } {
-  const words = name.split(/\s+/).filter(Boolean);
-  const own = category.split(/\s+/).filter(Boolean);
-  const isOwn = (some: string[]) => own.length > 0 && own.every((word, at) => stem(word) === stem(some[at]));
-  // "Vis M3 x 12" under Vis, "M3 x 12 screw" under Screws
-  const kept =
-    words.length <= own.length ? words
-    : isOwn(words) ? words.slice(own.length)
-    : isOwn(words.slice(-own.length)) ? words.slice(0, -own.length)
-    : words;
-  const text = kept.join(' ');
+  const [words, own] = [wordsOf(name), wordsOf(category)];
+  const where = sayIn(words, own);
+  const text = (where === 'start' ? words.slice(own.length) : where === 'end' ? words.slice(0, -own.length) : words).join(' ');
   const size = SIZE.exec(text)?.[0];
   if (!size) return { label: text, detail: '' };
   const detail = text.replace(size, ' ').replace(/\s+/g, ' ').replace(/^[\s,;]+|[\s,;]+$/g, '');

@@ -11,7 +11,6 @@ import UiDialog from '@/components/UiDialog.vue';
 import UiFind from '@/components/UiFind.vue';
 import UiIcon from '@/components/UiIcon.vue';
 import { useMeasures } from '@/i18n/format';
-import { useSession } from '@/stores/session';
 import ArticleDialog from '@/views/articles/ArticleDialog.vue';
 
 /** What an object takes besides its printed parts, several in one go. It joins the page as it opens. */
@@ -20,7 +19,6 @@ const open = defineModel<boolean>('open', { required: true });
 const emit = defineEmits<{ changed: [] }>();
 const { t } = useI18n();
 const { each, money } = useMeasures();
-const session = useSession();
 const id = useId();
 
 const list = ref<Articles>();
@@ -28,7 +26,6 @@ const reading = useAction();
 const load = () =>
   reading.run(async () => {
     list.value = await unwrap(api.GET('/api/v1/articles'));
-    session.articles = !!list.value.articles.length;
   });
 void load();
 
@@ -81,13 +78,28 @@ const about = computed(() => {
 });
 
 const describing = ref(false);
-/** One that was just described is there because the object takes it. */
+/** Without one, a new one is described. */
+const edited = ref<Article>();
+function describe(article?: Article): void {
+  edited.value = article;
+  describing.value = true;
+}
+/** One that was just described is there because the object takes it. One that was corrected stays as it was chosen. */
 async function onSaved(article: Article): Promise<void> {
   await load();
+  if (edited.value) {
+    // The page under this window says its name and its price.
+    if (there.value.has(article.id)) emit('changed');
+    return;
+  }
   take(article, (basket.get(article.id) ?? 0) + 1);
   query.value = '';
   await nextTick();
   document.getElementById(`${id}-${article.id}`)?.scrollIntoView({ block: 'center' });
+}
+async function onDeleted(): Promise<void> {
+  if (edited.value) basket.delete(edited.value.id);
+  await load();
 }
 
 const { busy, error, run } = useAction();
@@ -111,6 +123,14 @@ async function save(): Promise<void> {
       <template v-if="list">
         <ArticleCabinet :articles="shown" :categories="list.categories" :currency="list.currency" :taken="taken" inside>
           <template #drawer="{ article }">
+            <button
+              type="button"
+              class="link"
+              :aria-label="t('common.action_on', { action: t('common.change'), subject: article.name })"
+              @click="describe(article)"
+            >
+              {{ t('common.change') }}
+            </button>
             <span v-if="there.has(article.id)" class="muted">{{ t('articles.in_project', { n: there.get(article.id) }) }}</span>
             <div class="stepper" :class="{ taken: basket.has(article.id) }">
               <template v-if="basket.has(article.id)">
@@ -141,9 +161,15 @@ async function save(): Promise<void> {
         </ArticleCabinet>
         <p v-if="!list.articles.length" class="muted">{{ t('articles.empty_text') }}</p>
         <p class="muted" role="status">{{ shown.length || !list.articles.length ? '' : t('articles.none') }}</p>
-        <UiButton class="create" @click="describing = true">
-          {{ isNew ? t('articles.create', { name: query.trim() }) : t('articles.new') }}
-        </UiButton>
+        <div class="more-ways">
+          <UiButton class="create" @click="describe()">
+            {{ isNew ? t('articles.create', { name: query.trim() }) : t('articles.new') }}
+          </UiButton>
+          <!-- It leaves this window, and what was chosen in it. -->
+          <RouterLink v-if="!basket.size" v-slot="{ href, navigate }" to="/projects/articles" custom>
+            <UiButton :href="href" @click="navigate">{{ t('articles.manage') }}</UiButton>
+          </RouterLink>
+        </div>
       </template>
     </div>
     <div class="bar">
@@ -158,10 +184,11 @@ async function save(): Promise<void> {
   <ArticleDialog
     v-if="describing && list"
     v-model:open="describing"
+    :article="edited"
     :name="isNew ? query.trim() : ''"
-    :categories="list.categories"
-    :currency="list.currency"
+    :list="list"
     @saved="onSaved"
+    @deleted="onDeleted"
   />
 </template>
 
@@ -183,9 +210,31 @@ async function save(): Promise<void> {
   overscroll-behavior: contain;
 }
 
+.more-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 .create {
-  justify-self: start;
   overflow-wrap: anywhere;
+}
+
+/* As the one of a category, in the list of all of them */
+.link {
+  align-self: start;
+  min-height: var(--space-8);
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: var(--text-sm);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.link:hover {
+  text-decoration-thickness: 2px;
 }
 
 [role='status']:empty {

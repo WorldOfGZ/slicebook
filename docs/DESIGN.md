@@ -103,14 +103,20 @@ Everything else is grey. The yellow is the application's own: it does not follow
   Chosen by the maintainer in December 2026, among three.
 - What is bought ready made stands in the drawers of a cabinet, one row for each category, as in a workshop. It is a second view of
   **Projects**, next to the title, and not a page of the menu. Chosen by the maintainer in December 2026, among three.
+- The yellow button stands at the same place in two views of one page, beside them, and only its words change. On a phone, it is under the
+  title in both. Asked for by the maintainer in December 2026.
 - A drawer says in large what makes an item different from its neighbours, which is its size, and the rest of its name in small. What
   an item costs and who takes it are on a card beside the cabinet, or in a window on a small screen. The open drawer is pulled out
   and lighter, with a dark outline: the yellow stays on the main button.
-- The pictures are twelve drawings made by code, in the grey of metal in both themes. Their length and their width follow the size
+- The pictures are thirteen drawings made by code, in the grey of metal in both themes. Their length and their width follow the size
   in the name, so that an M3 x 30 is longer than an M3 x 8. Categories are free: a new one gets a drawing from its words, and anyone can choose
   another. No photo, no upload. Approved by the maintainer in December 2026.
-- Adding supplies to a project opens the same cabinet with a stepper in each drawer. A bar at the bottom counts what was chosen and what
-  it costs, and its button is only there once there is something to add.
+- Adding supplies to a project opens the same cabinet with a stepper in each drawer, and an underlined **Change** over it, as next to a category.
+  A bar at the bottom counts what was chosen and what it costs, and its button is only there once there is something to add. The way to the
+  whole list is next to **New item**, until something is chosen that leaving would lose.
+- A new item starts with a drawing: people have several words for a nut, and one look for it. The categories that exist and the usual ones
+  are tiles, and what is none of them is a line under them. A size then makes the name, which can still be written whole. Where to buy it
+  again is folded. Chosen by the maintainer in December 2026, among three.
 - What is left to print and to buy for a project is a page of its own, the build sheet, opened by a button at the top of the parts list. What is printed
   stands on the page with large pictures, and what is bought on a raised card beside it. A phone shows one of the two at a time. Chosen by the
   maintainer in December 2026, among three.

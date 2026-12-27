@@ -74,6 +74,7 @@ test.describe('the owner', () => {
     await supplies.getByRole('button', { name: `Create "${screw}"` }).click();
     const article = page.getByRole('dialog', { name: 'New item' });
     await expect(article.getByLabel('Name')).toHaveValue(screw);
+    await article.getByText('Other, or a category of your own').click();
     await checkAccessibility();
     await article.getByRole('button', { name: 'Save' }).click();
     await expect(article).toBeHidden();

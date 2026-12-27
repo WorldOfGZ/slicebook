@@ -9,7 +9,10 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 
 - Screws, inserts, magnets and all that is bought ready made are described once for every project, with a price, a reference, a link and a category.
   **Supplies**, at the top of **Projects**, shows them in drawers, each with a drawing that follows its size. The categories are yours.
-- **Add supplies**, in the **Parts list** of a project, takes several of them in one go. A price that changes counts in every project at once.
+- A new item starts with a drawing to touch, such as a screw, a standoff or a magnet. Its size makes its name, and the usual sizes are proposed,
+  M2.5 included.
+- **Add supplies**, in the **Parts list** of a project, takes several of them in one go. **Change**, on a drawer, corrects one without
+  leaving the project. A price that changes counts in every project at once.
 - **Build sheet**, at the top of the **Parts list**, says what is left to print and to buy for as many objects as you make, with boxes to tick. Good prints
   of the journal tick theirs by themselves. It also goes on paper, with screws and inserts at their real size and a QR code that leads back to it.
 - The documentation has short answers to common questions, every message with what to do, and every setting, limit and format in one page.

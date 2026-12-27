@@ -44,8 +44,6 @@ const standing = computed(
 const route = useRoute();
 const router = useRouter();
 
-/** Articles come with the first one that a project takes: until then, there is no list to go to. */
-const both = computed(() => session.articles || props.view === 'articles');
 const views = computed(() => [
   { value: 'projects' as const, label: t('library.title') },
   { value: 'articles' as const, label: t('articles.title') },
@@ -54,9 +52,15 @@ const showing = computed({
   get: () => props.view,
   set: (value) => void router.push(value === 'articles' ? '/projects/articles' : '/projects'),
 });
-/** On a phone, the title and the two views fill their line: the button goes to the lists. */
+/** On a phone, the title and the two views fill their line: the button goes to the line under it. */
 const wide = useScreen('(width >= 40rem)');
-const inTitle = computed(() => showing.value === 'projects' && !!projects.value?.length && (wide.value || !both.value));
+/** At the same place in both views, so that only its words change. An empty list has a button of its own. */
+const panel = useTemplateRef<InstanceType<typeof ArticlesPanel>>('panel');
+const main = computed(() => {
+  if (!canCreate.value) return undefined;
+  if (showing.value === 'articles') return panel.value?.filled ? { label: t('articles.new'), act: () => panel.value?.describe() } : undefined;
+  return projects.value?.length ? { label: t('library.new'), act: () => (creating.value = true) } : undefined;
+});
 
 /** In the address, so that a tag can be linked to. */
 const tag = computed({
@@ -166,17 +170,15 @@ onBeforeUnmount(() => window.removeEventListener('resize', measure));
       <h1>{{ t('library.title') }}</h1>
       <UiMenu v-if="(projects || showing === 'articles') && menu.length" :label="t('library.menu')" :items="menu" />
     </div>
-    <UiButton v-if="canCreate && inTitle" variant="primary" @click="creating = true">
-      {{ t('library.new') }}
-    </UiButton>
-    <UiSegments v-if="both" v-model="showing" :label="t('library.view')" :options="views" />
+    <UiButton v-if="wide && main" variant="primary" @click="main.act">{{ main.label }}</UiButton>
+    <UiSegments v-model="showing" :label="t('library.view')" :options="views" />
   </header>
 
   <div v-if="showing === 'projects' && projects?.length" class="tools">
     <UiSelect v-model="filter" class="choice" :label="t('library.filter')" :options="filters" bare />
     <UiSelect v-if="tags.length > 1" v-model="tag" class="choice" :label="t('library.tag')" :options="tags" bare />
     <UiSelect v-model="order" class="choice" :label="t('library.order')" :options="orders" bare />
-    <UiButton v-if="canCreate && !inTitle" class="choice" variant="primary" @click="creating = true">{{ t('library.new') }}</UiButton>
+    <UiButton v-if="!wide && main" class="choice" variant="primary" @click="main.act">{{ main.label }}</UiButton>
     <div v-if="widest" class="scale">
       <span v-if="ruler" class="ruler">
         <span class="line" :style="{ width: `${ruler.width}px` }" />{{ millimetres(ruler.length) }}
@@ -186,7 +188,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', measure));
   </div>
   <!-- It goes on drawing while one looks at the articles. -->
   <MissingPictures v-if="canCreate && projects?.length" ref="pictures" @drawn="load" />
-  <ArticlesPanel v-if="showing === 'articles'" />
+  <ArticlesPanel v-if="showing === 'articles'" ref="panel" />
   <template v-else>
     <UiNotice v-if="error" kind="danger">{{ t(`errors.${error}`) }}</UiNotice>
     <UiNotice v-else-if="order === 'size' && weighing.error.value" kind="danger">{{ t(`errors.${weighing.error.value}`) }}</UiNotice>

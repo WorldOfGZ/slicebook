@@ -17,6 +17,7 @@ class ArticleShape(StrEnum):
     NUT = "nut"
     WASHER = "washer"
     INSERT = "insert"
+    STANDOFF = "standoff"
     DISC = "disc"
     BEARING = "bearing"
     SPRING = "spring"
