@@ -7,6 +7,20 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 
 ### Features
 
+- None.
+
+### Fixes
+
+- None.
+
+### Breaking changes
+
+- None.
+
+## 0.5.0 (2026-12-27)
+
+### Features
+
 - Screws, inserts, magnets and all that is bought ready made are described once for every project, with a price, a reference, a link and a category.
   **Supplies**, at the top of **Projects**, shows them in drawers, each with a drawing that follows its size. The categories are yours.
 - A new item starts with a drawing to touch, such as a screw, a standoff or a magnet. Its size makes its name, and the usual sizes are proposed,
