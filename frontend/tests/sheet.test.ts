@@ -255,9 +255,10 @@ describe('the sheet of a project', () => {
   it('says what is to buy, what one has of it, and what that leaves to pay', async () => {
     const some = sheet({ objects: 2 }).articles.map((one) => (one.hardware_id === 'h1' ? { ...one, needed: 8, have: 5 } : one.hardware_id === 'h3' ? { ...one, have: 1 } : one));
     const { wrapper, requests } = await visit({ its: { articles: some }, routes: { [`PUT ${SHEET}/articles/h1`]: sheet(), [`PUT ${SHEET}/articles/h3`]: sheet() } });
-    expect(texts(wrapper, '.buy li')).toEqual([
-      '8 x M3 x 12 screwDIN 912, screws.exampleYou have 5, 3 missing€0.18', '1 x Ball head', '1 x M8 x 120 rod rods.example€2.50',
-    ].map((text) => expect.stringMatching(new RegExp(text.replaceAll(' ', '\\s*').replace(/[.€]/g, '\\$&')))));
+    const bare = (text: string) => text.replace(/\s/g, '');
+    expect(texts(wrapper, '.buy li').map(bare)).toEqual([
+      '8 x M3 x 12 screw DIN 912, screws.example You have 5, 3 missing €0.18', '1 x Ball head', '1 x M8 x 120 rod rods.example €2.50',
+    ].map(bare));
     expect(texts(wrapper, '.buy .head strong')).toEqual(['€0.18, 1 without a price left']);
     expect(wrapper.get('.buy a').attributes()).toMatchObject({ href: 'https://www.screws.example/m3', rel: 'noopener noreferrer' });
     await touch('8 x M3 x 12 screw');
