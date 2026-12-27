@@ -243,6 +243,25 @@ describe('the list of articles', () => {
     expect(page.get('aside h2').text()).toBe('Rubber foot');
   });
 
+  it('shows what was just written, unless someone looks for something else already', async () => {
+    const search = () => page.get<HTMLInputElement>('input[type="search"]');
+    let meanwhile = '';
+    const answer = () => {
+      if (meanwhile) void search().setValue(meanwhile);
+      return LIST;
+    };
+    await visit(LIST, { routes: { 'GET /articles': answer, 'POST /articles': FOOT } });
+    for (const [typed, left] of [['', ''], ['magnet', 'magnet']] as const) {
+      await search().setValue('m3');
+      await click('New item');
+      await field('Name').setValue('Rubber foot');
+      meanwhile = typed;
+      await save();
+      expect(search().element.value).toBe(left);
+      meanwhile = '';
+    }
+  });
+
   it('is only read by those who can only look', async () => {
     await visit(LIST, { account: { role: 'viewer' } });
     await drawer('Rubber foot').trigger('click');

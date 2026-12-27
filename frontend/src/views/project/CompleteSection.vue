@@ -129,8 +129,13 @@ async function describeIt(): Promise<void> {
 <template>
   <!-- What leads here from the details of a file finds it by its name. -->
   <UiSection v-if="editable || worth" id="complete" :title="t('complete.title')" tabindex="-1">
-    <template v-if="editable" #action>
-      <UiButton @click="adding = true">{{ t('complete.add') }}</UiButton>
+    <template #action>
+      <div class="actions">
+        <RouterLink v-if="project.files.length || bought.length" v-slot="{ href, navigate }" :to="`/projects/${project.id}/sheet`" custom>
+          <UiButton :href="href" @click="navigate">{{ t('sheet.title') }}</UiButton>
+        </RouterLink>
+        <UiButton v-if="editable" @click="adding = true">{{ t('complete.add') }}</UiButton>
+      </div>
     </template>
     <ul v-if="files.length || bought.length">
       <li v-for="{ file, about, amount, cost, title } in files" :key="file.id">
@@ -215,6 +220,12 @@ async function describeIt(): Promise<void> {
 </template>
 
 <style scoped>
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 /* A list to buy and to print from: how many, of what, and for how much, each in its column. */
 ul {
   display: grid;

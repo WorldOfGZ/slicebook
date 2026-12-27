@@ -29,6 +29,8 @@ const props = defineProps<{
   /** Part of the width that the object takes, from 0 to 1, to keep several at the same scale. */
   share?: number;
   full?: boolean;
+  /** It is needed at once, wherever it is. */
+  eager?: boolean;
 }>();
 
 const address = computed(() => {
@@ -54,7 +56,7 @@ const look = computed(() => {
 
 <template>
   <div class="picture" :class="{ full, photo: !object && (photoId || filePhoto), drawn: object || src }">
-    <img v-if="address" :src="address" alt="" :style="look" :loading="full ? 'eager' : 'lazy'" draggable="false" />
+    <img v-if="address" :src="address" alt="" :style="look" :loading="full || eager ? 'eager' : 'lazy'" draggable="false" />
     <UiPlate v-else />
   </div>
 </template>

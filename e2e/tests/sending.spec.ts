@@ -36,7 +36,10 @@ test('a slicer gets its address and its key from the page that knows the slicers
   await page.goto('/settings/tokens');
   await expect(page.getByText('Send files from a slicer, no end date')).toBeVisible();
   await page.getByRole('button', { name: 'Revoke PrusaSlicer' }).click();
-  await page.getByRole('dialog', { name: 'Revoke PrusaSlicer?' }).getByRole('button', { name: 'Revoke' }).click();
+  const asked = page.getByRole('dialog', { name: 'Revoke PrusaSlicer?' });
+  await asked.getByRole('button', { name: 'Revoke' }).click();
+  // It closes once that is done. Until then, it hides the button behind it.
+  await expect(asked).toBeHidden();
   await expect(page.getByRole('button', { name: 'Revoke PrusaSlicer' })).toHaveCount(0);
   expect((await slicer.get(`${address}/api/version`)).status()).toBe(401);
   await slicer.dispose();

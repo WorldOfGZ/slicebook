@@ -9401,6 +9401,539 @@
         ]
       }
     },
+    "/api/v1/projects/{project_id}/sheet": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Get Sheet",
+        "description": "What it takes to make so many objects, and what is there already.",
+        "operationId": "getSheet",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sheet"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Update Sheet",
+        "description": "Say how many objects it is for. What is printed and what one has stays.",
+        "operationId": "updateSheet",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SheetUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sheet"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/sheet/prints": {
+      "put": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Tick Print",
+        "description": "Tick the box of a print, or untick it.\n\nA print that is ticked and then written down in the journal counts once.",
+        "operationId": "tickPrint",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SheetTick"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sheet"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/sheet/articles/{hardware_id}": {
+      "put": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Have Article",
+        "description": "Say how many of an article one has. There is no stock: this is for this project only.",
+        "operationId": "haveArticle",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "hardware_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Hardware Id"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SheetHave"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sheet"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/sheet/filaments": {
+      "put": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Have Filament",
+        "description": "Say how much one has of a filament that the spools lack.",
+        "operationId": "haveFilament",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SheetFilament"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sheet"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/sheet/ticks": {
+      "delete": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Clear Sheet",
+        "description": "Untick everything, to make other objects. The journal stays.",
+        "operationId": "clearSheet",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/trash": {
       "get": {
         "tags": [
@@ -18004,6 +18537,11 @@
         "title": "ObjectSettings",
         "description": "What some objects of a project have for themselves, whatever the settings of the others."
       },
+      "Objects": {
+        "type": "integer",
+        "maximum": 99.0,
+        "minimum": 1.0
+      },
       "OfferView": {
         "properties": {
           "id": {
@@ -21223,6 +21761,225 @@
         ],
         "title": "SharedProject",
         "description": "A public link that an account created. Its address cannot be read again."
+      },
+      "Sheet": {
+        "properties": {
+          "objects": {
+            "type": "integer",
+            "title": "Objects",
+            "description": "How many objects it is for"
+          },
+          "prints": {
+            "items": {
+              "$ref": "#/components/schemas/SheetPrint"
+            },
+            "type": "array",
+            "title": "Prints"
+          },
+          "articles": {
+            "items": {
+              "$ref": "#/components/schemas/SheetArticle"
+            },
+            "type": "array",
+            "title": "Articles"
+          },
+          "filaments": {
+            "items": {
+              "$ref": "#/components/schemas/SheetFilament"
+            },
+            "type": "array",
+            "title": "Filaments"
+          }
+        },
+        "type": "object",
+        "required": [
+          "objects",
+          "prints",
+          "articles",
+          "filaments"
+        ],
+        "title": "Sheet",
+        "description": "What is left to print and to buy, with what is ticked."
+      },
+      "SheetArticle": {
+        "properties": {
+          "hardware_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Hardware Id"
+          },
+          "shape": {
+            "$ref": "#/components/schemas/ArticleShape",
+            "description": "How the interface draws it"
+          },
+          "needed": {
+            "type": "integer",
+            "title": "Needed",
+            "description": "How many it takes for all the objects"
+          },
+          "have": {
+            "type": "integer",
+            "title": "Have",
+            "description": "How many someone said to have. Its box is ticked when there are enough"
+          }
+        },
+        "type": "object",
+        "required": [
+          "hardware_id",
+          "shape",
+          "needed",
+          "have"
+        ],
+        "title": "SheetArticle",
+        "description": "An article to buy, and how many."
+      },
+      "SheetFilament": {
+        "properties": {
+          "filament": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Filament"
+          },
+          "grams": {
+            "type": "number",
+            "maximum": 100000000.0,
+            "minimum": 0.0,
+            "title": "Grams",
+            "description": "0 when there is none any more"
+          }
+        },
+        "type": "object",
+        "required": [
+          "filament",
+          "grams"
+        ],
+        "title": "SheetFilament",
+        "description": "A filament that the spools lack, which someone has all the same."
+      },
+      "SheetHave": {
+        "properties": {
+          "have": {
+            "type": "integer",
+            "maximum": 989901.0,
+            "minimum": 0.0,
+            "title": "Have"
+          }
+        },
+        "type": "object",
+        "required": [
+          "have"
+        ],
+        "title": "SheetHave",
+        "description": "Say how many of an article one has."
+      },
+      "SheetPrint": {
+        "properties": {
+          "file_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "File Id"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number",
+            "description": "The version to print: the good one, or the last"
+          },
+          "plate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate",
+            "description": "Null when the file has only one"
+          },
+          "needed": {
+            "type": "integer",
+            "title": "Needed",
+            "description": "How many prints it takes for all the objects"
+          },
+          "ticked": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Ticked",
+            "description": "The boxes that are ticked, from 1 to ``needed``"
+          },
+          "noted": {
+            "type": "integer",
+            "title": "Noted",
+            "description": "How many of them good prints of the journal ticked"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file_id",
+          "number",
+          "plate",
+          "needed",
+          "ticked",
+          "noted"
+        ],
+        "title": "SheetPrint",
+        "description": "A file to print, or one of its plates, and how many times."
+      },
+      "SheetTick": {
+        "properties": {
+          "file_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "File Id"
+          },
+          "plate": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate"
+          },
+          "box": {
+            "type": "integer",
+            "maximum": 98901.0,
+            "minimum": 1.0,
+            "title": "Box"
+          },
+          "ticked": {
+            "type": "boolean",
+            "title": "Ticked"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file_id",
+          "box",
+          "ticked"
+        ],
+        "title": "SheetTick",
+        "description": "Tick the box of a print, or untick it."
+      },
+      "SheetUpdate": {
+        "properties": {
+          "objects": {
+            "$ref": "#/components/schemas/Objects"
+          }
+        },
+        "type": "object",
+        "required": [
+          "objects"
+        ],
+        "title": "SheetUpdate",
+        "description": "Say how many objects it is for."
       },
       "SignIn": {
         "properties": {

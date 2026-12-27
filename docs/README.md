@@ -24,7 +24,7 @@ Looking for something? [Questions](questions.md) has the short answers, [Message
 | Page | What it covers |
 | --- | --- |
 | [Questions](questions.md) | Short answers, and what Slicebook does not do |
-| [Projects](projects.md) | Files, versions, comparison, slicers, supplies, notes, photos, the trash |
+| [Projects](projects.md) | Files, versions, comparison, slicers, supplies, the build sheet, notes, photos, the trash |
 | [Sharing](sharing.md) | Public links, and what visitors see |
 | [Prints](printing.md) | The print journal, printers, spools and costs, all of it optional |
 | [Library](library.md) | Your files on the disk, importing folders, exporting a project |

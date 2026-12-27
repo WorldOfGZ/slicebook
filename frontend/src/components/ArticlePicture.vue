@@ -2,18 +2,34 @@
 import { computed } from 'vue';
 
 import type { ArticleShape } from '@/api/client';
-import { draw, LAYERS } from '@/drawings';
+import { draw, drawLow, drawReal, LAYERS } from '@/drawings';
 
 /** An article in grey, at the size that its name gives. Without a name, what it usually looks like. */
-const props = defineProps<{ shape: ArticleShape; name?: string }>();
-const layers = computed(() => {
-  const drawing = draw(props.shape, props.name);
-  return LAYERS.flatMap((layer) => (drawing[layer] ? [{ layer, path: drawing[layer] }] : []));
+const props = defineProps<{
+  shape: ArticleShape;
+  name?: string;
+  /** In a line of a list, without the room of a drawer over it. Or on paper, in real millimetres. */
+  fit?: 'line' | 'paper';
+}>();
+const shown = computed(() => {
+  const { shape, name, fit } = props;
+  if (fit === 'line') return drawLow(shape, name);
+  if (fit === 'paper') {
+    const { wide, high, ...drawn } = drawReal(shape, name ?? '');
+    return { ...drawn, size: { width: `${wide}mm`, height: `${high}mm` } };
+  }
+  return { drawing: draw(shape, name), view: '0 0 32 16' };
 });
+const layers = computed(() =>
+  LAYERS.flatMap((layer) => {
+    const path = shown.value.drawing[layer];
+    return path ? [{ layer, path }] : [];
+  }),
+);
 </script>
 
 <template>
-  <svg class="article" viewBox="0 0 32 16" aria-hidden="true">
+  <svg class="article" :viewBox="shown.view" :style="'size' in shown ? shown.size : undefined" aria-hidden="true">
     <path v-for="{ layer, path } in layers" :key="layer" :class="layer" :d="path" />
   </svg>
 </template>

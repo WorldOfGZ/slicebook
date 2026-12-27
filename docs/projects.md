@@ -159,6 +159,43 @@ prints.
 
 Only sliced files have a time, a weight and a cost. Public links show neither quantities nor supplies.
 
+## The build sheet
+
+You make two lamps: how many plates are left, and which screws do you need? **Build sheet**, at the top of the **Parts list**, lists it with boxes to
+tick.
+
+![The sheet of a project: the prints with their boxes, what is left, and what is to be bought](images/sheet.webp)
+
+Say how many objects you make with **-** and **+**, up to 99, and the numbers follow.
+
+**To print** has one box for each print.
+
+- A good print that you write down in the [journal](printing.md#write-a-print-down) ticks its box by itself. If you ticked it before, it counts once.
+- The time, the weight and the filament are those of the last print that came out well, or else those of the file.
+- A file that is not sliced yet is there too, until you add the sliced file. When it should not be, choose **It is not a part of it** in the
+  [parts list](#the-parts-list).
+- Beyond 24 prints of the same plate, a number with **-** and **+** takes the place of the boxes.
+
+**To buy** has one box for each item. Tick what you have. The price at the top is for the rest.
+
+- If you make more objects, a box is empty again as soon as you do not have enough: the line then says how many you have and how many are missing.
+- With [Spoolman](integrations.md#spoolman), a filament is there too when no spool has enough of it for what is left to print.
+- It is not a stock: what you tick here changes nothing in the other projects.
+
+Everyone who can change the project ticks the same sheet, from any device. Slicebook does not keep who ticked what. **Untick everything** starts again for other
+objects: the prints of the journal stay there, and do not count for the sheet any more.
+
+### On paper
+
+**Print the sheet** makes a version to take to the printer or to the shop, with what is ticked already. On a phone, it is behind the three dots.
+
+![The sheet on paper: a picture of each print, the supplies at their real size, a ruler and a QR code](images/sheet-paper.webp)
+
+- Screws, inserts, magnets, nuts, washers, springs and rods whose name gives a size are drawn at their real size: lay a screw on the paper to
+  know which one it is. In the window of the browser, choose no margins and a scale of 100%. The ruler has to measure 5 cm.
+- The QR code opens the sheet in Slicebook, once signed in, at the same address as [labels](printing.md#a-label-on-a-box-or-an-object). At `localhost`, there is
+  none.
+
 ## Supplies
 
 What you buy ready made is described once, and serves in every project. **Supplies**, at the top of **Projects**, shows all of it as drawers, one row

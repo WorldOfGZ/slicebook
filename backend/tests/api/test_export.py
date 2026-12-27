@@ -41,9 +41,9 @@ _TOLD: dict[str, str] = {
         )
     },
 }
-# Nobody is written in them: what a printer says it printed, the settings of an integration, and
-# the text that a note had before.
-_ABOUT_NOBODY = {"integrations", "offers", "old_notes"}
+# Nobody is written in them: what a printer says it printed, the settings of an integration, the
+# text that a note had before, and what is ticked on the sheet of a project.
+_ABOUT_NOBODY = {"integrations", "offers", "old_notes", "sheets"}
 
 
 def _export(browser: Browser) -> dict[str, Any]:

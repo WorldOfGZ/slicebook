@@ -3,11 +3,13 @@ import { ref } from 'vue';
 
 import type { Article, ArticleShape } from '@/api/client';
 import ArticleCabinet from '@/components/ArticleCabinet.vue';
+import ArticlePicture from '@/components/ArticlePicture.vue';
 import HelpTip from '@/components/HelpTip.vue';
 import LabelCard from '@/components/LabelCard.vue';
 import NewPasswordField from '@/components/NewPasswordField.vue';
 import ProjectPicture from '@/components/ProjectPicture.vue';
 import ShapePicker from '@/components/ShapePicker.vue';
+import SpoolFace from '@/components/SpoolFace.vue';
 import SpoolPicture from '@/components/SpoolPicture.vue';
 import MaterialPrices from '@/components/MaterialPrices.vue';
 import SumBox from '@/components/SumBox.vue';
@@ -30,10 +32,12 @@ import UiSection from '@/components/UiSection.vue';
 import UiSelect from '@/components/UiSelect.vue';
 import UiSetting from '@/components/UiSetting.vue';
 import UiStatus from '@/components/UiStatus.vue';
+import UiStepper from '@/components/UiStepper.vue';
 import UiSwatch from '@/components/UiSwatch.vue';
 import UiSwitch from '@/components/UiSwitch.vue';
 import UiTags from '@/components/UiTags.vue';
 import UiTextArea from '@/components/UiTextArea.vue';
+import UiTick from '@/components/UiTick.vue';
 import { LABEL_FORMATS } from '@/label';
 
 const COLOURS = [
@@ -114,6 +118,8 @@ const ARTICLES = [
 const opened = ref<string | null>('Magnet 6 x 3 mm');
 const shape = ref<ArticleShape>('nut');
 const looked = ref('');
+const boxes = ref([true, false, false]);
+const objects = ref(2);
 
 const name = ref('Support camera');
 const chosen = ref(true);
@@ -217,6 +223,18 @@ const dialog = ref(false);
       <UiFind v-model="looked" label="Find an article" hint="Name, reference, category" />
       <ArticleCabinet :articles="ARTICLES" :categories="CATEGORIES" currency="EUR" :current="opened" inside @open="opened = $event.id" />
       <div class="form"><ShapePicker v-model="shape" /></div>
+    </section>
+
+    <section>
+      <h2>Boxes to tick</h2>
+      <div class="ticks">
+        <UiTick v-for="(ticked, at) in boxes" :key="at" :model-value="ticked" :number="at + 1" :label="`Print ${at + 1}`" @update:model-value="boxes[at] = $event" />
+        <UiTick :model-value="true" label="Someone who only looks" disabled />
+        <UiStepper v-model="objects" label="Number of objects" :text="`${objects} objects`" less="One object less" more="One object more" :min="1" :max="4" />
+        <ArticlePicture shape="screw" name="M5 x 25" fit="line" class="low" />
+        <ArticlePicture shape="screw" name="M5 x 25" fit="paper" />
+        <SpoolFace :paint="{ color: '#2f6f8f' }" class="face" />
+      </div>
     </section>
 
     <section>
@@ -335,6 +353,21 @@ const dialog = ref(false);
 </template>
 
 <style scoped>
+.ticks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.low {
+  width: 6.5rem;
+}
+
+.face {
+  width: 2.75rem;
+}
+
 .gallery,
 .gallery section {
   display: grid;

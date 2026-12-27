@@ -42,7 +42,7 @@ In **Settings > Server**, except the last two. The name in the last column is th
 | Setting | At first | Choices | What it does | API |
 | --- | --- | --- | --- | --- |
 | **New versions** | Asked once on the home page | On or off | Ask GitHub once a day whether [a version is out](update.md#know-about-new-versions) | `check_updates` |
-| **Public address** | None | `https://` or `http://` and a name, without a folder | [Public links](sharing.md) and the codes of [labels](printing.md#a-label-on-a-box-or-an-object) start with it | `public_address` |
+| **Public address** | None | `https://` or `http://` and a name, without a folder | [Public links](sharing.md) and the codes of [labels](printing.md#a-label-on-a-box-or-an-object) and of [build sheets](projects.md#on-paper) start with it | `public_address` |
 | **Public sharing** | Not allowed yet | **Allow** or **Stop** | [Public links](sharing.md#allow-it-once), for the whole instance | `public_sharing` |
 | **Who to contact** | Nobody | One line, 200 characters | Shown on public pages, on invitations and in every account | `contact` |
 | **Trusted proxies** | None | 50 addresses or networks | Whose word is taken for [the address of visitors](proxy.md#after-that) | `trusted_proxies` |
@@ -98,6 +98,7 @@ A viewer stays a viewer everywhere, also in a project that gives them another ro
 | Files, versions, notes, photos, links, supplies of the project | No | Yes | Yes |
 | Title, description, tags, status, author and licence, picture | No | Yes | Yes |
 | Write prints down, fill the list **To print** | No | Yes | Yes |
+| Tick the build sheet. Everyone can print it | No | Yes | Yes |
 | Old versions of notes | No | Yes | Yes |
 | Bring back what was deleted in the project | No | Yes | Yes |
 | Public links, people, deleting the project and bringing it back | No | No | Yes |
@@ -168,6 +169,7 @@ What Slicebook does with some of them:
 | Prints of one line of **To print** | 99 |
 | How many times an object takes a file, or a print makes an object | 999 |
 | Of one item in a project | 9999 |
+| Objects of a build sheet | 99 |
 | Spools in one print | 32 |
 | An imported folder | 5000 files, subfolders included. The others stay where they are, and the list [says how many](library.md#import-folders) |
 | A text that becomes a note when it is imported | 200 KB. A larger one is kept as a file |
