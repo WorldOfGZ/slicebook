@@ -88,10 +88,12 @@ jobs:
               npx playwright test --project=install
               npx playwright test --no-deps --project=integrations
               npx playwright test --no-deps --project=printers
-          # The pictures of the documentation can still be taken. They start their own instance.
+          # The pictures of the documentation can still be taken. They start their own instance, and the
+          # banner draws its object with a package of the frontend.
           - name: pictures
             browsers: chromium
             tests: |
+              npm ci --prefix ../frontend
               npx tsc --noEmit
               npm run screenshots
     steps:
