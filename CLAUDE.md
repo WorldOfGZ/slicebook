@@ -1,7 +1,7 @@
 # Working on Slicebook
 
-Self-hosted manager for 3D printing projects: files, their versions, and what is needed to print
-them again. FastAPI + SQLite backend, Vue 3 frontend, one container.
+Self-hosted home for 3D printing projects: files and their versions, parts to print and to buy,
+costs, and what is needed to make them again. FastAPI + SQLite backend, Vue 3 frontend, one container.
 
 If `specification.md` exists at the root, read it first: it is the maintainer's working document,
 in French. It is not versioned: never add it to git, never quote it in the repository.

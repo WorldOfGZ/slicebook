@@ -1,7 +1,7 @@
 [project]
 name = "slicebook"
 dynamic = ["version"]
-description = "Self-hosted manager for 3D printing projects, files and their versions"
+description = "Self-hosted home for 3D printing projects: files, parts, costs, and all it takes to make them again"
 requires-python = ">=3.15"
 license = "AGPL-3.0-or-later"
 

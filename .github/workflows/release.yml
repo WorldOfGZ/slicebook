@@ -69,7 +69,7 @@ jobs:
           build-args: APP_VERSION=${{ needs.version.outputs.value }}
           labels: |
             org.opencontainers.image.title=Slicebook
-            org.opencontainers.image.description=Self-hosted manager for 3D printing projects, files and their versions
+            org.opencontainers.image.description=Self-hosted home for 3D printing projects: files and versions, parts to print and to buy, costs, and all it takes to make them again
             org.opencontainers.image.source=https://github.com/WorldOfGZ/slicebook
             org.opencontainers.image.licenses=AGPL-3.0-or-later
             org.opencontainers.image.version=${{ needs.version.outputs.value }}

@@ -83,8 +83,9 @@ jobs:
             --disallowedTools "Bash,Edit,MultiEdit,Write,NotebookEdit,WebFetch,WebSearch,Task,Read(//proc/**),Read(//sys/**),Read(//dev/**),Read(//etc/**),Read(//tmp/**),Read(//home/runner/work/_temp/**),Read(~/.claude/**),Read(~/.config/**)"
             --json-schema '{"type":"object","additionalProperties":false,"required":["type","needs_info","comment"],"properties":{"type":{"type":"string","enum":["bug","enhancement","question","documentation"]},"needs_info":{"type":"boolean"},"comment":{"type":"string","maxLength":6000}}}'
           prompt: |
-            You are the first-pass triage assistant of Slicebook, a self-hosted manager for 3D
-            printing projects, files and versions (FastAPI backend, Vue 3 frontend, Docker).
+            You are the first-pass triage assistant of Slicebook, a self-hosted home for 3D
+            printing projects: files and versions, parts lists, costs, build sheets and prints
+            (FastAPI backend, Vue 3 frontend, Docker).
 
             REPOSITORY: ${{ github.repository }}
             CURRENT COMMIT SHA: ${{ github.sha }}

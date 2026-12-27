@@ -38,20 +38,27 @@ first number alone comes with 1.0.
 The tag must say the same number as `VERSION`, or the workflow stops at once. Instances whose administrator said yes tell
 them about the new version within a day.
 
-## The film
+## The films
 
-`npm run video`, in `e2e/`, films Slicebook in English and in French, for the site: 35 seconds without sound, in `e2e/video/out/`, which is not
-versioned. It takes a few minutes, Docker, and the packages of `frontend/`. A graphics card makes it faster.
+`npm run video`, in `e2e/`, films Slicebook in English and in French, for the site: two films without sound, in `e2e/video/out/`, which is not
+versioned. It takes about ten minutes, Docker, and the packages of `frontend/`. A graphics card makes it faster.
 
-The application is the real one, with the [examples](../examples/README.md), and time only goes on when a picture is taken: the film is smooth on any
-computer, and the same every time. When a screen changes, film it again. What it says is in `e2e/video/words.ts`, the story in
-`e2e/video/video.spec.ts`, and the part that breaks in `e2e/video/object.js`. For a quick draft in one language:
+| Film | Lasts | What it tells | Its story |
+| --- | --- | --- | --- |
+| `project-en.mp4`, `project-fr.mp4` | 45 s | A whole project: what it takes, what is done, the object, and the day it is made again | `e2e/video/project.ts` |
+| `reprint-en.mp4`, `reprint-fr.mp4` | 35 s | A part breaks, and is printed again | `e2e/video/reprint.ts` |
+
+The application is the real one, with the [examples](../examples/README.md), and time only goes on when a picture is taken: the films are smooth on
+any computer, and the same every time. When a screen changes, film it again. What they say is in `e2e/video/words.ts`, and the object that comes apart,
+grows and breaks in `e2e/video/object.js`, which also draws the banner of the README. For a quick draft of one film in one language:
 
 ```bash
-KEEP=1 ONLY=en FPS=5 npm run video            # leaves the instance there
-AGAIN=1 ONLY=en FPS=5 npm run video           # goes on with it, in 20 seconds
+KEEP=1 FILM=project ONLY=en FPS=5 npm run video     # leaves the instance there
+AGAIN=1 FILM=project ONLY=en FPS=5 npm run video    # goes on with it, in half a minute
 docker rm --force --volumes slicebook-screenshots
 ```
+
+The site lets browsers keep a film for a month: give the file another name when what it tells changes.
 
 ## The first time
 

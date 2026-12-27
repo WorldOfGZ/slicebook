@@ -32,8 +32,13 @@ LIBRARY = Path("/library")
 # The names in another language, when there are some.
 WORDS = Path("/tmp/words.json")  # noqa: S108 - the same
 # What is printed now, and what ended a moment ago.
-NOW = ("arm_PETG_2h18m.gcode", LIBRARY / "camera-mount/arm.gcode/v001_arm.gcode")
-ENDED = ("gear_PETG_1h38m.gcode", LIBRARY / "feeder-gear/gear.gcode/v001_gear.gcode")
+NOW = ("arm_PETG_2h18m.gcode", "arm.gcode/v001_arm.gcode")
+ENDED = ("gear_PETG_1h38m.gcode", "gear.gcode/v001_gear.gcode")
+
+
+def found(file):
+    """In whichever project it is: a folder follows the title, which the films translate."""
+    return next(LIBRARY.glob(f"*/{file}"))
 
 
 def colors(color):
@@ -76,7 +81,7 @@ def spoolman(path, _query):
 
 def about(file, seconds, grams, material, color):
     return {
-        "size": file.stat().st_size,
+        "size": found(file).stat().st_size,
         "slicer": "OrcaSlicer",
         "estimated_time": seconds,
         "filament_total": 1000.0,
@@ -110,15 +115,15 @@ def printer(path, query):
         }
         return {"result": {"jobs": [job] if ENDED_ALREADY.exists() else []}}
     name = unquote(path.removeprefix("/server/files/gcodes/"))
-    return {NOW[0]: NOW[1], ENDED[0]: ENDED[1]}[name].read_bytes()
+    return found({NOW[0]: NOW[1], ENDED[0]: ENDED[1]}[name]).read_bytes()
 
 
 def serve(port, answer):
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
             parts = urlsplit(self.path)
-            found = answer(parts.path, parse_qs(parts.query))
-            content = found if isinstance(found, bytes) else json.dumps(found).encode()
+            said = answer(parts.path, parse_qs(parts.query))
+            content = said if isinstance(said, bytes) else json.dumps(said).encode()
             self.send_response(200)
             self.send_header("content-length", str(len(content)))
             self.end_headers()

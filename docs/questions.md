@@ -16,8 +16,8 @@ Short answers, and where to read more. What does not work is in [Troubleshooting
 
 ### What is it for?
 
-Keeping the files of your 3D prints, every version of them, and what it takes to print them again months later. Printers, spools, costs and the print
-journal are optional.
+Keeping a 3D printing project in one place, from its files to the day you make it again: every version, the parts to print, what is to buy, what it
+costs, what is done and what is left. Printers, spools, costs and the print journal are optional.
 
 ### What does it need?
 
