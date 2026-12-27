@@ -34,6 +34,7 @@ from slicebook.models.project import (
     ProjectStatus,
     Result,
     Share,
+    Sheet,
     Upload,
     WaitingFile,
 )
@@ -76,6 +77,7 @@ __all__ = [
     "Scope",
     "Setting",
     "Share",
+    "Sheet",
     "TrashEntry",
     "TrashKind",
     "Upload",

@@ -89,6 +89,7 @@ print(f"{file['name']}, version {file['versions'][-1]['number']}")
 | What holds some words | `GET /search?q=lamp+arm` |
 | Prints, 50 at a time | `GET /prints`, then `?before=` with the date of the last one |
 | What is to be printed | `GET /planned` |
+| What is left to print and to buy for a project | `GET /projects/{project_id}/sheet` |
 | The supplies, with their prices and the projects that take them | `GET /articles` |
 | The settings that went well with a filament | `GET /prints/settings?name=Halden+Yellow&material=PETG` |
 | What the printers are doing | `GET /printers` |

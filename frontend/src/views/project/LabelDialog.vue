@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref } from 'vue';
+import { computed, ref, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import type { Project } from '@/api/client';
@@ -7,6 +7,7 @@ import LabelCard from '@/components/LabelCard.vue';
 import UiButton from '@/components/UiButton.vue';
 import UiDialog from '@/components/UiDialog.vue';
 import UiField from '@/components/UiField.vue';
+import UiPaper from '@/components/UiPaper.vue';
 import UiSelect from '@/components/UiSelect.vue';
 import UiStatus from '@/components/UiStatus.vue';
 import { useMeasures } from '@/i18n/format';
@@ -83,32 +84,11 @@ const start = computed(() =>
     : undefined,
 );
 
-/** Only there while the browser prints: the rest of the page is then left out. */
-const printing = ref(false);
-/** The size of the paper cannot be said in the style of an element, and a page has no other one to give. */
-function paper(): CSSStyleSheet {
+const paper = useTemplateRef<InstanceType<typeof UiPaper>>('paper');
+const size = computed(() => {
   const { width, height } = LABELS[format.value];
-  const sheet = new CSSStyleSheet();
-  sheet.replaceSync(`@page { size: ${format.value === 'sheet' ? 'A4' : `${width}mm ${height}mm`}; margin: 0 }`);
-  return sheet;
-}
-let sheet: CSSStyleSheet | undefined;
-function done(): void {
-  printing.value = false;
-  document.adoptedStyleSheets = document.adoptedStyleSheets.filter((one) => one !== sheet);
-  window.removeEventListener('afterprint', done);
-}
-onBeforeUnmount(done);
-async function print(): Promise<void> {
-  done();
-  sheet = paper();
-  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
-  printing.value = true;
-  await nextTick();
-  // A phone goes on before anything is printed.
-  window.addEventListener('afterprint', done);
-  window.print();
-}
+  return format.value === 'sheet' ? 'A4' : `${width}mm ${height}mm`;
+});
 </script>
 
 <template>
@@ -123,14 +103,14 @@ async function print(): Promise<void> {
     <p v-else class="muted">{{ t('label.leads', { address: base }) }}</p>
     <p class="muted">{{ t('label.paper') }}</p>
     <template #actions>
-      <UiButton variant="primary" @click="print">{{ t('label.print') }}</UiButton>
+      <UiButton variant="primary" @click="paper?.print()">{{ t('label.print') }}</UiButton>
     </template>
   </UiDialog>
-  <Teleport v-if="printing" to="body">
-    <div class="printed" :class="{ sheet: format === 'sheet' }" aria-hidden="true">
+  <UiPaper ref="paper" :size="size">
+    <div :class="{ sheet: format === 'sheet' }">
       <LabelCard v-for="index in labels" :key="index" v-bind="card" :style="index === 1 ? start : undefined" />
     </div>
-  </Teleport>
+  </UiPaper>
 </template>
 
 <style scoped>
@@ -153,35 +133,10 @@ async function print(): Promise<void> {
   overflow-wrap: anywhere;
 }
 
-.printed {
-  display: none;
-}
-
-@media print {
-  .printed {
-    display: block;
-  }
-
-  .sheet {
-    display: grid;
-    grid-template-columns: repeat(3, 70mm);
-    grid-auto-rows: 37mm;
-    padding-block: 0.5mm;
-  }
-}
-</style>
-
-<style>
-/* Everything else on the page, windows included, whatever it is laid out with. */
-@media print {
-  body:has(> .printed) > :not(.printed) {
-    display: none !important;
-  }
-
-  body:has(> .printed) {
-    min-height: 0;
-    margin: 0;
-    background: none;
-  }
+.sheet {
+  display: grid;
+  grid-template-columns: repeat(3, 70mm);
+  grid-auto-rows: 37mm;
+  padding-block: 0.5mm;
 }
 </style>

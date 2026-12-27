@@ -187,6 +187,29 @@ async function takePlate(album: Album, page: Page, api: Api): Promise<void> {
   await album.take(page, 'partial', await around(dialog(page)));
 }
 
+/** What is left to do for two of them, on screen and on paper. */
+async function takeSheet(album: Album, page: Page, api: Api, { id, files }: Project): Promise<void> {
+  const whole = files.find(({ name }) => name === 'assembly.3mf');
+  await api.call('PATCH', `/projects/${id}/files/${whole?.id}`, { quantity: 0 });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`${ADDRESS}/projects/${id}/sheet`);
+  await button(page, 'One object more').click();
+  // The journal ticked the first one.
+  await page.getByRole('checkbox', { name: 'Print 2 of arm.gcode' }).click();
+  await page.getByRole('checkbox', { name: '8 x M3 x 12 screw' }).click();
+  await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(3);
+  await album.take(page, 'sheet', await downTo(page.getByText('On paper, screws')));
+
+  // What the browser would send to the printer, on a page of A4.
+  await page.evaluate(() => (window.print = () => undefined));
+  await button(page, 'Print the sheet').click();
+  await expect(page.locator('.printed')).toBeAttached();
+  await page.setViewportSize({ width: 794, height: 1123 });
+  await page.emulateMedia({ media: 'print' });
+  await album.take(page, 'sheet-paper');
+  await page.emulateMedia({ media: 'screen' });
+}
+
 test('the pictures of the documentation', async ({ browser }) => {
   const album = await Album.open(browser);
   const context = await browser.newContext({ colorScheme: 'light' });
@@ -319,6 +342,7 @@ test('the pictures of the documentation', async ({ browser }) => {
   await button(parts, 'Change: arm.gcode').click();
   await expect(dialog(page).getByLabel('Number of prints')).toHaveValue('2');
   await album.take(page, 'complete-part', await around(dialog(page)));
+  await takeSheet(album, page, api, camera);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(`${ADDRESS}/projects/articles`);
   await page.getByRole('main').getByRole('button', { name: 'M3 x 12 screw' }).click();

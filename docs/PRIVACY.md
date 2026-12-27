@@ -38,6 +38,7 @@ All of it is in `/data`, in the database unless stated otherwise. Files, notes a
 | What a note said before each change, and when. **Not who changed it.** Shown to those who can change the note, and never on a public page, in an export or in `/library` | Bring back a paragraph that was deleted | Until the note is erased, or someone empties its history |
 | Supplies: name, category, reference, link, price. **Every account sees them**, with the projects that take them among those that it sees, and only how many others do. What was typed in a project before 0.5 is on this list too. Never on a public page. The server does not visit the link | Say once, for every project, what something is and costs | Until someone deletes it, once no project takes it |
 | What a project takes of the supplies, and how many. Never on a public page | Know what a complete object takes, and costs | Until it is deleted, then in the trash, with what was known of it |
+| The build sheet of a project: for how many objects, which prints are ticked, how many of each item someone has, and since when it counts. **Never who ticked it.** Not on a public page, nor in an export or in `/library` | Know what is left to print and to buy | Until everything is unticked, or the project is erased |
 | What a sliced file says: time, filament, printer, the names of the objects of each plate, their weight and their outline, a fingerprint of the picture of each plate, and **which kinds of personal data it holds** (account, author, dates, folders, names of profiles). That data is not copied, except the next line. | Show it, and warn before sharing | Until the version is deleted |
 | The settings of a print, with the **names of the profiles** it was sliced with, which people sometimes name after themselves. Only the people of the project read them | Print again, and tell what changed | Until the version is deleted |
 | Pictures, sizes and light copies of objects, in `/data/pictures`. A light copy holds a shape and colours, nothing else. | Show the library, and large objects on small devices | Until the version is erased |
@@ -194,8 +195,8 @@ links.
 ## Sent elsewhere
 
 Nothing by default. The interface and the public pages load no font, script or image from another
-site. The QR codes of two-step sign-in and of labels are drawn by the browser. The code of a label holds the address of your Slicebook and
-identifiers without names: whoever reads it without an account only sees the page to sign in. Its words are for everyone who holds the object.
+site. The QR codes of two-step sign-in, of labels and of build sheets are drawn by the browser. Those on paper hold the address of your Slicebook and
+identifiers without names: whoever reads one without an account only sees the page to sign in. The words next to it are for everyone who holds the paper.
 
 An integration talks to one address, the one that an administrator typed, once it is switched on in
 Settings > Integrations:

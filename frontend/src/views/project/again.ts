@@ -80,7 +80,7 @@ export function otherwise(worked: readonly WorkedSettings[], details: Details, m
 /** One filament to print with, and the spool that has it. */
 export interface Supply {
   row: Row;
-  spool?: Spool;
+  spool?: Spool | undefined;
   /** In grams, what this spool does not have. */
   missing: number;
   /** Another one like it, that has enough. */
@@ -95,7 +95,7 @@ export function needed(prints: readonly { rows: readonly Row[]; times: number }[
   const all = new Map<string, Row & { sum: number }>();
   for (const { rows, times } of prints) {
     for (const { row, spool } of supplies(rows, spools)) {
-      const key = spool?.id ?? [row.kept?.name, row.material, row.color].join(' ');
+      const key = nameOfSupply({ row, spool });
       const known = all.get(key) ?? { ...row, ...(spool && { spool: spool.id }), sum: 0 };
       known.sum += Number(row.grams) * times;
       all.set(key, known);
@@ -104,6 +104,25 @@ export function needed(prints: readonly { rows: readonly Row[]; times: number }[
   const rows = [...all.values()].map(({ sum, ...row }) => ({ ...row, grams: sum ? String(Math.round(sum * 100) / 100) : '' }));
   return supplies(rows, spools);
 }
+
+/** What to call each filament that something tells apart, and how it looks: as its spool, or else as a print or the file says. */
+export const recognised = (rows: readonly Row[], spools: readonly Spool[]) =>
+  supplies(rows, spools)
+    .filter(({ row }) => row.material || row.kept)
+    .map(({ row, spool }) => ({
+      ...paintOf({ row, spool }),
+      name: spool?.name ?? row.kept?.name,
+      material: row.material,
+      grams: Number(row.grams),
+    }));
+export const paintOf = ({ row, spool }: Pick<Supply, 'row' | 'spool'>) => {
+  const { color, look } = spool?.color ? spool : row;
+  return { color, look };
+};
+
+/** What tells the filaments of several prints apart, or finds the same one again later. */
+export const nameOfSupply = ({ row, spool }: Pick<Supply, 'row' | 'spool'>) =>
+  spool?.id ?? [row.kept?.name, row.material, row.color].filter(Boolean).join(' ');
 
 /**
  * The spool to put on the printer for each filament: the one of the last time, or one that looks the

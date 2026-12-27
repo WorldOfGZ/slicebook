@@ -59,3 +59,4 @@ says "Completed by".
 | [0046](0046-labels.md) | A label is printed by the browser, and says nothing in its code | | [A label](../printing.md#a-label-on-a-box-or-an-object) |
 | [0047](0047-an-administrator-allows-sharing.md) | An administrator allows public links, once for the instance | | [Sharing](../sharing.md) |
 | [0048](0048-one-list-of-supplies.md) | What is bought is one list for all projects | | [Supplies](../projects.md#supplies) |
+| [0049](0049-a-sheet-to-build-from.md) | A sheet holds what is ticked, and never who ticked it | | [The build sheet](../projects.md#the-build-sheet) |

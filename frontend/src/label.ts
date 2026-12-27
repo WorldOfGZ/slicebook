@@ -46,5 +46,12 @@ export function leadsTo(params: Record<string, string | string[]>): RouteLocatio
   return { path: `/projects/${project}`, query: { file, print: String(params.place) } };
 }
 
+/** What the code of a sheet holds (views/project/SheetPaper.vue), and where it leads. */
+export const sheetAddressOf = (base: string, project: string) => `${base}/b/${packed(project)}`;
+export function leadsToSheet(params: Record<string, string | string[]>): RouteLocationRaw {
+  const project = unpacked(String(params.project));
+  return { path: project ? `/projects/${project}/sheet` : '/unknown' };
+}
+
 /** Whether an address only means something on the computer that shows it. */
 export const isLocal = (address: string) => /^(localhost|127\.[\d.]+|\[::1\])$/.test(new URL(address).hostname);

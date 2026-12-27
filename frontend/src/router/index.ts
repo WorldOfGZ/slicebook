@@ -7,7 +7,7 @@ import {
 } from 'vue-router';
 
 import { isLate } from '@/fresh';
-import { leadsTo } from '@/label';
+import { leadsTo, leadsToSheet } from '@/label';
 import { useSession } from '@/stores/session';
 import HomeView from '@/views/HomeView.vue';
 
@@ -43,10 +43,12 @@ const routes: RouteRecordRaw[] = [
       // Before the page of a project, which any other word would open
       { path: 'articles', component: () => import('@/views/LibraryView.vue'), props: { view: 'articles' } },
       { path: ':id', component: () => import('@/views/project/ProjectView.vue') },
+      { path: ':id/sheet', component: () => import('@/views/project/SheetView.vue') },
     ],
   },
-  // From the code of a label
+  // From the code of a label, then of a sheet
   { path: '/p/:project/:file/:place', redirect: ({ params }) => leadsTo(params) },
+  { path: '/b/:project', redirect: ({ params }) => leadsToSheet(params) },
   { path: '/trash', component: () => import('@/views/TrashView.vue') },
   { path: '/setup', component: () => import('@/views/SetupView.vue'), meta: { access: 'setup' } },
   {

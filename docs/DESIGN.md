@@ -111,6 +111,13 @@ Everything else is grey. The yellow is the application's own: it does not follow
   another. No photo, no upload. Approved by the maintainer in December 2026.
 - Adding supplies to a project opens the same cabinet with a stepper in each drawer. A bar at the bottom counts what was chosen and what
   it costs, and its button is only there once there is something to add.
+- What is left to print and to buy for a project is a page of its own, the build sheet, opened by a button at the top of the parts list. What is printed
+  stands on the page with large pictures, and what is bought on a raised card beside it. A phone shows one of the two at a time. Chosen by the
+  maintainer in December 2026, among three.
+- A print to do is a numbered box: black with a white check once it is done. The name of a line that is finished goes from bold to muted, and the line
+  stays where it is. The yellow is for the button that prints.
+- On paper, that sheet is an illustrated one: a picture for each print, and the drawings of the items at their real size over a ruler. Black on white in
+  both themes, and only the pictures and the filaments have a colour. Chosen by the maintainer in December 2026, among two.
 - The old versions of a note are dates on the left and the text on the right, one above the other on a phone. The text is shown as
   it reads, and not as it was typed. Chosen by the maintainer in December 2026, among three.
 - What is erased for good, or takes an access away, asks too, and says what goes and who can bring it back. The question

@@ -15,7 +15,7 @@ import { useMeasures } from '@/i18n/format';
 import { placeOf } from '@/label';
 import { useSession } from '@/stores/session';
 
-import { needed, supplies, takes } from './project/again';
+import { needed, recognised, takes } from './project/again';
 import { total } from './project/filament';
 import SupplyList from './project/SupplyList.vue';
 
@@ -97,14 +97,10 @@ function describe({ seconds, grams: heavy, times }: Wanted): string {
   return what && times > 1 ? t('planned.each', { what }) : what;
 }
 const filamentOf = ({ rows }: Wanted) =>
-  supplies(rows, spools.value ?? [])
-    .filter(({ row }) => row.material || row.kept)
-    .map(({ row, spool }) => ({
-      ...(spool?.color ? { color: spool.color, look: spool.look } : { color: row.color, look: row.look }),
-      name: [spool?.name ?? row.kept?.name ?? row.material, rows.length > 1 && Number(row.grams) && grams(Number(row.grams))]
-        .filter(Boolean)
-        .join(', '),
-    }));
+  recognised(rows, spools.value ?? []).map(({ name, material, grams: heavy, ...paint }) => ({
+    ...paint,
+    name: [name ?? material, rows.length > 1 && heavy && grams(heavy)].filter(Boolean).join(', '),
+  }));
 
 /** To the window that holds all it takes to print it, or to the file while it is not sliced. */
 const toPrint = ({ line: { project_id, version, plate } }: Wanted) => ({

@@ -61,8 +61,10 @@ function edit(article?: Article): void {
 }
 /** What was just written is what one wants to see, whatever was looked for. */
 async function onSaved({ id }: Article): Promise<void> {
+  const before = query.value;
   await load();
-  if (!shown.value.some((one) => one.id === id)) query.value = '';
+  // What someone typed meanwhile is the next thing to look for.
+  if (query.value === before && !shown.value.some((one) => one.id === id)) query.value = '';
   current.value = id;
 }
 async function onDeleted(): Promise<void> {

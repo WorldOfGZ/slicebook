@@ -85,6 +85,8 @@ of 100%.
 - It is not a public link: whoever finds the object without an account only sees the page to sign in.
 - If the address of Slicebook changes, print the labels again.
 
+To print all that an object takes, with what is to be bought, there is [a sheet](projects.md#the-build-sheet).
+
 ## What to print next
 
 Something to print once a printer is free? **Print later**, in the window of **Print again**, puts it on a list. Choose it twice to print it twice.

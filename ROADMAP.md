@@ -23,6 +23,7 @@ No date is promised. Something you miss?
 [Say what you are trying to do](https://github.com/WorldOfGZ/slicebook/issues/new/choose).
 
 - [x] Screws, inserts and other parts shared by all projects, each with one price, a reference, a link and a category
+- [x] A sheet for each project, with what is left to print and to buy, to tick on the screen or on paper
 
 ## Versions
 

@@ -178,8 +178,9 @@ describe('App', () => {
       const requests = serve(routes);
       await start('/');
       await vi.waitFor(() => expect(where()).toBe('/sign-in'));
-      expect(requests.at(-1)?.route).toBe('DELETE /session');
-      expect(requests.at(-1)?.headers.get('x-csrf-token')).toBe('proof');
+      // As above, on a slow computer
+      const sent = requests.find(({ route }) => route === 'DELETE /session');
+      expect(sent?.headers.get('x-csrf-token')).toBe('proof');
       expect(useSession().state).toBe('signed_out');
     });
 

@@ -292,6 +292,28 @@ class Planned(Base):
     copies: Mapped[int]
 
 
+class Sheet(Base):
+    """What is ticked of the objects that someone is making of a project (docs/adr/0049).
+
+    Nobody is written in it. Without one, it is for a single object and nothing was ticked by hand.
+    """
+
+    __tablename__ = "sheets"
+
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), unique=True
+    )
+    objects: Mapped[int] = mapped_column(default=1)
+    # What was printed before everything was unticked is for other objects.
+    since: Mapped[datetime | None] = mapped_column(UtcDateTime, default=None)
+    # By file and plate (services/sheets.py): the boxes that are ticked, and the prints of the
+    # journal that do not count because someone unticked theirs.
+    prints: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    # How many of each article one has, and how many grams of each filament.
+    articles: Mapped[dict[str, int]] = mapped_column(JSON, default=dict)
+    filaments: Mapped[dict[str, float]] = mapped_column(JSON, default=dict)
+
+
 class ProjectLink(Base):
     """An address kept with a project, such as the page a model comes from. Never visited."""
 

@@ -7,7 +7,7 @@ import UiSwatch from '@/components/UiSwatch.vue';
 import { useMeasures } from '@/i18n/format';
 import { barOf } from '@/looks';
 
-import type { Supply } from './again';
+import { paintOf, type Supply } from './again';
 
 /** Each filament to print with: the spool that has it, and whether enough is left on it. */
 defineProps<{
@@ -24,12 +24,6 @@ const { grams, weight } = useMeasures();
 const SPARE = 10;
 const nameOf = ({ row, spool }: Supply) =>
   (spool ? [spool.name, spool.material] : [row.kept?.name, row.material]).filter(Boolean).join(', ');
-
-/** As its spool looks, or else as the last print or the file says. */
-const painted = ({ row, spool }: Supply) => {
-  const { color, look } = spool?.color ? spool : row;
-  return { color, look };
-};
 
 function verdict({ row, spool, missing }: Supply): { kind: 'success' | 'warning'; text: string } | undefined {
   if (!spool) return { kind: 'warning', text: t('reprint.no_spool') };
@@ -64,7 +58,7 @@ function gauge(row: Supply['row'], { left, full }: Spool): string[] | undefined 
 <template>
   <ul>
     <li v-for="(one, index) in supplies" :key="index">
-      <strong><UiSwatch v-bind="painted(one)" />{{ nameOf(one) }}</strong>
+      <strong><UiSwatch v-bind="paintOf(one)" />{{ nameOf(one) }}</strong>
       <span v-if="one.spool && gauge(one.row, one.spool)" class="gauge" aria-hidden="true">
         <span :style="{ width: gauge(one.row, one.spool)?.[0] }" class="taken" />
         <span :style="{ width: gauge(one.row, one.spool)?.[1], background: barOf(one.spool) }" class="left" />
