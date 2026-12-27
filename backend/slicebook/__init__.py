@@ -1,4 +1,4 @@
-"""Slicebook: self-hosted manager for 3D printing projects, files and their versions."""
+"""Slicebook: self-hosted home for 3D printing projects, and all it takes to make them again."""
 
 import os
 from pathlib import Path

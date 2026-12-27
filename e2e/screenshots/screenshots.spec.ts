@@ -188,17 +188,19 @@ async function takePlate(album: Album, page: Page, api: Api): Promise<void> {
 }
 
 /** What is left to do for two of them, on screen and on paper. */
-async function takeSheet(album: Album, page: Page, api: Api, { id, files }: Project): Promise<void> {
-  const whole = files.find(({ name }) => name === 'assembly.3mf');
-  await api.call('PATCH', `/projects/${id}/files/${whole?.id}`, { quantity: 0 });
+async function takeSheet(album: Album, page: Page, id: string): Promise<void> {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`${ADDRESS}/projects/${id}/sheet`);
   await button(page, 'One object more').click();
   // The journal ticked the first one.
   await page.getByRole('checkbox', { name: 'Print 2 of arm.gcode' }).click();
-  await page.getByRole('checkbox', { name: '8 x M3 x 12 screw' }).click();
+  await page.getByRole('checkbox', { name: '6 x M3 x 12 screw' }).click();
   await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(3);
-  await album.take(page, 'sheet', await downTo(page.getByText('On paper, screws')));
+  // Both themes, for the README.
+  for (const theme of ['dark', 'light'] as const) {
+    await page.emulateMedia({ colorScheme: theme });
+    await album.take(page, theme === 'dark' ? 'sheet-dark' : 'sheet', await downTo(page.getByText('On paper, screws')));
+  }
 
   // What the browser would send to the printer, on a page of A4.
   await page.evaluate(() => (window.print = () => undefined));
@@ -326,23 +328,23 @@ test('the pictures of the documentation', async ({ browser }) => {
   await field.evaluate((input: HTMLTextAreaElement, text) => (input.value = text), `${ADDRESS}/s/Qm4tN7xVbR2kLw9sYc6HfJd8ZpA3uEgT5oXiWn1vKrM`);
   await album.take(page, 'link', await around(dialog(page)));
 
-  // What the whole mount takes: two arms, and what is not printed.
-  const sliced = camera.files.find((one) => one.name === 'arm.gcode');
-  await api.call('PATCH', `/projects/${camera.id}/files/${sliced?.id}`, { quantity: 2 });
+  // What the whole mount takes: its two parts, and what is not printed. The assembly is only there to be looked at.
+  const whole = camera.files.find((one) => one.name === 'assembly.3mf');
+  await api.call('PATCH', `/projects/${camera.id}/files/${whole?.id}`, { quantity: 0 });
   const { articles } = await api.call<{ articles: { id: string; name: string }[] }>('GET', '/articles');
-  const taken = Object.entries({ 'M3 x 12 screw': 4, 'M3 x 5.7 threaded insert': 4, 'Ball head': 1 });
+  const taken = Object.entries({ 'M3 x 12 screw': 3, 'M3 x 5.7 threaded insert': 3, 'M5 x 25 screw': 2 });
   await api.call('POST', `/projects/${camera.id}/articles`, taken.map(([name, quantity]) => (
     { article_id: articles.find((one) => one.name === name)?.id, quantity }
   )));
   await page.goto(mount);
   const parts = page.getByRole('region', { name: 'Parts list' });
-  await expect(parts.getByText('Ball head')).toBeVisible();
+  await expect(parts.getByText('M5 x 25 screw')).toBeVisible();
   await parts.scrollIntoViewIfNeeded();
   await album.take(page, 'complete', await around(parts, 24));
   await button(parts, 'Change: arm.gcode').click();
-  await expect(dialog(page).getByLabel('Number of prints')).toHaveValue('2');
+  await expect(dialog(page).getByRole('radio').first()).toBeVisible();
   await album.take(page, 'complete-part', await around(dialog(page)));
-  await takeSheet(album, page, api, camera);
+  await takeSheet(album, page, camera.id);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(`${ADDRESS}/projects/articles`);
   await page.getByRole('main').getByRole('button', { name: 'M3 x 12 screw' }).click();
@@ -431,8 +433,7 @@ test('the pictures of the documentation', async ({ browser }) => {
   await expect(small.getByRole('heading', { name: 'Offline' })).toBeVisible();
   await album.take(small, 'phone-offline');
 
-  const versions = `${ADDRESS}/api/v1/projects/${camera.id}/files/${arm?.id}/versions`;
-  await takeBanners(album, page, ADDRESS, (number) => `${versions}/${number}/picture`);
+  await takeBanners(album, page, ADDRESS);
   // The last ones: their projects would be in the other pictures.
   await takePlate(album, page, api);
   await takeYear(album, page, api);

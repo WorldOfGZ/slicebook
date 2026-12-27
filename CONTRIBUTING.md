@@ -59,7 +59,7 @@ again on the same container.
   [docs/reference.md](docs/reference.md). The same tests notice most of those that are missing. The answer to a question that comes back goes in
   [docs/questions.md](docs/questions.md). People look there first, and so does the assistant that answers issues.
 - A decision in `docs/adr/` keeps its text. What changes how it works goes in the page for users, and what completes it in the line under its title.
-- A visible change makes the pictures of the documentation old. `npm run screenshots`, in `e2e/` and with Docker, takes
+- A visible change makes the pictures of the documentation old. `npm run screenshots`, in `e2e/`, with Docker and the packages of `frontend/`, takes
   them all again from the [examples](docs/examples/README.md), and only writes those that changed.
 - Texts of the interface live in `frontend/src/locales/`. Adding a language means adding a file.
 - Anything that stores or sends personal data updates [docs/PRIVACY.md](docs/PRIVACY.md).

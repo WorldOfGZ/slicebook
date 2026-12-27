@@ -13,6 +13,8 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - **Build sheet**, at the top of the **Parts list**, says what is left to print and to buy for as many objects as you make, with boxes to tick. Good prints
   of the journal tick theirs by themselves. It also goes on paper, with screws and inserts at their real size and a QR code that leads back to it.
 - The documentation has short answers to common questions, every message with what to do, and every setting, limit and format in one page.
+- The README and the film on slicebook.eu tell a whole project, from its files to the day you make it again. In the examples, the camera mount has the
+  holes of its inserts, and its ball joint is sliced too.
 
 ### Fixes
 

@@ -4,7 +4,7 @@ import {
   AddEquation, BufferGeometry, Color, ConstantAlphaFactor, CustomBlending, DirectionalLight, DoubleSide, Group,
   HalfFloatType, LatheGeometry, Matrix4, Mesh, MeshDepthMaterial, MeshStandardMaterial, NeutralToneMapping, OneMinusConstantAlphaFactor,
   OrthographicCamera, PCFShadowMap, PerspectiveCamera, PlaneGeometry, RGBADepthPacking, Scene, ShaderMaterial,
-  ShadowMaterial, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget,
+  ShadowMaterial, Vector2, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget,
 } from 'three';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -139,15 +139,16 @@ function insert(length) {
 }
 
 /** The plate: a line every 10 mm, that fades far from the object. */
-function plate() {
+function plate(dark) {
   const mesh = new Mesh(new PlaneGeometry(900, 900), new ShaderMaterial({
-    uniforms: { middle: { value: new Vector3() } },
+    uniforms: { ink: { value: dark ? new Vector4(1, 1, 1, 0.07) : new Vector4(0, 0, 0, 0.11) } },
     vertexShader: 'varying vec2 at; void main() { at = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: `varying vec2 at;
+      uniform vec4 ink;
       void main() {
         vec2 near = abs(fract(at / 10. - .5) - .5) * 10. / fwidth(at);
         float line = 1. - min(1., min(near.x, near.y));
-        gl_FragColor = vec4(0., 0., 0., line * .11 * (1. - smoothstep(60., 170., length(at))));
+        gl_FragColor = vec4(ink.rgb, line * ink.a * (1. - smoothstep(60., 170., length(at))));
       }`,
     transparent: true, depthWrite: false,
   }));
@@ -186,8 +187,12 @@ async function shapeOf({ from, make }, base) {
   return toCreasedNormals(new BufferGeometry().setAttribute('position', raw.getAttribute('position')), 0.42);
 }
 
-/** Get ready to draw some parts on a canvas. The first one is the one that breaks, or grows. `base` is where the examples are. */
-export async function open(canvas, base, parts = MOUNT) {
+/**
+ * Get ready to draw some parts on a canvas. The first one is the one that breaks, or grows. `base` is where the examples are.
+ * On a dark page, the lines of the plate are light and its shadow is stronger, like in the application.
+ */
+export async function open(canvas, base, parts = MOUNT, { dark = false } = {}) {
+  const shade = dark ? 0.75 : 0.55;
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: false, preserveDrawingBuffer: true });
   renderer.setClearColor(0, 0);
   renderer.shadowMap.enabled = true;
@@ -199,7 +204,7 @@ export async function open(canvas, base, parts = MOUNT) {
   const scene = new Scene();
   const [low, high] = [piece(shapes[0], parts[0]), piece(shapes[0], parts[0])];
   const others = parts.slice(1).map((part, at) => ({ ...part, mesh: piece(shapes[at + 1], part) }));
-  const ground = new Mesh(new PlaneGeometry(900, 900), new ShadowMaterial({ color: '#000000', opacity: 0.55 }));
+  const ground = new Mesh(new PlaneGeometry(900, 900), new ShadowMaterial({ color: '#000000', opacity: shade }));
   ground.receiveShadow = true;
   ground.position.z = -0.05;
   const [key, sky] = [new DirectionalLight('#ffffff', 2.1), new DirectionalLight('#ffffff', 1.5)];
@@ -213,7 +218,7 @@ export async function open(canvas, base, parts = MOUNT) {
     scene.add(light, light.target);
   }
   const all = new Group();
-  all.add(plate(), ground, low, high, ...others.map(({ mesh }) => mesh));
+  all.add(plate(dark), ground, low, high, ...others.map(({ mesh }) => mesh));
   scene.add(all);
 
   const camera = new PerspectiveCamera(FIELD, width / height, 10, 3000);
@@ -230,7 +235,7 @@ export async function open(canvas, base, parts = MOUNT) {
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       // The object is opaque. Around it, the faint veil of a light that comes from everywhere is taken away.
-      float alpha = mix(max(0., mixed.a - .055), mixed.a, smoothstep(.8, .95, mixed.a));
+      float alpha = mix(max(0., mixed.a - ${(shade / 10).toFixed(3)}), mixed.a, smoothstep(.8, .95, mixed.a));
       gl_FragColor = vec4(gl_FragColor.rgb * alpha, alpha);
     }`, { blending: 0 });
   const quad = new Mesh(new PlaneGeometry(2, 2));

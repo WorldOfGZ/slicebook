@@ -1,11 +1,12 @@
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { Browser, Locator, Page } from '@playwright/test';
 
 import { HERE, ROOT, sheetOfTokens } from '../screenshots/instance';
+import { IMPORTS, serve } from './stand';
 
 /** What comes out, in pixels, and how many of them the band of words takes. */
 const WIDTH = 1920;
@@ -29,17 +30,23 @@ export interface Scene {
   aside: number;
   down: number;
   near: number;
+  tall: number;
+  middle: readonly [x: number, y: number, z: number];
   broken: number;
   level: number;
+  apart: number;
 }
 
-const smooth = (x: number) => (x < 0.5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2);
-const out = (x: number) => 1 - (1 - x) ** 3;
-const between = (from: number, to: number, share: number) => from + (to - from) * share;
+export const smooth = (x: number) => (x < 0.5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2);
+export const out = (x: number) => 1 - (1 - x) ** 3;
+export const between = (from: number, to: number, share: number) => from + (to - from) * share;
+
+/** The object alone, in the middle of the picture. */
+const ALONE: Scene = { turn: 0, aside: 0, down: 0, near: 1, tall: 0.82, middle: [-4, -6, 24], broken: -1, level: 100, apart: -1 };
 
 /** Nothing here is the application: it is what is around it, in its own colours and fonts. */
 const SET = (sheet: string) => `<!doctype html><link rel="stylesheet" href="${sheet}">
-<script type="importmap">{"imports": {"three": "/film/three/build/three.module.js", "three/addons/": "/film/three/examples/jsm/"}}</script>
+${IMPORTS}
 <style>
   html { font-size: 16px; }
   body { margin: 0; width: ${WIDTH}px; height: ${HEIGHT}px; overflow: hidden; position: relative; background: var(--surface-page); color: var(--text); font-family: var(--font); }
@@ -100,8 +107,9 @@ export class Film {
   private above = '';
   private sent: readonly [string, string] = ['', ''];
   private rest = 0;
-  /** When the application came. */
-  private shown = 0;
+  /** When the application came, if it is there, and how long it was there before. */
+  private shown: number | null = null;
+  private past = 0;
   private readonly state: State = {
     scene: null, big: '', bigShown: 0, endShown: 0, window: 0, dissolve: 1,
     camera: [WINDOW.width / 2, WINDOW.height / 2, 1], cursor: [WINDOW.width * 0.62, WINDOW.height + 40], cursorShown: 0, pressed: 0, ring: 0,
@@ -122,19 +130,14 @@ export class Film {
     const set = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, colorScheme: 'light' });
     set.on('pageerror', (error) => console.error(error));
     // From the address of the application, for its fonts.
-    await set.route(`${HERE}/film/**`, async (route) => {
-      const path = new URL(route.request().url()).pathname.slice('/film/'.length);
-      if (!path) return route.fulfill({ contentType: 'text/html', body: SET(await sheetOfTokens()) });
-      const from = path.startsWith('three/') ? join('frontend', 'node_modules', path) : path === 'object.js' ? join('e2e', 'video', path) : join('docs', 'examples', 'library', path);
-      return route.fulfill({ contentType: path.endsWith('.js') ? 'text/javascript' : 'model/stl', body: readFileSync(join(ROOT, from)) });
-    });
+    await serve(set, HERE, async () => SET(await sheetOfTokens()));
     await set.goto(`${HERE}/film/`);
     await set.evaluate(async ({ words, more }) => {
       const [p, small] = [document.querySelector('#end p'), document.querySelector('#end small')];
       if (p) p.textContent = words;
       if (small) small.innerHTML = more;
       const { open } = (await import('/film/object.js' as string)) as { open: (...all: unknown[]) => Promise<(scene: object) => void> };
-      Object.assign(window, { draw: await open(document.querySelector('canvas'), '/film/camera-mount/arm.stl/v003_arm.stl', '#f0b010') });
+      Object.assign(window, { draw: await open(document.querySelector('canvas'), '/film/') });
       await Promise.all(['650 100px "Archivo Variable"', '600 30px "Archivo Variable"', '30px "Archivo Variable"'].map((font) => document.fonts.load(font)));
     }, options.end);
 
@@ -156,6 +159,11 @@ export class Film {
     return this.at;
   }
 
+  /** How long the application was there so far. */
+  private get spent(): number {
+    return this.past + (this.shown === null ? 0 : this.at - this.shown);
+  }
+
   // What happens while the pictures are taken
 
   private move(seconds: number, set: (share: number) => void, wait = 0): void {
@@ -164,7 +172,7 @@ export class Film {
 
   /** What the object of the film does. Null once it is not there any more. */
   play(seconds: number, scene: (share: number) => Partial<Scene>): void {
-    this.move(seconds, (share) => (this.state.scene = { turn: 0, aside: 0, down: 0, near: 1, broken: -1, level: 100, ...this.state.scene, ...scene(share) }));
+    this.move(seconds, (share) => (this.state.scene = { ...ALONE, ...this.state.scene, ...scene(share) }));
   }
 
   /** The object and its words are behind the application: they are not there when it goes. */
@@ -186,8 +194,8 @@ export class Film {
 
   /** The window of the application comes from below, or goes. */
   show(there: boolean): void {
-    if (there) this.shown = this.at;
-    else if (Math.abs(this.at - this.shown - this.length) > 0.2) console.log(`  the application is there for ${(this.at - this.shown).toFixed(1)} s, and not ${this.length}`);
+    this.past = this.spent;
+    this.shown = there ? this.at : null;
     this.move(0.7, (share) => (this.state.window = there ? smooth(share) : 1 - smooth(share)));
     this.move(0.3, (share) => (this.state.cursorShown = there ? share : 1 - share), there ? 0.6 : 0);
   }
@@ -210,6 +218,13 @@ export class Film {
       const s = smooth(share);
       this.state.camera = [between(from[0], to[0], s), between(from[1], to[1], s), between(from[2], to[2], s)];
     });
+  }
+
+  /** Go down the page, until this is at its top. */
+  async scroll(part: Locator, seconds = 1): Promise<void> {
+    const from = await this.app.evaluate(() => window.scrollY);
+    const to = from + ((await part.boundingBox())?.y ?? 0) - 60;
+    await this.run(seconds, (share) => this.app.evaluate((y) => window.scrollTo({ top: y, behavior: 'instant' }), between(from, to, smooth(share))));
   }
 
   private async middle(part: Locator | Point): Promise<Point> {
@@ -241,7 +256,7 @@ export class Film {
       if (this.at > move.from) move.set(share);
       if (share >= 1) this.moves.delete(move);
     }
-    this.state.thread = Math.min(1, Math.max(0, this.at - this.shown) / this.length);
+    this.state.thread = Math.min(1, this.spent / this.length);
     // A picture is large: it only goes there when it is another one.
     const pictures = [this.below, this.above].map((one, i) => (one === this.sent[i] ? null : one));
     this.sent = [this.below, this.above];
@@ -362,6 +377,7 @@ export class Film {
   }
 
   async end(): Promise<void> {
+    if (Math.abs(this.spent - this.length) > 0.2) console.log(`  the application is there for ${this.spent.toFixed(1)} s, and not ${this.length}`);
     this.encoder.stdin?.end();
     const [code] = (await once(this.encoder, 'close')) as [number];
     if (code) throw new Error(`the film was not written: ${code}`);

@@ -1,6 +1,6 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/banner-dark.webp">
-  <img src="docs/images/banner.webp" alt="slicebook: your 3D printing projects, and every version of them. Three versions of a bracket stand side by side.">
+  <img src="docs/images/banner.webp" alt="slicebook: your 3D printing projects, organized, on track and ready to make again. A bracket and all it takes: a ball joint, inserts and screws above it.">
 </picture>
 
 [![Website](https://img.shields.io/badge/website-slicebook.eu-blue?labelColor=2a2f32&color=f2b71c)](https://slicebook.eu)
@@ -11,24 +11,48 @@
 [![Sponsor](https://img.shields.io/badge/sponsor-WorldOfGZ-blue?logo=githubsponsors&labelColor=2a2f32&color=f2b71c)](https://github.com/sponsors/WorldOfGZ)
 [![Ko-fi](https://img.shields.io/badge/ko--fi-gloup-blue?logo=kofi&labelColor=2a2f32&color=f2b71c)](https://ko-fi.com/gloup)
 
-A self-hosted manager for your 3D printing projects. It keeps the files that matter, every version of them, and what
-you need to print them again months later.
+A self-hosted home for your 3D printing projects. A project is more than its files: it is also the parts to print, the
+screws to buy, the versions that did not work and the settings that did. Slicebook keeps all of it together, says what is
+done and what is left, and has everything ready on the day you need another one.
+
+[A film of 45 seconds](https://slicebook.eu/#film) follows a project from its first file to the day it is made again.
 
 ## What it does
 
-- **Projects** gather source files, meshes, sliced plates, notes, photos and links.
-- **Versions** are never overwritten. Two of them are compared on the object itself: what was added, what was removed.
-- **Your folders stay yours.** The library is a plain tree of named files, readable without Slicebook. Folders that you
-  already have are imported, and a project leaves as a zip.
-- **Share** a project or a version with a link that you can withdraw. Visitors need no account.
-- **Open a file in your slicer** in one click, from a computer. OrcaSlicer and PrusaSlicer can send back what they have
-  sliced.
-- **Write down a print** when it is worth it: result, spool, cost, photo. Nothing is recorded behind your back.
-- **Connect**, if you want to, Bambu Lab and Klipper printers, and Spoolman.
+### Gather the whole project
 
-It works on a phone, a tablet and a computer, in English and French. [A film of 35 seconds](https://slicebook.eu/#film)
-shows it at work, and [slicebook.eu](https://slicebook.eu) lets you compare the versions of an object.
-[The documentation](docs/README.md) shows the rest.
+- Source files, meshes, sliced plates, notes, photos, links and documents, in **plain folders that stay yours**, readable
+  without Slicebook. Folders that you already have are imported, and a project leaves as a zip.
+- **Every version is kept.** Two of them are compared on the object itself: what was added, what was removed.
+- A file opens in your slicer in one click, from a computer. OrcaSlicer and PrusaSlicer can send back what they have
+  sliced.
+
+### Know what it takes
+
+- **A parts list**: what to print, and the screws, inserts and magnets to buy. These supplies are shared by all your
+  projects, with their price and their shop.
+- **What it costs**: filament, power, wear, your time and the failed prints, and a selling price if you want one.
+
+### Follow the build
+
+- **A build sheet to tick**, for one object or for ten: what is printed, what is left, what is still to buy. On screen, or
+  on paper with the screws at their real size.
+- **What to print next**, for all projects, with the filament that it takes and the spool that will run out.
+- **A print journal**, when it is worth it: result, spool, cost, photo. Nothing is recorded behind your back.
+- Bambu Lab and Klipper printers at work, and your spools in Spoolman, if you connect them. Slicebook only reads them.
+
+### Make it again, or pass it on
+
+- The good version, the spool and the settings that worked, in one window. **A label on the box** opens it from a phone.
+- **A link** that you can withdraw shows a project to someone who has no account.
+
+It works on a phone, a tablet and a computer, in English and French. On [slicebook.eu](https://slicebook.eu) you can turn an
+object around and see its versions, and [the documentation](docs/README.md) shows the rest.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/sheet-dark.webp">
+  <img src="docs/images/sheet.webp" alt="The build sheet of a project: the parts to print with their time, the screws and inserts to buy with their price, and boxes to tick.">
+</picture>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/comparison-dark.webp">
