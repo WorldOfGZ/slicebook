@@ -19,6 +19,16 @@ def test_the_lock_follows_the_requirements(name: str) -> None:
     assert {package: locked.get(package) for package in chosen} == chosen
 
 
+def test_a_young_version_is_taken_when_asked() -> None:
+    """The others wait, when the variable of uv says so."""
+    assert lock_dependencies.options([]) == []
+    assert lock_dependencies.options(["--upgrade", "--young", "a", "--young", "b"]) == [
+        "--upgrade",
+        "--exclude-newer-package=a=false",
+        "--exclude-newer-package=b=false",
+    ]
+
+
 def test_every_package_has_its_fingerprints() -> None:
     """pip refuses a package whose content changed since."""
     for name in lock_dependencies.FILES:

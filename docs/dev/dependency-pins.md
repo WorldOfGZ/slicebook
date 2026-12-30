@@ -1,5 +1,33 @@
 # Dependencies
 
+| What | Who updates it | When |
+| --- | --- | --- |
+| Libraries of Python and JavaScript | [`dependencies.yml`](#the-weekly-update), with an assistant | The night from Friday to Saturday |
+| Actions, and the images of `Dockerfile` | Dependabot | Monday |
+| [Two lines](#images), and [what is held back](#held-back) when its condition is met | A maintainer | With the others |
+
+Nothing is merged without a maintainer. GitHub also warns when a flaw is published, on any day.
+
+## The weekly update
+
+An assistant (Claude) reads what was published since our versions, looks in the code for what it touches, updates in
+groups and runs our checks. The pull request says what moved, what it means for Slicebook, and what was left with the
+reason. When nothing can move without a maintainer, it is an issue instead. While a pull request waits, no other is made.
+
+- **A version waits 5 days** before it is taken, except for the fix of a flaw: a stolen package is often found by then. The
+  pull request shows in bold the ones that are younger.
+- **It only changes versions**, the files made from them, this page, and lines of code when a library changed its ways.
+  Never a test, a workflow nor a setting: `scripts/dependency_update.py` refuses the whole of it otherwise.
+- **The assistant cannot publish.** It installs what was just published, so its job is taken for one that somebody else may
+  control: a token that only reads, and commands in a sandbox. Another job, without an assistant, checks its changes.
+
+To start it by hand: **Actions > Dependencies > Run workflow**, on `main`. To do the same without it, follow the parts below.
+
+It needs a GitHub App that may write contents, issues and pull requests, installed on the repository, because the checks
+do not start on a pull request opened with the token of a workflow. The environment `bot`, limited to `main`, has its
+variable `BOT_CLIENT_ID` and its secret `BOT_PRIVATE_KEY`. The secret `CLAUDE_CODE_OAUTH_TOKEN` of the repository, made with
+`claude setup-token`, is the one of the first answer to issues.
+
 ## Python
 
 `backend/requirements.txt` and `requirements-dev.txt` are written by hand: what we chose, with exact versions.
@@ -10,12 +38,13 @@ anything else.
 ```bash
 python scripts/lock_dependencies.py             # after a change of the requirements
 python scripts/lock_dependencies.py --upgrade   # also take the last indirect versions
+python scripts/lock_dependencies.py --young x   # take x even when UV_EXCLUDE_NEWER leaves it out
 pip install --require-hashes -r backend/requirements-dev.lock
 ```
 
 The script prints what moved, indirect packages included: read their changelogs, then run every check of
-[CLAUDE.md](../../CLAUDE.md#commands). A test fails while the two kinds of files disagree, which is what a pull
-request of Dependabot does: it only knows the first kind.
+[CLAUDE.md](../../CLAUDE.md#commands). A test fails while the two kinds of files disagree. Dependabot only knows the first
+kind: when it proposes the fix of a flaw in Python, its pull request fails until the script is run.
 
 ## JavaScript
 
@@ -53,8 +82,7 @@ Every dependency follows its latest release, except those below.
 
 - **Held at** `~6.0.3`. Latest: 7.1.2 on 2026-12-21.
 - **Why**: `typescript-eslint` 8.76.0 accepts TypeScript below 6.1 only.
-- **Lift when** `npm view typescript-eslint peerDependencies` accepts 7.x. Also remove the rule in
-  `.github/dependabot.yml`.
+- **Lift when** `npm view typescript-eslint peerDependencies` accepts 7.x.
 
 ## Overrides in `frontend/package.json`
 
