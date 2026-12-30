@@ -11,6 +11,20 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 
 ### Fixes
 
+- None.
+
+### Breaking changes
+
+- None.
+
+## 0.6.0 (2026-12-30)
+
+### Features
+
+- None.
+
+### Fixes
+
 - A security audit read the whole of Slicebook, and what follows comes from it. Most of it needed an account, a public link or a printer that lies.
   Update when you can.
 - A very long name, in a file, a note or an answer of a printer, could keep the server busy for minutes. It is read at once, or refused.
