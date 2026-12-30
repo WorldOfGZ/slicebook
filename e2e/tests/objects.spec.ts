@@ -43,6 +43,32 @@ print(base64.b64encode(content.getvalue()).decode())`;
   return Buffer.from(execFileSync('docker', command, { input: slices, encoding: 'utf8' }), 'base64');
 }
 
+/** A 3MF as a script writes it: a plate, its settings, and no picture of it. Its object may have supports of its own. */
+function scripted(held: boolean): Buffer {
+  const corners = [[0, 0, 0], [40, 0, 0], [0, 40, 0], [0, 0, 30]].map(([x, y, z]) => `<vertex x="${x}" y="${y}" z="${z}"/>`).join('');
+  const faces = [[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]].map(([a, b, c]) => `<triangle v1="${a}" v2="${b}" v3="${c}"/>`).join('');
+  const files = {
+    '3D/3dmodel.model': `<model unit="millimeter" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">
+      <metadata name="Application">BambuStudio-01.10.00.00</metadata>
+      <resources><object id="1" type="model"><mesh><vertices>${corners}</vertices><triangles>${faces}</triangles></mesh></object></resources>
+      <build><item objectid="1"/></build></model>`,
+    'Metadata/project_settings.config': JSON.stringify({ wall_loops: '2', layer_height: '0.2', enable_support: '0', support_type: 'tree(auto)' }),
+    'Metadata/model_settings.config': `<config><object id="1"><metadata key="name" value="hook"/>
+      ${held ? '<metadata key="enable_support" value="1"/>' : ''}</object>
+      <plate><metadata key="plater_id" value="1"/><model_instance><metadata key="object_id" value="1"/></model_instance></plate></config>`,
+  };
+  const script = `
+import base64, io, json, sys, zipfile
+content = io.BytesIO()
+with zipfile.ZipFile(content, "w") as archive:
+    for name, text in json.load(sys.stdin).items():
+        archive.writestr(name, text)
+print(base64.b64encode(content.getvalue()).decode())`;
+  const container = process.env.CONTAINER ?? 'slicebook-e2e';
+  const command = ['exec', '-i', container, 'python', '-c', script];
+  return Buffer.from(execFileSync('docker', command, { input: JSON.stringify(files), encoding: 'utf8' }), 'base64');
+}
+
 async function send(page: Page, button: string, name: string, buffer: Buffer): Promise<void> {
   await page.getByRole('button', { name: button }).first().click();
   const file = { name, mimeType: 'application/octet-stream', buffer };
@@ -243,6 +269,28 @@ test('the settings of a print are read, and compared with the version before', a
   await expect(changes.getByRole('term')).toHaveText(['Profile', 'Walls', 'Infill', 'Supports', 'Nozzle', 'Filament']);
   await expect(changes).toContainText('15% → 37%');
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await checkAccessibility();
+});
+
+test('a plate that no slicer drew shows its object, and says which supports it has', async ({ page, checkAccessibility }) => {
+  await send(page, 'Add files', 'hook.3mf', scripted(false));
+  const plate = page.getByRole('button', { name: /^Plate 1/ });
+  await expect(plate).toContainText('hook', { timeout: 20_000 });
+  // This browser draws the object, and sends its picture.
+  const picture = plate.locator('img');
+  await expect(picture).toBeVisible({ timeout: 20_000 });
+  // On a phone it is further down, and only loads once someone gets there.
+  await picture.scrollIntoViewIfNeeded();
+  // Asked again: its address changes when the object is drawn once more.
+  await expect.poll(() => picture.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth)).toBe(800);
+  const settings = page.getByRole('region', { name: 'Print settings' });
+  await expect(settings).toContainText(/Supports\s*No/);
+
+  await send(page, 'Add a version', 'hook.3mf', scripted(true));
+  // The server reads files one at a time, those of the other tests too.
+  await expect(settings).toContainText(/Supports\s*Yes\s+on 1 object/, { timeout: 20_000 });
+  await page.getByRole('radio', { name: 'Compared with v1' }).check();
+  await expect(page.getByRole('region', { name: 'Settings that change' })).toContainText(/Supports\s*None\s+→\s+On 1 object/);
   await checkAccessibility();
 });
 

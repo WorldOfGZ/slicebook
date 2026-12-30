@@ -26,6 +26,13 @@ export interface Change {
 type Part = string | false | null | undefined;
 
 const EXTRAS = new Set(['ironing', 'fuzzy_skin', 'spiral']);
+/** What turns supports on, for OrcaSlicer and its family, then for PrusaSlicer. */
+const HOLDING = ['enable_support', 'support_material'];
+/** Objects that have supports while the others do not: how many. */
+const heldAlone = ({ supports, objects }: Slicing) =>
+  supports === 'none'
+    ? objects.filter(({ settings }) => HOLDING.some((name) => settings[name] === '1')).flatMap(({ names }) => names).length
+    : 0;
 
 /** The settings of a sliced file, in the words of the interface. */
 export function useSlicing() {
@@ -48,8 +55,11 @@ export function useSlicing() {
     together([...new Set(values.filter(known).map(write))]);
   const heat = (value: number) => (value ? celsius(value) : t('slicing.bed_cold'));
 
-  function supports({ supports: kind, supports_angle: angle, supports_manual: manual, supports_on_plate: low }: Slicing): Part[] {
+  function supports(its: Slicing): Part[] {
+    const { supports: kind, supports_angle: angle, supports_manual: manual, supports_on_plate: low } = its;
     if (!kind) return [];
+    const alone = heldAlone(its);
+    if (alone) return [t('slicing.supports_objects', alone)];
     if (kind === 'none') return [t('slicing.supports_none')];
     return [
       t(`slicing.supports_${kind}`),
@@ -79,6 +89,7 @@ export function useSlicing() {
   /** The four that a print is known by. Always the same, even when the file does not tell. */
   function essentials({ layer_height: layer, slicing }: Details): { name: string; value: string; more?: string }[] {
     const { walls, infill, pattern, supports: kind } = slicing ?? {};
+    const alone = slicing ? heldAlone(slicing) : 0;
     const held = kind && kind !== 'none';
     return [
       { name: t('slicing.layer'), value: known(layer) ? millimetres(layer) : '-' },
@@ -91,8 +102,8 @@ export function useSlicing() {
       },
       {
         name: t('slicing.supports'),
-        value: kind ? t(held ? 'slicing.yes' : 'slicing.no') : '-',
-        more: held ? t(`slicing.tile_${kind}`) : undefined,
+        value: kind ? t(held || alone ? 'slicing.yes' : 'slicing.no') : '-',
+        more: alone ? t('slicing.tile_objects', alone) : held ? t(`slicing.tile_${kind}`) : undefined,
       },
     ];
   }
