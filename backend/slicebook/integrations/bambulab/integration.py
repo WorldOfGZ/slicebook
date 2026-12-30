@@ -8,7 +8,6 @@ an AMS (docs/adr/0042).
 """
 
 import hashlib
-import json
 import re
 import secrets
 import time
@@ -18,9 +17,11 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict, SecretStr, StringConstraints, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, StringConstraints, ValidationError
 
+from slicebook.core import untrusted
 from slicebook.integrations.bambulab.link import Files, Report, Reports
+from slicebook.integrations.bounds import Amount, Count, Line, Word
 from slicebook.integrations.contract import (
     Finished,
     IntegrationError,
@@ -53,12 +54,14 @@ _TRIES = 3
 # Of a file: the pictures of its plate, and the start of its G-code.
 _LONGEST, _LONGEST_NOTE = 2 * 1024 * 1024, 64 * 1024
 _PATIENCE = 10
+# Of a line of the folder of notes, and far more objects than fit on a plate.
+_LONGEST_ENTRY, _MOST_OBJECTS = 500, 5000
 _NOTES = "/cache"
 _CARD = "/sdcard"
 _MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 _ENTRY = re.compile(
-    rf" (?P<month>{'|'.join(_MONTHS)}) +(?P<day>\d+) +(?P<clock>\d\d:\d\d|\d{{4}}) "
-    r"(?P<name>(?P<plate>\d+)_(?P<stem>.+)\.bbl)$"
+    rf" (?P<month>{'|'.join(_MONTHS)}) +(?P<day>\d{{1,2}}) +(?P<clock>\d\d:\d\d|\d{{4}}) "
+    r"(?P<name>(?P<plate>\d{1,4})_(?P<stem>.+)\.bbl)$"
 )
 
 
@@ -80,28 +83,28 @@ class _Known(BaseModel):
 
 
 class _Spool(_Known):
-    tray_type: str = ""
-    tray_color: str = ""
+    tray_type: Word = ""
+    tray_color: Word = ""
 
 
 class _Changer(_Known):
-    tray_now: str = ""
+    tray_now: Word = ""
 
 
 class _Said(_Known):
     """What matters of what it says."""
 
-    gcode_state: str = ""
-    gcode_file: str = ""
-    subtask_name: str = ""
-    task_id: str = ""
-    mc_percent: float = 0
+    gcode_state: Word = ""
+    gcode_file: Line = ""
+    subtask_name: Line = ""
+    task_id: Word = ""
+    mc_percent: Amount = 0
     # In minutes.
-    mc_remaining_time: float = 0
-    layer_num: int = 0
-    total_layer_num: int = 0
+    mc_remaining_time: Amount = 0
+    layer_num: Count = 0
+    total_layer_num: Count = 0
     # The objects that someone stopped, as the G-code numbers them.
-    s_obj: list[int] = []
+    s_obj: Annotated[list[Count], Field(max_length=_MOST_OBJECTS)] = []
     ams: _Changer = _Changer()
     vt_tray: _Spool = _Spool()
 
@@ -227,7 +230,8 @@ class BambuLab(PrinterSource):
         self._take(self._line.whole(), first=True)
 
     def _take(self, reports: list[Report], *, first: bool = False) -> None:
-        for report in reports:
+        for said in reports:
+            report = _kept(said, _Said)
             self._report = report if first else _over(self._report, report)
             before = self._said
             try:
@@ -340,7 +344,7 @@ def _note(lines: list[str], stems: list[str]) -> tuple[int, str] | None:
     """The newest note about a print: "1_Cube.bbl" for the first plate of "Cube"."""
     found = []
     for line in lines:
-        entry = _ENTRY.search(line)
+        entry = _ENTRY.search(line) if len(line) <= _LONGEST_ENTRY else None
         if entry is None or entry["stem"] not in stems:
             continue
         # Those that are older than six months have a year in place of a time. The others do not say
@@ -354,12 +358,25 @@ def _note(lines: list[str], stems: list[str]) -> tuple[int, str] | None:
 def _path(note: bytes) -> str | None:
     """Where the file is, for who reads it from outside."""
     try:
-        path: Any = json.loads(note).get("file path")
+        path: Any = untrusted.loads(note).get("file path")
     except AttributeError, ValueError:
         return None
     if not isinstance(path, str) or not path.lower().endswith(".3mf"):
         return None
     return path.removeprefix(_CARD)
+
+
+def _kept(report: Report, kind: type[BaseModel]) -> Report:
+    """What matters of a report. The rest would pile up for as long as the line stays open."""
+    found: Report = {}
+    for name, about in kind.model_fields.items():
+        if name not in report:
+            continue
+        value, inside = report[name], about.annotation
+        if isinstance(value, dict) and isinstance(inside, type) and issubclass(inside, BaseModel):
+            value = _kept(value, inside)
+        found[name] = value
+    return found
 
 
 def _over(old: Report, new: Report) -> Report:

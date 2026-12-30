@@ -183,9 +183,11 @@ a few details written `name=value`.
 | `a file cannot be read` | Found by the check of the library: the disk fails on this file |
 | `a file could not be read` | What a file says was not found. `reason` is a time that was too long, or an exit code: -9 means that the machine lacks memory |
 | `the details of a file make no sense` | The same: the file is damaged, or its slicer writes something new |
+| `the history of a folder is too long to be read` | The `_slicebook.json` of a folder in `_import` is over 20 MB: the folder is imported as an ordinary one, without its history |
 | `the pictures cannot be listed` | `data/pictures` is not readable |
 | `analysis failed` | A mistake while reading a sliced file. The file is kept |
 | `an integration failed` | `problem` is one of those of [Integrations and printers](#integrations-and-printers). With an `error`, it is a mistake of Slicebook |
+| `the jobs of a printer cannot be read` | The printer, or what answers in its place, gave jobs that make no sense. It is shown as away, and the other printers are not affected |
 | `looking at a printer failed`, `looking at printers failed` | A mistake while reading a printer. Slicebook tries again by itself |
 | `no answer about new versions`, `looking for updates failed` | GitHub did not answer. Slicebook asks again later |
 | `import failed` | `code` says why. The folder is still in `_import` |
@@ -194,6 +196,8 @@ a few details written `name=value`.
 | `no copy of the database before the update` | The update went on without one, and `reason` says why. To [go back](update.md#go-back), you need a daily copy or your own backup |
 | `daily clean-up failed`, `size of the photos`, `spools of older prints` | Work of the background. Slicebook does it again later |
 | `a session was closed: a key that was replaced was used again` | [Two browsers had the same session](accounts.md#stay-signed-in) |
+| `an older copy of the database was put back` | The first start after you [got a copy back](backup.md#get-it-back). Everyone signs in again, and what was withdrawn since that day has to be withdrawn again |
+| `the copies of a project failed` | Its notes or its `_slicebook.json` could not be written in the library. The database is right, and Slicebook tries again every day |
 | `the interface had a problem` | A page of the browser failed. `page` says which one |
 | `unhandled error` | A mistake of Slicebook. [Report it](https://github.com/WorldOfGZ/slicebook/issues/new/choose) with the lines under it |
 

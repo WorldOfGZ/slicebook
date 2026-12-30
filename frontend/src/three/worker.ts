@@ -1,7 +1,7 @@
 import { compare } from './compare';
 import { decode, encode, type Light } from './light';
 import { canLighten, Lightener } from './lighten';
-import { boundsOf, centring, measure, type Mesh, move, type Shape } from './mesh';
+import { boundsOf, centring, checked, measure, type Mesh, move, type Shape } from './mesh';
 import { type Format, read } from './read';
 import { refusalOf } from './refused';
 import { lightsOf, normalsOf, palettedLights, type Surface } from './surface';
@@ -87,6 +87,7 @@ async function mesh({ url, format, plate }: Source, alive: () => void): Promise<
   const found = read(await open(url), format, plate, { tell: alive });
   alive();
   if (!found.positions.length) throw new Error('nothing to show');
+  checked(found.positions);
   return found;
 }
 
@@ -99,6 +100,7 @@ function spread({ points, corners, palette, colors, shape }: Light): Loaded {
     positions[i * 3 + 1] = points[from + 1] as number;
     positions[i * 3 + 2] = points[from + 2] as number;
   }
+  checked(positions);
   return {
     positions,
     normals: normalsOf(positions),
@@ -129,6 +131,7 @@ async function load(source: Source, tell: Tell): Promise<Loaded> {
     if (light) return { ...spread(light), light: encode(light) };
   }
   if (!positions.length) throw new Error('nothing to show');
+  checked(positions);
   const centred = move(positions, centring(boundsOf(positions)));
   return {
     positions: centred,

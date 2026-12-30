@@ -5,11 +5,12 @@ Checked against a Snapmaker U1 as it comes, whose Moonraker says a little more t
 
 import re
 from datetime import UTC, datetime
-from typing import Any
+from typing import Annotated, Any
 from urllib.parse import quote
 
-from pydantic import BaseModel, ConfigDict, SecretStr, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError
 
+from slicebook.integrations.bounds import Amount, Count, Line, Word
 from slicebook.integrations.contract import (
     Finished,
     IntegrationError,
@@ -32,6 +33,10 @@ _ACTIVITIES = {
 _COLOR = re.compile(r"^#?([0-9a-fA-F]{6})")
 # Jobs looked at once: more than anyone prints while Slicebook is away for an evening.
 _JOBS = 25
+# Far more than any printer can load, or than fits on a plate.
+_MOST_FILAMENTS, _MOST_OBJECTS = 256, 5000
+# The year 3000, in seconds.
+_LAST = 32_503_680_000
 # Less filament than this on a plate is a purge line.
 _CRUMBS = 0.05
 # What the heads of a Snapmaker hold. It reads a chip on the spools: its number is never asked.
@@ -52,29 +57,32 @@ class _Known(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
 
+type _Each[T] = Annotated[list[T], Field(max_length=_MOST_FILAMENTS)]
+
+
 class _PrintStats(_Known):
-    state: str
-    filename: str | None = None
+    state: Word
+    filename: Line | None = None
 
 
 class _Card(_Known):
-    progress: float = 0
-    file_position: int | None = None
+    progress: Amount = 0
+    file_position: Count | None = None
 
 
 class _Heads(_Known):
     # One for each head.
-    filament_vendor: list[str] = []
-    filament_type: list[str] = []
-    filament_color_rgba: list[str] = []
-    filament_exist: list[bool] = []
+    filament_vendor: _Each[Word] = []
+    filament_type: _Each[Word] = []
+    filament_color_rgba: _Each[Word] = []
+    filament_exist: _Each[bool] = []
     # The head that prints each filament of the file.
-    extruder_map_table: list[int] = []
+    extruder_map_table: _Each[int] = []
 
 
 class _Objects(_Known):
     # Klipper keeps them until the next job starts.
-    excluded_objects: list[str] = []
+    excluded_objects: Annotated[list[Line], Field(max_length=_MOST_OBJECTS)] = []
 
 
 class _Status(_Known):
@@ -86,28 +94,28 @@ class _Status(_Known):
 
 
 class _Metadata(_Known):
-    size: int | None = None
-    slicer: str | None = None
-    estimated_time: float | None = None
-    gcode_start_byte: int | None = None
-    gcode_end_byte: int | None = None
-    filament_total: float | None = None
-    filament_weight_total: float | None = None
+    size: Count | None = None
+    slicer: Word | None = None
+    estimated_time: Amount | None = None
+    gcode_start_byte: Count | None = None
+    gcode_end_byte: Count | None = None
+    filament_total: Amount | None = None
+    filament_weight_total: Amount | None = None
     # One for each filament: "PLA;PETG", and lists whose name depends on the version.
-    filament_type: str | None = None
-    filament_colour: str | None = None
-    filament_colors: list[str] | None = None
-    filament_weight: list[float] | None = None
-    filament_weights: list[float] | None = None
+    filament_type: Line | None = None
+    filament_colour: Line | None = None
+    filament_colors: _Each[Word] | None = None
+    filament_weight: _Each[Amount] | None = None
+    filament_weights: _Each[Amount] | None = None
 
 
 class _Job(_Known):
-    job_id: str
-    filename: str
-    status: str
-    end_time: float | None = None
-    print_duration: float = 0
-    filament_used: float = 0
+    job_id: Annotated[str, Field(max_length=60)]
+    filename: Line
+    status: Word
+    end_time: Annotated[float, Field(ge=0, le=_LAST)] | None = None
+    print_duration: Amount = 0
+    filament_used: Amount = 0
     metadata: _Metadata = _Metadata()
 
 
@@ -184,10 +192,14 @@ class Moonraker(PrinterSource):
         """Read the whole file. Only asked when one of the same size is known."""
         if job.size is None:
             raise IntegrationError(Problem.UNEXPECTED)
+        if not {"", ".", ".."}.isdisjoint(job.file.split("/")):
+            # It would lead out of the files of the printer, to something else at its address.
+            raise IntegrationError(Problem.UNEXPECTED)
         return self._server.digest(f"/server/files/gcodes/{quote(job.file)}", job.size)
 
     def _history(self) -> list[_Job]:
-        return self._read(_History, f"/server/history/list?limit={_JOBS}&order=desc").jobs
+        # A printer may give more than it was asked for.
+        return self._read(_History, f"/server/history/list?limit={_JOBS}&order=desc").jobs[:_JOBS]
 
     def _metadata(self, file: str) -> _Metadata:
         if self._about is None or self._about[0] != file:
@@ -230,7 +242,7 @@ def _describe(job: _Job) -> Finished:
     # One that was stopped used a part of what the file announces.
     share = 1.0
     if about.filament_total and job.filament_used:
-        share = min(1.5, job.filament_used / about.filament_total)
+        share = min(1.5, max(0.0, job.filament_used / about.filament_total))
     materials = (about.filament_type or "").split(";")
     colors = about.filament_colors or (about.filament_colour or "").split(";")
     return Finished(

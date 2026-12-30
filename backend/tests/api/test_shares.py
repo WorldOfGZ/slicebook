@@ -12,6 +12,7 @@ from typing import Any
 import httpx2
 import pytest
 from conftest import PASSWORD, Browser
+from fastapi.responses import FileResponse
 from fastapi.testclient import TestClient
 from library import (
     CUBE,
@@ -27,12 +28,13 @@ from library import (
 )
 from metadata.test_clean import personal_photo, personal_project
 from metadata.test_readers import FIXTURES
+from sqlalchemy import select
 
 from slicebook.core.config import get_settings
 from slicebook.core.database import open_database
-from slicebook.models import Share
+from slicebook.models import FileVersion, Share
 from slicebook.models.base import utc_now
-from slicebook.services import shares, upkeep
+from slicebook.services import isolated, shares, upkeep
 from slicebook.storage import pictures
 
 
@@ -50,8 +52,8 @@ def visitor(client: TestClient) -> TestClient:
     return TestClient(client.app, raise_server_exceptions=False)
 
 
-def _data(visitor: TestClient, path: str, **query: str) -> httpx2.Response:
-    return visitor.get(f"{path}/data", params=query)
+def _data(visitor: TestClient, path: str, key: str | None = None) -> httpx2.Response:
+    return visitor.get(f"{path}/data", headers={"X-Share-Key": key} if key else {})
 
 
 def _full(admin: Browser) -> dict[str, Any]:
@@ -276,9 +278,9 @@ def test_a_password_protects_a_link(admin: Browser, visitor: TestClient) -> None
     wrong = visitor.post(f"{path}/unlock", json={"password": "nope"})
     assert (wrong.status_code, wrong.json()["code"]) == (403, "wrong_password")
     key = visitor.post(f"{path}/unlock", json={"password": PASSWORD}).json()["key"]
-    file = _data(visitor, path, key=key).json()["files"][0]["id"]
+    file, own = (_data(visitor, path, key=key).json()["files"][0][one] for one in ("id", "key"))
     assert visitor.get(f"{path}/files/{file}").status_code == 401
-    assert visitor.get(f"{path}/files/{file}", params={"key": key}).status_code == 200
+    assert visitor.get(f"{path}/files/{file}", params={"key": own}).status_code == 200
     # A key of another link, a later date, or nonsense.
     until, _, proof = key.partition(".")
     other = _share(admin, project, password=PASSWORD)
@@ -289,6 +291,30 @@ def test_a_password_protects_a_link(admin: Browser, visitor: TestClient) -> None
         visitor.post(f"{path}/unlock", json={"password": "nope"}).status_code for _ in range(6)
     ]
     assert codes[-1] == 429
+
+
+def test_the_history_of_a_browser_does_not_open_a_link(admin: Browser, visitor: TestClient) -> None:
+    """The address of a photo stays there. It gives this photo for a while, and nothing else."""
+    path = _share(admin, _full(admin), password=PASSWORD)
+    key = visitor.post(f"{path}/unlock", json={"password": PASSWORD}).json()["key"]
+    # The one that opens everything is in no address, and is refused there.
+    assert visitor.get(f"{path}/data", params={"key": key}).status_code == 401
+    view = _data(visitor, path, key=key).json()
+    items = {
+        f"files/{view['files'][0]['id']}": view["files"][0]["key"],
+        f"files/{view['files'][1]['id']}": view["files"][1]["key"],
+        f"photo/{view['photos'][0]['id']}": view["photos"][0]["key"],
+        "all": view["key"],
+    }
+    for asked, only in items.items():
+        for item, own in items.items():
+            answer = visitor.get(f"{path}/{asked}", params={"key": own})
+            assert answer.status_code == (200 if asked == item else 401)
+        assert visitor.get(f"{path}/{asked}", params={"key": key}).status_code == 401
+        assert _data(visitor, path, key=only).status_code == 401
+    # Without a password, nothing asks for a key.
+    open_to_all = _data(visitor, _share(admin, _full(admin))).json()
+    assert {one["key"] for one in (open_to_all, *open_to_all["files"])} == {None}
 
 
 def test_a_link_to_one_version_shows_nothing_else(admin: Browser, visitor: TestClient) -> None:
@@ -323,6 +349,25 @@ def test_notes_and_photos_can_stay_private(admin: Browser, visitor: TestClient) 
     assert len(shown["files"]) == 2
 
 
+def test_no_answer_tells_when_a_file_was_added(admin: Browser, visitor: TestClient) -> None:
+    """The dates of files say when someone is at home. A download still goes on where it stopped."""
+    path = _share(admin, _full(admin))
+    view = _data(visitor, path).json()
+    file, photo = view["files"][0]["id"], view["photos"][0]["id"]
+    asked = (f"files/{file}", f"photo/{photo}", f"photo/{photo}?small=true")
+    answers = [visitor.get(f"{path}/{one}") for one in asked]
+    dates = {answer.headers["last-modified"] for answer in answers}
+    assert dates == {"Tue, 01 Jan 1980 00:00:00 GMT"}
+    first = answers[0]
+    known = {"Range": "bytes=5-", "If-Range": first.headers["etag"]}
+    rest = visitor.get(f"{path}/files/{file}", headers=known)
+    assert (rest.status_code, rest.content) == (206, first.content[5:])
+    # The tag that Starlette makes is one that anyone can make again, for each second of a year.
+    for one in get_settings().pictures_dir.rglob("public-*"):
+        usual = FileResponse(one, stat_result=one.stat()).headers["etag"]
+        assert usual not in {answer.headers["etag"] for answer in answers}
+
+
 def test_visitors_get_the_light_copy_of_a_large_object(admin: Browser, visitor: TestClient) -> None:
     """A phone on a mobile network has no use for 50 MB. It is not a download."""
     project = new_project(admin)
@@ -339,9 +384,9 @@ def test_visitors_get_the_light_copy_of_a_large_object(admin: Browser, visitor: 
     copy = f"{path}/light/{shown['id']}"
     assert visitor.get(copy).status_code == 401
     for _ in range(2):
-        given = visitor.get(copy, params={"key": key})
+        given = visitor.get(copy, params={"key": shown["key"]})
         assert (given.status_code, given.headers["cache-control"]) == (200, "no-store")
-    assert visitor.get(copy, params={"key": key, "plate": 3}).status_code == 404
+    assert visitor.get(copy, params={"key": shown["key"], "plate": 3}).status_code == 404
     assert _data(visitor, path, key=key).status_code == 200
 
 
@@ -436,6 +481,66 @@ def test_visitors_cannot_take_every_place_of_the_server(
     add_version(admin, project, "later.stl")
     for _ in range(2):
         assert visitor.get(f"{path}/files/{later}").status_code == 500
+
+
+def test_a_file_that_cannot_be_cleaned_does_not_keep_the_others_waiting(
+    admin: Browser, visitor: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It takes as long to fail again: once is enough, for an hour."""
+    project = new_project(admin)
+    add_version(admin, project, "trap.stl")
+    add_version(admin, project, "good.stl", TALLER)
+    path = _share(admin, project)
+    ids = {one["name"]: one["id"] for one in _data(visitor, path).json()["files"]}
+    tries = 0
+
+    def fail(*_all: object, **_named: object) -> bytes:
+        nonlocal tries
+        tries += 1
+        raise isolated.Failed
+
+    with monkeypatch.context() as patched:
+        patched.setattr(shares.isolated, "run", fail)
+        for _ in range(3):
+            answer = visitor.get(f"{path}/files/{ids['trap.stl']}")
+            assert (answer.status_code, answer.json()["code"]) == (404, "file_missing")
+        assert tries == 1
+        patched.setattr(shares, "_NOT_AGAIN", 0)
+        assert visitor.get(f"{path}/files/{ids['trap.stl']}").status_code == 404
+        assert tries == 2
+        # Only so many are remembered.
+        patched.setattr(shares, "_MOST_FAILURES", 1)
+        assert visitor.get(f"{path}/files/{ids['good.stl']}").status_code == 404
+        assert len(shares._failures) == 1
+    shares._failures.clear()
+    # Those who wait for one file leave some places to the others.
+    with open_database() as db:
+        trap = db.scalars(select(FileVersion.id).order_by(FileVersion.id)).first()
+    assert trap
+    monkeypatch.setitem(shares._waiting, trap, 3)
+    assert visitor.get(f"{path}/files/{ids['trap.stl']}").status_code == 429
+    assert visitor.get(f"{path}/files/{ids['good.stl']}").status_code == 200
+
+
+def test_a_disk_that_fails_says_nothing_of_a_file(
+    admin: Browser, visitor: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It can be given once the disk is back."""
+    project = new_project(admin)
+    add_version(admin, project)
+    path = _share(admin, project)
+    file = _data(visitor, path).json()["files"][0]["id"]
+    place = folder(project) / "bracket.stl"
+
+    def fail(*_all: object, **_named: object) -> bytes:
+        place.rename(place.with_name("away"))
+        raise isolated.Failed
+
+    with monkeypatch.context() as patched:
+        patched.setattr(shares.isolated, "run", fail)
+        assert visitor.get(f"{path}/files/{file}").status_code == 503
+    place.with_name("away").rename(place)
+    assert visitor.get(f"{path}/files/{file}").status_code == 200
 
 
 def test_copies_do_not_stay_forever(admin: Browser, visitor: TestClient) -> None:

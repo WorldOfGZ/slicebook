@@ -30,6 +30,10 @@ class Place:
     file: ProjectFile | None = None
     number: int | None = None
 
+    def is_of(self, user: User) -> bool:
+        """Whether someone made this project, and not only got into it: anyone can be let in."""
+        return self.project.created_by == user.id
+
 
 def open_to(user: User, *roles: ProjectRole) -> ColumnElement[bool]:
     """Only the projects where someone has one of these roles. Administrators have them all."""
@@ -42,9 +46,14 @@ def open_to(user: User, *roles: ProjectRole) -> ColumnElement[bool]:
 
 
 def known(
-    db: Session, user: User, hashes: Collection[str], near: uuid.UUID | None = None
+    db: Session,
+    user: User,
+    hashes: Collection[str],
+    near: uuid.UUID | None = None,
+    *,
+    only: uuid.UUID | None = None,
 ) -> dict[str, Place]:
-    """Where each content is already, among what someone can see.
+    """Where each content is already, among what someone can see, or in ``only`` this project.
 
     The first place it got, unless the project ``near`` has it too.
     """
@@ -52,18 +61,36 @@ def known(
         select(FileVersion, ProjectFile, Project)
         .join(ProjectFile, FileVersion.file_id == ProjectFile.id)
         .join(Project, ProjectFile.project_id == Project.id)
-        .where(FileVersion.sha256.in_(hashes), open_to(user, *ProjectRole))
+        .where(FileVersion.sha256.in_(hashes), *_seen(user, only))
         .order_by(Project.id == near, FileVersion.id.desc())
     )
     return {version.sha256: Place(project, file, version.number) for version, file, project in rows}
 
 
-def of_upload(db: Session, project_id: uuid.UUID, user: User, upload_id: uuid.UUID) -> Place | None:
-    """Where the content of a complete upload is already, before it is added."""
+def _seen(user: User, only: uuid.UUID | None) -> list[ColumnElement[bool]]:
+    here = [] if only is None else [Project.id == only]
+    return [open_to(user, *ProjectRole), *here]
+
+
+def of_upload(
+    db: Session, project_id: uuid.UUID, user: User, upload_id: uuid.UUID, *, alone: bool = False
+) -> Place | None:
+    """Where the content of a complete upload is already, before it is added.
+
+    ``alone``: whoever asks may not learn anything of the other projects.
+    """
+    only = project_id if alone else None
     upload, path = uploads.complete(db, project_id, user, upload_id)
-    # Reading a large file takes a while, and no other one has its size most of the time.
-    if db.scalar(select(FileVersion.id).where(FileVersion.size == upload.size).limit(1)) is None:
+    # Reading a large file takes a while, and no other one has its size most of the time. Only among
+    # what they see: the time that the answer takes would tell the rest.
+    alike = (
+        select(FileVersion.id)
+        .join(ProjectFile, FileVersion.file_id == ProjectFile.id)
+        .join(Project, ProjectFile.project_id == Project.id)
+        .where(FileVersion.size == upload.size, *_seen(user, only))
+    )
+    if db.scalar(alike.limit(1)) is None:
         return None
     with disk.reported(), path.open("rb") as content:
         digest = hashlib.file_digest(content, "sha256").hexdigest()
-    return known(db, user, [digest], near=project_id).get(digest)
+    return known(db, user, [digest], near=project_id, only=only).get(digest)

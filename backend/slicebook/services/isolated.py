@@ -3,10 +3,12 @@
 import os
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
 from slicebook.core.logging import get_logger
+from slicebook.metadata.limit import ANSWER
 
 logger = get_logger(__name__)
 
@@ -28,9 +30,18 @@ def run(module: str, *arguments: str, seconds: int, kind: str = "") -> bytes:
     task = module.removeprefix(".") or "details"
     command = [sys.executable, "-m", f"slicebook.metadata{module}", *arguments]
     try:
-        done = subprocess.run(  # noqa: S603 - our own module, and no shell
-            command, capture_output=True, timeout=seconds, check=True, env=environment
-        )
+        # In a file and not in memory: how much it says is up to the file that it opened.
+        with tempfile.TemporaryFile() as answer:
+            subprocess.run(  # noqa: S603 - our own module, and no shell
+                command,
+                stdout=answer,
+                stderr=subprocess.DEVNULL,
+                timeout=seconds,
+                check=True,
+                env=environment,
+            )
+            answer.seek(0)
+            said = answer.read(ANSWER + 1)
     except subprocess.SubprocessError as exc:
         # Below zero, the number of a signal: -9 is a system without enough memory. What the process
         # wrote is not repeated: the file may have written it.
@@ -38,6 +49,9 @@ def run(module: str, *arguments: str, seconds: int, kind: str = "") -> bytes:
         reason = f"longer than {seconds} seconds" if code is None else f"exit code {code}"
         logger.warning("a file could not be read", task=task, kind=kind, reason=reason)
         raise Failed from exc
+    if len(said) > ANSWER:
+        logger.warning("a file could not be read", task=task, kind=kind, reason="too much to say")
+        raise Failed
     took = round(time.monotonic() - started, 1)
     logger.debug("a file was read", task=task, kind=kind, seconds=took)
-    return done.stdout
+    return said

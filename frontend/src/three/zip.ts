@@ -15,6 +15,8 @@ interface Entry {
 const [END, LISTED] = [0x06054b50, 0x02014b50];
 /** Bytes of the archive given at once to what unpacks them. */
 const PIECE = 128 * 1024;
+/** The most that is held whole, once unpacked: as on the server (metadata/threemf.py). */
+const SMALL = 64 * 1024 ** 2;
 
 export class Zip {
   private readonly entries = new Map<string, Entry>();
@@ -30,6 +32,7 @@ export class Zip {
     const count = this.view.getUint16(at + 10, true);
     at = this.view.getUint32(at + 16, true);
     const decoder = new TextDecoder();
+    let packed = 0;
     for (let i = 0; i < count; i += 1) {
       if (this.view.getUint32(at, true) !== LISTED) throw new Error('damaged zip');
       const [name, extra, comment] = [28, 30, 32].map((k) => this.view.getUint16(at + k, true)) as [number, number, number];
@@ -39,6 +42,9 @@ export class Zip {
         size: this.view.getUint32(at + 24, true),
         start: this.view.getUint32(at + 42, true),
       });
+      // Files that share their bytes would be a hundred times what the archive weighs.
+      packed += this.view.getUint32(at + 20, true);
+      if (packed > bytes.length) throw new Error('damaged zip');
       at += 46 + name + extra + comment;
     }
   }
@@ -59,6 +65,7 @@ export class Zip {
     const from = entry.start + 30 + this.view.getUint16(entry.start + 26, true) + this.view.getUint16(entry.start + 28, true);
     const content = this.bytes.subarray(from, from + entry.packed);
     if (entry.method === 0) {
+      if (content.length > entry.size) throw new Error('larger than it says');
       if (content.length) take(content);
       return;
     }
@@ -72,11 +79,14 @@ export class Zip {
     });
     for (let at = 0; at < content.length; at += PIECE) {
       inflate.push(content.subarray(at, at + PIECE), at + PIECE >= content.length);
+      // What may follow is not part of the file.
+      if (given === entry.size) break;
     }
   }
 
   /** A whole file, for the small ones. */
   all(name: string): Uint8Array {
+    if (this.sizeOf(name) > SMALL) throw new Error('too large once unpacked');
     const pieces: Uint8Array[] = [];
     this.read(name, (piece) => pieces.push(piece.slice()));
     return join(pieces);

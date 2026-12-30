@@ -68,8 +68,27 @@ export const isPlain = ({ altKey, ctrlKey, metaKey, shiftKey }: MouseEvent): boo
   !(altKey || ctrlKey || metaKey || shiftKey);
 
 /** The secret of a one-time link, then out of the address bar and of the history. */
-export function takeSecret(): string {
-  const secret = window.location.hash.slice(1);
-  if (secret) window.history.replaceState(window.history.state, '', window.location.pathname);
-  return secret;
+export function takeSecret(router: { replace: (path: string) => Promise<unknown> }): string {
+  const { hash, pathname } = window.location;
+  if (hash) {
+    window.history.replaceState({ ...window.history.state, current: pathname }, '', pathname);
+    // The router remembers where it is, and writes that into the history when one leaves the page.
+    void router.replace(pathname);
+  }
+  return hash.slice(1);
+}
+
+/**
+ * An address, if it is a page of the application, or else its first page. The browser is asked, as it
+ * will follow it: "//example.com" and "/\\example.com" are another site.
+ */
+export function within(address: string): string {
+  const { origin } = window.location;
+  try {
+    const found = new URL(address, origin);
+    if (found.origin !== origin || found.pathname.startsWith('//')) return '/';
+    return found.pathname + found.search + found.hash;
+  } catch {
+    return '/';
+  }
 }

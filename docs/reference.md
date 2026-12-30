@@ -117,7 +117,8 @@ A [token](api.md#get-a-token) does what its owner may do, within its rights:
 | **Send files from a slicer** | Send files, and nothing else |
 
 None of them can invite someone, change or delete an account, choose a password, turn two-step sign-in on or off, nor make another token: this takes a
-browser. A token limited to one project only opens the addresses under `/projects/` of that project.
+browser. A token limited to one project only opens the addresses under `/projects/` of that project. It learns nothing of the others, such as a file
+that is already there, and does not change the price of an [item](projects.md#supplies) that they may take too.
 
 ## File formats
 
@@ -157,6 +158,7 @@ What Slicebook does with some of them:
 | Requests | 1200 in a minute, for one address or one token |
 | Wrong passwords or codes | 5 for a username, or for a public link from one address, then 15 minutes of waiting |
 | Checks of a password, a code or a link, for whoever is not signed in | 20 in a minute for one address |
+| Tries of the password of one public link, from everywhere | 100 in an hour |
 | Username | From 2 to 64 characters: letters without accents, digits and `. _ - @ +`. Capitals do not count |
 | Password | From 8 to 256 characters. No other rule: a weak one is shown, and not refused |
 | Title of a project | 120 characters |
@@ -171,12 +173,16 @@ What Slicebook does with some of them:
 | Of one item in a project | 9999 |
 | Objects of a build sheet | 99 |
 | Spools in one print | 32 |
-| An imported folder | 5000 files, subfolders included. The others stay where they are, and the list [says how many](library.md#import-folders) |
+| An imported folder | 5000 files, subfolders included, exported by Slicebook or not. The others stay where they are, and the list [says how many](library.md#import-folders) |
+| The `_slicebook.json` of an imported folder | 20 MB. Beyond that, the files come without their history |
 | A text that becomes a note when it is imported | 200 KB. A larger one is kept as a file |
 | Photos proposed from a 3MF | 24 |
+| Plates of a sliced file that have their picture | 100 |
+| Date of a print | From 1984 to 2100 |
+| An object that is drawn | One kilometre across, and 20 million triangles for a 3MF |
 | Drawing of a missing picture on a phone | Files up to 60 MB |
 | Largest number of downloads of a public link | 100000 |
-| Room that Slicebook leaves on a disk | 100 MB: a file that would need them is refused |
+| Room that Slicebook leaves on a disk | 100 MB: a file that would need them is refused, and so is a cleaned copy for a visitor |
 
 There is no limit on the number of projects, files, versions, accounts or printers.
 

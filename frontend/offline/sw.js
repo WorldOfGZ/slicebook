@@ -38,28 +38,40 @@ async function open(request) {
   return (await kept(PAGE)) ?? asked;
 }
 
-/** The shared files, in memory only: nothing is written on the device. */
-let shared = [];
-let given = () => undefined;
+const nothing = () => ({ key: '', files: [], over: () => undefined });
+/**
+ * The last files that were shared, in memory only: nothing is written on the device. Any site can send
+ * a form here, so they are only for the page that opened with them, whose address holds the key.
+ */
+let shared = nothing();
 
-async function receive(request) {
-  const form = await request.formData();
-  shared = form.getAll('files').filter((file) => file instanceof File && file.size);
-  return Response.redirect(`/?${SHARED.slice(1)}`, 303);
+function forget(key) {
+  if (shared.key !== key) return;
+  shared.over();
+  shared = nothing();
 }
 
 /** The browser may stop this script at any time, unless it knows that something is not over. */
-const hold = () =>
-  new Promise((resolve) => {
-    given = resolve;
-    setTimeout(resolve, HOLD);
+const hold = (key) =>
+  new Promise((over) => {
+    forget(shared.key);
+    shared = { key, files: [], over };
+    setTimeout(() => forget(key), HOLD);
   });
 
+async function receive(request, key) {
+  const form = await request.formData();
+  const files = form.getAll('files').filter((file) => file instanceof File && file.size);
+  // Others may have come while these were read.
+  if (shared.key === key) shared.files = files;
+  return Response.redirect(`/?${SHARED.slice(1)}=${key}`, 303);
+}
+
 function give({ data, ports }) {
-  if (data !== 'shared') return;
-  ports[0].postMessage(shared);
-  shared = [];
-  given();
+  if (typeof data?.shared !== 'string') return;
+  const own = data.shared !== '' && data.shared === shared.key;
+  ports[0].postMessage(own ? shared.files : []);
+  if (own) forget(data.shared);
 }
 
 self.addEventListener('message', give);
@@ -70,8 +82,9 @@ self.addEventListener('fetch', (event) => {
   const { origin, pathname } = new URL(request.url);
   if (origin !== self.location.origin) return;
   if (request.method === 'POST' && pathname === SHARED && request.mode === 'navigate') {
-    event.waitUntil(hold());
-    event.respondWith(receive(request));
+    const key = crypto.randomUUID();
+    event.waitUntil(hold(key));
+    event.respondWith(receive(request, key));
     return;
   }
   if (request.method !== 'GET') return;

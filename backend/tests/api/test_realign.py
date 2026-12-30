@@ -3,6 +3,7 @@
 import tarfile
 import uuid
 from collections.abc import Callable
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -23,7 +24,7 @@ from sqlalchemy import select
 
 from slicebook.core.config import get_settings
 from slicebook.core.database import get_engine, open_database, upgrade_database
-from slicebook.models import Setting
+from slicebook.models import Project, Setting
 from slicebook.services import backups, realign, upkeep
 
 
@@ -41,6 +42,10 @@ def go_back(admin: Browser) -> Callable[[], None]:
         with tarfile.open(copy / name) as archive:
             archive.extractall(settings.data_dir, filter="data")
         start()
+        # Nobody comes back with the key of that day.
+        assert admin.send("GET", "/me").status_code == 401
+        admin.http.cookies.clear()
+        assert admin.sign_in("owner").status_code == 200
 
     return put_back
 
@@ -261,3 +266,112 @@ def test_strange_folders_are_ignored(admin: Browser, go_back: Callable[[], None]
         "odd",
         "other",
     ]
+
+
+# A name that someone else got since
+
+
+def _shown(browser: Browser, project: dict[str, Any], photo: str) -> bytes:
+    answer = browser.send_raw(f"/projects/{project['id']}/photos/{photo}/content")
+    return answer.content if answer.status_code == 200 else b""
+
+
+def _created_before(project: dict[str, Any]) -> None:
+    """Two tests in the same second, and two projects have the same date in their history."""
+    with open_database() as db:
+        one = db.get_one(Project, uuid.UUID(project["id"]))
+        one.created_at -= timedelta(days=1)
+        db.commit()
+
+
+def _erase(browser: Browser, project: dict[str, Any]) -> None:
+    browser.send("DELETE", f"/projects/{project['id']}")
+    browser.send("DELETE", "/trash")
+
+
+def test_the_folder_of_someone_else_is_not_taken_for_the_old_one(
+    admin: Browser, go_back: Callable[[], None]
+) -> None:
+    """The title was free again, and another project has the same names inside."""
+    project = new_project(admin, "Vase")
+    _created_before(project)
+    add_version(admin, project)
+    photo = _photo(admin, project)
+    _copy(admin)
+    _erase(admin, project)
+    other = new_project(admin, "Vase")
+    assert other["folder"] == project["folder"]
+    add_version(admin, other, content=TALLER)
+    _photo(admin, other)
+    told = (folder(other) / "_slicebook.json").read_bytes()
+    go_back()
+    file = reload(admin, project)["files"][0]
+    path = f"/projects/{project['id']}/files/{file['id']}/versions/1/content"
+    assert admin.send("GET", path).json()["code"] == "file_missing"
+    assert _shown(admin, project, photo) == b""
+    # Whole, with its history, under a name of its own.
+    aside = folder(other).with_name("vase-2")
+    assert (aside / "bracket.stl" / "v001_bracket.stl").read_bytes() == TALLER
+    assert (aside / "_attachments" / "photo.jpg").is_file()
+    assert (aside / "_slicebook.json").read_bytes() == told
+
+
+def test_two_projects_that_exchanged_their_names(
+    admin: Browser, go_back: Callable[[], None]
+) -> None:
+    """Each one finds its own files, although both folders are there."""
+    first, second = new_project(admin, "Arm"), new_project(admin, "Base")
+    _created_before(first)
+    add_version(admin, first, "part.stl")
+    add_version(admin, second, "part.stl", TALLER)
+    _copy(admin)
+    for one, title in ((first, "Other"), (second, "Arm"), (first, "Base")):
+        assert admin.send("PATCH", f"/projects/{one['id']}", {"title": title}).status_code == 200
+    go_back()
+    assert (_content(admin, first), _content(admin, second)) == (CUBE, TALLER)
+
+
+def test_a_file_that_took_the_place_of_another_one_makes_room(
+    admin: Browser, go_back: Callable[[], None]
+) -> None:
+    """In the same project: what the database does not know keeps its content, not its name."""
+    project = new_project(admin)
+    file = add_version(admin, project).json()["id"]
+    photo = _photo(admin, project)
+    _copy(admin)
+    admin.send("DELETE", f"/projects/{project['id']}/files/{file}")
+    admin.send("DELETE", f"/projects/{project['id']}/photos/{photo}")
+    add_version(admin, project, content=TALLER)
+    _photo(admin, project, (50, 50))
+    go_back()
+    assert _content(admin, project) == CUBE
+    assert _shown(admin, project, photo).startswith(b"\xff\xd8")
+    inside = folder(project)
+    assert (inside / "bracket.stl" / "v001_bracket-2.stl").read_bytes() == TALLER
+    assert (inside / "_attachments" / "photo-2.jpg").is_file()
+
+
+def test_a_photo_erased_since_is_not_replaced(admin: Browser, go_back: Callable[[], None]) -> None:
+    """The only other photo with that name and those dimensions is in another project."""
+    project = new_project(admin)
+    add_version(admin, project)
+    photo = _photo(admin, project)
+    _copy(admin)
+    admin.send("DELETE", f"/projects/{project['id']}/photos/{photo}")
+    admin.send("DELETE", "/trash")
+    other = new_project(admin, "Vase")
+    _photo(admin, other)
+    go_back()
+    assert _shown(admin, project, photo) == b""
+    assert (folder(other) / "_attachments" / "photo.jpg").is_file()
+
+
+def test_a_damaged_file_stays_in_its_place(admin: Browser, go_back: Callable[[], None]) -> None:
+    """The check of the library says what happened to it."""
+    project = new_project(admin)
+    add_version(admin, project)
+    _copy(admin)
+    path = folder(project) / "bracket.stl" / "v001_bracket.stl"
+    path.write_bytes(b"cut")
+    go_back()
+    assert path.read_bytes() == b"cut"

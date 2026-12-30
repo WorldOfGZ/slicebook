@@ -18,7 +18,7 @@ from slicebook.core.config import get_settings
 from slicebook.core.database import open_database, upgrade_database
 from slicebook.core.errors import AppError
 from slicebook.models import Role, User
-from slicebook.services import accounts, backups, checkup, instance, links, two_step
+from slicebook.services import accounts, backups, checkup, instance, links
 from slicebook.services.setup import setup_code
 
 
@@ -59,7 +59,7 @@ def _new_password(username: str | None, two_step_off: bool) -> str:
     with open_database() as db:
         user = _account(db, username)
         if two_step_off and user.totp_secret:
-            two_step.turn_off(db, user, None)
+            accounts.give_up_two_step(db, user, None)
         _link, path = links.reset(db, None, user)
         address = instance.read(db).public_address
     where = "" if address else ", after the address of your instance"
@@ -72,7 +72,7 @@ def _two_step_off(username: str | None) -> str:
         user = _account(db, username)
         if not user.totp_secret:
             return f"Two-step sign-in is already off for {user.username}."
-        two_step.turn_off(db, user, None)
+        accounts.give_up_two_step(db, user, None)
     return f"Two-step sign-in is off for {user.username}: the password is enough. Turn it on again."
 
 

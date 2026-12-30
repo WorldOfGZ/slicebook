@@ -31,7 +31,7 @@ _ADDED = re.compile(
     re.IGNORECASE,
 )
 # What people add: "arm_v2".
-_VERSION = re.compile(r"[ ._-]+v(?:ersion)?[ ._-]?\d{1,3}$", re.IGNORECASE)
+_VERSION = re.compile(r"(?<![ ._-])[ ._-]+v(?:ersion)?[ ._-]?\d{1,3}$", re.IGNORECASE)
 _BETWEEN = re.compile(r"[\s._-]+")
 # Names that programs give when nobody did. They fit everything.
 _NOBODY = {
@@ -49,6 +49,9 @@ _NOBODY = {
     "\u7ec4\u5408\u4f53",
 }
 _SHORTEST = 3
+# As a file system allows. What a printer or a slicer sends can be as long as it wants, and is read
+# several times over.
+_LONGEST = 255
 
 
 @dataclass(frozen=True)
@@ -76,7 +79,7 @@ _KNOWN = (
 
 def bare(name: str) -> str:
     """What is left of a name without what slicers and people add to it, as it is written."""
-    name = unicodedata.normalize("NFC", name.rpartition("/")[2])
+    name = unicodedata.normalize("NFC", name.rpartition("/")[2][:_LONGEST])
     stem, extension = names.split(name)
     # "arm.stl" inside of "arm.stl_plate_1.gcode" is a name too.
     while extension:

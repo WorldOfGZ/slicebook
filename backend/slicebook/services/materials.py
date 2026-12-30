@@ -15,6 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from slicebook.integrations.contract import FilamentSource, Spool, material_name
+from slicebook.metadata.values import sane
 from slicebook.models import FileVersion, Print
 from slicebook.services import colors, integrations
 
@@ -103,12 +104,17 @@ def shelf(db: Session) -> Shelf:
 def sliced(details: dict[str, Any] | None) -> list[Plate]:
     """The plates that say what they take."""
     plates = (details or {}).get("plates", [])
-    return [plate for plate in plates if plate["seconds"] or weight(plate)]
+    return [plate for plate in plates if seconds(plate) or weight(plate)]
+
+
+def seconds(plate: Plate) -> int:
+    """How long it takes. A file that was read by an older version may say anything."""
+    return sane(plate["seconds"]) or 0
 
 
 def weight(plate: Plate) -> float:
     """In grams, from its filaments when it does not say it."""
-    return plate["grams"] or sum(one["grams"] or 0 for one in plate["filaments"])
+    return sane(plate["grams"]) or sum(sane(one["grams"]) or 0 for one in plate["filaments"])
 
 
 def of_plates(plates: Iterable[Plate]) -> list[Filament]:
@@ -124,7 +130,9 @@ def of_plates(plates: Iterable[Plate]) -> list[Filament]:
 
 def _of_plate(plate: Plate) -> list[Filament]:
     grams = weight(plate)
-    known = [Filament(one["grams"] or 0, one["type"], one["color"]) for one in plate["filaments"]]
+    known = [
+        Filament(sane(one["grams"]) or 0, one["type"], one["color"]) for one in plate["filaments"]
+    ]
     if used := [one for one in known if one.grams]:
         return share(grams, used)
     if not grams:
@@ -136,7 +144,10 @@ def _of_plate(plate: Plate) -> list[Filament]:
 def share(grams: float, filaments: Sequence[Filament]) -> list[Filament]:
     """A weight, in the same proportions. What is lost between two colours is part of it."""
     whole = sum(one.grams for one in filaments)
-    return [replace(one, grams=one.grams * grams / whole) for one in filaments]
+    if not 0 < whole < math.inf:
+        # So little that nothing is left once rounded: nobody can say which one gave more.
+        return [replace(one, grams=grams / len(filaments)) for one in filaments]
+    return [replace(one, grams=grams * (one.grams / whole)) for one in filaments]
 
 
 def not_given(entry: Print, grams: float, details: dict[str, Any] | None) -> list[Filament]:

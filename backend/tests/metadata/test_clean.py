@@ -141,11 +141,130 @@ def test_meshes_lose_their_free_text(tmp_path: Path) -> None:
     triangles = (1).to_bytes(4, "little") + b"\1" * 50
     header = b"made by somebody".ljust(80, b" ")
     assert _clean(tmp_path, ".stl", header + triangles) == b"\0" * 80 + triangles
+    # What a program wrote after the last triangle.
+    behind = b"made by somebody"
+    assert _clean(tmp_path, ".stl", header + triangles + behind) == b"\0" * 80 + triangles
     text = _clean(tmp_path, ".stl", CUBE)
     assert b"cube" not in text
     assert text.startswith(b"solid\nfacet normal 0 0 1")
+    mesh = (
+        b"solid\r\n FACET normal -nan(ind) 1.#QNAN0 1E-05\r\n\r\n vertex +.5 -1e+3 0\r\nendsolid\n"
+    )
+    said = mesh.replace(b"\r\n\r\n", b"\r\n; somebody\r\nmade by somebody 12\r\n\r\n") + b"somebody"
+    assert _clean(tmp_path, ".stl", said) == mesh.replace(b"solid\r\n", b"solid\n")
     obj = b"# somebody\nmtllib C:\\home\\a.mtl\no my part\nv 0 0 0\nf 1 1 1\n"
     assert _clean(tmp_path, ".obj", obj) == b"v 0 0 0\nf 1 1 1\n"
+
+
+# What slicers keep of a computer and of its owner, next to what makes the print.
+HOME = "C:\\Users\\somebody\\"
+PRINTER_NOTES = "Kept by somebody\\nPRINTER_VENDOR_PRUSA3D\\nPRINTER_MODEL_MK3S"
+AT_HOME = {
+    "bed_custom_texture": f"{HOME}bed.svg",
+    "bed_custom_model": "/home/somebody/bed.stl",
+    "printer_notes": PRINTER_NOTES,
+    "filament_notes": "bought by somebody",
+    "notes": "for somebody",
+    # Not known here: it only looks like a place on a computer.
+    "something_new": f"{HOME}new.bin",
+    "something_else": "/Users/somebody/else.bin",
+    "layer_height": "0.2",
+}
+
+
+def _settings_of(cleaned: bytes) -> None:
+    assert b"somebody" not in cleaned.lower()
+    assert b"bed." not in cleaned
+    for kept in (b"new.bin", b"else.bin", b"0.2", b"PRINTER_VENDOR_PRUSA3D", b"PRINTER_MODEL_MK3S"):
+        assert kept in cleaned
+
+
+def test_the_folders_and_the_notes_of_a_gcode_stay_home(tmp_path: Path) -> None:
+    """And so does the profile that Cura writes at its end."""
+    lines = [f"; {name} = {value}\n" for name, value in AT_HOME.items()]
+    cura = ';SETTING_3 {"global_quality": "[general]\\nname = Profile of somebody"}\n'
+    sent = "".join([*lines, "G1 X1\n", cura, cura]).encode()
+    cleaned = _clean(tmp_path, ".gcode", sent)
+    _settings_of(cleaned)
+    assert cleaned.endswith(b"G1 X1\n")
+
+
+def test_the_folders_and_the_notes_of_a_project_stay_home(tmp_path: Path) -> None:
+    """Whether its settings are written as JSON, as lines, or in the parts of an object."""
+    lines = "".join(f"; {name} = {value}\n" for name, value in AT_HOME.items())
+    lists = {**AT_HOME, "filament_notes": ["bought by somebody"], "a_list": [f"{HOME}one", 1]}
+    drawn = (
+        f'<volume><slic3rpe:shape filepath="{HOME}arm.svg" filepath3mf="3D/arm.svg"/>'
+        "<a at='/home/somebody/b.stl' type=\"/3D/x.model\"/></volume>"
+    )
+    sent = archive(
+        **{
+            "Metadata/Slic3r_PE.config": lines.encode(),
+            "Metadata/project_settings.config": json.dumps(lists).encode(),
+            "Metadata/Slic3r_PE_model.config": drawn.encode(),
+        }
+    )
+    with zipfile.ZipFile(io.BytesIO(_clean(tmp_path, ".3mf", sent))) as cleaned:
+        _settings_of(cleaned.read("Metadata/Slic3r_PE.config"))
+        settings = cleaned.read("Metadata/project_settings.config")
+        _settings_of(settings)
+        assert json.loads(settings)["a_list"] == ["one", 1]
+        shape = cleaned.read("Metadata/Slic3r_PE_model.config")
+    assert shape == (
+        b'<volume><slic3rpe:shape filepath="arm.svg" filepath3mf="3D/arm.svg"/>'
+        b"<a at='b.stl' type=\"/3D/x.model\"/></volume>"
+    )
+
+
+def test_a_project_only_gives_what_is_understood(tmp_path: Path) -> None:
+    """Cura keeps whole profiles next to the model, and others may keep anything."""
+    needed = {
+        "[Content_Types].xml": b"<Types/>",
+        "_rels/.rels": b"<Relationships/>",
+        "3D/_rels/3dmodel.model.rels": b"<Relationships/>",
+        "3D/3dmodel.model": b"<model></model>",
+        "Metadata/plate_1.json": b"{}",
+        "Metadata/filament_sequence.json": b"{}",
+        "Metadata/Prusa_Slicer_custom_gcode_per_print_z.xml": b"<custom/>",
+        "Metadata/Slic3r_PE_layer_heights_profile.txt": b"object_id=1|0;0.2",
+        "Metadata/cut_information.xml": b"<objects/>",
+    }
+    others = {
+        "Cura/somebody.inst.cfg": b"[general]\nname = somebody",
+        "Cura/somebody.global.cfg": b"somebody",
+        "Metadata/SliceMetadata.json": b"somebody",
+        "Metadata/plate_1.gcode.md5": b"somebody",
+        "3D/arm.svg": b"<svg><metadata>somebody</metadata></svg>",
+        "3D/Textures/photo.png": b"not a picture, somebody",
+        "somebody.docx": b"somebody",
+    }
+    with zipfile.ZipFile(
+        io.BytesIO(_clean(tmp_path, ".3mf", archive(**needed, **others)))
+    ) as cleaned:
+        entries = {name: cleaned.read(name) for name in cleaned.namelist()}
+    assert b"somebody" not in b"".join(entries.values())
+    assert not any("somebody" in name for name in entries)
+    assert needed.items() <= entries.items()
+
+
+@pytest.mark.parametrize(("kind", "compression"), [(0, 2), (2, 3), (4, 9), (7, 0)])
+def test_a_block_that_cannot_be_read_is_not_given(
+    tmp_path: Path, kind: int, compression: int
+) -> None:
+    """Its settings may name anyone: a binary G-code can be packed in several ways."""
+    data = b"print_host=somebody"
+    block = struct.pack("<HHI", kind, compression, len(data))
+    block += struct.pack("<I", len(data)) if compression else b""
+    content = struct.pack("<4sIH", b"GCDE", 1, 0) + block + b"\0\0" + data
+    with pytest.raises(ValueError, match="another way"):
+        _clean(tmp_path, ".bgcode", content)
+
+
+def test_the_folders_and_the_notes_of_a_binary_gcode_stay_home(tmp_path: Path) -> None:
+    """In each of its blocks of settings."""
+    data = "\n".join(f"{name}={value}" for name, value in AT_HOME.items()).encode()
+    block = struct.pack("<HHI", 2, 0, len(data)) + b"\0\0" + data
+    _settings_of(_clean(tmp_path, ".bgcode", struct.pack("<4sIH", b"GCDE", 1, 0) + block))
 
 
 def test_binary_gcode_keeps_right_sums(tmp_path: Path) -> None:
@@ -199,6 +318,17 @@ def test_a_name_goes_however_it_is_written(tmp_path: Path) -> None:
             assert kept.endswith(b'<metadata name="Title">Arm</metadata></model>')
     with pytest.raises(ValueError, match="another way"):
         _clean(tmp_path, ".3mf", archive(**{"3D/3dmodel.model": "<model/>".encode("utf-16")}))
+
+
+def test_a_name_that_never_ends_is_not_read_for_ever(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """All of it would be kept in memory, and gone through again with each piece."""
+    monkeypatch.setattr(clean, "_BLOCK", 1000)
+    monkeypatch.setattr(clean, "_LONGEST_METADATA", 5000)
+    model = '<model><metadata name="Designer">' + "Somebody " * 2000
+    with pytest.raises(ValueError, match="without an end"):
+        _clean(tmp_path, ".3mf", archive(**{"3D/3dmodel.model": model.encode()}))
 
 
 @pytest.mark.parametrize("block", [1, 50, 64, 1000])
@@ -373,3 +503,15 @@ def test_what_is_no_photo_is_refused(tmp_path: Path, extension: str, content: by
     """Nobody can say what it holds, so a link does not give it."""
     with pytest.raises(ValueError, match="not a photo"):
         _clean(tmp_path, extension, content)
+
+
+@pytest.mark.parametrize("before", [b"\xff", b"\xff" * 9])
+def test_a_photo_with_a_strange_start_says_nothing_more(tmp_path: Path, before: bytes) -> None:
+    """The standard allows bytes that mean nothing before a segment, and segments nobody knows."""
+    content = personal_photo("JPEG")
+    at = content.index(b"\xff\xe1")
+    unknown = b"\xff\xf5\x00\x0aSomebody"
+    padded = content[:at] + unknown + before + content[at:]
+    cleaned = _clean(tmp_path, ".jpg", padded)
+    assert cleaned == _clean(tmp_path, ".jpg", content)
+    assert b"Somebody" not in cleaned

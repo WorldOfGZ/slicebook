@@ -5,12 +5,12 @@ has checked the proposal. Files are copied, and the originals only go away when 
 A folder that Slicebook exported comes back with its history.
 """
 
-import json
 import os
 import re
 import uuid
 from collections import defaultdict
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -19,7 +19,9 @@ from threading import Lock, Thread
 from typing import Annotated, Any, Literal, Self
 
 from pydantic import (
+    AfterValidator,
     BaseModel,
+    BeforeValidator,
     ConfigDict,
     Field,
     StringConstraints,
@@ -28,6 +30,7 @@ from pydantic import (
 )
 from sqlalchemy.orm import Session
 
+from slicebook.core import untrusted
 from slicebook.core.database import open_database
 from slicebook.core.errors import AppError, ErrorCode
 from slicebook.core.logging import get_logger
@@ -39,7 +42,7 @@ from slicebook.models import (
     FileRole,
     FileVersion,
     Project,
-    ProjectFile,
+    ProjectLink,
     ProjectStatus,
     Result,
     User,
@@ -56,6 +59,8 @@ _MOST = 5000
 _NOTES = {".md", ".txt"}
 _PHOTOS = {".jpg", ".jpeg", ".png", ".webp"}
 _LONGEST_NOTE = 200_000
+# In bytes. The history of hundreds of versions, with all that their slicers said, takes a few MB.
+_LONGEST_HISTORY = 20 * 1024 * 1024
 _IGNORED = {"thumbs.db", "desktop.ini"}
 # "arm_v2", "arm v3", "arm-version 4": what people write when they have no versions.
 _NUMBERED = re.compile(r"^(?P<base>.*[^ _.-])[ _.-]+(?:v|version ?)(?P<number>\d{1,3})$", re.I)
@@ -108,6 +113,7 @@ class _Plan:
     missing: list[str] = field(default_factory=list)
     # How many files are past the most that one project takes.
     beyond: int = 0
+    given: names.Given = field(default_factory=names.Given)
     manifest: _Manifest | None = None
     # Exported by a newer Slicebook, which writes things that would be lost here.
     newer: bool = False
@@ -154,31 +160,47 @@ class _Known(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
 
+def _first(most: int) -> BeforeValidator:
+    """The start of a list. Nobody has so many: what comes after is there to keep a server busy."""
+    return BeforeValidator(lambda value: value[:most] if isinstance(value, list) else value)
+
+
 type _Text = Annotated[str, StringConstraints(max_length=5000)]
 type _Name = Annotated[str, StringConstraints(min_length=1, max_length=255)]
+# Of a version. The database has a limit too, that would only be met halfway.
+type _Number = Annotated[int, Field(ge=0, le=1_000_000)]
+
+
+def _plausible(moment: datetime) -> datetime:
+    """A date that everyone's statistics can start from, or end with."""
+    known = moment if moment.tzinfo else moment.replace(tzinfo=UTC)
+    return min(max(known, prints.EARLIEST), prints.LATEST)
+
+
+type _Moment = Annotated[datetime, AfterValidator(_plausible)]
 
 
 class _Source(_Known):
     name: _Name
-    number: int
+    number: _Number
 
 
 class _Version(_Known):
-    number: int
+    number: _Number
     file: _Name
     comment: _Text = ""
     sent_as: _Name | None = None
     side: Side = 0
-    created_at: datetime | None = None
+    created_at: _Moment | None = None
     sha256: str | None = None
-    sources: list[_Source] = []
+    sources: Annotated[list[_Source], _first(200)] = []
 
 
 class _File(_Known):
     name: _Name
     role: FileRole | None = None
     color: str | None = None
-    good: int | None = None
+    good: _Number | None = None
     quantity: Annotated[int, Field(ge=0, le=999)] = 1
     yields: Annotated[int, Field(ge=1, le=999)] = 1
     versions: list[_Version] = []
@@ -250,10 +272,10 @@ class _FilamentCost(_Known):
 class _Cost(_Known):
     total: _Amount
     currency: Annotated[str, StringConstraints(pattern=r"^[A-Z]{3}$")]
-    parts: dict[_Name, _Amount] = {}
-    basis: dict[_Name, _Amount] = {}
+    parts: Annotated[dict[_Name, _Amount], Field(max_length=50)] = {}
+    basis: Annotated[dict[_Name, _Amount], Field(max_length=50)] = {}
     sale: _Sale | None = None
-    filaments: list[_FilamentCost] = []
+    filaments: Annotated[list[_FilamentCost], _first(100)] = []
     printer: Annotated[str, StringConstraints(max_length=100)] | None = None
 
     @model_validator(mode="after")
@@ -272,22 +294,36 @@ class _FailedPiece(_Known):
     name: Annotated[str, StringConstraints(max_length=100)] = ""
 
 
+def _within(most: float) -> BeforeValidator:
+    """The limits of the API. Out of them, a number says nothing, and the rest of the print does."""
+
+    def look(value: object) -> object:
+        return value if not isinstance(value, (int, float)) or 0 < value <= most else None
+
+    return BeforeValidator(look)
+
+
+type _Plate = Annotated[int | None, _within(1000)]
+type _Seconds = Annotated[int | None, _within(10_000_000)]
+type _Grams = Annotated[float | None, _within(100_000)]
+
+
 class _Print(_Known):
-    printed_at: datetime
+    printed_at: _Moment
     result: Result
     cause: Cause | None = None
     file: str | None = None
-    number: int | None = None
-    plate: int | None = None
+    number: _Number | None = None
+    plate: _Plate = None
     printer: Annotated[str, StringConstraints(max_length=100)] = ""
-    seconds: int | None = None
-    grams: float | None = None
-    failed_pieces: list[_FailedPiece] = []
+    seconds: _Seconds = None
+    grams: _Grams = None
+    failed_pieces: Annotated[list[_FailedPiece], _first(200)] = []
     lost: _Amount | None = None
     notes: _Text = ""
-    spools: list[_Spool] = []
+    spools: Annotated[list[_Spool], _first(100)] = []
     cost: _Cost | None = None
-    photos: list[str] = []
+    photos: Annotated[list[str], _first(200)] = []
 
 
 class _Cover(_Known):
@@ -300,7 +336,7 @@ class _Manifest(_Known):
     title: Annotated[str, StringConstraints(min_length=1, max_length=120)]
     description: _Text = ""
     status: ProjectStatus = ProjectStatus.ACTIVE
-    tags: list[Annotated[str, StringConstraints(max_length=40)]] = []
+    tags: Annotated[list[Annotated[str, StringConstraints(max_length=40)]], _first(20)] = []
     designer: Annotated[str, StringConstraints(max_length=120)] = ""
     license: Annotated[str, StringConstraints(max_length=80)] = ""
     origin: Annotated[str, StringConstraints(max_length=2000, pattern=r"^(https?://\S+)?$")] = ""
@@ -308,9 +344,9 @@ class _Manifest(_Known):
     files: list[_File] = []
     notes: list[_Document] = []
     photos: list[_Document] = []
-    links: list[_Link] = []
-    hardware: list[_Hardware] = []
-    prints: list[_Print] = []
+    links: Annotated[list[_Link], _first(500)] = []
+    hardware: Annotated[list[_Hardware], _first(500)] = []
+    prints: Annotated[list[_Print], _first(5000)] = []
 
 
 # Looking at what waits
@@ -327,7 +363,17 @@ def look() -> list[Candidate]:
 
 
 def _plain_folder(path: Path) -> bool:
-    return path.is_dir() and not path.is_symlink() and not path.name.startswith(".")
+    return (
+        path.is_dir()
+        and not path.is_symlink()
+        and not path.name.startswith(".")
+        # A name that this system cannot read is not one that a browser could show, or ask for.
+        and _readable(path.name) == path.name
+    )
+
+
+def _readable(name: str) -> str:
+    return name.encode(errors="replace").decode()
 
 
 def _glimpse(folder: Path) -> Candidate | None:
@@ -382,8 +428,11 @@ def _about(folder: Path) -> Any:
     path = folder / library.MANIFEST
     if not path.is_file() or path.is_symlink():
         return None
+    if path.stat().st_size > _LONGEST_HISTORY:
+        logger.warning("the history of a folder is too long to be read")
+        return None
     try:
-        return json.loads(path.read_bytes())
+        return untrusted.loads(path.read_bytes())
     except ValueError:
         return None
 
@@ -395,11 +444,21 @@ def _format(about: Any) -> int:
 
 def _exported(folder: Path, manifest: _Manifest) -> _Plan:
     plan = _Plan(manifest=manifest)
+    root, count, taken = folder.resolve(), 0, set[Path]()
 
     def inside(*parts: str) -> Path | None:
-        """A file that the manifest names, if it is really in the folder."""
+        """A file that the manifest names, if it is really in the folder. Each one is taken once."""
+        nonlocal count
+        count += 1
+        if count > _MOST:
+            plan.beyond += 1
+            return None
         path = folder.joinpath(*parts)
-        if path.is_file() and path.resolve().is_relative_to(folder.resolve()):
+        real = path.resolve()
+        if path.is_file() and real.is_relative_to(root):
+            if real in taken:
+                return None
+            taken.add(real)
             return path
         plan.missing.append("/".join(parts))
         return None
@@ -482,18 +541,19 @@ def _group(folder: Path, plan: _Plan, copies: list[tuple[int, Path]]) -> None:
         # Two folders may hold the same name: the folder tells them apart.
         parents = first.relative_to(folder).parts[:-1]
         name = names.clean(name, "file")
-        known = {names.key(one) for one in plan.files}
-        if names.key(name) in known and parents:
+        if plan.given.has(name) and parents:
             name = names.clean("-".join((*parents, name)), "file")
-        name = names.free(name, lambda one: names.key(one) in {names.key(n) for n in plan.files})
-        plan.files[name] = [
-            _Copy(
-                path,
-                sent_as=path.name,
-                created_at=datetime.fromtimestamp(path.stat().st_mtime, UTC),
-            )
+        plan.files[plan.given.give(name)] = [
+            _Copy(path, sent_as=_readable(path.name), created_at=_dated(path))
             for _number, path in group
         ]
+
+
+def _dated(path: Path) -> datetime | None:
+    """When a file was changed, unless its archive said something that is not a date."""
+    with suppress(ValueError, OverflowError, OSError):
+        return _plausible(datetime.fromtimestamp(path.stat().st_mtime, UTC))
+    return None
 
 
 # Doing it
@@ -553,6 +613,8 @@ def _import(  # noqa: PLR0913 - what was asked
     )
     job.project_id = project.id
     taken: list[Path] = []
+    # What is not as it was exported may be all that is left of it.
+    doubtful: set[Path] = set()
 
     def attempt(path: Path, work: Callable[[], object]) -> None:
         """Leave aside what cannot be taken, and go on."""
@@ -562,13 +624,14 @@ def _import(  # noqa: PLR0913 - what was asked
         except AppError as exc:
             if exc.code in {ErrorCode.DISK_FULL, ErrorCode.LIBRARY_UNAVAILABLE}:
                 raise
-            job.left.append(path.relative_to(folder).as_posix())
+            job.left.append(_readable(path.relative_to(folder).as_posix()))
         job.done += 1
 
     def bring(copy: _Copy, label: files.Label) -> None:
         version = files.adopt(db, project.id, user, copy.path, label).versions[-1]
         if copy.sha256 and copy.sha256 != version.sha256:
-            job.changed.append(copy.path.relative_to(folder).as_posix())
+            job.changed.append(_readable(copy.path.relative_to(folder).as_posix()))
+            doubtful.add(copy.path)
 
     for name, copies in plan.files.items():
         for copy in copies:
@@ -577,11 +640,11 @@ def _import(  # noqa: PLR0913 - what was asked
             )
             attempt(copy.path, lambda c=copy, k=label: bring(c, k))
     for note_title, path in plan.notes:
-        text = path.read_bytes().decode(errors="replace")
-        attempt(
-            path,
-            lambda t=note_title, x=text: notes.add(db, project.id, user, t.strip() or "Note", x),
-        )
+
+        def write(at: Path = path, words: str = note_title) -> None:
+            notes.add(db, project.id, user, words.strip() or "Note", _note(at))
+
+        attempt(path, write)
     kept: dict[str, uuid.UUID] = {}
     for caption, path, framing in plan.photos:
 
@@ -594,23 +657,44 @@ def _import(  # noqa: PLR0913 - what was asked
         # A price that nobody had given may be the one of other projects.
         changes.catch_up(db)
     if remove:
-        # What is not as it was exported may be all that is left of it.
-        doubtful = {folder / name for name in job.changed}
-        _remove(folder, [path for path in taken if path not in doubtful])
+        done = [path for path in taken if path not in doubtful]
+        # The files that stay need their history.
+        _remove(folder, done if plan.beyond else [*done, folder / library.MANIFEST])
+
+
+def _note(path: Path) -> str:
+    """The text of a note, of a size that can be written here."""
+    # In UTF-8, a character takes four bytes at most.
+    if path.stat().st_size <= 4 * _LONGEST_NOTE:
+        text = path.read_bytes().decode(errors="replace")
+        if len(text) <= _LONGEST_NOTE:
+            return text
+    raise AppError(ErrorCode.TOO_LARGE, "Longer than a note can be", 413)
 
 
 def _bring_history(
     db: Session, project_id: uuid.UUID, user: User, about: _Manifest, kept: dict[str, uuid.UUID]
 ) -> None:
     """What an export knows beyond its files: roles, colours, origins, links, tags, prints..."""
-    for link in about.links:
-        notes.add_link(db, project_id, user, link.title, link.url)
     with changes.to(db, project_id) as project:
         # First: nothing may be waiting to be saved.
         _bring_hardware(db, project, user, about.hardware)
+        project.links += [
+            ProjectLink(title=link.title, url=link.url, created_by=user.id) for link in about.links
+        ]
         project.tags = projects.clean_tags(about.tags)
         projects.name(project, projects.Credit(about.designer, about.license, about.origin))
         found = {names.key(file.name): file for file in project.files}
+        versions = {
+            (known, version.number): version
+            for known, file in found.items()
+            for version in file.versions
+        }
+        photos_by_id = {photo.id: photo for photo in project.photos}
+
+        def version_of(name: str | None, number: int | None) -> FileVersion | None:
+            return versions.get((names.key(name), number)) if name and number else None
+
         for described in about.files:
             file = found.get(names.key(names.clean(described.name, "file")))
             if file is None:
@@ -618,56 +702,42 @@ def _bring_history(
             file.role = described.role or file.role
             if described.color and re.fullmatch("#[0-9a-f]{6}", described.color):
                 file.color = described.color
-            good = _version(found, file.name, described.good)
+            good = version_of(file.name, described.good)
             file.good = good.number if good else None
             file.quantity = described.quantity
             file.yields = described.yields if described.quantity == 1 else 1
-            for version in described.versions:
-                _trace(found, file, version)
+            for one in described.versions:
+                if version := version_of(file.name, one.number):
+                    origins = (version_of(source.name, source.number) for source in one.sources)
+                    version.sources = [str(origin.id) for origin in origins if origin]
+                    version.side = one.side
             if about.cover and about.cover.file == described.name:
                 project.cover = file.id
         if about.cover and about.cover.photo:
             project.cover = kept.get(about.cover.photo)
         for one in about.prints:
-            printed = _version(found, one.file, one.number)
+            printed = version_of(one.file, one.number)
             entry = prints.restore(
                 project, user, one.model_dump(exclude={"file", "photos", "spools"})
             )
             entry.spools = [spools.imported(used.model_dump()) for used in one.spools]
             entry.file_name = one.file[:120] if one.file else None
             entry.version_id = printed.id if printed else None
-            for photo in project.photos:
-                if photo.id in {kept.get(name) for name in one.photos}:
+            for name in one.photos:
+                if photo := photos_by_id.get(kept.get(name, uuid.UUID(int=0))):
                     photo.print_id = entry.id
 
 
 def _bring_hardware(
-    db: Session, project: Project, user: User, hardware: Iterable[_Hardware]
+    db: Session, project: Project, user: User, hardware: Sequence[_Hardware]
 ) -> None:
     """Its articles are the ones that have the same names here."""
+    described = [articles.Described(**one.model_dump(exclude={"quantity"})) for one in hardware]
     with articles.alone():
-        for one in hardware:
-            described = articles.Described(**one.model_dump(exclude={"quantity"}))
-            article = articles.pick(db, user.id, described)
+        found = articles.pick_all(db, user.id, described)
+        for one, article in zip(hardware, found, strict=True):
             articles.need(project, article, one.quantity, user.id)
         db.commit()
-
-
-def _version(
-    found: dict[str, ProjectFile], name: str | None, number: int | None
-) -> FileVersion | None:
-    file = found.get(names.key(name)) if name else None
-    versions = file.versions if file else []
-    return next((version for version in versions if version.number == number), None)
-
-
-def _trace(found: dict[str, ProjectFile], file: ProjectFile, described: _Version) -> None:
-    version = _version(found, file.name, described.number)
-    if version is None:
-        return
-    origins = (_version(found, source.name, source.number) for source in described.sources)
-    version.sources = [str(origin.id) for origin in origins if origin]
-    version.side = described.side
 
 
 def _remove(folder: Path, taken: list[Path]) -> None:
@@ -675,7 +745,6 @@ def _remove(folder: Path, taken: list[Path]) -> None:
     with disk.reported():
         for path in taken:
             path.unlink(missing_ok=True)
-        (folder / library.MANIFEST).unlink(missing_ok=True)
         for root, _folders, _files in os.walk(folder, topdown=False):
             if not any(Path(root).iterdir()):
                 Path(root).rmdir()

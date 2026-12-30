@@ -6,7 +6,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from slicebook.core.config import get_settings
-from slicebook.storage import disk
+from slicebook.storage import disk, locks
 
 # How long an upload that stopped can still go on.
 LIFETIME = timedelta(days=1)
@@ -22,7 +22,9 @@ def start(key: uuid.UUID, size: int) -> None:
     settings = get_settings()
     with disk.reported():
         settings.uploads_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
-        disk.check_room(settings.uploads_dir, size)
+        # On a single disk it is there twice for a moment: sent, then copied to its project.
+        same = settings.uploads_dir.stat().st_dev == settings.library_dir.stat().st_dev
+        disk.check_room(settings.uploads_dir, 2 * size if same else size)
         disk.check_room(settings.library_dir, size)
         path(key).touch(mode=0o600, exist_ok=False)
 
@@ -34,9 +36,15 @@ def received(key: uuid.UUID) -> int:
 
 
 def append(key: uuid.UUID, piece: bytes) -> None:
-    """Add a piece at the end."""
-    with disk.reported(), path(key).open("ab") as file:
-        file.write(piece)
+    """Add a piece at the end, if the disk still has room for it.
+
+    What other uploads announced is not kept for them: anyone could then announce the whole disk
+    and send nothing.
+    """
+    with locks.held(locks.PIECES), disk.reported():
+        disk.check_room(get_settings().uploads_dir, len(piece))
+        with path(key).open("ab") as file:
+            file.write(piece)
 
 
 def delete(key: uuid.UUID) -> None:

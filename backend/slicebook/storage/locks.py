@@ -12,6 +12,8 @@ LIBRARY = uuid.UUID(int=0)
 ACCOUNTS = uuid.UUID(int=2)
 # For the articles that projects share. It may be taken with a project held, and never before one.
 ARTICLES = uuid.UUID(int=3)
+# For the pieces that are written to the disk of the database, each one after a look at its room.
+PIECES = uuid.UUID(int=4)
 
 _guard = Lock()
 _locks: WeakValueDictionary[uuid.UUID, Lock] = WeakValueDictionary()

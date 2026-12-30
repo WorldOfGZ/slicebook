@@ -16,7 +16,7 @@ from slicebook.schemas.accounts import (
     LinkRequest,
     NewLink,
 )
-from slicebook.services import accounts, links, two_step
+from slicebook.services import accounts, links
 
 router = APIRouter(tags=["users"])
 _DONE = status.HTTP_204_NO_CONTENT
@@ -68,7 +68,7 @@ def export_user(db: Db, caller: AdminConfirmedDep, user_id: uuid.UUID) -> Accoun
 @router.delete("/users/{user_id}/two-step", operation_id="turnUserTwoStepOff", status_code=_DONE)
 def turn_user_two_step_off(db: Db, caller: AdminConfirmedDep, user_id: uuid.UUID) -> None:
     """Turn two-step sign-in off for someone who lost their phone and their recovery codes."""
-    two_step.turn_off(db, accounts.get(db, user_id), caller.user)
+    accounts.give_up_two_step(db, accounts.get(db, user_id), caller.user)
 
 
 @router.get("/links", operation_id="listLinks")

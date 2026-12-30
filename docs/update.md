@@ -61,7 +61,8 @@ rm -f data/slicebook.db-wal data/slicebook.db-shm
 gunzip -c data/backups/slicebook-20261222-154024-0010.db.gz > data/slicebook.db
 ```
 
-Use the name of your own copy. Then ask for the old version in `compose.yaml`, for example
+Use the name of your own copy. Everyone signs in again after that, and what was withdrawn since, such as an API token, has to
+be [withdrawn again](backup.md#on-the-same-machine). Then ask for the old version in `compose.yaml`, for example
 `ghcr.io/worldofgz/slicebook:0.1.2`, and:
 
 ```bash

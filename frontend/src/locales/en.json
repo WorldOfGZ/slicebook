@@ -85,7 +85,8 @@
       "token_created": "Token created",
       "token_revoked": "Token revoked",
       "two_step_off": "Two-step sign-in turned off",
-      "two_step_on": "Two-step sign-in turned on"
+      "two_step_on": "Two-step sign-in turned on",
+      "username_changed": "Username changed"
     },
     "details": {
       "admin": "administrator",
@@ -1715,7 +1716,7 @@
     "code": "Code shown by the application",
     "codes": "Recovery codes",
     "codes_saved": "I saved them",
-    "codes_text": "Without your phone, each of these codes lets you in once. Keep them somewhere other than your phone: they are shown only now.",
+    "codes_text": "Your other browsers are signed out. Without your phone, each of these codes lets you in once. Keep them somewhere other than your phone: they are shown only now.",
     "codes_title": "Save your recovery codes",
     "disable": "Turn off",
     "enable": "Turn on",
@@ -1728,7 +1729,7 @@
     "scan": "Scan this code with an authenticator application (Aegis, 2FAS, Google Authenticator...), then type the code it shows.",
     "title": "Two-step sign-in",
     "turn_off": "Turn off two-step sign-in",
-    "turn_off_text": "Your password alone will be enough to sign in.",
+    "turn_off_text": "Your password alone will be enough to sign in. Your other browsers are signed out.",
     "turn_on": "Turn on two-step sign-in"
   },
   "undrawn": {
@@ -1801,8 +1802,10 @@
   },
   "waiting": {
     "as_version": "Version {number} of {file}, in {project}",
+    "as_version_theirs": "Version {number} of {file}, in {project}, made by someone else",
     "drop": "Drop your files here, and choose their project later",
     "in_project": "In {project}",
+    "in_project_theirs": "In {project}, made by someone else",
     "known": "You already have it:",
     "lost": "{name} did not arrive. {reason}",
     "more": "Show the other one | Show the {n} others",

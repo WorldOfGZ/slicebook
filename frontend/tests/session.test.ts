@@ -1,10 +1,11 @@
 import { DOMWrapper, flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createRouter, createWebHistory } from 'vue-router';
 
 import { api, ApiFailure, connection, unwrap } from '@/api/client';
 import App from '@/App.vue';
-import { connection as howItCame, copyField, takeSecret } from '@/browser';
+import { connection as howItCame, copyField, takeSecret, within } from '@/browser';
 import { redirect, router } from '@/router';
 import { useSession } from '@/stores/session';
 
@@ -298,11 +299,39 @@ describe('browser', () => {
     expect(howItCame({ protocol, hostname })).toBe(expected);
   });
 
-  it('takes the secret out of the address bar', () => {
+  it('takes the secret out of the address bar at once', () => {
     window.history.replaceState(null, '', '/join#s3cret');
-    expect(takeSecret()).toBe('s3cret');
+    const replace = vi.fn(async () => undefined);
+    expect(takeSecret({ replace })).toBe('s3cret');
     expect(window.location.href).not.toContain('s3cret');
-    expect(takeSecret()).toBe('');
+    expect(takeSecret({ replace })).toBe('');
+    expect(replace).toHaveBeenCalledExactlyOnceWith('/join');
+  });
+
+  it('takes the secret out of the history too', async () => {
+    window.history.replaceState(null, '', '/join#s3cret');
+    const pages = ['/join', '/sign-in'].map((path) => ({ path, component: { render: () => null } }));
+    const own = createRouter({ history: createWebHistory(), routes: pages });
+    await own.push('/join#s3cret');
+    expect(takeSecret(own)).toBe('s3cret');
+    await flushPromises();
+    // The router writes the address of the page back into the history when one leaves it.
+    const written = vi.spyOn(window.history, 'replaceState');
+    await own.push('/sign-in');
+    expect(JSON.stringify([written.mock.calls, window.history.state])).not.toContain('s3cret');
+  });
+
+  it.each([
+    ['/projects?tag=lamp#top', '/projects?tag=lamp#top'],
+    ['//example.com/a', '/'],
+    ['/\\example.com/a', '/'],
+    ['/a/..//example.com', '/'],
+    ['/\t/example.com', '/'],
+    ['https://example.com/', '/'],
+    ['javascript:alert(1)', '/'],
+    ['http://[', '/'],
+  ])('goes on to %s only if it is here', (address, expected) => {
+    expect(within(address)).toBe(expected);
   });
 
   it('copies a selection when the clipboard is not available', async () => {

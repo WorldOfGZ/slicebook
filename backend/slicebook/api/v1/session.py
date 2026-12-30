@@ -5,7 +5,15 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Request, Response, status
 
 from slicebook import __version__
-from slicebook.api.access import COOKIE, CallerDep, Cookie, Db, limit_guesses, set_cookie
+from slicebook.api.access import (
+    COOKIE,
+    CallerDep,
+    Cookie,
+    Db,
+    forget_browser,
+    limit_guesses,
+    set_cookie,
+)
 from slicebook.models import Role, User, WebSession
 from slicebook.schemas.accounts import (
     Account,
@@ -111,9 +119,7 @@ def sign_out(response: Response, db: Db, caller: CallerDep) -> None:
     """Sign this browser out."""
     if caller.session:
         sessions.close(db, caller.session)
-    response.delete_cookie(COOKIE)
-    # Pictures are kept for a while by the browser, which someone else may use next.
-    response.headers["Clear-Site-Data"] = '"cache"'
+    forget_browser(response)
 
 
 @guarded.post("/links/read", operation_id="readLink")

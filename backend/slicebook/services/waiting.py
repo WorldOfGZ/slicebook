@@ -29,7 +29,7 @@ from slicebook.models import (
 from slicebook.schemas.shapes import Drawing
 from slicebook.services import analysis, copies, files, projects, recognition, rights, uploads
 from slicebook.services.copies import Place
-from slicebook.storage import kinds, library, locks, names, pictures, staging
+from slicebook.storage import disk, kinds, library, locks, names, pictures, staging
 
 _FALLBACK = "file"
 _LONGEST_TITLE = 120
@@ -92,8 +92,41 @@ def _open(db: Session) -> None:
 
 
 def _place(db: Session, user: User, sent: library.Parcel, name: str) -> WaitingFile:
-    filename = names.free(name, lambda one: library.exists(library.WAITING, one))
+    filename = names.free(name, lambda one: _taken(db, one))
     library.place(sent, library.WAITING, filename)
+    try:
+        waiting, twins = _write_down(db, user, sent, name, filename)
+    except BaseException:
+        # Nobody would know whose file it is.
+        db.rollback()
+        with suppress(AppError):
+            library.delete(library.WAITING, filename)
+        raise
+    for twin_id, left in twins:
+        # The storage layer has logged it. It is then only a file too many.
+        with suppress(AppError):
+            library.delete(library.WAITING, left)
+        pictures.forget(twin_id)
+    return waiting
+
+
+def _taken(db: Session, filename: str) -> bool:
+    """Whether a file has this name, or a line that has lost its file.
+
+    With another file there, that line would give it to someone else.
+    """
+    return library.exists(library.WAITING, filename) or _known(db, filename)
+
+
+def _known(db: Session, filename: str) -> bool:
+    wanted = names.key(filename)
+    return any(names.key(one) == wanted for one in db.scalars(select(WaitingFile.filename)))
+
+
+def _write_down(
+    db: Session, user: User, sent: library.Parcel, name: str, filename: str
+) -> tuple[WaitingFile, list[tuple[uuid.UUID, str]]]:
+    """Save the line of a file. Returns the files that it replaces as well."""
     waiting = WaitingFile(
         id=sent.key,
         user_id=user.id,
@@ -115,12 +148,7 @@ def _place(db: Session, user: User, sent: library.Parcel, name: str) -> WaitingF
     for one in (*twins, uploads.find(db, None, user, sent.key)):
         db.delete(one)
     db.commit()
-    for twin_id, left in gone:
-        # The storage layer has logged it. It is then only a file too many.
-        with suppress(AppError):
-            library.delete(library.WAITING, left)
-        pictures.forget(twin_id)
-    return waiting
+    return waiting, gone
 
 
 def own(db: Session, user: User) -> Sequence[WaitingFile]:
@@ -139,8 +167,12 @@ def find(db: Session, user: User, waiting_id: uuid.UUID) -> WaitingFile:
 
 
 def content(waiting: WaitingFile) -> Path:
-    """Where the file is on the disk."""
-    return library.existing(library.WAITING, waiting.filename)
+    """Where the file is on the disk, unless something else took its place there."""
+    path = library.existing(library.WAITING, waiting.filename)
+    with disk.reported():
+        if path.stat().st_size != waiting.size:
+            raise AppError(ErrorCode.FILE_DAMAGED, "The file changed since it was sent", 409)
+    return path
 
 
 def picture(waiting: WaitingFile, plate: int | None) -> Path:
@@ -214,16 +246,23 @@ def sort(  # noqa: PLR0913 - a file, and where it goes
                 project_id = projects.create(db, user, named, "", ProjectStatus.ACTIVE).id
             label = files.Label(name, "", file_id=file_id)
             file = files.join(db, project_id, user, sent, label)
-        with suppress(AppError):
-            library.delete(library.WAITING, filename)
+        _let_go(db, filename)
         return Place(_editable(db, user, project_id), file, file.last_number)
 
 
+def _let_go(db: Session, filename: str) -> None:
+    """Delete what a file left behind, once it is in a project.
+
+    The copy took a while. The same file sent again meanwhile may have freed the name, and the file
+    of someone else may have it now.
+    """
+    with suppress(AppError), locks.held(locks.LIBRARY):
+        if not _known(db, filename):
+            library.delete(library.WAITING, filename)
+
+
 def _editable(db: Session, user: User, project_id: uuid.UUID) -> Project:
-    project, role = projects.find(db, user, project_id)
-    if not rights.allows(role, ProjectRole.EDITOR):
-        raise AppError(ErrorCode.FORBIDDEN, f"Only for a project {ProjectRole.EDITOR}", 403)
-    return project
+    return rights.require(db, db.get(Project, project_id), user, ProjectRole.EDITOR)
 
 
 def _done(db: Session, user: User, version: FileVersion) -> Place:

@@ -1,4 +1,4 @@
-import { strToU8, zipSync } from 'fflate';
+import { Inflate, strToU8, zipSync } from 'fflate';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { decode, encode, type Light } from '@/three/light';
@@ -162,5 +162,36 @@ describe('an archive', () => {
       if (view.getUint32(at, true) === 0x02014b50) view.setUint32(at + 24, 10, true);
     }
     expect(() => new Zip(packed).all('a.txt')).toThrow('larger than it says');
+  });
+
+  /** Change what the list at the end says of each file. */
+  const lie = (packed: Uint8Array, change: (view: DataView, at: number) => void) => {
+    const view = new DataView(packed.buffer);
+    for (let at = 0; at < packed.length - 4; at += 1) if (view.getUint32(at, true) === 0x02014b50) change(view, at);
+    return packed;
+  };
+
+  it('cannot hide the size of a file that is not packed', () => {
+    const packed = zipSync({ 'a.txt': [strToU8('x'.repeat(5000)), { level: 0 }] });
+    lie(packed, (view, at) => view.setUint32(at + 24, 0, true));
+    expect(() => new Zip(packed).all('a.txt')).toThrow('larger than it says');
+  });
+
+  it('cannot give the same bytes under many names', () => {
+    const files = Object.fromEntries(Array.from({ length: 50 }, (_, at) => [`${at}.txt`, strToU8('some text')]));
+    const packed = lie(zipSync(files), (view, at) => {
+      view.setUint32(at + 20, 1500, true);
+      view.setUint32(at + 42, 0, true);
+    });
+    expect(() => new Zip(packed)).toThrow('damaged zip');
+  });
+
+  it('is read up to the end of a file, and not of what follows it', () => {
+    const packed = zipSync({ 'a.txt': strToU8('text'), 'z.bin': [new Uint8Array(3_000_000), { level: 0 }] });
+    // The first one takes the bytes of the second one too, and that one none.
+    lie(packed, (view, at) => view.setUint32(at + 20, packed[at + 46] === 97 ? 2_900_000 : 0, true));
+    const read = vi.spyOn(Inflate.prototype, 'push');
+    expect(new TextDecoder().decode(new Zip(packed).all('a.txt'))).toBe('text');
+    expect(read).toHaveBeenCalledTimes(1);
   });
 });

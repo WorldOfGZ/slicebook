@@ -15,6 +15,7 @@ from metadata.test_readers import _bambu
 from sqlalchemy import select, update
 
 from slicebook.core.database import open_database
+from slicebook.integrations.contract import Finished
 from slicebook.main import create_app
 from slicebook.models import FileVersion, Offer, Printer
 from slicebook.models.base import utc_now
@@ -678,7 +679,7 @@ def test_objects_that_were_stopped_while_slicebook_was_away(
     u1.stopped = [HIPS]
     _look()
     found = [(one["result"], one["stopped"], one["pieces"]) for one in _offers(admin)]
-    assert found == [("partial", [HIPS], None), ("success", [], None)]
+    assert found == [("partial", ["unknown-1"], None), ("success", [], None)]
 
 
 def test_a_file_of_several_plates_without_the_one_that_was_printed(
@@ -730,6 +731,29 @@ def test_who_may_read_what_a_printer_remembers(
     settings = admin.send("GET", "/settings").json()["settings"]
     admin.send("PUT", "/settings", {**settings, "print_journal": False})
     assert admin.send("GET", path).json()["code"] == "journal_off"
+
+
+def test_a_printer_whose_memory_makes_no_sense(
+    admin: Browser, u1: FakePrinter, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It is named like one that is away, and the jobs of the others are there."""
+    project = new_project(admin, "Lamp")
+    _add(admin, u1)
+    u1.start("shade_PLA_1h.gcode")
+    _end(u1)
+    real = printers._finished
+
+    def finished(printer: Printer) -> list[Finished]:
+        if printer.name == "Strange":
+            raise ValueError("what nobody thought of")
+        return real(printer)
+
+    with fake_printer() as strange:
+        body = {"kind": "moonraker", "name": "Strange", "settings": {"address": strange.address}}
+        admin.send("POST", "/printers", body)
+        monkeypatch.setattr(printers, "_finished", finished)
+        found = _memory(admin, project)
+    assert (len(found["jobs"]), found["away"]) == (1, ["Strange"])
 
 
 def test_a_printer_that_does_not_answer_is_named(admin: Browser, u1: FakePrinter) -> None:

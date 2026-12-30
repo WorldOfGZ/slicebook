@@ -64,4 +64,4 @@ def main(paths: list[Path]) -> bytes:
 
 if __name__ == "__main__":
     limit.apply()
-    sys.stdout.buffer.write(main([Path(one) for one in sys.argv[1:]]))
+    limit.answer(main([Path(one) for one in sys.argv[1:]]).decode())

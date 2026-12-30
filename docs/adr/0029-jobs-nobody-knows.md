@@ -1,6 +1,7 @@
 # 0029 - People say where a job comes from, when its name does not
 
 Accepted, 2026-12-23. Completes [ADR 0021](0021-printers-are-read.md), and replaces what it says of any other job.
+Completed by [ADR 0052](0052-nothing-crosses-from-one-project-to-another.md).
 
 ## Context
 

@@ -9,6 +9,7 @@ from fastapi.responses import FileResponse
 from slicebook.api.access import CallerDep, Db
 from slicebook.api.v1.files import PICTURE_HEADERS, PIECES, describe_place, upload_state
 from slicebook.core.http import MAX_PIECE
+from slicebook.models import User
 from slicebook.schemas.projects import (
     NewUpload,
     NewWaitingFile,
@@ -26,7 +27,7 @@ _DONE = status.HTTP_204_NO_CONTENT
 _BYTES = "application/octet-stream"
 
 
-def _describe(found: waiting.Waiting) -> WaitingFileView:
+def _describe(found: waiting.Waiting, user: User) -> WaitingFileView:
     file = found.file
     plates = (file.details or {}).get("plates", [])
     return WaitingFileView(
@@ -37,8 +38,8 @@ def _describe(found: waiting.Waiting) -> WaitingFileView:
         analysis=file.analysis,
         picture=Picture.model_validate(file.picture) if file.picture else None,
         plate=next((plate["number"] for plate in plates if plate["picture"]), None),
-        known=describe_place(found.known) if found.known else None,
-        places=[describe_place(one) for one in found.places],
+        known=describe_place(found.known, user) if found.known else None,
+        places=[describe_place(one, user) for one in found.places],
         title=found.title,
     )
 
@@ -46,7 +47,7 @@ def _describe(found: waiting.Waiting) -> WaitingFileView:
 @router.get("", operation_id="listWaitingFiles")
 def list_waiting_files(db: Db, caller: CallerDep) -> list[WaitingFileView]:
     """The files that the caller sent without a project, the last one first."""
-    return [_describe(one) for one in waiting.list_own(db, caller.user)]
+    return [_describe(one, caller.user) for one in waiting.list_own(db, caller.user)]
 
 
 @router.post("/uploads", operation_id="startWaitingUpload", status_code=_CREATED)
@@ -93,7 +94,7 @@ def add_waiting_file(db: Db, caller: CallerDep, body: NewWaitingFile) -> Waiting
     The same file sent again takes the place of the one that waits.
     """
     file = waiting.add(db, caller.user, body.upload_id, body.name)
-    return _describe(waiting.describe(db, caller.user, file))
+    return _describe(waiting.describe(db, caller.user, file), caller.user)
 
 
 @router.post("/{waiting_id}/sort", operation_id="sortWaitingFile")
@@ -110,7 +111,8 @@ def sort_waiting_file(db: Db, caller: CallerDep, waiting_id: uuid.UUID, body: So
             project_id=body.project_id,
             file_id=body.file_id,
             title=body.title,
-        )
+        ),
+        caller.user,
     )
 
 
@@ -140,7 +142,7 @@ def draw_waiting_file(
 ) -> WaitingFileView:
     """Keep the picture of an object, as WebP or PNG, and its size. The version gets them later."""
     file = waiting.draw(db, waiting.find(db, caller.user, waiting_id), body, drawing)
-    return _describe(waiting.describe(db, caller.user, file))
+    return _describe(waiting.describe(db, caller.user, file), caller.user)
 
 
 @router.get("/{waiting_id}/picture", operation_id="getWaitingPicture", response_class=FileResponse)

@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n';
 
 import { useAction } from '@/api/action';
 import { api, type Backups, type LibraryCheck, unwrap } from '@/api/client';
+import { changeSettings } from '@/api/settings';
 import HelpTip from '@/components/HelpTip.vue';
 import UiButton from '@/components/UiButton.vue';
 import UiNotice from '@/components/UiNotice.vue';
@@ -68,8 +69,7 @@ async function copy(): Promise<void> {
 async function switchDaily(on: boolean): Promise<void> {
   copied.value = false;
   await switching.run(async () => {
-    const { settings } = await unwrap(api.GET('/api/v1/settings'));
-    await unwrap(api.PUT('/api/v1/settings', { body: { ...settings, daily_copy: on } }));
+    await changeSettings({ daily_copy: on });
     backups.value = await unwrap(api.GET('/api/v1/backups'));
   });
 }

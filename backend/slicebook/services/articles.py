@@ -90,7 +90,8 @@ def _all(db: Session) -> Sequence[Article]:
     return db.scalars(query).all()
 
 
-def _named(db: Session, name: str) -> Article | None:
+def named(db: Session, name: str) -> Article | None:
+    """The article that has this name, however it is written."""
     wanted = key(name)
     return next((one for one in _all(db) if key(one.name) == wanted), None)
 
@@ -146,7 +147,7 @@ def add(db: Session, user: User, described: Described) -> Article:
     """Put an article on the list. A name is there once."""
     _check(user)
     with alone():
-        if _named(db, described.name):
+        if named(db, described.name):
             raise _exists()
         article = _make(db, user.id, described)
         db.commit()
@@ -166,7 +167,7 @@ def change(db: Session, user: User, article_id: uuid.UUID, described: Described)
     _check(user)
     with alone():
         article = find(db, article_id)
-        other = _named(db, described.name)
+        other = named(db, described.name)
         if other and other is not article:
             raise _exists()
         _write(db, article, user.id, described)
@@ -224,12 +225,25 @@ def pick(db: Session, author: uuid.UUID | None, described: Described) -> Article
 
     What is known of it wins over what a project says, except for a price that nobody gave.
     """
-    article = _named(db, described.name)
-    if article is None:
-        return _make(db, author, described)
-    if article.price is None and described.price is not None:
-        cost(db, article, described.price, described.pack)
-    return article
+    return pick_all(db, author, [described])[0]
+
+
+def pick_all(
+    db: Session, author: uuid.UUID | None, described: Iterable[Described]
+) -> list[Article]:
+    """The same for several of them. The list is only read once, however long both are."""
+    known: dict[str, Article] = {}
+    for article in _all(db):
+        known.setdefault(key(article.name), article)
+    found: list[Article] = []
+    for one in described:
+        article = known.get(key(one.name))
+        if article is None:
+            article = known[key(one.name)] = _make(db, author, one)
+        elif article.price is None and one.price is not None:
+            cost(db, article, one.price, one.pack)
+        found.append(article)
+    return found
 
 
 def cost(db: Session, article: Article, price: float, pack: int = 1) -> None:

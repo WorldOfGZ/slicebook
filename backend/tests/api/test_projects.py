@@ -9,11 +9,12 @@ import pytest
 from conftest import PASSWORD, Browser
 from library import CUBE, add_version, folder, manifest, new_project, picture, reload, upload
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from slicebook.core.config import get_settings
 from slicebook.core.database import open_database
 from slicebook.models import OldNote, Project, ProjectFile
-from slicebook.services import projects, upkeep
+from slicebook.services import changes, projects, upkeep
 
 
 def _share(owner: Browser, project: dict[str, Any], username: str, role: str) -> None:
@@ -133,6 +134,33 @@ def test_an_interrupted_rename_is_finished_later(admin: Browser) -> None:
     assert (folder(after).name, after["files"][0]["name"]) == ("vase", "body.stl")
     assert (folder(after) / "body.stl" / "v001_bracket.stl").read_bytes() == CUBE
     assert manifest(after)["files"][0]["name"] == "body.stl"
+
+
+def test_a_project_that_fails_does_not_stop_the_others(
+    admin: Browser, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """This runs at each start, and the application would not start any more."""
+    first, second = new_project(admin, "Lamp"), new_project(admin, "Vase")
+    with open_database() as db:
+        for project, name in ((first, "lamp-2"), (second, "vase-2")):
+            stored = db.get_one(Project, uuid.UUID(project["id"]))
+            stored.moving_from, stored.folder = stored.folder, name
+        db.commit()
+    real = changes._repair
+
+    def repair(db: Session, project: Project) -> None:
+        if project.title == "Lamp":
+            raise ValueError("what nobody thought of")
+        real(db, project)
+
+    with monkeypatch.context() as broken, open_database() as db:
+        broken.setattr(changes, "_repair", repair)
+        changes.catch_up(db)
+    root = get_settings().library_dir
+    assert sorted(path.name for path in root.glob("[lv]*")) == ["lamp", "vase-2"]
+    with open_database() as db:
+        changes.catch_up(db)
+    assert folder(reload(admin, first)).name == "lamp-2"
 
 
 def test_deleting_a_project_deletes_its_files(admin: Browser) -> None:

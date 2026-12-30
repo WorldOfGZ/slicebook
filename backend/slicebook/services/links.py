@@ -15,7 +15,7 @@ from slicebook.core import crypto
 from slicebook.core.errors import AppError, ErrorCode
 from slicebook.models import AccountLink, AuditAction, LinkPurpose, Role, User, WebSession
 from slicebook.models.base import utc_now
-from slicebook.services import accounts, audit, passwords, sessions
+from slicebook.services import accounts, audit, guard, passwords, sessions
 
 # Pages of the interface.
 _PAGES = {LinkPurpose.INVITE: "/join", LinkPurpose.RESET: "/new-password"}
@@ -36,13 +36,18 @@ def invite(db: Session, actor: User, role: Role) -> tuple[AccountLink, str]:
 
     The address has no host: only the browser of the reader knows it.
     """
-    return _create(db, actor, AccountLink(purpose=LinkPurpose.INVITE, role=role))
+    with guard.by_admin(db, actor):
+        return _create(db, actor, AccountLink(purpose=LinkPurpose.INVITE, role=role))
 
 
 def reset(db: Session, actor: User | None, user: User) -> tuple[AccountLink, str]:
     """Create a link to choose a new password. The previous one stops working."""
-    db.execute(delete(AccountLink).where(AccountLink.user_id == user.id))
-    return _create(db, actor, AccountLink(purpose=LinkPurpose.RESET, user_id=user.id, user=user))
+    user_id = user.id
+    with guard.by_admin(db, actor):
+        user = accounts.get(db, user_id)
+        db.execute(delete(AccountLink).where(AccountLink.user_id == user.id))
+        link = AccountLink(purpose=LinkPurpose.RESET, user_id=user.id, user=user)
+        return _create(db, actor, link)
 
 
 def _create(db: Session, actor: User | None, link: AccountLink) -> tuple[AccountLink, str]:
@@ -58,12 +63,13 @@ def _create(db: Session, actor: User | None, link: AccountLink) -> tuple[Account
 
 def revoke(db: Session, actor: User, link_id: uuid.UUID) -> None:
     """Withdraw a link that was not used."""
-    link = db.get(AccountLink, link_id)
-    if link is None:
-        raise AppError(ErrorCode.NOT_FOUND, "Unknown link", 404)
-    audit.record(db, AuditAction.LINK_REVOKED, actor, target=link.user, detail=link.purpose)
-    db.delete(link)
-    db.commit()
+    with guard.by_admin(db, actor):
+        link = db.get(AccountLink, link_id)
+        if link is None:
+            raise AppError(ErrorCode.NOT_FOUND, "Unknown link", 404)
+        audit.record(db, AuditAction.LINK_REVOKED, actor, target=link.user, detail=link.purpose)
+        db.delete(link)
+        db.commit()
 
 
 def find(db: Session, secret: str) -> AccountLink:
@@ -76,25 +82,32 @@ def find(db: Session, secret: str) -> AccountLink:
 
 def join(db: Session, secret: str, username: str, password: str) -> tuple[WebSession, str]:
     """Use an invitation. Returns the session of the new account, with its secret."""
-    link = _find_for(db, secret, LinkPurpose.INVITE)
-    user = accounts.add(db, username, password, link.role or Role.VIEWER, link.created_by)
-    db.delete(link)
-    audit.record(db, AuditAction.ACCOUNT_CREATED, user, detail=user.role)
-    return sessions.open_session(db, user)
+    _find_for(db, secret, LinkPurpose.INVITE)
+    hashed = passwords.hash_password(password)
+    with guard.alone(db):
+        # Once: it may have been used or withdrawn while the password was made.
+        link = _find_for(db, secret, LinkPurpose.INVITE)
+        user = accounts.add(db, username, hashed, link.role or Role.VIEWER, link.created_by)
+        db.delete(link)
+        audit.record(db, AuditAction.ACCOUNT_CREATED, user, detail=user.role)
+        return sessions.open_session(db, user)
 
 
 def set_password(db: Session, secret: str, password: str) -> None:
     """Use a link to choose a new password. Two-step sign-in still applies afterwards."""
-    link = _find_for(db, secret, LinkPurpose.RESET)
-    user = link.user
-    assert user is not None  # noqa: S101 - every reset link names an account
-    user.password_hash = passwords.hash_password(password)
-    sessions.close_others(db, user, None)
-    db.delete(link)
-    audit.record(db, AuditAction.PASSWORD_RESET, user)
-    db.commit()
-    # Whoever forgot it probably tried a few.
-    sessions.forget_failures(user.username)
+    _find_for(db, secret, LinkPurpose.RESET)
+    hashed = passwords.hash_password(password)
+    with guard.alone(db):
+        link = _find_for(db, secret, LinkPurpose.RESET)
+        user = link.user
+        assert user is not None  # noqa: S101 - every reset link names an account
+        user.password_hash = hashed
+        sessions.close_all(db, user)
+        db.delete(link)
+        audit.record(db, AuditAction.PASSWORD_RESET, user)
+        db.commit()
+        # Whoever forgot it probably tried a few.
+        sessions.forget_failures(user)
 
 
 def purge(db: Session) -> None:

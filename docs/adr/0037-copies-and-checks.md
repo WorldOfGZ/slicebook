@@ -1,7 +1,8 @@
 # 0037 - The database is copied every day, and the library checked on demand
 
 Accepted, 2026-12-24. Completes [ADR 0003](0003-local-sqlite.md), [ADR 0009](0009-settings-in-the-interface.md) and
-[ADR 0010](0010-immutable-versions.md).
+[ADR 0010](0010-immutable-versions.md). Completed by [ADR 0051](0051-rights-are-checked-again.md) and
+[ADR 0052](0052-nothing-crosses-from-one-project-to-another.md).
 
 ## Context
 

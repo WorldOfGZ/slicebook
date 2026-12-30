@@ -1,6 +1,6 @@
 # 0007 - Session cookie for the interface, scoped tokens for scripts
 
-Accepted, 2026-12-21
+Accepted, 2026-12-21. Completed by [ADR 0051](0051-rights-are-checked-again.md).
 
 ## Context
 

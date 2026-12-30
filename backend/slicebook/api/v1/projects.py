@@ -6,12 +6,12 @@ from typing import Annotated
 from fastapi import APIRouter, BackgroundTasks, Body, Query, status
 from fastapi.responses import StreamingResponse
 
-from slicebook.api.access import CallerDep, Db, EditorDep, OwnerDep, ViewerDep
+from slicebook.api.access import CallerDep, ConfirmedDep, Db, EditorDep, OwnerDep, ViewerDep
 from slicebook.api.v1.files import describe_files, describe_picture, disposition
 from slicebook.api.v1.planned import describe_planned
 from slicebook.api.v1.prints import describe_prints
 from slicebook.core.errors import AppError, ErrorCode
-from slicebook.models import CENTRED, Project, ProjectRole, ProjectStatus, User
+from slicebook.models import CENTRED, Project, ProjectRole, ProjectStatus, Role, User
 from slicebook.models import Note as NoteRow
 from slicebook.schemas.projects import (
     Complete,
@@ -81,7 +81,7 @@ def _describe(db: Db, project: Project, user: User) -> ProjectView:
         origin=project.origin,
         cover=projects.cover_of(project),
         role=role,
-        folder=project.folder,
+        folder=project.folder if user.role == Role.ADMIN else None,
         size=ProjectSize.model_validate(sizes.of(db, project)),
         created_at=project.created_at,
         updated_at=project.updated_at,
@@ -226,7 +226,7 @@ def export_project(access: ViewerDep) -> StreamingResponse:
     # Looked for before the first byte is sent: one that is missing is then an error, and not an
     # archive that stops in the middle, which some browsers keep as if it were whole.
     contents = list(archives.of_project(access.project))
-    name = f"{access.project.folder}.zip"
+    name = f"{changes.folder_name(access.project.title)}.zip"
     return StreamingResponse(
         archives.stream(contents),
         media_type="application/zip",
@@ -235,7 +235,7 @@ def export_project(access: ViewerDep) -> StreamingResponse:
 
 
 @router.put("/{project_id}/members", operation_id="setMember")
-def set_member(db: Db, access: OwnerDep, body: NewMember) -> ProjectView:
+def set_member(db: Db, access: OwnerDep, _caller: ConfirmedDep, body: NewMember) -> ProjectView:
     """Let someone in, or change what they may do."""
     project = projects.give_access(db, access.project.id, access.user, body.username, body.role)
     return _describe(db, project, access.user)
@@ -244,8 +244,6 @@ def set_member(db: Db, access: OwnerDep, body: NewMember) -> ProjectView:
 @router.delete("/{project_id}/members/{user_id}", operation_id="removeMember", status_code=_DONE)
 def remove_member(db: Db, access: ViewerDep, user_id: uuid.UUID) -> None:
     """Take someone out of a project. Anyone can leave by themselves."""
-    if user_id != access.user.id and not rights.allows(access.role, ProjectRole.OWNER):
-        raise AppError(ErrorCode.FORBIDDEN, "Only for a project owner", 403)
     projects.remove_access(db, access.project.id, access.user, user_id)
 
 
@@ -327,9 +325,8 @@ def add_hardware(db: Db, access: EditorDep, body: NewHardware, tasks: Background
 
     What the project has already is needed more times.
     """
-    line = hardware.add_named(
-        db, access.project.id, access.user, body.name, body.quantity, body.price
-    )
+    named = hardware.Named(body.name, body.quantity, body.price, alone=access.alone)
+    line = hardware.add_named(db, access.project.id, access.user, named)
     tasks.add_task(changes.catch_up_later)
     return Hardware.model_validate(line)
 
@@ -351,9 +348,8 @@ def update_hardware(
     db: Db, access: EditorDep, hardware_id: uuid.UUID, body: NewHardware, tasks: BackgroundTasks
 ) -> Hardware:
     """Take the article that has this name instead. To rename an article, change the article."""
-    line = hardware.change(
-        db, access.project.id, access.user, hardware_id, body.name, body.quantity, body.price
-    )
+    named = hardware.Named(body.name, body.quantity, body.price, alone=access.alone)
+    line = hardware.change(db, access.project.id, access.user, hardware_id, named)
     tasks.add_task(changes.catch_up_later)
     return Hardware.model_validate(line)
 

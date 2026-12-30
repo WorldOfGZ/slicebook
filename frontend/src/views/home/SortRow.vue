@@ -43,10 +43,10 @@ watch(
 const options = computed(() => {
   const { places, title } = props.file;
   return [
-    ...(places.length > 1 ? [{ value: NOWHERE, label: t('waiting.nowhere') }] : []),
+    ...(likely(props.file) === NOWHERE ? [{ value: NOWHERE, label: t('waiting.nowhere') }] : []),
     ...places.map((place) => ({
       value: keyOf(place),
-      label: t(place.file_id ? 'waiting.as_version' : 'waiting.in_project', { ...place }),
+      label: t(`waiting.${place.file_id ? 'as_version' : 'in_project'}${place.mine ? '' : '_theirs'}`, { ...place }),
     })),
     { value: NEW, label: t('waiting.new_project', { title }) },
     ...props.projects

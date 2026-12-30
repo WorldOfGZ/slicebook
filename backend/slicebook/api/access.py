@@ -151,6 +151,8 @@ class ProjectAccess:
     project: Project
     role: ProjectRole
     user: User
+    # Its token reaches no other project: what a route looks for elsewhere must stay here.
+    alone: bool = False
 
 
 class _Needs:
@@ -161,14 +163,21 @@ class _Needs:
 
     def __call__(self, db: Db, caller: CallerDep, project_id: uuid.UUID) -> ProjectAccess:
         project, role = projects.find(db, caller.user, project_id)
-        if not rights.allows(role, self._role):
-            raise AppError(ErrorCode.FORBIDDEN, f"Only for a project {self._role}", 403)
-        return ProjectAccess(project, role, caller.user)
+        rights.require(db, project, caller.user, self._role)
+        alone = caller.token is not None and caller.token.project_id is not None
+        return ProjectAccess(project, role, caller.user, alone)
 
 
 ViewerDep = Annotated[ProjectAccess, Depends(_Needs(ProjectRole.VIEWER))]
 EditorDep = Annotated[ProjectAccess, Depends(_Needs(ProjectRole.EDITOR))]
 OwnerDep = Annotated[ProjectAccess, Depends(_Needs(ProjectRole.OWNER))]
+
+
+def forget_browser(response: Response) -> None:
+    """Leave nothing of an account in a browser that someone else may use next."""
+    response.delete_cookie(COOKIE)
+    # Pictures are kept for a while by the browser.
+    response.headers["Clear-Site-Data"] = '"cache"'
 
 
 def set_cookie(request: Request, response: Response, secret: str, *, kept: bool) -> None:

@@ -151,7 +151,7 @@ export interface paths {
         head?: never;
         /**
          * Update Me
-         * @description Change one's username.
+         * @description Change one's username. Signing in takes the new one.
          */
         patch: operations["updateMe"];
         trace?: never;
@@ -287,7 +287,7 @@ export interface paths {
         put?: never;
         /**
          * Turn Two Step On
-         * @description Turn two-step sign-in on, or replace the application in use.
+         * @description Turn two-step sign-in on, or replace the application. Every other browser is signed out.
          */
         post: operations["turnTwoStepOn"];
         delete?: never;
@@ -2149,6 +2149,8 @@ export interface paths {
         /**
          * Update Settings
          * @description Replace the settings. They apply at once, without a restart.
+         *
+         *     The public address and the trusted proxies take a browser and a password that was just typed.
          */
         put: operations["updateSettings"];
         post?: never;
@@ -2750,7 +2752,7 @@ export interface paths {
         put?: never;
         /**
          * Unlock Share
-         * @description Exchange the password of a link for a key that goes with every other request.
+         * @description Exchange the password of a link for a key that opens its page.
          */
         post: operations["unlockShare"];
         delete?: never;
@@ -2969,19 +2971,6 @@ export interface components {
             address: string | null;
         };
         /**
-         * Amount
-         * @description Filament, and how much of it gave nothing.
-         */
-        Amount: {
-            /** Grams */
-            grams: number;
-            /**
-             * Lost
-             * @description Of these grams, as in the prints
-             */
-            lost: number;
-        };
-        /**
          * Analysis
          * @description Whether what a file says about itself was read (services/analysis.py).
          * @enum {string}
@@ -3103,7 +3092,7 @@ export interface components {
          * @description Every recorded action. The interface translates it: ``activity.actions.<action>``.
          * @enum {string}
          */
-        AuditAction: "access_given" | "access_removed" | "account_created" | "account_deleted" | "account_disabled" | "account_enabled" | "account_exported" | "instance_set_up" | "integration_changed" | "item_deleted" | "item_erased" | "item_restored" | "link_created" | "link_revoked" | "logs_cleared" | "password_changed" | "password_reset" | "project_deleted" | "recovery_code_used" | "role_changed" | "session_copied" | "settings_changed" | "share_created" | "share_revoked" | "signed_in" | "sign_in_failed" | "token_created" | "token_revoked" | "two_step_off" | "two_step_on";
+        AuditAction: "access_given" | "access_removed" | "account_created" | "account_deleted" | "account_disabled" | "account_enabled" | "account_exported" | "instance_set_up" | "integration_changed" | "item_deleted" | "item_erased" | "item_restored" | "link_created" | "link_revoked" | "logs_cleared" | "password_changed" | "password_reset" | "project_deleted" | "recovery_code_used" | "role_changed" | "session_copied" | "settings_changed" | "share_created" | "share_revoked" | "signed_in" | "sign_in_failed" | "token_created" | "token_revoked" | "two_step_off" | "two_step_on" | "username_changed";
         /**
          * BackupCopy
          * @description A copy of the database and of its key.
@@ -3367,6 +3356,7 @@ export interface components {
              */
             printer?: string | null;
         };
+        Count: number | null;
         /**
          * CountedFile
          * @description A sliced file, as many times as an object takes it.
@@ -3442,16 +3432,10 @@ export interface components {
             slicer?: string | null;
             /** Printer */
             printer?: string | null;
-            /**
-             * Nozzle
-             * @description In mm
-             */
-            nozzle?: number | null;
-            /**
-             * Layer Height
-             * @description In mm
-             */
-            layer_height?: number | null;
+            /** @description In mm */
+            nozzle?: components["schemas"]["slicebook__metadata__details__Amount"];
+            /** @description In mm */
+            layer_height?: components["schemas"]["slicebook__metadata__details__Amount"];
             /**
              * Plates
              * @description A CAD file has one, with its preview and nothing else
@@ -3477,11 +3461,8 @@ export interface components {
             program?: string | null;
             /** Material */
             material?: string | null;
-            /**
-             * Mass
-             * @description Worked out by a CAD program, in grams
-             */
-            mass?: number | null;
+            /** @description Worked out by a CAD program, in grams */
+            mass?: components["schemas"]["slicebook__metadata__details__Amount"];
             /**
              * Variant
              * @description The one that was saved last
@@ -3569,10 +3550,8 @@ export interface components {
              * @description As #rrggbb
              */
             color?: string | null;
-            /** Grams */
-            grams?: number | null;
-            /** Metres */
-            metres?: number | null;
+            grams?: components["schemas"]["slicebook__metadata__details__Amount"];
+            metres?: components["schemas"]["slicebook__metadata__details__Amount"];
         };
         /**
          * FilamentCost
@@ -3669,7 +3648,7 @@ export interface components {
              * @description The prints that do not say what they used: not counted
              */
             silent: number;
-            total: components["schemas"]["Amount"];
+            total: components["schemas"]["slicebook__schemas__projects__Amount"];
             /** @description Null when no cost is known, or for a single spool */
             paid: components["schemas"]["FilamentPaid"] | null;
             /** Steps */
@@ -4149,7 +4128,7 @@ export interface components {
         };
         /**
          * Key
-         * @description Goes with every request of a link that has a password.
+         * @description Opens the page of a link that has a password, in the X-Share-Key header.
          */
         Key: {
             /** Key */
@@ -5092,11 +5071,8 @@ export interface components {
              * @description Empty when the file does not say it
              */
             name: string;
-            /**
-             * Grams
-             * @description Its part of the weight of the plate
-             */
-            grams?: number | null;
+            /** @description Its part of the weight of the plate */
+            grams?: components["schemas"]["slicebook__metadata__details__Amount"];
             /**
              * Outline
              * @description Seen from above, in mm on the bed
@@ -5134,6 +5110,11 @@ export interface components {
              * @description The version, or the one that it would become
              */
             number: number | null;
+            /**
+             * Mine
+             * @description Whether the caller made this project. What goes to the one of someone else can be read by people that the caller did not choose
+             */
+            mine: boolean;
         };
         /**
          * Planned
@@ -5216,12 +5197,9 @@ export interface components {
              * @default
              */
             name: string;
-            /** Seconds */
-            seconds?: number | null;
-            /** Grams */
-            grams?: number | null;
-            /** Layers */
-            layers?: number | null;
+            seconds?: components["schemas"]["Count"];
+            grams?: components["schemas"]["slicebook__metadata__details__Amount"];
+            layers?: components["schemas"]["Count"];
             /**
              * Filaments
              * @default []
@@ -5736,9 +5714,9 @@ export interface components {
             cover: string | null;
             /**
              * Folder
-             * @description Name of its folder in the library
+             * @description Name of its folder in the library, for administrators only: its number tells that another project has the same title
              */
-            folder: string;
+            folder: string | null;
             size: components["schemas"]["ProjectSize"];
             /**
              * Created At
@@ -5809,6 +5787,11 @@ export interface components {
             light: number[];
             /** Plates */
             plates: components["schemas"]["PublicPlate"][];
+            /**
+             * Key
+             * @description Goes with what is asked about this file, if not null
+             */
+            key: string | null;
         };
         /**
          * PublicLink
@@ -5848,6 +5831,11 @@ export interface components {
              * @description What a small picture shows of it, from 0 to 100
              */
             framing: number;
+            /**
+             * Key
+             * @description Goes with this photo, if not null
+             */
+            key: string | null;
         };
         /**
          * PublicPlate
@@ -5906,6 +5894,11 @@ export interface components {
              * @description Who answers for this instance, when an administrator said
              */
             contact: string;
+            /**
+             * Key
+             * @description Goes with the archive of everything, if not null
+             */
+            key: string | null;
         };
         Quantity: number;
         /**
@@ -6295,8 +6288,11 @@ export interface components {
          * @description A public link that an account created. Its address cannot be read again.
          */
         SharedProject: {
-            /** Project */
-            project: string;
+            /**
+             * Project
+             * @description Null when the account does not see it any more
+             */
+            project: string | null;
             /** Name */
             name: string;
             /**
@@ -7307,6 +7303,20 @@ export interface components {
             project: string;
         };
         Yields: number;
+        slicebook__metadata__details__Amount: number | null;
+        /**
+         * Amount
+         * @description Filament, and how much of it gave nothing.
+         */
+        slicebook__schemas__projects__Amount: {
+            /** Grams */
+            grams: number;
+            /**
+             * Lost
+             * @description Of these grams, as in the prints
+             */
+            lost: number;
+        };
         /**
          * Kind
          * @description What someone did, or made.
@@ -16787,11 +16797,11 @@ export interface operations {
     };
     openShare: {
         parameters: {
-            query?: {
+            query?: never;
+            header?: {
                 /** @description From unlock */
-                key?: string | null;
+                "X-Share-Key"?: string | null;
             };
-            header?: never;
             path: {
                 secret: string;
             };
@@ -16857,7 +16867,7 @@ export interface operations {
     getSharedFile: {
         parameters: {
             query?: {
-                /** @description From unlock */
+                /** @description From the page, for this item */
                 key?: string | null;
                 /** @description To show it on the page: not a download */
                 view?: boolean;
@@ -16892,7 +16902,7 @@ export interface operations {
     getSharedPicture: {
         parameters: {
             query?: {
-                /** @description From unlock */
+                /** @description From the page, for this item */
                 key?: string | null;
                 plate?: number | null;
             };
@@ -16926,7 +16936,7 @@ export interface operations {
     getSharedLight: {
         parameters: {
             query?: {
-                /** @description From unlock */
+                /** @description From the page, for this item */
                 key?: string | null;
                 plate?: number;
             };
@@ -16960,7 +16970,7 @@ export interface operations {
     getSharedPhoto: {
         parameters: {
             query?: {
-                /** @description From unlock */
+                /** @description From the page, for this item */
                 key?: string | null;
                 small?: boolean;
             };
@@ -16994,7 +17004,7 @@ export interface operations {
     getSharedArchive: {
         parameters: {
             query?: {
-                /** @description From unlock */
+                /** @description From the page, for this item */
                 key?: string | null;
                 /** @description Only to know whether it can be had */
                 view?: boolean;

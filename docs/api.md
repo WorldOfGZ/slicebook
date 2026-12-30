@@ -77,6 +77,7 @@ print(f"{file['name']}, version {file['versions'][-1]['number']}")
 - The last step can be asked twice: it adds the version once.
 - With a token that reaches one project, the list of projects is refused. Use the identifier of the project, which is in
   the address of its page.
+- `folder`, the name of a project in the library, is `null` unless you are an administrator.
 
 ## Read
 

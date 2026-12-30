@@ -1,6 +1,7 @@
 # 0017 - Public links give cleaned copies, and one answer when they fail
 
-Accepted, 2026-12-22. Completed by [ADR 0047](0047-an-administrator-allows-sharing.md): an administrator allows public links first.
+Accepted, 2026-12-22. Completed by [ADR 0047](0047-an-administrator-allows-sharing.md): an administrator allows public links first,
+and by [ADR 0051](0051-rights-are-checked-again.md): each file has a key of its own.
 
 ## Context
 

@@ -49,6 +49,7 @@ outgoing = true
 
 from pydantic import BaseModel, SecretStr, ValidationError
 
+from slicebook.integrations.bounds import Amount, Count, Word
 from slicebook.integrations.contract import FilamentSource, IntegrationError, Problem, Spool
 from slicebook.integrations.outgoing import Address, Outgoing
 
@@ -63,10 +64,10 @@ class Settings(BaseModel):
 class _Spool(BaseModel):
     """A spool, as Shelf describes it."""
 
-    id: int
-    name: str
-    material: str | None = None
-    grams_left: float | None = None
+    id: Count
+    name: Word
+    material: Word | None = None
+    grams_left: Amount | None = None
 
 
 class Shelf(FilamentSource):
@@ -164,6 +165,11 @@ Without `printer_type`, all printers cost the same.
 failures into messages that people understand. It never logs an address. Something that does not speak HTTP needs its own way out, with
 the same limits, in a file of its own that is easy to read again: see
 [`link.py`](../../backend/slicebook/integrations/bambulab/link.py) and [ADR 0042](../adr/0042-a-bambu-lab-printer.md). Open an issue first.
+
+**What makes no sense.** Describe an answer with the types of [`bounds.py`](../../backend/slicebook/integrations/bounds.py) and not with
+`str`, `int` or `float`: they refuse a text without an end, infinity and what no database can hold. What answers may be broken, or something else than what people
+believe ([ADR 0050](../adr/0050-what-comes-from-outside-is-bounded.md)). Refuse the whole answer rather than guess, and look at a list up to a number that
+nobody reaches. A way out of your own uses [`Patience`](../../backend/slicebook/integrations/patience.py): the timeout of a socket starts again with each byte.
 
 **Who gets the secret.** A printer that can prove who it is, with the serial number of its certificate for example, gives it in `proof`.
 Slicebook keeps a fingerprint of it once the printer took the secret, and gives `expect` a question to ask at each connection: is this the right

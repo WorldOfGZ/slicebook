@@ -25,7 +25,7 @@ const page = new DOMWrapper(document.body);
 const PATIENCE = { timeout: 4000 };
 
 const place = (more: Partial<Place> = {}): Place => ({
-  project_id: 'p1', project: 'Lamp', file_id: 'arm', file: 'arm.stl', number: 3, ...more,
+  project_id: 'p1', project: 'Lamp', file_id: 'arm', file: 'arm.stl', number: 3, mine: true, ...more,
 });
 const PICTURE = { width: 800, height: 600, scale: 0.2, color: '#e8e6e0', side: 0, tag: 't1' };
 const one = (id: string, more: Partial<WaitingFile> = {}): WaitingFile => ({
@@ -91,6 +91,24 @@ describe('files that wait for a project', () => {
     expect(line('arm_v3.stl').find('button').exists()).toBe(false);
     // The rest of the page follows.
     expect(bodies('GET /projects').length).toBe(before + 1);
+  });
+
+  it('wait for a choice when their name leads to the project of someone else', async () => {
+    const { bodies } = await start(
+      [one('arm_v3', { places: [place({ mine: false })] }), one('leg', { places: [place({ mine: false, file_id: null, file: null, number: null })] })],
+      { 'POST /waiting/arm_v3/sort': place({ mine: false }) },
+    );
+    const where = () => line('arm_v3.stl').get('select');
+    expect(where().get('option:checked').text()).toBe('Choose where it goes');
+    expect(where().findAll('option')[1]?.text()).toBe('Version 3 of arm.stl, in Lamp, made by someone else');
+    expect(line('leg.stl').get('select').findAll('option')[1]?.text()).toBe('In Lamp, made by someone else');
+    // Nothing goes there with a single click on the whole list.
+    expect(button('Sort: arm_v3.stl')?.attributes('disabled')).toBeDefined();
+    expect(button('Sort all')).toBeUndefined();
+    await where().setValue('p1/arm');
+    await flushPromises();
+    await click('Sort: arm_v3.stl');
+    expect(bodies('POST /waiting/arm_v3/sort')).toEqual([{ project_id: 'p1', file_id: 'arm' }]);
   });
 
   it('wait for a choice when their name leads to several places', async () => {
@@ -273,6 +291,17 @@ describe('the picture of a file that waits', () => {
     expect(bodies('PUT /waiting/a/picture')).toHaveLength(1);
   });
 
+  it('is left for later when it took the page away the time before', async () => {
+    localStorage.setItem('slicebook.drawing', 'b');
+    const { wrapper, bodies } = await start([one('b', { picture: null }), one('a', { picture: null })], { 'PUT /waiting/a/picture': one('a') });
+    await vi.waitFor(() => expect(bodies('PUT /waiting/a/picture')).toHaveLength(1), PATIENCE);
+    await vi.waitFor(() => expect(section()?.find('.easel').exists()).toBe(false), PATIENCE);
+    expect(vi.mocked(load).mock.calls.map(([{ url }]) => url)).toEqual(['/api/v1/waiting/a/content']);
+    expect(localStorage.getItem('slicebook.drawing')).toBe('b');
+    wrapper.unmount();
+    localStorage.clear();
+  });
+
   it('is missing without a word when it cannot be drawn', async () => {
     vi.mocked(load).mockRejectedValueOnce(new Error('broken'));
     await start([one('b', { picture: null }), one('a', { picture: null })], { 'PUT /waiting/a/picture': fail(422, 'wrong_content') });
@@ -389,28 +418,38 @@ describe('sending files without a project', () => {
 
 describe('files that a phone shares', () => {
   /** What the script of the browser answers, or nothing. */
-  function install(files?: File[]): void {
-    const postMessage = vi.fn((_: string, [port]: MessagePort[]) => files && port?.postMessage(files));
+  function install(files?: File[]) {
+    const postMessage = vi.fn((_: unknown, [port]: MessagePort[]) => files && port?.postMessage(files));
     vi.stubGlobal('navigator', Object.create(navigator, {
       serviceWorker: { value: { ready: Promise.resolve({ active: { postMessage } }) } },
     }) as Navigator);
+    return () => postMessage.mock.calls.map(([asked]) => asked);
   }
   const shown = (standalone: boolean) =>
     vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
       matches: standalone && query.includes('standalone'), addEventListener() {}, removeEventListener() {},
     }) as unknown as MediaQueryList);
-  beforeEach(() => window.history.replaceState(null, '', '/?shared'));
+  beforeEach(() => window.history.replaceState(null, '', '/?shared=k1'));
   afterEach(() => {
     window.history.replaceState(null, '', '/');
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
-  it('are given once', async () => {
-    install(['arm.stl' as unknown as File]);
+  it('are given once, to the page that has their key', async () => {
+    const asked = install(['arm.stl' as unknown as File]);
     shown(true);
     watchShared();
     expect(await takeShared()).toEqual(['arm.stl']);
+    expect(await takeShared()).toBeUndefined();
+    expect(asked()).toEqual([{ shared: 'k1' }]);
+  });
+
+  it('do not stay where another page could find them, when they are not taken', async () => {
+    const asked = install(['unasked.stl' as unknown as File]);
+    shown(false);
+    watchShared();
+    await vi.waitFor(() => expect(asked()).toEqual([{ shared: 'k1' }]));
     expect(await takeShared()).toBeUndefined();
   });
 
@@ -425,7 +464,7 @@ describe('files that a phone shares', () => {
   });
 
   it.each([
-    ['outside the installed application, where any site could send some', '/?shared', false, true],
+    ['outside the installed application, where any site could send some', '/?shared=k1', false, true],
     ['when nothing was shared', '/', true, true],
     ['by a browser that has no script', '/?shared', true, false],
   ])('are not taken %s', async (_, address, standalone, script) => {

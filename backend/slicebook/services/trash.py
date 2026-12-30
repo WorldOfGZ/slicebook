@@ -166,8 +166,8 @@ def put(  # noqa: PLR0913 - what the entry says
     audit.record(db, AuditAction.ITEM_DELETED, actor, detail=detail)
 
 
-def put_project(db: Session, project: Project, actor: User) -> None:
-    """Move a project to the trash with all it contains. Called with its lock."""
+def _whole(project: Project) -> Content:
+    """A project with all it contains, and who may bring it back."""
     content = content_of(
         files=[(file, file.versions) for file in project.files],
         notes=project.notes,
@@ -178,13 +178,20 @@ def put_project(db: Session, project: Project, actor: User) -> None:
     )
     content["project"] = _dump(project)
     content["members"] = [_dump(member) for member in project.members]
-    entry = _entry(project, actor, TrashKind.PROJECT, project.title, content)
+    return content
+
+
+def put_project(db: Session, project: Project, actor: User) -> None:
+    """Move a project to the trash with all it contains. Called with its lock."""
+    entry = _entry(project, actor, TrashKind.PROJECT, project.title, _whole(project))
     folder = project.folder
     db.add(entry)
     # The project goes last: until its files are safe, it is still there.
     entry.moving = True
     db.commit()
     try:
+        # First: when the disk refuses, nothing has moved yet.
+        library.delete(folder, library.MANIFEST)
         _move_in(entry, folder)
     except AppError:
         db.delete(entry)
@@ -197,7 +204,6 @@ def put_project(db: Session, project: Project, actor: User) -> None:
 
 
 def _finish_project(db: Session, entry: TrashEntry, project: Project) -> None:
-    library.delete(project.folder, library.MANIFEST)
     library.delete_if_empty(project.folder)
     db.delete(project)
     entry.moving = False
@@ -206,18 +212,21 @@ def _finish_project(db: Session, entry: TrashEntry, project: Project) -> None:
 def _entry(
     project: Project, actor: User, kind: TrashKind, title: str, content: Content
 ) -> TrashEntry:
-    sizes = [version["size"] for file in content["files"] for version in file["versions"]]
-    sizes += [photo["size"] or 0 for photo in content["photos"]]
     return TrashEntry(
         id=uuid.uuid7(),
         project_id=project.id,
         kind=kind,
         title=title,
-        size=sum(sizes),
+        size=_weigh(content),
         content=content,
         moving=True,
         created_by=actor.id,
     )
+
+
+def _weigh(content: Content) -> int:
+    sizes = [version["size"] for file in content["files"] for version in file["versions"]]
+    return sum(sizes) + sum(photo["size"] or 0 for photo in content["photos"])
 
 
 def _detach(project: Project, content: Content) -> None:
@@ -274,7 +283,8 @@ def restore(db: Session, user: User, entry_id: uuid.UUID) -> uuid.UUID:
         _restore_project(db, user, entry_id, project_id)
     else:
         with changes.to(db, project_id) as project:
-            entry = _still_there(db, entry_id)
+            # Read again, with the rights of who asked: both may have changed meanwhile.
+            entry = find(db, user, entry_id)
             _choose_places(project, entry)
             db.commit()
             _move_out(entry, project.folder)
@@ -291,7 +301,7 @@ def restore(db: Session, user: User, entry_id: uuid.UUID) -> uuid.UUID:
 def _restore_project(db: Session, user: User, entry_id: uuid.UUID, project_id: uuid.UUID) -> None:
     with locks.held(project_id), locks.held(locks.LIBRARY):
         db.expire_all()
-        entry = _still_there(db, entry_id)
+        entry = find(db, user, entry_id)
         content = entry.content
         folder = content.get("place") or changes.free_folder(db, content["project"]["title"])
         library.create_folder(folder, again="place" in content)
@@ -439,7 +449,7 @@ def erase(db: Session, user: User, entry_id: uuid.UUID) -> None:
     """Erase something for good, without waiting."""
     entry = find(db, user, entry_id)
     title = entry.title
-    _erase(db, entry_id, entry.project_id)
+    _erase(db, entry_id, entry.project_id, user)
     audit.record(db, AuditAction.ITEM_ERASED, user, detail=title)
     db.commit()
 
@@ -452,10 +462,12 @@ def empty(db: Session, user: User) -> None:
             erase(db, user, entry_id)
 
 
-def _erase(db: Session, entry_id: uuid.UUID, project_id: uuid.UUID) -> None:
+def _erase(
+    db: Session, entry_id: uuid.UUID, project_id: uuid.UUID, user: User | None = None
+) -> None:
     with locks.held(project_id):
         db.expire_all()
-        entry = db.get(TrashEntry, entry_id)
+        entry = find(db, user, entry_id) if user else db.get(TrashEntry, entry_id)
         if entry is None:
             return
         going = [entry]
@@ -497,6 +509,12 @@ def purge(db: Session) -> None:
 def _finish(db: Session, entry_id: uuid.UUID, project_id: uuid.UUID) -> None:
     with changes.alone(db, project_id) as project:
         entry = _still_there(db, entry_id)
+        if entry.kind == TrashKind.PROJECT:
+            # It could be used until now: someone who left it must not come back with it, and what
+            # was added must not be lost.
+            entry.title, entry.content = project.title, _whole(project)
+            entry.size = _weigh(entry.content)
+            library.delete(project.folder, library.MANIFEST)
         _move_in(entry, project.folder)
         if entry.kind == TrashKind.PROJECT:
             _finish_project(db, entry, project)

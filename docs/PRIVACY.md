@@ -27,7 +27,7 @@ All of it is in `/data`, in the database unless stated otherwise. Files, notes a
 | One-time links: a fingerprint, their purpose | Invite someone, or replace a forgotten password | Until used or revoked, 7 days at most for an invitation and 1 day for a password |
 | Public links: a fingerprint, the project, a name chosen by their owner, the dates of creation and end, the password as a hash, the number of downloads, and who created them | Share a project, and show what is open. **Nothing is kept about visitors.** | Until withdrawn, or the account of their creator or the project is deleted. An expired link stays in the list until then, and so do all of them when public sharing is stopped |
 | Cleaned copies of shared files, in `/data/pictures` | Give them without personal data | 7 days, then made again if they are asked for |
-| Activity log: action, account, date, **address of the client**, titles of deleted projects and files | Notice an intrusion or a mistake. Only administrators see it. | 90 days, adjustable in Settings > Server. The name, the address and the details go sooner, with the account that they are about |
+| Activity log: action, account, date, **address of the client**, titles of deleted projects and files, a username that was replaced | Notice an intrusion or a mistake. Only administrators see it. | 90 days, adjustable in Settings > Server. The name, the address and the details go sooner, with the account that they are about |
 | Logs: what was asked of the server and how it went, errors of the server and of the pages, in `/data/logs`. **No address, no username, no file name**, see [below](#logs) | Understand a problem, and show it to someone who helps. Only administrators read them. | 14 days at most, and the last 2 MB. Emptied at any time in Settings > Logs |
 | People of a project, and their role | Decide who sees it. Its people and the administrators read these names. | Until they are taken out, or the account is deleted |
 | The name a file had when it was sent as a version of another one | Find it again under the name it has on a computer. Not shown on public pages. | Until the version is deleted |
@@ -127,13 +127,14 @@ the account until newer ones take their place.
 
 | Format | Removed |
 | --- | --- |
-| 3MF, sliced or not | Account and author, copyright, dates, names of personal profiles and the whole profiles that come with the project, addresses and keys of printers, folders of a computer, notes of the slicer, pictures and documents that the project carries along, properties of an office document. The position and the camera of photos used as textures |
-| G-code, binary or not | Date, names of personal profiles, addresses and keys of printers, scripts, notes of the slicer |
+| 3MF, sliced or not | Account and author, copyright, dates, names of personal profiles and the whole profiles that come with the project, addresses and keys of printers, folders of a computer, notes of the slicer and of a printer, the drawing of a bed, pictures and documents that the project carries along, everything that Slicebook does not know, such as the profiles that Cura adds, properties of an office document. The position and the camera of photos used as textures |
+| G-code, binary or not | Date, names of personal profiles, the whole profile that Cura adds, addresses and keys of printers, folders of a computer, scripts, notes of the slicer and of a printer |
 | STEP | Name of the file, people, companies, addresses and dates |
 | STL, OBJ | Every free text: comments, names of objects, material files |
 | JPEG, PNG, WebP | Where and when the photo was taken, the camera, the author, every text. The picture and its colours stay as they are, and so does the side that is up |
 
-A file that has one of these names and turns out to be something else is not given at all.
+A file that has one of these names and turns out to be something else is not given at all, and neither is a binary G-code whose settings are packed in
+a way that Slicebook does not read.
 
 A SolidWorks or FreeCAD file often holds the name of its author and folders of their computer. Its page says so. Nothing can
 be removed from it without damaging it: share an export instead.
@@ -155,6 +156,7 @@ Comparing two versions reads all their settings, in both files, when someone ask
 | Scale of the library | `slicebook.scale` | Remember the choice. Never sent to the server. | Until the browser data is cleared |
 | Order of the projects | `slicebook.order` | Remember the choice. Never sent to the server. | Until the browser data is cleared |
 | Files that this browser could not draw | `slicebook.undrawable` | Not offer them at every visit. Identifiers without names, 200 at most, never sent to the server. | Until the browser data is cleared |
+| Files that are being drawn | `slicebook.drawing` | Not draw again by itself a file that closed the page for want of memory. Identifiers without names, 20 at most, never sent to the server. | Until the file is drawn, or the page is closed |
 | Language | `slicebook.locale` | Remember the choice. Never sent to the server. | Until the browser data is cleared |
 | Format of the labels | `slicebook.label` | Remember the choice. Never sent to the server. | Until the browser data is cleared |
 | Slicers of this computer | `slicebook.slicers` | Open files in them. Never sent to the server. | Until none is chosen |

@@ -12,7 +12,7 @@ from slicebook.core.errors import AppError, ErrorCode
 from slicebook.core.logging import get_logger
 from slicebook.models import AuditAction, User, WebSession
 from slicebook.models.base import utc_now
-from slicebook.services import audit, passwords, two_step
+from slicebook.services import audit, guard, passwords, two_step
 
 logger = get_logger(__name__)
 
@@ -38,24 +38,35 @@ def sign_in(
     A wrong name, a wrong password and a disabled account give the same answer in the same time.
     """
     username = username.strip().lower()
-    limits.accounts.take(f"sign-in:{username}")
     user = db.scalar(select(User).where(User.username == username))
+    # By account: whoever holds a session can change the name, and would start again from zero.
+    limits.accounts.take(_attempts(user.id if user else username))
     right = passwords.matches(password, user.password_hash if user else None)
-    if user is None or not user.active or not right:
+    if user is None or not right:
         _refuse(db, user, ErrorCode.WRONG_CREDENTIALS, "Wrong username or password")
-    if user.totp_secret:
-        if not code:
-            raise AppError(ErrorCode.CODE_REQUIRED, "Two-step code required", 401)
-        if not two_step.check(db, user, code):
-            _refuse(db, user, ErrorCode.WRONG_CODE, "Wrong two-step code")
-    forget_failures(username)
-    audit.record(db, AuditAction.SIGNED_IN, user)
-    return open_session(db, user, kept=kept)
+    user_id, checked = user.id, user.password_hash
+    with guard.alone(db):
+        # It took a while: the password may have changed, and closed every session but this one.
+        user = db.get(User, user_id)
+        if user is None or not user.active or user.password_hash != checked:
+            _refuse(db, user, ErrorCode.WRONG_CREDENTIALS, "Wrong username or password")
+        if user.totp_secret:
+            if not code:
+                raise AppError(ErrorCode.CODE_REQUIRED, "Two-step code required", 401)
+            if not two_step.check(db, user, code):
+                _refuse(db, user, ErrorCode.WRONG_CODE, "Wrong two-step code")
+        forget_failures(user)
+        audit.record(db, AuditAction.SIGNED_IN, user)
+        return open_session(db, user, kept=kept)
 
 
-def forget_failures(username: str) -> None:
+def _attempts(who: object) -> str:
+    return f"sign-in:{who}"
+
+
+def forget_failures(user: User) -> None:
     """Let someone in who proved who they are in another way, without the wait."""
-    limits.accounts.reset(f"sign-in:{username}")
+    limits.accounts.reset(_attempts(user.id))
 
 
 def _refuse(db: Session, user: User | None, code: ErrorCode, message: str) -> NoReturn:
@@ -83,10 +94,8 @@ def find(db: Session, secret: str) -> WebSession | None:
     if found is None or not found.user.active or _over(found, now):
         return None
     if given == found.next_fingerprint:
-        # The browser has it: the one before is worth nothing any more.
-        found.old_fingerprint, found.replaced_at = found.fingerprint, now
-        found.fingerprint, found.next_fingerprint = given, None
-        db.commit()
+        if not _take_up(db, found, given):
+            return None
     elif given == found.old_fingerprint and (found.replaced_at or now) < now - _GRACE:
         # Two browsers share this session: one of them has a copy, and nothing says which one.
         logger.warning("a session was closed: a key that was replaced was used again")
@@ -99,6 +108,19 @@ def find(db: Session, secret: str) -> WebSession | None:
     return found
 
 
+def _take_up(db: Session, session: WebSession, given: str) -> bool:
+    """The browser has its next key: the one before is worth nothing any more."""
+    session_id = session.id
+    with guard.alone(db):
+        found = db.get(WebSession, session_id)
+        if found is not None and given == found.next_fingerprint:
+            found.old_fingerprint, found.replaced_at = found.fingerprint, utc_now()
+            found.fingerprint, found.next_fingerprint = given, None
+            db.commit()
+        # Two requests may come with it at once. It may also have been withdrawn meanwhile.
+        return found is not None and given == found.fingerprint
+
+
 def _over(session: WebSession, now: datetime) -> bool:
     unused, whole = KEPT if session.kept else SHORT
     return session.last_used_at < now - unused or session.created_at < now - whole
@@ -108,21 +130,35 @@ def renew(db: Session, session: WebSession, secret: str) -> str | None:
     """Another secret for a browser that stays signed in, once a day.
 
     A copy of the cookie then stops working, or shows itself. The answer may get lost: the secret
-    in use stays good until the browser comes with the new one.
+    in use stays good until the browser comes with the new one. Until then, whoever asks gets the
+    same one: a copy that takes it and says nothing does not keep it from the browser.
     """
-    before = session.renewed_at
-    in_use = session.fingerprint == _fingerprint(secret)
-    if not session.kept or not in_use or before > utc_now() - _RENEWED:
+    before, waiting = session.renewed_at, session.next_fingerprint
+    if not session.kept or session.fingerprint != _fingerprint(secret):
         return None
-    new = crypto.new_secret()
+    if waiting is None and before > utc_now() - _RENEWED:
+        return None
+    new = _following(secret, before)
+    if waiting == _fingerprint(new):
+        return new
+    now = utc_now()
+    new = _following(secret, now)
     # Two pages may be opening at once: only one of them gets it.
     given = db.execute(
         update(WebSession)
-        .where(WebSession.id == session.id, WebSession.renewed_at == before)
-        .values(next_fingerprint=_fingerprint(new), renewed_at=utc_now())
+        .where(
+            WebSession.id == session.id,
+            WebSession.fingerprint == session.fingerprint,
+            WebSession.renewed_at == before,
+        )
+        .values(next_fingerprint=_fingerprint(new), renewed_at=now)
     )
     db.commit()
     return new if cast("CursorResult[Any]", given).rowcount else None
+
+
+def _following(secret: str, moment: datetime) -> str:
+    return crypto.following(secret, moment.isoformat())
 
 
 def csrf_token(session: WebSession) -> str:
@@ -140,9 +176,12 @@ def confirmed(session: WebSession) -> bool:
 
 def confirm(db: Session, session: WebSession, password: str) -> None:
     """Type the password again, for what a browser left open must not do."""
-    passwords.confirm(session.user, password)
-    session.confirmed_at = utc_now()
-    db.commit()
+    session_id = session.id
+    with passwords.proven(db, session.user, password):
+        db.execute(
+            update(WebSession).where(WebSession.id == session_id).values(confirmed_at=utc_now())
+        )
+        db.commit()
 
 
 def list_own(db: Session, user: User) -> list[WebSession]:
@@ -166,10 +205,37 @@ def close(db: Session, session: WebSession) -> None:
     db.commit()
 
 
-def close_others(db: Session, user: User, kept: WebSession | None) -> None:
-    """Sign every other browser of an account out. The caller commits."""
-    kept_id = kept.id if kept else uuid.UUID(int=0)
-    db.execute(delete(WebSession).where(WebSession.user_id == user.id, WebSession.id != kept_id))
+def close_all(db: Session, user: User) -> None:
+    """Sign every browser of an account out. The caller commits."""
+    db.execute(delete(WebSession).where(WebSession.user_id == user.id))
+
+
+def close_others(db: Session, user: User, kept: WebSession) -> str:
+    """Sign every other browser of an account out. The caller commits, alone.
+
+    Returns another secret for the one that stays: a copy of the one it had must end as well.
+    """
+    db.execute(delete(WebSession).where(WebSession.user_id == user.id, WebSession.id != kept.id))
+    secret = crypto.new_secret()
+    db.execute(
+        update(WebSession)
+        .where(WebSession.id == kept.id)
+        .values(
+            fingerprint=_fingerprint(secret),
+            next_fingerprint=None,
+            old_fingerprint=None,
+            renewed_at=utc_now(),
+        )
+    )
+    return secret
+
+
+def sign_out_elsewhere(db: Session, user: User, kept: WebSession) -> str:
+    """Sign every other browser out. Returns the new secret of this one."""
+    with guard.alone(db):
+        secret = close_others(db, user, kept)
+        db.commit()
+    return secret
 
 
 def purge(db: Session) -> None:

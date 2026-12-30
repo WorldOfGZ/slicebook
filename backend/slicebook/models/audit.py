@@ -43,6 +43,7 @@ class AuditAction(StrEnum):
     TOKEN_REVOKED = "token_revoked"  # noqa: S105
     TWO_STEP_OFF = "two_step_off"
     TWO_STEP_ON = "two_step_on"
+    USERNAME_CHANGED = "username_changed"
 
 
 class AuditEntry(Base):
@@ -58,7 +59,7 @@ class AuditEntry(Base):
     target_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), default=None
     )
-    # A new role, the name of a token, the settings changed, what was deleted.
+    # A new role, a former username, the name of a token, the settings changed, what was deleted.
     detail: Mapped[str | None] = mapped_column(String(200), default=None)
     address: Mapped[str | None] = mapped_column(String(45), default=None)
 

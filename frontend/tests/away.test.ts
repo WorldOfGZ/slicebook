@@ -366,11 +366,13 @@ describe('the script that keeps the offline page', () => {
       });
       return { answer: await answer, held };
     };
-    const take = (data = 'shared') => {
+    const take = (data: unknown) => {
       const postMessage = vi.fn();
       listeners.message?.({ data, ports: [{ postMessage }] });
       return postMessage.mock.calls[0]?.[0] as File[] | undefined;
     };
+    /** The key in the address of the page that opens. */
+    const key = (opened?: Response) => /^\/\?shared=([\w-]{36})$/.exec(opened?.headers.get('Location') ?? '')?.[1];
     // The one of Node wants a whole address.
     beforeEach(() => void vi.spyOn(Response, 'redirect').mockImplementation(
       (url, status) => new Response(null, { status, headers: { Location: String(url) } }),
@@ -378,20 +380,37 @@ describe('the script that keeps the offline page', () => {
 
     it('opens the home page and gives them once, keeping nothing on the device', async () => {
       const { answer: opened, held } = await share(new File(['solid'], 'arm.stl'), new File([], 'empty.stl'));
-      expect([opened?.status, opened?.headers.get('Location')]).toEqual([303, '/?shared']);
+      expect([opened?.status, key(opened)]).toEqual([303, expect.any(String)]);
       expect(network).not.toHaveBeenCalled();
-      expect(take('something else')).toBeUndefined();
-      expect(take()?.map(({ name }) => name)).toEqual(['arm.stl']);
+      expect([take('something else'), take(null), take('shared')]).toEqual([undefined, undefined, undefined]);
+      expect(take({ shared: key(opened) })?.map(({ name }) => name)).toEqual(['arm.stl']);
       await held;
-      expect(take()).toEqual([]);
+      expect(take({ shared: key(opened) })).toEqual([]);
       expect([...kept.keys()]).toEqual(FILES);
     });
 
     it('does not hold them for ever', async () => {
       vi.useFakeTimers();
-      const { held } = await share(new File(['solid'], 'arm.stl'));
+      const { answer: opened, held } = await share(new File(['solid'], 'arm.stl'));
       await vi.advanceTimersByTimeAsync(120_000);
       await held;
+      expect(take({ shared: key(opened) })).toEqual([]);
+    });
+
+    it('gives those of another site to no page but its own', async () => {
+      const { answer: opened } = await share(new File(['solid'], 'unasked.stl'));
+      // The site can lead to the application, and does not know the key.
+      expect([take({ shared: '' }), take({ shared: 'guess' })]).toEqual([[], []]);
+      expect(take({ shared: key(opened) })).toHaveLength(1);
+    });
+
+    it('never gives the files of another in the place of those that were shared', async () => {
+      const mine = await share(new File(['solid'], 'arm.stl'));
+      const other = await share(new File(['solid'], 'unasked.stl'));
+      await mine.held;
+      expect(key(mine.answer)).not.toBe(key(other.answer));
+      expect(take({ shared: key(mine.answer) })).toEqual([]);
+      expect(take({ shared: key(other.answer) })?.map(({ name }) => name)).toEqual(['unasked.stl']);
     });
   });
 });

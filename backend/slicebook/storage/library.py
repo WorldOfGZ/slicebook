@@ -191,8 +191,11 @@ def parcel(source: Path, key: uuid.UUID) -> Iterator[Parcel]:
         with disk.reported():
             check_present()
             incoming.mkdir(exist_ok=True)
+            announced = source.stat().st_size
             with source.open("rb") as reader, path.open("wb") as writer:
                 while block := reader.read(_BLOCK):
+                    # Each time: other files may be on their way to the same disk.
+                    disk.check_room(incoming, max(len(block), announced - size))
                     writer.write(block)
                     digest.update(block)
                     size += len(block)

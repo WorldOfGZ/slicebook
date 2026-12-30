@@ -1,10 +1,15 @@
 """What an account may do in a project."""
 
-from sqlalchemy import Select
+import uuid
 
+from sqlalchemy import Select
+from sqlalchemy.orm import Session
+
+from slicebook.core.errors import AppError, ErrorCode
 from slicebook.models import Project, ProjectMember, ProjectRole, Role, User
 
 _LEVEL = {role: level for level, role in enumerate(ProjectRole)}
+_ASKED = "rights"
 
 
 def role_in(project: Project, user: User) -> ProjectRole | None:
@@ -34,6 +39,42 @@ def capped(role: ProjectRole, user: User) -> ProjectRole:
 def can_edit(project: Project, user: User) -> bool:
     """Whether an account may change what is in a project."""
     return allows(role_in(project, user), ProjectRole.EDITOR)
+
+
+def require(db: Session, project: Project | None, user: User, needed: ProjectRole) -> Project:
+    """Refuse an account without this role. A stranger does not learn that the project exists.
+
+    The session remembers what was asked: see ``check_again``.
+    """
+    role = role_in(project, user) if project and user.active else None
+    if project is None or role is None:
+        raise AppError(ErrorCode.NOT_FOUND, "Unknown project", 404)
+    if not allows(role, needed):
+        raise AppError(ErrorCode.FORBIDDEN, f"Only for a project {needed}", 403)
+    asked = _asked(db)
+    if project.id not in asked or not allows(asked[project.id][1], needed):
+        asked[project.id] = (user.id, needed)
+    return project
+
+
+def check_again(db: Session, project: Project) -> None:
+    """Refuse who lost their role between the start of a request and their turn (docs/adr/0051).
+
+    Called alone with the project, on fresh data. Nothing was asked for what the application does by
+    itself, nor for a project that the request has just created.
+    """
+    asked = _asked(db)
+    if project.id in asked:
+        user_id, needed = asked[project.id]
+        user = db.get(User, user_id)
+        if user is None:
+            raise AppError(ErrorCode.NOT_FOUND, "Unknown project", 404)
+        require(db, project, user, needed)
+
+
+def _asked(db: Session) -> dict[uuid.UUID, tuple[uuid.UUID, ProjectRole]]:
+    """What the request behind a session needs, for each project."""
+    return db.info.setdefault(_ASKED, {})
 
 
 def allows(role: ProjectRole | None, needed: ProjectRole) -> bool:

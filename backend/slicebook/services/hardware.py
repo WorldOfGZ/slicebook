@@ -6,6 +6,7 @@ A project says how many it takes. What each one is, and its price, is said once 
 
 import uuid
 from collections.abc import Sequence
+from dataclasses import dataclass
 
 from sqlalchemy.orm import Session
 
@@ -27,41 +28,53 @@ def add(
     return lines
 
 
-def add_named(  # noqa: PLR0913, PLR0917 - what someone types
-    db: Session, project_id: uuid.UUID, user: User, name: str, quantity: int, price: float | None
-) -> Hardware:
+@dataclass(frozen=True)
+class Named:
+    """What someone types."""
+
+    name: str
+    quantity: int
+    # Of one.
+    price: float | None
+    # A token that reaches one project does not change the price of an article: all of them have it.
+    alone: bool = False
+
+
+def add_named(db: Session, project_id: uuid.UUID, user: User, named: Named) -> Hardware:
     """The same by its name, for who does not know the list."""
     with changes.to(db, project_id) as project, articles.alone():
-        line = articles.need(project, _named(db, user, name, price), quantity, user.id)
+        line = articles.need(project, _article(db, user, named), named.quantity, user.id)
         db.commit()
     return line
 
 
-def change(  # noqa: PLR0913, PLR0917 - what someone types
-    db: Session,
-    project_id: uuid.UUID,
-    user: User,
-    hardware_id: uuid.UUID,
-    name: str,
-    quantity: int,
-    price: float | None,
+def change(
+    db: Session, project_id: uuid.UUID, user: User, hardware_id: uuid.UUID, named: Named
 ) -> Hardware:
     """Take another article instead, or another number of it."""
     with changes.to(db, project_id) as project, articles.alone():
         line = changes.child(project.hardware, hardware_id)
-        article = _named(db, user, name, price)
+        article = _article(db, user, named)
         if any(one.article_id == article.id for one in project.hardware if one is not line):
             raise AppError(ErrorCode.ARTICLE_EXISTS, "Another line has this article", 409)
-        line.article, line.quantity = article, quantity
+        line.article, line.quantity = article, named.quantity
         db.commit()
     return line
 
 
-def _named(db: Session, user: User, name: str, price: float | None) -> Article:
+def _article(db: Session, user: User, named: Named) -> Article:
     """The article that someone names, with the price of one. No price changes nothing."""
-    article = articles.pick(db, user.id, articles.Described(name, price=price))
-    if price is not None and price != article.each:
-        articles.cost(db, article, price)
+    if named.alone and named.price is not None:
+        there = articles.named(db, named.name)
+        if there and there.each != named.price:
+            raise AppError(
+                ErrorCode.FORBIDDEN,
+                "This token is limited to one project, and all of them share the price of articles",
+                403,
+            )
+    article = articles.pick(db, user.id, articles.Described(named.name, price=named.price))
+    if named.price is not None and named.price != article.each:
+        articles.cost(db, article, named.price)
     return article
 
 

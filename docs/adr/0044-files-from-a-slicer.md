@@ -1,6 +1,6 @@
 # 0044 - A slicer sends files as it would to OctoPrint
 
-Accepted, 2026-12-26
+Accepted, 2026-12-26. Completed by [ADR 0050](0050-what-comes-from-outside-is-bounded.md).
 
 ## Context
 

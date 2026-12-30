@@ -70,6 +70,32 @@ def free(name: str, taken: Callable[[str], bool]) -> str:
     return candidate
 
 
+class Given:
+    """Names given one after the other, each of them once.
+
+    The same one can be asked for thousands of times: it goes on from where it was.
+    """
+
+    def __init__(self) -> None:
+        self._taken: set[str] = set()
+        self._counts: dict[str, int] = {}
+
+    def has(self, name: str) -> bool:
+        """Whether it is taken."""
+        return key(name) in self._taken
+
+    def give(self, name: str) -> str:
+        """``name``, or the first of "name-2", "name-3"... that is not taken."""
+        stem, extension = split(name)
+        candidate, count = name, self._counts.get(key(name), 1)
+        while self.has(candidate):
+            count += 1
+            candidate = f"{stem}-{count}{extension}"
+        self._counts[key(name)] = count
+        self._taken.add(key(candidate))
+        return candidate
+
+
 def _is_visible(character: str) -> bool:
     return unicodedata.category(character)[0] != "C"
 

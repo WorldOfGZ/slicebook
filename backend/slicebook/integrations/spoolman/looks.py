@@ -9,11 +9,12 @@ import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Final
+from typing import Annotated, Any, Final
 
-from pydantic import BaseModel, ConfigDict, TypeAdapter, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
 from slicebook.core.logging import get_logger
+from slicebook.integrations.bounds import Word
 from slicebook.integrations.contract import Finish, IntegrationError, Look
 
 logger = get_logger(__name__)
@@ -43,9 +44,9 @@ type Finishes = dict[str, frozenset[Finish]]
 class _Catalogued(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
-    id: str
-    finish: str | None = None
-    pattern: str | None = None
+    id: Word
+    finish: Word | None = None
+    pattern: Word | None = None
     translucent: bool | None = None
     glow: bool | None = None
 
@@ -62,7 +63,8 @@ class _Catalogued(BaseModel):
         return frozenset(finish for finish, true in said.items() if true)
 
 
-_CATALOGUE: Final = TypeAdapter(list[_Catalogued])
+# It has a few thousand filaments.
+_CATALOGUE: Final = TypeAdapter(Annotated[list[_Catalogued], Field(max_length=200_000)])
 
 
 @dataclass(frozen=True)

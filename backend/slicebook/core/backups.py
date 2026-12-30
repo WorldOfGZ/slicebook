@@ -24,6 +24,9 @@ LIFE = timedelta(days=30)
 ROOM = 200 * 1024 * 1024
 # Left free on the disk, once the copy is made.
 _RESERVE = 200 * 1024 * 1024
+# The browsers that are signed in, and the one-time links.
+_KEYS = {"sessions", "account_links"}
+_TABLES = "SELECT name FROM sqlite_master WHERE type = 'table'"
 _NAME = re.compile(r"^slicebook-\d{8}-\d{6}-[\w]+\.db\.gz$")
 
 
@@ -56,12 +59,22 @@ def weigh(database: Path) -> int:
 
 
 def snapshot(database: Path, target: Path) -> None:
-    """A whole copy at one point, with what is still in the journal, while others write."""
+    """A whole copy at one point, with what is still in the journal, while others write.
+
+    But for what lets a browser in: put back, it would open the door again to who was sent away.
+    """
     connection = sqlite3.connect(database)
     try:
         connection.execute("VACUUM INTO ?", (str(target),))
     finally:
         connection.close()
+    copy = sqlite3.connect(target)
+    try:
+        with copy:
+            for table in _KEYS & {name for (name,) in copy.execute(_TABLES)}:
+                copy.execute(f"DELETE FROM {table}")  # noqa: S608 - one of the names below
+    finally:
+        copy.close()
 
 
 def _write(database: Path, folder: Path, revision: str) -> Path:

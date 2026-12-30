@@ -1,6 +1,7 @@
 # 0048 - What is bought is one list for all projects
 
 Accepted, 2026-12-26. Completes [ADR 0035](0035-a-complete-object.md), where each project had a list of its own.
+Completed by [ADR 0052](0052-nothing-crosses-from-one-project-to-another.md).
 
 ## Context
 

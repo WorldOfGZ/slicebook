@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Issues are public. Remove public links, tokens, addresses and photo locations first.
+        Issues are public. Remove public links, tokens, setup codes, addresses and photo locations first.
         A first answer is written by an AI (Claude), which reads what is here. A person takes over.
   - type: textarea
     id: problem
@@ -70,5 +70,5 @@ body:
       label: Useful lines of the logs
       description: |
         In Settings > Logs, Export, then paste the text here. If Slicebook does not start: `docker logs --tail 50 slicebook`.
-        Both hold no address, no username and no file name.
+        Both hold no address, no username and no file name. As long as nobody has an account, `docker logs` shows the **setup code**, with which anyone can take your instance: remove the line that has `setup_code`.
       render: text

@@ -3,7 +3,7 @@
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
-from slicebook.api.access import AdminDep, Db
+from slicebook.api.access import AdminDep, Db, in_a_browser, just_confirmed
 from slicebook.core.http import client_address
 from slicebook.services import instance, sizes
 from slicebook.services.instance import InstanceSettings
@@ -47,7 +47,18 @@ def get_settings(db: Db, _caller: AdminDep) -> SettingsView:
 
 @router.put("", operation_id="updateSettings")
 def update_settings(db: Db, caller: AdminDep, body: InstanceSettings) -> InstanceSettings:
-    """Replace the settings. They apply at once, without a restart."""
+    """Replace the settings. They apply at once, without a restart.
+
+    The public address and the trusted proxies take a browser and a password that was just typed.
+    """
+    before = instance.read(db)
+    if (body.public_address, body.trusted_proxies) != (
+        before.public_address,
+        before.trusted_proxies,
+    ):
+        # Links for a new password start with the first one, and the second one says who counts
+        # as whom: they would outlive a stolen token.
+        just_confirmed(in_a_browser(caller))
     instance.write(db, caller.user, body)
     return body
 

@@ -42,3 +42,20 @@ def test_what_is_tested_is_what_runs() -> None:
         lock_dependencies.pins(BACKEND / f"{name}.lock") for name in lock_dependencies.FILES
     )
     assert {package: tested.get(package) for package in runs} == runs
+
+
+def test_what_builds_the_image_has_its_fingerprint() -> None:
+    """A tag can be moved to something else, without a line that changes here."""
+    root = BACKEND.parent
+    dockerfile = (root / "Dockerfile").read_text(encoding="utf-8")
+    named = re.findall(r"^(?:# syntax=|FROM (?:--\S+ )?)(\S+)(?:.* AS (\S+))?", dockerfile, re.M)
+    stages = {stage for _, stage in named}
+    images = [image for image, _ in named if image not in stages]
+    assert len(images) == 3
+    workflows = [path.read_text(encoding="utf-8") for path in (root / ".github").rglob("*.yml")]
+    images += [image for text in workflows for image in re.findall(r"BUILDKIT: (\S+)", text)]
+    assert len(images) == 4
+    assert [image for image in images if not re.search(r"@sha256:[0-9a-f]{64}$", image)] == []
+    actions = [action for text in workflows for action in re.findall(r"uses: ([^.\s]\S+)", text)]
+    assert len(actions) > 10
+    assert [action for action in actions if not re.search(r"@[0-9a-f]{40}$", action)] == []

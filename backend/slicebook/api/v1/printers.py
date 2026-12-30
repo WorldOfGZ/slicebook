@@ -117,7 +117,7 @@ def list_printer_jobs(db: Db, access: EditorDep, caller: CallerDep) -> PrinterMe
     """The last jobs of the printers that nobody wrote down, to fill in a print of a project."""
     instance.check_journal(db)
     names = runs_instance(caller)
-    found, away = printers.remembered(db, access.user, access.project.id)
+    found, away = printers.remembered(db, access.user, access.project.id, alone=access.alone)
     return PrinterMemory(
         jobs=[
             RememberedJob(

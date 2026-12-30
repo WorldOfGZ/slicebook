@@ -25,12 +25,14 @@ from library import (
 )
 from metadata.test_cad import part
 from metadata.test_readers import MODEL_PHOTO, _bambu
+from sqlalchemy import select
 
 from slicebook.core.config import get_settings
 from slicebook.core.database import open_database
 from slicebook.metadata.details import Details
 from slicebook.models import Analysis, FileVersion
 from slicebook.services import analysis
+from slicebook.storage import pictures
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 FIXTURE = FIXTURES / "snapmaker-orca-2.4.3.gcode"
@@ -596,3 +598,36 @@ def test_only_pictures_are_kept(admin: Browser, content: bytes) -> None:
     headers = {"Content-Type": "application/octet-stream"}
     answer = admin.http.put(path, params=query, content=content, headers=headers)
     assert answer.status_code == 422
+
+
+# Files made to fill the disk
+
+
+def _many_plates(count: int) -> bytes:
+    drawn = picture((8, 8), "PNG")
+    return archive(**{f"Metadata/plate_{number}.png": drawn for number in range(1, count + 1)})
+
+
+def test_a_file_does_not_bring_pictures_without_end(admin: Browser) -> None:
+    """Each one takes far more room once it is drawn again."""
+    project = new_project(admin)
+    add_version(admin, project, "man.3mf", _many_plates(130))
+    version = _read(admin, project)
+    drawn = [plate["number"] for plate in version["details"]["plates"] if plate["picture"]]
+    assert drawn == list(range(1, 101))
+    with open_database() as db:
+        (one,) = db.scalars(select(FileVersion.id))
+    assert len(list(pictures.folder(one).glob("plate_*"))) == 100
+
+
+def test_the_pictures_of_a_file_have_a_size_together(
+    admin: Browser, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The last ones are left out, and the file still says the rest."""
+    monkeypatch.setattr(analysis, "_MOST_DRAWN", 200)
+    project = new_project(admin)
+    add_version(admin, project, "man.3mf", _many_plates(20))
+    plates = _read(admin, project)["details"]["plates"]
+    assert plates[0]["picture"]
+    assert not plates[-1]["picture"]
+    assert len(plates) == 20

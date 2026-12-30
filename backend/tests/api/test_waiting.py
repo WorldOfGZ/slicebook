@@ -1,6 +1,7 @@
 """Files that arrive before anyone says which project they are for (docs/adr/0034)."""
 
 import errno
+import sqlite3
 import uuid
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -24,7 +25,7 @@ from sqlalchemy import select, update
 
 from slicebook.core.config import get_settings
 from slicebook.core.database import open_database
-from slicebook.models import Analysis, Upload, WaitingFile
+from slicebook.models import Analysis, Upload, User, WaitingFile
 from slicebook.services import analysis, waiting
 from slicebook.storage import disk, library, pictures
 
@@ -472,3 +473,67 @@ def test_names_keep_their_capitals_in_a_title() -> None:
         "(1).stl": "(1)",
     }
     assert {name: waiting._title(name) for name in titles} == titles
+
+
+# The name of a file on the disk, that two people may want
+
+
+def test_a_name_that_someone_else_got_meanwhile_is_left_alone(
+    admin: Browser, invite: Callable[..., Browser], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The same file is sent again while it is being sorted, and its name is free for a moment."""
+    guest = invite("guest")
+    file = _drop(admin)
+    join = waiting.files.join
+
+    def meanwhile(*all_: Any) -> Any:
+        _drop(admin)
+        _drop(guest, content=TALLER)
+        return join(*all_)
+
+    with open_database() as db:
+        owner = db.scalars(select(User).where(User.username == "owner")).one()
+        with monkeypatch.context() as patched:
+            patched.setattr(waiting.files, "join", meanwhile)
+            waiting.sort(db, owner, uuid.UUID(file["id"]), title="Bracket")
+    (theirs,) = _list(guest)
+    answer = guest.send_raw(f"/waiting/{theirs['id']}/content")
+    assert (answer.status_code, answer.content) == (200, TALLER)
+    assert _left() == ["bracket-2.stl", "bracket.stl"]
+
+
+def test_a_line_without_its_file_does_not_give_the_one_of_someone_else(
+    admin: Browser, invite: Callable[..., Browser]
+) -> None:
+    """Its file was deleted, and the line is still there for a moment, or for good."""
+    guest = invite("guest")
+    file = _drop(admin)
+    (_shelf() / "bracket.stl").unlink()
+    theirs = _drop(guest, content=TALLER)
+    assert _left() == ["bracket-2.stl"]
+    answer = admin.send("GET", f"/waiting/{file['id']}/content")
+    assert (answer.status_code, answer.json()["code"]) == (404, "file_missing")
+    assert guest.send_raw(f"/waiting/{theirs['id']}/content").content == TALLER
+    # Put there by hand: it is not the file that was sent.
+    (_shelf() / "bracket.stl").write_bytes(TALLER)
+    answer = admin.send("GET", f"/waiting/{file['id']}/content")
+    assert (answer.status_code, answer.json()["code"]) == (409, "file_damaged")
+
+
+def test_a_file_that_nobody_would_own_does_not_stay(
+    admin: Browser, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The database refuses its line, once the file is in its place."""
+
+    def refuse(*_all: object) -> None:
+        raise sqlite3.OperationalError("database is locked")
+
+    upload = _upload(admin, CUBE)
+    with monkeypatch.context() as patched:
+        patched.setattr(waiting, "_write_down", refuse)
+        body = {"upload_id": upload, "name": "bracket.stl"}
+        assert admin.send("POST", "/waiting", body).status_code == 500
+    assert (_left(), _list(admin)) == ([], [])
+    # The upload is still there.
+    assert admin.send("POST", "/waiting", body).status_code == 201
+    assert _left() == ["bracket.stl"]

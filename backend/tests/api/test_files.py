@@ -97,6 +97,7 @@ def test_a_content_that_is_there_already_is_told_before_it_is_added(
         "file_id": first["id"],
         "file": "hook.stl",
         "number": 1,
+        "mine": True,
     }
     # As long, and still something else.
     assert copy(admin, lamp, CUBE.replace(b"cube", b"tube")) is None

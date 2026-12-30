@@ -19,7 +19,9 @@ browser -> frontend/src (views, components) -> /api/v1 -> backend/slicebook/api/
 - To find the code behind a text of the interface, look for the text in [en.json](../../frontend/src/locales/en.json) or
   [fr.json](../../frontend/src/locales/fr.json), which have the same keys, then for its key in `frontend/src`.
 - Files that strangers may have made are read by a [process of its own](../../backend/slicebook/services/isolated.py), which runs
-  [metadata](../../backend/slicebook/metadata/__main__.py).
+  [metadata](../../backend/slicebook/metadata/__main__.py). What comes from outside has limits, wherever it comes in: [ADR 0050](../adr/0050-what-comes-from-outside-is-bounded.md).
+- A right is read again once a request is alone with what it changes: [guard](../../backend/slicebook/services/guard.py) for accounts,
+  [rights](../../backend/slicebook/services/rights.py) for projects ([ADR 0051](../adr/0051-rights-are-checked-again.md)).
 
 ## By subject
 

@@ -52,9 +52,9 @@ def proposed(project: Project) -> list[Proposal]:
             printed = isolated.run(
                 ".credits", *(str(path) for _name, path in asked), seconds=_SECONDS, kind=".3mf"
             )
-        except isolated.Failed:
+            said = TypeAdapter(list[Credit]).validate_json(printed)
+        except isolated.Failed, ValueError:
             return []
-    said = TypeAdapter(list[Credit]).validate_json(printed)
     found: dict[tuple[str, str], Proposal] = {}
     for (name, _path), credit in zip(asked, said, strict=True):
         if credit.designer or credit.license:

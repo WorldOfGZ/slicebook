@@ -352,8 +352,10 @@ def give_access(
 
 
 def remove_access(db: Session, project_id: uuid.UUID, actor: User, user_id: uuid.UUID) -> None:
-    """Take someone out of a project."""
+    """Take someone out of a project. Anyone can leave by themselves."""
     with changes.to(db, project_id) as project:
+        if user_id != actor.id:
+            rights.require(db, project, actor, ProjectRole.OWNER)
         member = _member(project, user_id)
         if member is None:
             raise AppError(ErrorCode.NOT_FOUND, "This account is not in the project", 404)

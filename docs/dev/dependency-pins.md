@@ -22,6 +22,20 @@ request of Dependabot does: it only knows the first kind.
 `package-lock.json` does the same for npm. Packages may not run a program while they are installed
 (`.npmrc`).
 
+## Images
+
+A tag such as `python:3.15-slim` can be moved to something else by whoever publishes it, so `Dockerfile` also gives the
+fingerprint of each image that it starts from. Dependabot proposes the new ones, except for two lines, to look at by hand
+with the others:
+
+| Line | Latest |
+| --- | --- |
+| `# syntax=` in `Dockerfile` | `docker buildx imagetools inspect docker/dockerfile:1.7` |
+| `BUILDKIT` in `release.yml` | The last [release of BuildKit](https://github.com/moby/buildkit/releases), then `docker buildx imagetools inspect moby/buildkit:<version>` |
+
+Without a move, the image does not get the fixes of Debian and Python any more. `security.yml` builds it every Monday and fails when
+one that matters is waiting.
+
 # Held back
 
 Every dependency follows its latest release, except those below.

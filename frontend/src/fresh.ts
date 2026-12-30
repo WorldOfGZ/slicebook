@@ -1,3 +1,5 @@
+import { within } from '@/browser';
+
 /**
  * A page that is open while the server is updated stays the one of the version before, and the parts
  * that it did not load yet are gone. The server says with each answer which build it has: once it is
@@ -41,7 +43,7 @@ export function watchParts(address: string, target: () => string, otherwise?: (p
   window.addEventListener('vite:preloadError', ({ payload }) => {
     asking.add(payload);
     void askWhetherLate(address).then((gone) => {
-      if (gone) return window.location.assign(target());
+      if (gone) return window.location.assign(within(target()));
       asking.delete(payload);
       otherwise?.(payload);
     });

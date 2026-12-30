@@ -1,14 +1,18 @@
 """Password hashing, with Argon2id."""
 
 import unicodedata
+from collections.abc import Iterator
+from contextlib import contextmanager
 from threading import BoundedSemaphore
 
 from argon2 import PasswordHasher
 from argon2.exceptions import VerificationError
+from sqlalchemy.orm import Session
 
 from slicebook.core import limits
 from slicebook.core.errors import AppError, ErrorCode
 from slicebook.models import User
+from slicebook.services import guard
 
 # The library's defaults follow RFC 9106 for a machine with little memory: 64 MiB per hash.
 _hasher = PasswordHasher()
@@ -47,3 +51,26 @@ def confirm(user: User, password: str) -> None:
     if not matches(password, user.password_hash):
         raise AppError(ErrorCode.WRONG_PASSWORD, "Wrong password", 403)
     limits.accounts.reset(key)
+
+
+@contextmanager
+def proven(db: Session, user: User, password: str) -> Iterator[None]:
+    """Ask for the password again, then change the account alone."""
+    confirm(user, password)
+    with unchanged(db, user, user.password_hash):
+        yield
+
+
+@contextmanager
+def unchanged(db: Session, user: User, checked: str) -> Iterator[None]:
+    """Change an account alone, if its password is still the one that was checked.
+
+    Checking takes a while. The one that was typed is worth nothing once it was replaced: someone
+    may just have taken their account back.
+    """
+    user_id = user.id
+    with guard.alone(db):
+        found = db.get(User, user_id)
+        if found is None or not found.active or found.password_hash != checked:
+            raise AppError(ErrorCode.WRONG_PASSWORD, "The password changed meanwhile", 403)
+        yield

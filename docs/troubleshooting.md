@@ -19,6 +19,9 @@ When Slicebook does not start, or nobody can get in, the container has the same 
 docker logs --tail 50 slicebook
 ```
 
+Before you show them to anyone, remove the line with `setup_code`, if there is one. Whoever has that code can create the
+first account in your place. There is none any more once an account exists, nor in **Export**.
+
 Docker has no limit of its own for them: the `logging` lines of `compose.yaml` keep 10 MB at most. If your file is from
 version 0.1.0, add them, then `docker compose up -d`.
 
@@ -55,7 +58,7 @@ docker inspect --format '{{json .State.Health}}' slicebook
 | The code of my phone is refused | Check that the clock of the phone, and the one of the server, are on time |
 | Your access has ended | The sign-in that you put in front of Slicebook asks for you again: [Your own sign-in in front](proxy.md#your-own-sign-in-in-front) |
 | The page says **Offline**, and the server is running | Your device does not reach it: another network, a VPN that is off, a proxy that stopped. Open `/api/v1/health` at the same address |
-| Everyone was signed out | `secret.key` is not in `data` any more. The logs say it. Put it back from your [backup](backup.md) |
+| Everyone was signed out | `secret.key` is not in `data` any more. The logs say it. Put it back from your [backup](backup.md). It is also what happens after an older copy of the database was put back |
 
 ## Files
 

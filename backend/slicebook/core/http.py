@@ -69,6 +69,7 @@ MAX_PIECE = 16 * 1024 * 1024
 # Not worth a line each: the pieces of a file, what browsers report, and the logs once cleared.
 _MANY = re.compile(r"^/api/v1/(logs$|projects/[^/]+/uploads/)")
 _READS = {"GET", "HEAD", "OPTIONS"}
+_LONGEST_METHOD = 20
 
 
 def loggable_path(path: str) -> str:
@@ -105,9 +106,17 @@ def trust_proxies(networks: Iterable[IPv4Network | IPv6Network]) -> None:
     _TrustedProxies.networks = tuple(networks)
 
 
+# Some proxies add the port that the address came from.
+_WITH_PORT = re.compile(r"\[([^\]]*)\](?::\d{1,5})?|([\d.]+):\d{1,5}")
+
+
 def _parse(address: str) -> IPv4Address | IPv6Address | None:
+    address = address.strip()
+    if port := _WITH_PORT.fullmatch(address):
+        address = port[1] or port[2] or ""
     try:
-        parsed = ip_address(address.strip())
+        # Without the name of the network card, which says nothing of who is calling.
+        parsed = ip_address(address.partition("%")[0])
     except ValueError:
         return None
     # The socket listens on IPv4 and IPv6 at once: IPv4 clients appear as ::ffff:192.0.2.1.
@@ -118,13 +127,16 @@ def real_address(peer: str, forwarded_for: str) -> str | None:
     """The nearest address that is not a trusted proxy.
 
     Each proxy adds the address it saw at the end of X-Forwarded-For, so the list is read from
-    the end. What comes before an untrusted address may have been made up by the client.
+    the end. What comes before an untrusted address may have been made up by the client. So may
+    what comes before one that cannot be read: the proxy is then the last one that is sure.
     """
     current = _parse(peer)
     for hop in reversed(forwarded_for.split(",")):
         if current is None or not any(current in net for net in _TrustedProxies.networks):
             break
-        current = _parse(hop) or current
+        if (named := _parse(hop)) is None:
+            break
+        current = named
     return None if current is None else str(current)
 
 
@@ -145,7 +157,9 @@ class ClientMiddleware:
                 )(scope, receive, send)
                 return
             peer = scope["client"][0] if scope["client"] else ""
-            client_address.set(real_address(peer, headers.get("x-forwarded-for", "")))
+            # A proxy may add a line of its own after the one of the client: they are one list.
+            forwarded = ",".join(headers.getlist("x-forwarded-for"))
+            client_address.set(real_address(peer, forwarded))
             # Believed from anyone: lying about it only changes the sender's own cookie, and a
             # proxy with HTTPS then works without any setting (docs/adr/0007).
             if headers.get("x-forwarded-proto", "").split(",")[0].strip().lower() == "https":
@@ -231,7 +245,8 @@ class RequestLogMiddleware:
                 logger.log(
                     _level(scope["method"], scope["path"], status).number,
                     "request",
-                    method=scope["method"],
+                    # Whoever sends a request chooses it: 60 KB of it would push the rest out.
+                    method=plain(scope["method"], _LONGEST_METHOD),
                     path=loggable_path(scope["path"]),
                     status=status,
                     **state.get("why", {}),

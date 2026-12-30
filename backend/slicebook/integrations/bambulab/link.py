@@ -18,7 +18,9 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Final
 
+from slicebook.core import untrusted
 from slicebook.integrations.contract import IntegrationError, Problem
+from slicebook.integrations.patience import Patience
 
 REPORTS_PORT, FILES_PORT = 8883, 990
 # Those that sign the certificates of the printers, as Bambu Studio has them.
@@ -29,10 +31,16 @@ _SERIAL = re.compile(r"[0-9A-Za-z]{8,32}")
 
 # In seconds.
 _CONNECT, _ANSWER = 4, 8
+# For everything that is said at once, and for all that is read of the files of a print.
+_EXCHANGE, _VISIT = 20, 60
 # The printer hangs up when it hears nothing for longer than that. It is looked at far more often.
 _SILENCE = 300
 # In bytes.
 _LARGEST_REPORT = _LONGEST_LISTING = 1024 * 1024
+# Of the reports of one look. A minute of the largest printers is far below.
+_LARGEST_LOOK, _MOST_REPORTS = 16 * 1024 * 1024, 10_000
+# Of an answer about files, and of each of its lines. A printer says "226 Transfer complete".
+_LONGEST_ANSWER, _LONGEST_LINE = 8000, 1000
 
 _CONNECT_AS, _CONNECTED = 0x10, 0x20
 _PUBLISH, _PUBLISHED = 0x30, 0x30
@@ -116,7 +124,7 @@ class Reports:
         with _understood():
             self._line = _connect(_trusting(), host, REPORTS_PORT)
         try:
-            with _understood():
+            with _understood(), self._limited():
                 self.serial = _serial_of(self._line)
                 if not known(self.serial):
                     # Bambu Lab made it, but it is not the one that the code was typed for.
@@ -125,6 +133,11 @@ class Reports:
         except BaseException:
             self.close()
             raise
+
+    def _limited(self) -> Patience:
+        limit = Patience(_EXCHANGE)
+        limit.watch(self._line)
+        return limit
 
     def _introduce(self, code: str) -> None:
         # With a name and a password, and nothing kept for later. Two programs of the same name
@@ -154,7 +167,7 @@ class Reports:
 
     def whole(self) -> list[Report]:
         """The first answer: everything, with what changed until then."""
-        with _understood():
+        with _understood(), self._limited():
             found = []
             until = time.monotonic() + _ANSWER
             while time.monotonic() < until:
@@ -166,19 +179,22 @@ class Reports:
 
     def lately(self) -> list[Report]:
         """What changed since the last time. It waited in the connection, in its order."""
-        with _understood():
+        with _understood(), self._limited():
             self._line.sendall(packet(_PING))
-            found = []
-            while True:
+            found, size = [], 0
+            while size <= _LARGEST_LOOK and len(found) <= _MOST_REPORTS:
                 kind, body = self._receive()
                 if kind & 0xF0 == _PONG:
                     return found
+                size += len(body)
                 found += self._said(kind, body)
+        # It only talks to fill the memory.
+        raise IntegrationError(Problem.UNEXPECTED)
 
     def _said(self, kind: int, body: bytes) -> list[Report]:
         if kind & 0xF0 != _PUBLISHED:
             return []
-        said = json.loads(body[2 + struct.unpack("!H", body[:2])[0] :])
+        said = untrusted.loads(body[2 + struct.unpack("!H", body[:2])[0] :])
         report = said.get("print") if isinstance(said, dict) else None
         if not isinstance(report, dict) or report.get("command") != "push_status":
             return []
@@ -218,12 +234,29 @@ class Reports:
 class _Implicit(ftplib.FTP_TLS):
     """Encrypted from the first byte, with the same session for the files: the printer wants it."""
 
-    def open(self, host: str) -> str:
+    # The library goes back and forth in an answer: a line as long as it allows takes a while.
+    maxline = _LONGEST_LINE
+
+    def open(self, host: str, limit: Patience) -> str:
+        self._limit, self._told = limit, 0
         self.sock = _connect(self.context, host, FILES_PORT)
+        limit.watch(self.sock)
         self.host, self.af, self.timeout = host, self.sock.family, _ANSWER
         self.file = self.sock.makefile("r", encoding=self.encoding, errors="replace")
         self.welcome = self.getresp()
-        return _serial_of(self.sock)
+        self._serial = _serial_of(self.sock)
+        return self._serial
+
+    def getline(self) -> str:
+        line = super().getline()
+        self._told += len(line)
+        if self._told > _LONGEST_ANSWER:
+            raise ValueError("an answer that does not end")
+        return line
+
+    def getmultiline(self) -> str:
+        self._told = 0
+        return super().getmultiline()
 
     def ntransfercmd(
         self, cmd: str, rest: int | str | None = None
@@ -231,10 +264,19 @@ class _Implicit(ftplib.FTP_TLS):
         plain, size = ftplib.FTP.ntransfercmd(self, cmd, rest)  # noqa: S321 - encrypted below
         try:
             session = self.sock.session if isinstance(self.sock, ssl.SSLSocket) else None
-            return self.context.wrap_socket(plain, session=session), size
+            line = self.context.wrap_socket(plain, session=session)
         except BaseException:
             plain.close()
             raise
+        self._limit.watch(line)
+        try:
+            if _serial_of(line) != self._serial:
+                # Someone else, who has the certificate of another printer, gives the file.
+                raise IntegrationError(Problem.UNEXPECTED)
+        except BaseException:
+            line.close()
+            raise
+        return line, size
 
 
 class Files:
@@ -242,9 +284,10 @@ class Files:
 
     def __init__(self, host: str, code: str, serial: str) -> None:
         self._server = _Implicit(context=_trusting(), encoding="utf-8")
+        self._limit = Patience(_VISIT)
         try:
             with _understood():
-                if self._server.open(host) != serial:
+                if self._server.open(host, self._limit) != serial:
                     raise IntegrationError(Problem.UNEXPECTED)
                 self._server.login(_USER, code, secure=False)
                 self._server.prot_p()
@@ -254,6 +297,7 @@ class Files:
 
     def close(self) -> None:
         """Hang up, also in the middle of a file."""
+        self._limit.end()
         self._server.close()
 
     def listing(self, folder: str) -> list[str]:
