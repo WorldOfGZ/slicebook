@@ -81,7 +81,7 @@ Every dependency follows its latest release, except those below.
 ## typescript (`frontend`, `e2e`)
 
 - **Held at** `~6.0.3`. Latest: 7.1.2 on 2026-12-21.
-- **Why**: `typescript-eslint` 8.76.0 accepts TypeScript below 6.1 only.
+- **Why**: `typescript-eslint` 8.77.0 accepts TypeScript below 6.1 only.
 - **Lift when** `npm view typescript-eslint peerDependencies` accepts 7.x.
 
 ## Overrides in `frontend/package.json`
