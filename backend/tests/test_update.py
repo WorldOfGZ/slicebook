@@ -34,6 +34,32 @@ def test_the_margin_left_the_cost_and_no_price_moved() -> None:
     assert list(check_update.lost(before, after)) == [".cost.sale.price: 1.65 became 1.6"]
 
 
+def _version(*pictures: bool) -> dict[str, Any]:
+    read = [
+        {"number": number, "seconds": 5400, "grams": None, "picture": picture}
+        for number, picture in enumerate(pictures, 1)
+    ]
+    return {"details": {"plates": read}}
+
+
+def test_a_plate_that_lost_its_picture_is_named() -> None:
+    """The details may change when a file is read again. What people see of a plate may not."""
+
+    def given(_plate: int) -> bytes:
+        return b"RIFF...."
+
+    before = check_update.plates(_version(True, True, False), given)
+    assert before["1"] == {"seconds": 5400, "picture": True}
+    assert before["3"] == {"seconds": 5400}
+    after = check_update.plates(_version(True, False, True), given)
+    assert list(check_update.lost(before, after, "plates")) == ["plates.2.picture is gone"]
+    # The server says that there is one, and gives something else.
+    after = check_update.plates(_version(True, True, True), lambda _plate: b"<!doctype html>")
+    said = ["plates.1.picture is gone", "plates.2.picture is gone"]
+    assert list(check_update.lost(before, after, "plates")) == said
+    assert check_update.plates({"details": None}, given) == {}
+
+
 def test_every_version_is_tried() -> None:
     """From the first one, as the changelog names them."""
     found = check_update.published()

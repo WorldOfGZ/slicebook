@@ -87,6 +87,24 @@ describe('the settings of a print', () => {
     expect(dialog.text()).not.toContain('marked');
   });
 
+  it('says that only some objects have supports', async () => {
+    // One slicer, then the other, and an object that says no more than the rest of the file.
+    const objects: Slicing['objects'] = [
+      { names: ['hook', 'ring'], settings: { enable_support: '1' } },
+      { names: ['lid'], settings: { support_material: '1', wall_loops: '6' } },
+      { names: ['box'], settings: { enable_support: '0' } },
+    ];
+    const { tiles, dialog } = await look(details({ objects }));
+    expect(tiles).toContain('Supports: Yes on 3 objects');
+    expect(rows(dialog)).toContain('Supports: On 3 objects');
+  });
+
+  it('says how all of them are held, when the whole file has supports', async () => {
+    const objects = [{ names: ['hook'], settings: { enable_support: '1' } }];
+    const { tiles } = await look(details({ supports: 'normal', objects }));
+    expect(tiles).toContain('Supports: Yes normal');
+  });
+
   it('marks what departs from the profile, and keeps the names that nobody translated', async () => {
     const { box, tiles, dialog } = await look(
       details({
@@ -189,6 +207,17 @@ describe('two versions of a print', () => {
     expect(rows(rest)).toEqual(['brim_width: 5 → 8', 'travel_speed: - → 650', 'machine_start_gcode: not shown here', 'wall_loops for hook: 2 → 6']);
     expect(rest.text()).toContain('And 3 more.');
     expect(area(wrapper).get('[role="status"]').text()).toBe('');
+  });
+
+  it.each([
+    ['of the whole file', { supports: 'normal' as const }, 'Supports: None → Normal, 30°'],
+    ['of one object', { objects: [{ names: ['hook'], settings: { enable_support: '1' } }] }, 'Supports: None → On 1 object'],
+  ])('say that the supports %s were turned on', async (_, held, said) => {
+    serve({ [SETTINGS]: answer(change('enable_support', { subject: 'supports', before: '0', after: '1' })) });
+    const { wrapper } = await show(true, details(), details(held));
+    expect(rows(area(wrapper).get('dl'), ':scope > div')).toEqual([said]);
+    // Not twice.
+    expect(area(wrapper).find('details').exists()).toBe(false);
   });
 
   it('open the others at once when there is nothing else', async () => {

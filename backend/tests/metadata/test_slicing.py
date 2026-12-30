@@ -281,6 +281,77 @@ def test_objects_with_settings_of_their_own(tmp_path: Path) -> None:
     assert all(one.subject is None for one in found.changes)
 
 
+@pytest.mark.parametrize(
+    ("before", "now", "said"),
+    [
+        ({}, {"enable_support": "1"}, [("enable_support", "0", "1")]),
+        ({"enable_support": "1"}, {}, [("enable_support", "1", "0")]),
+        (
+            {"enable_support": "1"},
+            {"enable_support": "1", "support_type": "normal(manual)"},
+            [("support_type", "tree(auto)", "normal(manual)")],
+        ),
+        ({}, {"support_threshold_angle": "45"}, [("support_threshold_angle", "30", "45")]),
+        ({}, {"support_on_build_plate_only": "1"}, [("support_on_build_plate_only", "0", "1")]),
+    ],
+)
+def test_supports_that_change_between_two_versions(
+    tmp_path: Path, before: dict[str, str], now: dict[str, str], said: list[tuple[str, str, str]]
+) -> None:
+    """In the project and in the G-code, whichever of their settings it is."""
+    base = {
+        "wall_loops": "2",
+        "enable_support": "0",
+        "support_type": "tree(auto)",
+        "support_threshold_angle": "30",
+        "support_on_build_plate_only": "0",
+    }
+    for extension in (".3mf", ".gcode"):
+        paths: list[Path] = []
+        for name, chosen in (("before", {**base, **before}), ("now", {**base, **now})):
+            path = tmp_path / f"{name}{extension}"
+            lines = "".join(f"; {key} = {value}\n" for key, value in chosen.items())
+            path.write_bytes(
+                archive(**{"Metadata/project_settings.config": json.dumps(chosen).encode()})
+                if extension == ".3mf"
+                else f"; CONFIG_BLOCK_START\n{lines}; CONFIG_BLOCK_END\n".encode()
+            )
+            paths.append(path)
+        found = _compare(paths[1], paths[0], extension)
+        assert found.comparable
+        assert [(one.name, one.before, one.after) for one in found.changes] == said
+        assert {one.subject for one in found.changes} == {"supports"}
+
+
+def test_supports_of_one_object_change_between_two_versions(tmp_path: Path) -> None:
+    """The file says that it has none, and one of its objects does."""
+
+    def project(name: str, own: str) -> Path:
+        path = tmp_path / f"{name}.3mf"
+        chosen = {"wall_loops": "2", "enable_support": "0"}
+        item = f'<object id="1"><metadata key="name" value="hook"/>{own}</object>'
+        files = {
+            "Metadata/project_settings.config": json.dumps(chosen).encode(),
+            "Metadata/model_settings.config": f"<config>{item}</config>".encode(),
+        }
+        path.write_bytes(archive(**files))
+        return path
+
+    held = project("now", '<metadata key="enable_support" value="1"/>')
+    (change,) = _compare(held, project("before", ""), ".3mf").changes
+    assert (change.name, change.object, change.before, change.after) == (
+        "enable_support",
+        "hook",
+        "0",
+        "1",
+    )
+    found = _slicing(held, ".3mf", tmp_path)
+    assert found.supports == Supports.NONE
+    assert [(one.names, one.settings) for one in found.objects] == [
+        (["hook"], {"enable_support": "1"})
+    ]
+
+
 def test_a_long_list_of_objects_is_cut() -> None:
     """The settings of a file go with every page that shows it."""
     chosen: settings.Settings = {"wall_loops": "2"}

@@ -44,8 +44,11 @@ const nameOf = ({ number, name }: Plate) =>
 /** The last time it came out well: what is left to print has nothing. */
 const printed = (plate: Plate) =>
   props.prints.find((print) => print.result === 'success' && plateOf(props.plates, print) === plate)?.printed_at;
-const drawn = (plate: Plate) =>
-  plate.picture ? pictureOf(props.chosen, plate.number) : undefined;
+/** Not every program that writes a 3MF draws its plates. One that is alone holds the whole object. */
+const drawn = ({ number, picture }: Plate) => {
+  if (picture) return pictureOf(props.chosen, number);
+  return props.plates.length === 1 ? pictureOf(props.chosen) : undefined;
+};
 </script>
 
 <template>

@@ -11,7 +11,8 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 
 ### Fixes
 
-- None.
+- A 3MF without a picture of its plate, as scripts and some programs write them, shows its object there. The plate looked empty.
+- Supports that are only on some objects of a file show as **Yes**, with their number, and as a change between two versions. The page said **No**.
 
 ### Breaking changes
 

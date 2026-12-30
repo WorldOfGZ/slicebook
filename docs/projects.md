@@ -74,6 +74,7 @@ size accepted, 500 MB, can be changed in **Settings > Server**.
 
 Each plate shows its filaments, by their material and their colour. The 3MF of Bambu Studio, OrcaSlicer and Snapmaker Orca
 tell them before slicing too, painted ones included. What each one weighs is only known once the plate is sliced.
+Its picture is the one that the slicer left in the file. Without it, a plate that is alone in its file shows the object, and the others stay empty.
 
 ![A G-code: the print that came of it, its time, its weight, its cost, its settings, and the version that it was made from](images/sliced-file.webp)
 
@@ -121,7 +122,8 @@ settings** opens the others: the profile, the seam, the brim, the temperatures, 
   it, so nothing is marked in its files.
 - A changed setting that Slicebook has no word for is listed under **Other settings that were changed**, with the name that the
   slicer gives it.
-- When some objects have settings of their own, the page says how many, and the window which ones.
+- When some objects have settings of their own, the page says how many, and the window which ones. Supports that only some objects have
+  show as **Yes**, with their number. Supports that you paint are not compared from one version to the next.
 
 They are read in the files of OrcaSlicer, Bambu Studio, Snapmaker Orca, PrusaSlicer and the slicers made from them. A G-code of
 Cura only gives the height of its layers. A 3MF that you save in PrusaSlicer has them too, before it is sliced.

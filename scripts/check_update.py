@@ -41,7 +41,7 @@ MOVED = {
     # Says when each thing was last used, and it was.
     "last_used_at",
     "used_at",
-    # Files are read again by a version that finds more in them. ``check`` looks at what matters.
+    # Files are read again by a version that finds more in them. ``plates`` looks at what matters.
     "details",
     "analysis",
     # Of the version, and not of what people wrote.
@@ -275,6 +275,20 @@ def _all_read(person: Person, project: str) -> bool:
     return all(one["analysis"] != "pending" for file in files for one in file["versions"])
 
 
+def plates(version: Answer, picture: Callable[[int], bytes]) -> dict[str, Answer]:
+    """What people see of the plates of a version: the time, the weight, and the picture itself.
+
+    Not what the picture looks like: a version may draw it larger. It has to be there, and to open.
+    """
+    found = {}
+    for one in (version["details"] or {}).get("plates", []):
+        said = {name: one[name] for name in ("seconds", "grams") if one[name]}
+        if one["picture"] and picture(one["number"]).startswith(b"RIFF"):
+            said["picture"] = True
+        found[str(one["number"])] = said
+    return found
+
+
 def seen(owner: Person, guest: Person, link: str, paths: list[str]) -> dict[str, Answer]:
     """All that people read, and a fingerprint of all that they can download."""
     found = {path: owner.get(path) for path in paths}
@@ -286,12 +300,18 @@ def seen(owner: Person, guest: Person, link: str, paths: list[str]) -> dict[str,
         found[f"{path}/shares"] = owner.get(f"{path}/shares")
         for file in whole["files"]:
             for one in file["versions"]:
-                at = f"{path}/files/{file['id']}/versions/{one['number']}/content"
-                found[at] = hashlib.sha256(owner.raw("GET", at)).hexdigest()
+                at = f"{path}/files/{file['id']}/versions/{one['number']}"
+                content = owner.raw("GET", f"{at}/content")
+                found[f"{at}/content"] = hashlib.sha256(content).hexdigest()
+                found[f"{at}/plates"] = plates(one, _pictures(owner, at))
         for photo in whole["photos"]:
             at = f"{path}/photos/{photo['id']}/content"
             found[at] = hashlib.sha256(owner.raw("GET", at)).hexdigest()
     return found
+
+
+def _pictures(owner: Person, version: str) -> Callable[[int], bytes]:
+    return lambda plate: owner.raw("GET", f"{version}/picture?plate={plate}")
 
 
 def lost(before: Answer, after: Answer, path: str = "") -> Iterator[str]:

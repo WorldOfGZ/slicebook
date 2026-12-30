@@ -689,6 +689,33 @@ describe('a sliced file', () => {
     expect(wrapper.text()).not.toContain('Say which');
   });
 
+  it('shows on each plate the picture that the slicer drew of it', async () => {
+    const details = PLATE.versions[0]?.details;
+    if (!details) throw new Error('unreachable');
+    const plates = [plate(1), plate(2), plate(3, { picture: false })];
+    // The object has a picture too: it holds the three plates, and stands for none of them.
+    const { picture } = version(1);
+    const { wrapper } = await show([{ ...PLATE, name: 'project.3mf', versions: [sliced(3, { picture, details: { ...details, plates } })] }]);
+    const [first, second, third] = wrapper.findAll('.plates button');
+    expect(first?.get('img').attributes('src')).toBe('/api/v1/projects/p1/files/plate/versions/3/picture?plate=1');
+    expect(second?.get('img').attributes('src')).toBe('/api/v1/projects/p1/files/plate/versions/3/picture?plate=2');
+    expect(third?.find('img').exists()).toBe(false);
+  });
+
+  it('shows its object on its only plate, when no slicer drew it', async () => {
+    const details = PLATE.versions[0]?.details;
+    if (!details) throw new Error('unreachable');
+    const undrawn = { ...details, plates: [plate(1, { picture: false })] };
+    const of = (more: Partial<Version>) => ({ ...PLATE, name: 'project.3mf', versions: [sliced(3, { details: undrawn, ...more })] });
+    const { wrapper } = await show([of({ picture: version(3).picture })]);
+    expect(wrapper.get('.plates img').attributes('src')).toBe('/api/v1/projects/p1/files/plate/versions/3/picture?tag=t3');
+    wrapper.unmount();
+    // Nobody opened it yet: the empty plate.
+    const { wrapper: other } = await show([of({ picture: null })]);
+    expect(other.find('.plates button').exists()).toBe(true);
+    expect(other.find('.plates img').exists()).toBe(false);
+  });
+
   it('shows its other plates', async () => {
     const details = PLATE.versions[0]?.details;
     if (!details) throw new Error('unreachable');
