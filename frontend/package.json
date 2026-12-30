@@ -61,7 +61,7 @@
       "typescript": "$typescript"
     },
     "parse5": "^8.1.1",
-    "minimatch": "^11.0.10",
+    "minimatch": "^11.0.25",
     "glob": "^14.0.6"
   }
 }
