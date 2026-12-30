@@ -15,7 +15,7 @@ const { t } = useI18n();
 const router = useRouter();
 const session = useSession();
 const { busy, error, run } = useAction();
-const secret = takeSecret();
+const secret = takeSecret(router);
 const password = ref('');
 
 async function submit(): Promise<void> {

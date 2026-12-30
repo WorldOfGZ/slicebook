@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from slicebook.core import crypto
 from slicebook.core.errors import AppError, ErrorCode
 from slicebook.models import AuditAction, User
-from slicebook.services import audit, passwords
+from slicebook.services import audit
 
 # What authenticator applications expect. Most ignore any other value.
 _PERIOD = 30
@@ -70,12 +70,11 @@ def check(db: Session, user: User, code: str) -> bool:
     return True
 
 
-def turn_on(db: Session, user: User, secret: str, code: str, password: str) -> list[str]:
-    """Turn two-step sign-in on, once the application shows the right code.
+def turn_on(db: Session, user: User, secret: str, code: str) -> list[str]:
+    """Turn two-step sign-in on, once the application shows the right code. The caller commits.
 
     Returns the recovery codes, which cannot be read again.
     """
-    passwords.confirm(user, password)
     step = _matching_step(secret, crypto.normalize_code(code), 0)
     if step is None:
         raise AppError(ErrorCode.WRONG_CODE, "Wrong two-step code", 403)
@@ -86,14 +85,12 @@ def turn_on(db: Session, user: User, secret: str, code: str, password: str) -> l
         crypto.fingerprint(_RECOVERY, crypto.normalize_code(code)) for code in codes
     ]
     audit.record(db, AuditAction.TWO_STEP_ON, user)
-    db.commit()
     return codes
 
 
 def turn_off(db: Session, user: User, actor: User | None) -> None:
-    """Turn two-step sign-in off, for oneself or for someone who lost their phone."""
+    """Turn it off, for oneself or for someone who lost their phone. The caller commits."""
     user.totp_secret = None
     user.totp_last_step = None
     user.recovery_codes = []
     audit.record(db, AuditAction.TWO_STEP_OFF, actor, target=None if actor is user else user)
-    db.commit()

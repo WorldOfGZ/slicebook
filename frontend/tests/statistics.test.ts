@@ -44,6 +44,15 @@ describe('the time that is looked at', () => {
     expect(said(momentsOf('all', first, NOW))).toEqual(['2024-1-1', '2025-1-1', '2026-1-1', '2027-1-1']);
   });
 
+  it('does not ask for more than the server adds up, whatever date someone typed', () => {
+    for (const first of [new Date(1800, 0, 1), new Date(-1, 0, 1)]) {
+      const all = said(momentsOf('all', first, NOW));
+      expect([all.length, all[0], all.at(-1)]).toEqual([121, '1907-1-1', '2027-1-1']);
+    }
+    // The last twelve months, everything, and each year but this one.
+    expect(periodsOf('1800-01-01T00:00:00Z', NOW)).toHaveLength(121);
+  });
+
   it('is only chosen when there is something else to see', () => {
     const of = (first: string | null, now: Date): Period[] => periodsOf(first, now);
     expect(of(null, NOW)).toEqual(['months']);

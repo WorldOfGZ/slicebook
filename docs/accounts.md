@@ -32,6 +32,9 @@ application on your phone, such as Aegis, 2FAS or Google Authenticator. Do it if
 
 Keep the 10 recovery codes somewhere other than your phone. Each one lets you in once without it.
 
+Turning it on, or changing the application, signs your other browsers out: a session opened before with your password alone does
+not stay. Your [API tokens](api.md) ask for no code and go on: withdraw those that you are not sure of.
+
 ## Forgotten password
 
 On the server, this command shows a link to choose a new one. The sign-in page gives it too, under **Forgotten
@@ -80,12 +83,13 @@ If the computer is switched off or the browser crashes without closing Slicebook
 one signed in and when it was last used: no name, no model, no address. If one is not yours, sign it out and change your
 password.
 
-Whatever you chose, your password is asked again before a token is made, someone is invited, or an account is changed,
-unless you typed it less than 15 minutes ago.
+Whatever you chose, your password is asked again before a token is made, someone is invited or gets access to a project,
+your username or another account is changed, or the address and the proxies of the server are, unless you typed it less
+than 15 minutes ago.
 
 **Session closed: a key that was replaced was used again**, in the activity log, means that two browsers had the same
-session: one of them had a copy of it. Sign in again and change your password. A computer that was brought back to an
-earlier state, from a backup for example, does the same.
+session: one of them had a copy of it. Sign in again, change your password, and look at your API tokens: they survive a new
+password. A computer that was brought back to an earlier state, from a backup for example, does the same.
 
 ## Your data
 

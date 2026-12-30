@@ -2,6 +2,7 @@ import { strToU8, zipSync } from 'fflate';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { compare } from '@/three/compare';
+import { gridUnder } from '@/three/grid';
 import { boundsOf, centring, measure, move } from '@/three/mesh';
 import { readObj } from '@/three/obj';
 import { unpaint } from '@/three/paint';
@@ -164,6 +165,77 @@ describe('painted colours', () => {
     expect(() => pieces('3')).toThrow('cut short');
     expect(() => pieces('1'.repeat(60))).toThrow('too deep');
   });
+});
+
+describe('the plate under an object', () => {
+  const reachOf = (points: Float32Array) => Math.max(...points);
+
+  it('has a line every centimetre', () => {
+    const points = gridUnder(20);
+    // From -50 to 50, both ways.
+    expect([points.length, reachOf(points)]).toEqual([11 * 12, 50]);
+    expect([...points.slice(12, 18)]).toEqual([-40, -50, 0, -40, 50, 0]);
+  });
+
+  it('never has more than a screen shows, however large the object is', () => {
+    for (const radius of [0, 1000, 1e6, 1e20, 3e38]) {
+      const points = gridUnder(radius);
+      expect(points.length).toBeLessThanOrEqual(401 * 12);
+      if (radius < 1e30) expect(reachOf(points)).toBeGreaterThanOrEqual(radius);
+    }
+    expect(gridUnder(NaN)).toHaveLength(0);
+  });
+});
+
+describe('a file that was made to keep a browser busy', () => {
+  const load = (bytes: Uint8Array<ArrayBuffer>, format: 'stl' | 'obj' | '3mf') => {
+    vi.stubGlobal('fetch', async () => new Response(bytes));
+    return answer({ kind: 'load', source: { url: `/${Math.random()}`, format } });
+  };
+  const pack = (files: Record<string, string>) =>
+    zipSync(Object.fromEntries(Object.entries(files).map(([name, text]) => [name, strToU8(text)]))) as Uint8Array<ArrayBuffer>;
+  const vertices = '<vertices><vertex x="0" y="0" z="0"/><vertex x="1" y="0" z="0"/><vertex x="0" y="1" z="0"/></vertices>';
+  const mesh = (more: string) => `<mesh>${vertices}<triangles><triangle v1="0" v2="1" v3="2" ${more}/></triangles></mesh>`;
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('is not an object of a million kilometres', async () => {
+    for (const far of [1e30, -1e12, NaN, Infinity]) {
+      await expect(load(binaryStl([...box([1, 1, 1]), 0, 0, 0, far, 0, 0, 0, 1, 0]), 'stl')).rejects.toThrow(/not/);
+    }
+    // One coordinate that lacks would shift all the others.
+    await expect(load(strToU8('v 0 0 0\nv 1 0\nv 0 1 0\nf 1 2 3\n') as Uint8Array<ArrayBuffer>, 'obj')).rejects.toThrow('not a number');
+    // A map is drawn far from the origin, and is an object like another.
+    const far = (await load(binaryStl(box([64, 64, 64], [4_500_000, 600_000, 0])), 'stl')) as Loaded;
+    expect(far.shape.z).toBe(64);
+  });
+
+  it('does not stand for billions of triangles', () => {
+    // Each object holds ten times the next one: a few lines for ten billion copies.
+    const parts = (id: number) => `<component objectid="${id}"/>`.repeat(10);
+    const nested = Array.from({ length: 10 }, (_, id) => `<object id="${id + 1}"><components>${parts(id)}</components></object>`);
+    const model = `<model><resources><object id="0">${mesh('')}</object>${nested.join('')}</resources><build><item objectid="10"/></build></model>`;
+    expect(() => readThreeMf(pack({ '3D/3dmodel.model': model }))).toThrow('too many triangles');
+    // The same with parts that hold nothing.
+    const empty = model.replace(mesh(''), '');
+    expect(() => readThreeMf(pack({ '3D/3dmodel.model': empty }))).toThrow('too many triangles');
+  }, 30_000);
+
+  it('hands painted colours over as they are cut out', () => {
+    // Cut in four, twelve times: four million pieces in a text of five.
+    const cut = (depth: number): string => (depth ? cut(depth - 1).repeat(4) + '3' : '4');
+    const model = `<model><resources><object id="1">${mesh(`paint_color="${cut(11)}"`)}</object></resources><build><item objectid="1"/></build></model>`;
+    const taken: number[] = [];
+    readThreeMf(pack({ '3D/3dmodel.model': model }), undefined, { take: (_, codes) => taken.push(codes.length) });
+    expect(taken.reduce((sum, one) => sum + one, 0)).toBe(4 ** 11);
+    expect(Math.max(...taken)).toBeLessThanOrEqual(2_000_000);
+  }, 30_000);
+
+  it('has tags that end, and settings of a normal size', () => {
+    const endless = `<model a="${'x'.repeat(40 * 1024 ** 2)}`;
+    expect(() => readThreeMf(pack({ '3D/3dmodel.model': endless }))).toThrow('a tag without an end');
+    const heavy = { '3D/3dmodel.model': '<model/>', 'Metadata/model_settings.config': ' '.repeat(65 * 1024 ** 2) };
+    expect(() => readThreeMf(pack(heavy))).toThrow('too large once unpacked');
+  }, 30_000);
 });
 
 describe('3MF', () => {

@@ -23,13 +23,13 @@ from slicebook.metadata.__main__ import EXTENSIONS
 from slicebook.metadata.details import Read
 from slicebook.models import Analysis, FileVersion, Project, ProjectFile, WaitingFile
 from slicebook.services import changes, isolated, made
-from slicebook.storage import library, locks, names, pictures
+from slicebook.storage import disk, library, locks, names, pictures
 
 logger = get_logger(__name__)
 
 _SECONDS = 90
-# In bytes. The details of a file go with every page that shows it.
-_LONGEST = 1024 * 1024
+# In bytes, for all the pictures of a file. Beyond, the last ones are left out.
+_MOST_DRAWN = 64 * 1024 * 1024
 # What the disk refused is asked for again, soon at first, then less and less often.
 _SOON = 60
 _LATE = 24 * 60 * 60
@@ -238,28 +238,46 @@ def _understand(path: Path, extension: str, version_id: uuid.UUID) -> dict[str, 
             printed = isolated.run(
                 "", str(path), extension, folder, seconds=_SECONDS, kind=extension
             )
-            if len(printed) > _LONGEST:
-                raise ValueError("too much to say")
             details = Read.model_validate_json(printed)
         except isolated.Failed:
             return None
         except ValueError:
             logger.warning("the details of a file make no sense", kind=extension)
             return None
-        pictures.prepare(version_id)
-        # By their names, and not whatever is in the folder: the file may have taken the process.
-        for plate in details.plates:
-            drawn = Path(folder) / f"plate_{plate.number}.webp"
-            plate.picture = plate.picture and drawn.is_file() and not drawn.is_symlink()
-            if plate.picture:
-                pictures.plate(version_id, plate.number).write_bytes(drawn.read_bytes())
-        for number in range(1, details.photos + 1):
-            photo = Path(folder) / f"photo_{number}.jpg"
-            if not photo.is_file() or photo.is_symlink():
-                details.photos = number - 1
-                break
-            pictures.photo(version_id, number).write_bytes(photo.read_bytes())
+        _keep(Path(folder), details, version_id)
     return details.model_dump(mode="json")
+
+
+def _keep(folder: Path, details: Read, version_id: uuid.UUID) -> None:
+    """Take the pictures that the process left, and say which ones there are.
+
+    By their names, and not whatever is in the folder: the file may have taken the process.
+    """
+    kept: dict[Path, Path] = {}
+    left = _MOST_DRAWN
+
+    def take(drawn: Path, place: Path) -> bool:
+        nonlocal left
+        if not drawn.is_file() or drawn.is_symlink() or drawn.stat().st_size > left:
+            return False
+        left -= drawn.stat().st_size
+        kept[drawn] = place
+        return True
+
+    for plate in details.plates:
+        plate.picture = plate.picture and take(
+            folder / f"plate_{plate.number}.webp", pictures.plate(version_id, plate.number)
+        )
+    for number in range(1, details.photos + 1):
+        if not take(folder / f"photo_{number}.jpg", pictures.photo(version_id, number)):
+            details.photos = number - 1
+            break
+    where = pictures.prepare(version_id)
+    # The database is on the same disk, and it has to write too.
+    disk.check_room(where, _MOST_DRAWN - left)
+    with disk.reported():
+        for drawn, place in kept.items():
+            place.write_bytes(drawn.read_bytes())
 
 
 def _tells_objects_apart(version: FileVersion) -> bool:

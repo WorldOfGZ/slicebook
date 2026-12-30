@@ -384,6 +384,36 @@ describe('people', () => {
     expect(requests.map(({ route }) => route)).toContain('DELETE /users/guest-id/two-step');
   });
 
+  it('never shows the link of someone in the window of someone else', async () => {
+    const other = { ...GUEST, id: 'other-id', username: 'other', role: 'admin' };
+    const slow = Promise.withResolvers<unknown>();
+    await manage({ 'GET /users': [OWNER, GUEST, other], 'POST /links': () => slow.promise });
+    await click('Link for a new password', dialog());
+    await page.get('[aria-label="Manage other"]').trigger('click');
+    await flushPromises();
+    slow.resolve({ link: {}, path: '/new-password#s3cret' });
+    await flushPromises();
+    expect(dialog().text()).toContain('other');
+    expect(dialog().find('textarea').exists()).toBe(false);
+  });
+
+  it('forgets an invitation that was given up before it came', async () => {
+    const answers = [Promise.withResolvers<unknown>()];
+    const waiting = [...answers];
+    serve({ ...LISTS, 'POST /links': () => waiting.shift()?.promise });
+    await open(PeoplePage);
+    for (const role of ['admin', 'viewer']) {
+      await click('Invite someone');
+      await dialog().get('select').setValue(role);
+      if (role === 'viewer') break;
+      await submit(dialog().get('form'));
+      await click('Close', dialog());
+    }
+    answers[0]?.resolve({ link: {}, path: '/join#admin' });
+    await flushPromises();
+    expect(dialog().find('textarea').exists()).toBe(false);
+  });
+
   it('hands over the data of someone who cannot sign in', async () => {
     URL.createObjectURL = vi.fn(() => 'blob:data');
     URL.revokeObjectURL = vi.fn();
@@ -526,6 +556,25 @@ describe('server settings', () => {
     await submit(dialog().get('form'));
     expect(requests.find(({ route }) => route === 'PUT /settings')?.body).toEqual({ ...settings, audit_days: 30 });
     expect(wrapper.text()).toContain('30 days');
+  });
+
+  it('leaves what someone else changed since the page was opened', async () => {
+    let kept: unknown = { ...settings, public_sharing: true };
+    const requests = serve({
+      'GET /settings': () => ({ settings: kept, seen_address: '192.0.2.7' }),
+      'GET /settings/storage': DISKS,
+      'GET /updates': UPDATES,
+      'PUT /settings': (body: unknown) => (kept = body),
+      'GET /session': signedIn(),
+    });
+    const wrapper = await open(ServerPage);
+    // Another administrator stops every public link, and names a new proxy.
+    const now = { ...settings, public_sharing: false, trusted_proxies: ['10.9.8.7'] };
+    kept = now;
+    await click('Change: Largest file accepted');
+    await submit(dialog().get('form'), '2000');
+    expect(requests.find(({ route }) => route === 'PUT /settings')?.body).toEqual({ ...now, max_upload_mb: 2000 });
+    expect(wrapper.text()).toContain('Stopped: no public link works');
   });
 
   it('changes the life of the trash', async () => {

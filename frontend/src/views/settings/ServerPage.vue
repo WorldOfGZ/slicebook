@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router';
 
 import { useAction } from '@/api/action';
 import { api, type InstanceSettings, type ServerStorage, type Updates, unwrap } from '@/api/client';
+import { changeSettings } from '@/api/settings';
 import HelpTip from '@/components/HelpTip.vue';
 import ReleasesDialog from '@/components/ReleasesDialog.vue';
 import UiDialog from '@/components/UiDialog.vue';
@@ -111,9 +112,7 @@ const sooner = computed(() => {
 /** A switch applies at once, without a window. */
 const change = (action: typeof switching, what: Partial<InstanceSettings>) =>
   action.run(async () => {
-    if (!settings.value) return;
-    const body = { ...settings.value, ...what };
-    settings.value = await unwrap(api.PUT('/api/v1/settings', { body }));
+    settings.value = await changeSettings(what);
     await session.load();
   });
 const switchJournal = (on: boolean) => change(switching, { print_journal: on });
@@ -143,21 +142,31 @@ const howItWent = computed(() => {
   return checked_at ? t('updates.checked', { date: moment(checked_at) }) : '';
 });
 
+/** What the window that is open changes, and nothing else. */
+function typed(): Partial<InstanceSettings> {
+  switch (editing.value) {
+    case 'proxies':
+      return { trusted_proxies: proxies.value.split(/[\s,;]+/).filter(Boolean) };
+    case 'public_address':
+      // People copy it from their browser, with a slash at the end.
+      return { public_address: publicAddress.value.trim().replace(/\/+$/, '') || null };
+    case 'sharing':
+      return { public_sharing: true, contact: contact.value.trim() };
+    case 'contact':
+      return { contact: contact.value.trim() };
+    case 'audit_days':
+      return { audit_days: Number(auditDays.value) };
+    case 'trash_days':
+      return { trash_days: Number(trashDays.value) };
+    case 'max_upload':
+      return { max_upload_mb: Number(maxUpload.value) };
+    default:
+      return {};
+  }
+}
+
 async function save(): Promise<void> {
-  if (!settings.value) return;
-  const body = {
-    ...settings.value,
-    trusted_proxies: proxies.value.split(/[\s,;]+/).filter(Boolean),
-    // People copy it from their browser, with a slash at the end.
-    public_address: publicAddress.value.trim().replace(/\/+$/, '') || null,
-    contact: contact.value.trim(),
-    public_sharing: editing.value === 'sharing' || settings.value.public_sharing,
-    audit_days: Number(auditDays.value),
-    trash_days: Number(trashDays.value),
-    max_upload_mb: Number(maxUpload.value),
-  };
-  const done = await saving.run(() => unwrap(api.PUT('/api/v1/settings', { body })));
-  if (!done) return;
+  if (!(await saving.run(() => changeSettings(typed())))) return;
   // Read again: the address that the server sees depends on the proxies.
   await Promise.all([load(), session.load()]);
   edit();

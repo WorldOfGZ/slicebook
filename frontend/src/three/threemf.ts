@@ -9,6 +9,17 @@ const LIMIT = 1024 ** 3;
 const MAX_DEPTH = 16;
 /** Triangles held before they are handed over, for those who take them piece after piece. */
 const BATCH = 200_000;
+/** The same in the middle of a solid, which is better handed over in one go. */
+const HELD = 2_000_000;
+/**
+ * Triangles of the whole object, once its parts are repeated and its painted colours cut out. The
+ * file only says each one once: a few kilobytes could stand for billions.
+ */
+const MOST = 20_000_000;
+/** What placing a part costs, in triangles, even when it holds nothing. */
+const PLACING = 100;
+/** Between two tags. A name or a drawing may be long, not this long. */
+const LONGEST = 16 * 1024 ** 2;
 const UNITS: Record<string, number> = {
   micron: 0.001, millimeter: 1, centimeter: 10, inch: 25.4, foot: 304.8, meter: 1000,
 };
@@ -221,6 +232,7 @@ function readModel(
     const end = piece.lastIndexOf(62) + 1;
     digest(join([rest, piece.subarray(0, end)]));
     rest = end ? piece.slice(end) : join([rest, piece]);
+    if (rest.length > LONGEST) throw new Error('a tag without an end');
     told(piece.length);
   });
   return items;
@@ -236,8 +248,8 @@ class Painter {
   constructor(private readonly take?: Reading['take']) {}
 
   /** Hand over what is there, when there is enough or nothing more to come. */
-  hand(last = false): void {
-    if (!this.take || !this.colors.length || (last ? !this.handed : this.colors.length < BATCH)) return;
+  hand(last = false, least = BATCH): void {
+    if (!this.take || !this.colors.length || (last ? !this.handed : this.colors.length < least)) return;
     this.take(this.numbers.view(), this.colors.view());
     this.handed = true;
     this.numbers.clear();
@@ -333,12 +345,18 @@ export function readThreeMf(bytes: Uint8Array, plate?: number, { tell, take }: R
   const others = new Set(placed.flatMap((item) => solids.get(item.key)?.parts.map(({ file }) => file) ?? []));
   for (const name of others) if (!seen.has(name)) expected += zip.sizeOf(name);
   const painter = new Painter(take);
+  let spent = 0;
+  const spend = (triangles: number) => {
+    spent += triangles;
+    if (spent > MOST) throw new Error('too many triangles');
+  };
 
   function draw(placed: Placed, matrix: Matrix, own: string | undefined, depth: number): void {
     if (depth > MAX_DEPTH) return;
     open(placed.file);
     const solid = solids.get(placed.key);
     if (!solid) return;
+    spend(PLACING + (solid.vertices.length + solid.triangles.length) / 3);
     const color = solid.color ?? own;
     const points = transform(solid.vertices.view(), matrix);
     const triangles = solid.triangles.view();
@@ -357,8 +375,10 @@ export function readThreeMf(bytes: Uint8Array, plate?: number, { tell, take }: R
       const paint = painted.size ? painted.get(i / 3) : undefined;
       if (paint) {
         unpaint(paint, [point(a), point(b), point(c)], (p, q, r, filament) => {
+          spend(1);
           for (const [x, y, z] of [p, q, r]) numbers.three(x, y, z);
           colors.one(filament ? Painter.code(settings.colors[filament - 1]) : plain);
+          painter.hand(false, HELD);
         });
         continue;
       }

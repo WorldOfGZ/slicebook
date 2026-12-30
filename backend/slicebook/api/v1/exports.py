@@ -33,12 +33,12 @@ def of(
         ],
         shares=[
             SharedProject(
-                project=project.title,
+                project=title,
                 name=share.name,
                 created_at=share.created_at,
                 expires_at=share.expires_at,
             )
-            for project, share in shares.created_by(db, user)
+            for title, share in shares.created_by(db, user)
         ],
         waiting=[
             # Administrators know that files wait, never which ones (docs/adr/0034).

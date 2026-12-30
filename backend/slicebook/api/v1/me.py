@@ -2,9 +2,17 @@
 
 import uuid
 
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, Request, Response, status
 
-from slicebook.api.access import COOKIE, BrowserDep, Caller, CallerDep, ConfirmedDep, Db
+from slicebook.api.access import (
+    BrowserDep,
+    Caller,
+    CallerDep,
+    ConfirmedDep,
+    Db,
+    forget_browser,
+    set_cookie,
+)
 from slicebook.api.v1 import exports
 from slicebook.schemas.accounts import (
     Account,
@@ -20,7 +28,7 @@ from slicebook.schemas.accounts import (
     TwoStepActivation,
     TwoStepSecret,
 )
-from slicebook.services import accounts, passwords, sessions, tokens, two_step
+from slicebook.services import accounts, sessions, tokens, two_step
 
 router = APIRouter(prefix="/me", tags=["me"])
 _DONE = status.HTTP_204_NO_CONTENT
@@ -33,18 +41,22 @@ def get_me(caller: CallerDep) -> Account:
 
 
 @router.patch("", operation_id="updateMe")
-def update_me(db: Db, caller: BrowserDep, body: AccountChange) -> Account:
-    """Change one's username."""
+def update_me(db: Db, caller: ConfirmedDep, body: AccountChange) -> Account:
+    """Change one's username. Signing in takes the new one."""
     accounts.rename(db, caller.user, body.username)
     return Account.of(caller.user)
 
 
 @router.post("/password", operation_id="changePassword", status_code=_DONE)
-def change_password(db: Db, caller: BrowserDep, body: PasswordChange) -> None:
+def change_password(
+    request: Request, response: Response, db: Db, caller: BrowserDep, body: PasswordChange
+) -> None:
     """Change one's password. Every other browser is signed out."""
-    accounts.change_password(
-        db, caller.user, body.current_password, body.new_password, caller.session
-    )
+    if here := caller.session:
+        secret = accounts.change_password(
+            db, caller.user, body.current_password, body.new_password, here
+        )
+        set_cookie(request, response, secret, kept=here.kept)
 
 
 @router.post("/confirm", operation_id="confirmPassword", status_code=_DONE)
@@ -81,10 +93,11 @@ def close_session(db: Db, caller: BrowserDep, session_id: uuid.UUID) -> None:
 
 
 @router.delete("/other-sessions", operation_id="signOutElsewhere", status_code=_DONE)
-def sign_out_elsewhere(db: Db, caller: BrowserDep) -> None:
+def sign_out_elsewhere(request: Request, response: Response, db: Db, caller: BrowserDep) -> None:
     """Sign every other browser out."""
-    sessions.close_others(db, caller.user, caller.session)
-    db.commit()
+    if here := caller.session:
+        secret = sessions.sign_out_elsewhere(db, caller.user, here)
+        set_cookie(request, response, secret, kept=here.kept)
 
 
 @router.post("/two-step/secret", operation_id="prepareTwoStep")
@@ -95,17 +108,23 @@ def prepare_two_step(caller: BrowserDep) -> TwoStepSecret:
 
 
 @router.post("/two-step", operation_id="turnTwoStepOn")
-def turn_two_step_on(db: Db, caller: BrowserDep, body: TwoStepActivation) -> RecoveryCodes:
-    """Turn two-step sign-in on, or replace the application in use."""
-    codes = two_step.turn_on(db, caller.user, body.secret, body.code, body.password)
+def turn_two_step_on(
+    request: Request, response: Response, db: Db, caller: BrowserDep, body: TwoStepActivation
+) -> RecoveryCodes:
+    """Turn two-step sign-in on, or replace the application. Every other browser is signed out."""
+    codes: list[str] = []
+    if here := caller.session:
+        codes, secret = accounts.turn_two_step_on(
+            db, caller.user, body.secret, body.code, body.password, here
+        )
+        set_cookie(request, response, secret, kept=here.kept)
     return RecoveryCodes(recovery_codes=codes)
 
 
 @router.post("/two-step/off", operation_id="turnTwoStepOff", status_code=_DONE)
 def turn_two_step_off(db: Db, caller: BrowserDep, body: PasswordConfirmation) -> None:
     """Turn two-step sign-in off."""
-    passwords.confirm(caller.user, body.password)
-    two_step.turn_off(db, caller.user, caller.user)
+    accounts.turn_two_step_off(db, caller.user, body.password)
 
 
 @router.get("/export", operation_id="exportMe")
@@ -117,9 +136,8 @@ def export_me(db: Db, caller: BrowserDep) -> AccountExport:
 @router.post("/delete", operation_id="deleteMe", status_code=_DONE)
 def delete_me(response: Response, db: Db, caller: BrowserDep, body: PasswordConfirmation) -> None:
     """Delete one's account, with its sessions and tokens."""
-    passwords.confirm(caller.user, body.password)
-    accounts.delete(db, caller.user, caller.user)
-    response.delete_cookie(COOKIE)
+    accounts.leave(db, caller.user, body.password)
+    forget_browser(response)
 
 
 @router.get("/tokens", operation_id="listTokens")

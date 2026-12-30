@@ -38,6 +38,26 @@ export function boundsOf(positions: Float32Array): Bounds {
   return { min, max };
 }
 
+/** In mm: a kilometre. Beyond, a file is damaged, or was made to keep a browser busy. */
+const WIDEST = 1e6;
+
+/** Refuse what is not the size of an object. Not the place: a map may be drawn far from the origin. */
+export function check(...ranges: (readonly [low: number, high: number])[]): void {
+  // Written this way, what is not a number is refused too.
+  if (!ranges.every(([low, high]) => high - low <= WIDEST)) throw new Error('not the size of an object');
+}
+
+/** The same for what was just read. */
+export function checked(positions: Float32Array): Float32Array {
+  const { min, max } = boundsOf(positions);
+  check(...min.map((low, axis) => [low, max[axis] as number] as const));
+  // Comparisons skip what is not a number.
+  for (let i = 0; i < positions.length; i += 1) {
+    if (Number.isNaN(positions[i])) throw new Error('not a number');
+  }
+  return positions;
+}
+
 /** Size and volume. The volume of a mesh with holes in its surface is only an estimate. */
 export function measure(positions: Float32Array): Shape {
   const { min, max } = boundsOf(positions);

@@ -27,6 +27,7 @@ from slicebook.schemas.accounts import Username
 from slicebook.schemas.filament import FilamentLook
 from slicebook.schemas.shapes import Color, Picture, Shape, Side
 from slicebook.services.articles import MOST
+from slicebook.services.prints import EARLIEST, LATEST
 
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 Description = Annotated[str, StringConstraints(strip_whitespace=True, max_length=5000)]
@@ -310,6 +311,10 @@ class Place(BaseModel):
     file_id: uuid.UUID | None = Field(description="Null for a file that would be a new one")
     file: str | None = Field(description="The name of that file")
     number: int | None = Field(description="The version, or the one that it would become")
+    mine: bool = Field(
+        description="Whether the caller made this project. What goes to the one of someone else "
+        "can be read by people that the caller did not choose"
+    )
 
 
 class WaitingFileView(BaseModel):
@@ -603,7 +608,9 @@ class NewPrint(BaseModel):
 
     result: Result
     cause: Cause | None = None
-    printed_at: AwareDatetime | None = Field(default=None, description="Now, when absent")
+    printed_at: AwareDatetime | None = Field(
+        default=None, ge=EARLIEST, le=LATEST, description="Now, when absent"
+    )
     version: Source | None = Field(default=None, description="What was printed")
     plate: int | None = Field(default=None, ge=1, le=1000)
     printer: Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)] = ""
@@ -862,7 +869,10 @@ class ProjectView(BaseModel):
     cover: uuid.UUID | None = Field(
         description="The file or the photo chosen to stand for it. Null for its first object"
     )
-    folder: str = Field(description="Name of its folder in the library")
+    folder: str | None = Field(
+        description="Name of its folder in the library, for administrators only: its number tells "
+        "that another project has the same title"
+    )
     size: ProjectSize
     created_at: datetime
     updated_at: datetime

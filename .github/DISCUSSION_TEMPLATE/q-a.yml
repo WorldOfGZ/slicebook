@@ -2,7 +2,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Discussions are public. Remove public links, tokens, addresses and photo locations first.
+        Discussions are public. Remove public links, tokens, setup codes, addresses and photo locations first.
         [Troubleshooting](https://github.com/WorldOfGZ/slicebook/blob/main/docs/troubleshooting.md) may already have the answer.
         You can write in English or in French.
   - type: textarea
@@ -39,5 +39,5 @@ body:
       label: Useful lines of the logs
       description: |
         Only if something fails. In Settings > Logs, Export, then paste the text here. If Slicebook does not start: `docker logs --tail 50 slicebook`.
-        Both hold no address, no username and no file name.
+        Both hold no address, no username and no file name. As long as nobody has an account, `docker logs` shows the **setup code**, with which anyone can take your instance: remove the line that has `setup_code`.
       render: text

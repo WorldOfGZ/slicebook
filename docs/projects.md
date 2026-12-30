@@ -94,7 +94,8 @@ wait under **To sort**.
 
 - Slicebook proposes a place from the name: `arm_v4.stl` becomes a version of `arm.stl`, and a name that it does not know
   starts a project. Correct it in the list if needed, then **Sort**, or **Sort all**. Nothing is sorted by itself.
-- When a name leads to several places, the list says **Choose where it goes**.
+- When a name leads to several places, the list says **Choose where it goes**. It says so too when the project was made by someone
+  else, because the people of that project will read the file.
 - **You already have it:** says where the very same file is. Take the copy away.
 - Nobody else sees them, administrators included. They wait as long as you like.
 

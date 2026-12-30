@@ -21,6 +21,7 @@ __all__ = [
     "decrypt",
     "encrypt",
     "fingerprint",
+    "following",
     "new_readable_code",
     "new_secret",
     "normalize_code",
@@ -42,10 +43,18 @@ def _made_or_read(path: Path) -> bytes:
     try:
         descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     except FileExistsError:
-        return path.read_bytes()
-    with os.fdopen(descriptor, "wb") as file:
-        key = Fernet.generate_key()
-        file.write(key)
+        if key := path.read_bytes().strip():
+            return key
+        # A stop or a full disk, just before it was written. Everyone knows an empty key.
+        path.unlink()
+        return _made_or_read(path)
+    key = Fernet.generate_key()
+    try:
+        with os.fdopen(descriptor, "wb") as file:
+            file.write(key)
+    except OSError:
+        path.unlink(missing_ok=True)
+        raise
     return key
 
 
@@ -63,6 +72,15 @@ def fingerprint(purpose: str, secret: str) -> str:
     """Digest of a secret that only needs to be recognised: session, token, link, code."""
     key = hashlib.sha256(b"fingerprint" + _key()).digest()
     return hmac.new(key, f"{purpose}:{secret}".encode(), "sha256").hexdigest()
+
+
+def following(secret: str, moment: str) -> str:
+    """The secret that comes after another one, the same for everyone who asks with it.
+
+    Nothing that is kept gives it: it takes the one before, and the key of the instance.
+    """
+    key = hashlib.sha256(b"following" + _key()).digest()
+    return hmac.new(key, f"{moment}:{secret}".encode(), "sha256").hexdigest()
 
 
 def new_secret() -> str:

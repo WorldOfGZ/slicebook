@@ -206,7 +206,7 @@ def test_a_session_ends_without_use_and_whatever_its_use(
 def test_the_secret_of_a_browser_that_stays_signed_in_changes(
     admin: Browser, browser: Callable[..., Browser]
 ) -> None:
-    """Once a day. A late answer or two pages at once sign nobody out."""
+    """Once a day. An answer that was lost or two pages at once sign nobody out."""
     phone, day = browser(), timedelta(days=1, minutes=1)
     phone.sign_in("owner", stay=True)
     first = phone.http.cookies[COOKIE]
@@ -217,10 +217,11 @@ def test_the_secret_of_a_browser_that_stays_signed_in_changes(
     second = phone.http.cookies[COOKIE]
     assert "max-age" in answer.headers["set-cookie"].lower()
     assert first != second
-    # The answer was lost on the way: the browser still has the first one.
+    # The answer was lost on the way: the browser still has the first one, and asks again.
     lost = browser(cookies={COOKIE: first})
-    assert _state(lost) == "signed_in"
-    assert lost.http.cookies[COOKIE] == first
+    answer = lost.send("GET", "/session")
+    assert f"{COOKIE}={second};" in answer.headers["set-cookie"]
+    lost = browser(cookies={COOKIE: first})
     # Then it arrives. What was on its way with the first one still works, for a moment.
     assert phone.send("GET", "/me").status_code == 200
     assert lost.send("GET", "/me").status_code == 200
@@ -249,6 +250,25 @@ def test_a_copied_cookie_shows_itself(admin: Browser, browser: Callable[..., Bro
     assert _state(admin) == "signed_in"
     [last, *_] = admin.send("GET", "/activity").json()
     assert (last["action"], last["actor"]) == ("session_copied", "owner")
+
+
+def test_a_copied_cookie_does_not_take_the_next_key_for_itself(
+    admin: Browser, browser: Callable[..., Browser]
+) -> None:
+    """It asks first, every day, and throws the answer away: the browser would never get one."""
+    phone = browser()
+    phone.sign_in("owner", stay=True)
+    first = phone.http.cookies[COOKIE]
+    _grow_old(phone, renewed_at=timedelta(days=1, minutes=1))
+    assert "set-cookie" in browser(cookies={COOKIE: first}).send("GET", "/session").headers
+    # The browser comes hours later, and gets the same one.
+    assert "set-cookie" in phone.send("GET", "/session").headers
+    assert phone.http.cookies[COOKIE] != first
+    assert phone.send("GET", "/me").status_code == 200
+    _grow_old(phone, replaced_at=timedelta(minutes=3))
+    assert browser(cookies={COOKIE: first}).send("GET", "/me").status_code == 401
+    [last, *_] = admin.send("GET", "/activity").json()
+    assert last["action"] == "session_copied"
 
 
 def test_one_sees_and_closes_ones_browsers(

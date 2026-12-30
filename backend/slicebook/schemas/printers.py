@@ -57,7 +57,7 @@ class JobClaim(BaseModel):
 
     project_id: uuid.UUID
     version: Source
-    plate: int | None = Field(default=None, ge=1)
+    plate: int | None = Field(default=None, ge=1, le=1000)
 
 
 class PrinterKind(BaseModel):

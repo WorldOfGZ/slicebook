@@ -506,3 +506,177 @@ def test_a_failure_is_told(admin: Browser, monkeypatch: pytest.MonkeyPatch) -> N
         job = _import(admin, "lamp", "Lamp")
     assert (job["state"], job["error"]) == ("failed", "disk_full")
     assert _import(admin, "lamp", "Lamp again")["state"] == "done"
+
+
+# Folders that someone else made
+
+
+def _history(name: str, **told: object) -> Path:
+    """A folder with what it says of itself."""
+    place = _waiting() / name
+    place.mkdir()
+    about = {"format": changes.FORMAT, "title": name, **told}
+    (place / "_slicebook.json").write_text(json.dumps(about), encoding="utf-8")
+    return place
+
+
+def _candidates(browser: Browser) -> dict[str, dict[str, Any]]:
+    answer = browser.send("GET", "/imports")
+    assert answer.status_code == 200, answer.text
+    return {one["name"]: one for one in answer.json()}
+
+
+def test_a_history_that_cannot_be_read_hides_no_other_folder(
+    admin: Browser, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Too deep, too long, or not even a text: the folder is then an ordinary one."""
+    monkeypatch.setattr(imports, "_LONGEST_HISTORY", 200_000)
+    for name, told in (
+        ("deep", b"[" * 100_000 + b"]" * 100_000),
+        ("long", b'{"format": 3, "title": "Long", "x": [' + b"[]," * 100_000 + b"[]]}"),
+        ("half", b'{"format": 3, "title": "\\ud83d"}'),
+        ("bytes", b"\xff\x00\xff"),
+    ):
+        place = _waiting() / name
+        place.mkdir()
+        (place / "_slicebook.json").write_bytes(told)
+        (place / "arm.stl").write_bytes(CUBE)
+    _history("good")
+    found = _candidates(admin)
+    assert {name: one["exported"] for name, one in found.items()} == {
+        "bytes": False,
+        "deep": False,
+        "good": True,
+        "half": False,
+        "long": False,
+    }
+    assert {"name": "arm.stl", "versions": 1} in found["deep"]["files"]
+
+
+def test_a_date_that_is_not_one_hides_no_folder(
+    admin: Browser, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An archive can say anything of the files that it holds."""
+    place = _waiting() / "odd"
+    place.mkdir()
+    (place / "arm.stl").write_bytes(CUBE)
+
+    class Never(imports.datetime):
+        @classmethod
+        def fromtimestamp(cls, *_all: object, **_named: object) -> Any:
+            raise OverflowError("year is out of range")
+
+    monkeypatch.setattr(imports, "datetime", Never)
+    assert _candidates(admin)["odd"]["files"] == [{"name": "arm.stl", "versions": 1}]
+    assert _import(admin, "odd", "Odd")["state"] == "done"
+
+
+def test_a_history_does_not_multiply_its_files(
+    admin: Browser, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One file named a thousand times would be copied as many times."""
+    versions = [{"number": number, "file": "a.stl"} for number in range(1, 40)]
+    place = _history(
+        "many",
+        files=[{"name": "arm.stl", "versions": versions}],
+        photos=[{"file": "photo.jpg"}] * 40,
+        notes=[{"file": "note.md"}] * 40,
+    )
+    for name, content in (
+        ("arm.stl/a.stl", CUBE),
+        ("_attachments/photo.jpg", picture()),
+        ("_notes/note.md", b"Glue"),
+    ):
+        (place / name).parent.mkdir()
+        (place / name).write_bytes(content)
+    found = _candidates(admin)["many"]
+    assert found["files"] == [{"name": "arm.stl", "versions": 1}]
+    assert (found["photos"], found["notes"]) == (1, 1)
+    assert (found["missing"], found["beyond"]) == ([], 0)
+    # And what is past the most stays, with the history that tells what it is.
+    monkeypatch.setattr(imports, "_MOST", 39)
+    assert _candidates(admin)["many"]["beyond"] == 80
+    _import(admin, "many", "Many", remove=True)
+    job = _candidates(admin)["many"]["job"]
+    assert (job["state"], job["beyond"]) == ("done", 80)
+    assert sorted(path.name for path in place.rglob("*") if path.is_file()) == [
+        "_slicebook.json",
+        "note.md",
+        "photo.jpg",
+    ]
+
+
+def test_a_note_too_long_to_be_one_is_left(admin: Browser, monkeypatch: pytest.MonkeyPatch) -> None:
+    """It would be read whole each time that the project is opened."""
+    monkeypatch.setattr(imports, "_LONGEST_NOTE", 10)
+    listed = [{"file": name} for name in ("bytes.md", "accents.md", "letters.md")]
+    place = _history("notes", notes=listed)
+    (place / "_notes").mkdir()
+    for name, text in (
+        ("bytes.md", "a" * 41),
+        ("accents.md", "\xe9" * 10),
+        ("letters.md", "a" * 11),
+    ):
+        (place / "_notes" / name).write_text(text, encoding="utf-8")
+    job = _import(admin, "notes", "Notes")
+    assert job["left"] == ["_notes/bytes.md", "_notes/letters.md"]
+    (note,) = _project_named(admin, "Notes")["notes"]
+    assert note["title"] == "accents"
+
+
+def test_long_lists_do_not_keep_everyone_waiting(admin: Browser) -> None:
+    """The database lets a single one write, and the lists of a history can have any length."""
+    place = _history(
+        "lists",
+        files=[
+            {
+                "name": "arm.stl",
+                "versions": [
+                    {
+                        "number": 1,
+                        "file": "v001_arm.stl",
+                        "sources": [{"name": "arm.stl", "number": 1}] * 50_000,
+                    }
+                ],
+            }
+        ],
+        photos=[{"file": f"{rank}.jpg"} for rank in range(4)],
+        hardware=[{"name": f"Screw {rank}"} for rank in range(20_000)],
+        links=[{"title": "a", "url": "https://example.com"}] * 600,
+        tags=[f"tag {rank}" for rank in range(1000)],
+        prints=[
+            {
+                "printed_at": "2026-12-01T10:00:00+00:00",
+                "result": "success",
+                "photos": ["0.jpg", *["other.jpg"] * 50_000],
+            }
+        ]
+        * 10,
+    )
+    (place / "arm.stl").mkdir()
+    (place / "arm.stl" / "v001_arm.stl").write_bytes(CUBE)
+    (place / "_attachments").mkdir()
+    for rank in range(4):
+        (place / "_attachments" / f"{rank}.jpg").write_bytes(picture((64, 40 + rank)))
+    started = time.monotonic()
+    assert _import(admin, "lists", "Lists")["state"] == "done"
+    assert time.monotonic() - started < 30
+    project = _project_named(admin, "Lists")
+    assert len(project["hardware"]) == 500
+    assert len(project["links"]) == 500
+    assert len(project["tags"]) == 20
+    assert len(project["prints"]) == 10
+    assert len(project["files"][0]["versions"][0]["sources"]) == 200
+
+
+def test_names_that_are_all_the_same_are_told_apart_at_once(admin: Browser) -> None:
+    """Thousands of folders with one long name, cut to what a disk takes."""
+    place = _waiting() / "same"
+    long = "a" * 110
+    for rank in range(2000):
+        (place / f"{long}{rank}").mkdir(parents=True)
+        (place / f"{long}{rank}" / "x.stl").write_bytes(CUBE)
+    started = time.monotonic()
+    found = _candidates(admin)["same"]
+    assert time.monotonic() - started < 20
+    assert len(found["files"]) == 2000

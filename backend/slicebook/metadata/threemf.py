@@ -14,7 +14,15 @@ from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
 from slicebook.metadata import pieces, planned, profiles, slicing, values
-from slicebook.metadata.details import Details, Drawn, Filament, Personal, Plate, Read
+from slicebook.metadata.details import (
+    MOST_PLATES,
+    Details,
+    Drawn,
+    Filament,
+    Personal,
+    Plate,
+    Read,
+)
 from slicebook.metadata.gcode import Pictures, metres
 from slicebook.metadata.planned import Standing
 from slicebook.metadata.settings import LONGEST_NAME, Settings, lines, texts
@@ -27,10 +35,10 @@ _PRUSA_PROJECT = "Metadata/Slic3r_PE.config"
 _PRUSA_PARTS = "Metadata/Slic3r_PE_model.config"
 SLICED = "Metadata/slice_info.config"
 _GCODE = "Metadata/plate_{}.gcode"
-_PICTURE = re.compile(r"Metadata/plate_(\d+)\.png")
+_PICTURE = re.compile(r"Metadata/plate_(\d{1,4})\.png")
 # From an angle, with its colours, then from above, where only the place of each object counts.
-DRAWING = re.compile(r"Metadata/(?:plate|pick)_(\d+)\.png")
-MD5 = re.compile(r"Metadata/plate_(\d+)\.gcode\.md5")
+DRAWING = re.compile(r"Metadata/(?:plate|pick)_(\d{1,4})\.png")
+MD5 = re.compile(r"Metadata/plate_(\d{1,4})\.gcode\.md5")
 _OTHER_PICTURES = ("Metadata/thumbnail.png", "Thumbnails/thumbnail.png")
 # Its cover, as sites and slicers cut it. The same in three sizes: the largest first.
 _COVERS = [f"Auxiliaries/.thumbnails/thumbnail_{size}.png" for size in ("middle", "3mf", "small")]
@@ -40,6 +48,8 @@ _ALBUMS = tuple(
     for album in ("Model", "Profile")
 )
 _DIGEST = re.compile(r"[0-9a-f]{32}")
+# Of the number of a filament.
+_DIGITS = 4
 # An archive can hold a file that fills the memory once unpacked.
 _LIMIT = 64 * 1024 * 1024
 
@@ -290,8 +300,8 @@ def _plan(
 
 
 def _describe_plate(plate: Plate, key: str, value: str) -> None:
-    if key == "plater_id" and value.isdigit():
-        plate.number = int(value)
+    if key == "plater_id":
+        plate.number = values.plate(value) or plate.number
     elif key == "plater_name":
         plate.name = values.words(value) or ""
 
@@ -324,8 +334,8 @@ def slices(content: bytes, known: dict[int, Plate]) -> tuple[set[int], dict[str,
             plate = Plate(number=0)
         elif tag == "metadata":
             key, value = attributes.get("key", ""), attributes.get("value", "")
-            if key == "index" and value.isdigit():
-                plate = known.setdefault(int(value), Plate(number=int(value)))
+            if key == "index" and (number := values.plate(value)):
+                plate = known.setdefault(number, Plate(number=number))
                 plate.objects, plate.filaments = [], []
             elif key == "prediction":
                 plate.seconds = int(values.number(value) or 0) or None
@@ -335,8 +345,8 @@ def slices(content: bytes, known: dict[int, Plate]) -> tuple[set[int], dict[str,
             plate.objects.append(values.words(attributes.get("name", "")) or "")
             labels[attributes.get("identify_id", "")] = plate.objects[-1]
         elif tag == "filament":
-            if (number := attributes.get("id", "")).isdecimal():
-                used.add(int(number) - 1)
+            if (rank := attributes.get("id", "")).isdecimal() and len(rank) <= _DIGITS:
+                used.add(int(rank) - 1)
             plate.filaments.append(
                 Filament(
                     type=values.words(attributes.get("type", "")),
@@ -351,11 +361,8 @@ def slices(content: bytes, known: dict[int, Plate]) -> tuple[set[int], dict[str,
 
 
 def _pictures(archive: ZipFile, names: set[str]) -> Pictures:
-    found = {
-        int(match[1]): take(archive, match[0])
-        for name in names
-        if (match := _PICTURE.fullmatch(name))
-    }
+    plates = {int(match[1]): match[0] for name in names if (match := _PICTURE.fullmatch(name))}
+    found = {number: take(archive, plates[number]) for number in sorted(plates)[:MOST_PLATES]}
     if not found:
         for name in _OTHER_PICTURES:
             if name in names:

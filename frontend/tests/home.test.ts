@@ -33,7 +33,7 @@ const OFFER = {
 const WAITING = {
   id: 'w1', name: 'hook.stl', size: 1200, created_at: '2026-12-24T09:00:00Z', analysis: 'none',
   picture: { width: 800, height: 600, scale: 0.2, color: '#e8e6e0', side: 0, tag: 't1' }, plate: null, title: 'Hook',
-  places: [{ project_id: 'lamp', project: 'Lamp', file_id: 'f1', file: 'arm.stl', number: 3 }], known: null,
+  places: [{ project_id: 'lamp', project: 'Lamp', file_id: 'f1', file: 'arm.stl', number: 3, mine: true }], known: null,
 };
 const SIX = ['Lamp', 'Vase', 'Gear', 'Tray', 'Knob', 'Case'].map((title) => summary(title));
 

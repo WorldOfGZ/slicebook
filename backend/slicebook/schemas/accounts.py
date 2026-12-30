@@ -267,7 +267,7 @@ class Membership(BaseModel):
 class SharedProject(BaseModel):
     """A public link that an account created. Its address cannot be read again."""
 
-    project: str
+    project: str | None = Field(description="Null when the account does not see it any more")
     name: str
     created_at: datetime
     expires_at: datetime | None

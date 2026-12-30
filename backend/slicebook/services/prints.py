@@ -4,7 +4,7 @@ import uuid
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass, fields
-from datetime import datetime
+from datetime import UTC, datetime
 from itertools import islice
 from typing import Any
 
@@ -25,6 +25,10 @@ from slicebook.models import (
     User,
 )
 from slicebook.services import changes, costs, instance, planned, printers, rights, spools, trash
+
+# When a print may be from. A year that was typed wrong would stretch the statistics of everyone.
+EARLIEST = datetime(1984, 1, 1, tzinfo=UTC)
+LATEST = datetime(2100, 1, 1, tzinfo=UTC)
 
 
 @dataclass(frozen=True)
@@ -56,8 +60,13 @@ def add(  # noqa: PLR0913, PLR0917 - a print, and where it comes from
     printed: Printed,
     written: Written,
     offer: uuid.UUID | None = None,
+    *,
+    alone: bool = False,
 ) -> Print:
-    """Write a print down. The offer that a printer made of it is then answered."""
+    """Write a print down. The offer that a printer made of it is then answered.
+
+    ``alone``: only when it is one of this project.
+    """
     instance.check_journal(db)
     known, shelf = spools.known(db, written.spools or ()), costs.shelf(db)
     with changes.to(db, project_id) as project:
@@ -69,7 +78,7 @@ def add(  # noqa: PLR0913, PLR0917 - a print, and where it comes from
         project.prints.append(entry)
         planned.came_out(db, project, entry)
         if offer:
-            printers.accepted(db, user, offer)
+            printers.accepted(db, user, offer, only=project_id if alone else None)
     return entry
 
 

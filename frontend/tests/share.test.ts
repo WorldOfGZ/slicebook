@@ -50,10 +50,11 @@ async function click(text: string): Promise<void> {
 }
 
 const file = (id: string, name: string, more: Partial<PublicFile> = {}): PublicFile => ({
-  id, name, role: 'mesh', size: 1_200_000, color: null, side: 0, shape: null, picture: false, light: [], plates: [], ...more,
+  id, name, key: null, role: 'mesh', size: 1_200_000, color: null, side: 0, shape: null, picture: false, light: [], plates: [], ...more,
 });
 const VIEW: PublicView = {
   title: 'Camera mount',
+  key: null,
   description: 'Print it flat',
   designer: '',
   license: '',
@@ -68,7 +69,7 @@ const VIEW: PublicView = {
     }),
   ],
   notes: [{ title: 'Assembly', content: 'Glue it' }],
-  photos: [{ id: 'ph1', caption: 'Front', width: 600, height: 800, framing: 20 }],
+  photos: [{ id: 'ph1', key: null, caption: 'Front', width: 600, height: 800, framing: 20 }],
   links: [{ title: 'Screw', url: 'https://example.com/screw' }],
   contact: '',
 };
@@ -201,8 +202,15 @@ describe('public page', () => {
 
   it('asks for the password, then sends the key with every request', async () => {
     let right = false;
+    // Each item has a key of its own: an address stays in the history of the browser.
+    const LOCKED = {
+      ...VIEW,
+      files: VIEW.files.map((one) => ({ ...one, key: `${one.id}.key` })),
+      photos: VIEW.photos.map((one) => ({ ...one, key: `${one.id}.key` })),
+      key: 'all.key',
+    };
     const { wrapper, requests } = await visit({
-      'GET /s/s3cret/data': () => (right ? VIEW : fail(401, 'password_required')),
+      'GET /s/s3cret/data': () => (right ? LOCKED : fail(401, 'password_required')),
       'POST /s/s3cret/unlock': (body: unknown) => {
         right = (body as { password: string }).password === 'sesame';
         return right ? { key: '12.ab' } : fail(403, 'wrong_password');
@@ -216,8 +224,12 @@ describe('public page', () => {
       if (!right) expect(wrapper.get('[role="alert"]').text()).not.toBe('');
     }
     expect(wrapper.get('h1').text()).toBe('Camera mount');
-    expect(wrapper.get('a[aria-label="Download arm.stl"]').attributes('href')).toBe('/s/s3cret/files/f2?key=12.ab');
+    expect(wrapper.get('a[aria-label="Download arm.stl"]').attributes('href')).toBe('/s/s3cret/files/f2?key=f2.key');
+    expect(wrapper.html()).toContain('/s/s3cret/photo/ph1?key=ph1.key');
     expect(requests).toHaveLength(4);
+    // The key of the whole page goes with requests, never in an address.
+    expect(requests.at(-1)?.headers.get('x-share-key')).toBe('12.ab');
+    expect(wrapper.html()).not.toContain('12.ab');
   });
 
   it('can try again when the server does not answer', async () => {

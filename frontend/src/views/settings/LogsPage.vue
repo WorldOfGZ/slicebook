@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n';
 import { bugIn } from '@/about';
 import { useAction } from '@/api/action';
 import { api, type InstanceSettings, type LogEntry, type LogLevel, unwrap } from '@/api/client';
+import { changeSettings } from '@/api/settings';
 import { saveText } from '@/browser';
 import HelpTip from '@/components/HelpTip.vue';
 import UiButton from '@/components/UiButton.vue';
@@ -75,8 +76,7 @@ const level = computed({
   get: () => settings.value?.log_level ?? 'info',
   set: (log_level: LogLevel) => {
     void switching.run(async () => {
-      const { settings: known } = await unwrap(api.GET('/api/v1/settings'));
-      settings.value = await unwrap(api.PUT('/api/v1/settings', { body: { ...known, log_level } }));
+      settings.value = await changeSettings({ log_level });
     });
   },
 });

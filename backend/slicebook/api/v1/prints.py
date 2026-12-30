@@ -135,6 +135,7 @@ def add_print(db: Db, access: EditorDep, body: NewPrint) -> Print:
         _printed(body),
         _written(body, utc_now()),
         body.offer,
+        alone=access.alone,
     )
     return describe_prints(db, [entry])[0]
 

@@ -18,6 +18,7 @@ from sqlalchemy import update
 
 from slicebook.core.config import get_settings
 from slicebook.core.database import open_database
+from slicebook.core.errors import AppError, ErrorCode
 from slicebook.models import Analysis, FileVersion, WaitingFile
 from slicebook.services import analysis
 
@@ -125,6 +126,24 @@ def test_a_disk_that_goes_away_during_the_reading(
         with open_database() as db:
             assert analysis.read_next(db)
     assert _states(admin, project) == ["pending", "pending", "away"]
+
+
+def test_pictures_wait_for_a_disk_that_is_full(
+    admin: Browser, project: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The database is on the same one. The file does not keep the others waiting either."""
+
+    def full(*_all: object) -> None:
+        raise AppError(ErrorCode.DISK_FULL, "Not enough room on the disk", 507)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(analysis.disk, "check_room", full)
+        _read_all()
+    assert _states(admin, project) == ["away"] * 3
+    with open_database() as db:
+        analysis.ask_again(db)
+    _read_all()
+    assert _states(admin, project) == ["done"] * 3
 
 
 def _fail(_path: Path, **_options: object) -> None:

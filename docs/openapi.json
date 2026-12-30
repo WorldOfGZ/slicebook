@@ -558,7 +558,7 @@
           "me"
         ],
         "summary": "Update Me",
-        "description": "Change one's username.",
+        "description": "Change one's username. Signing in takes the new one.",
         "operationId": "updateMe",
         "requestBody": {
           "content": {
@@ -1036,7 +1036,7 @@
           "me"
         ],
         "summary": "Turn Two Step On",
-        "description": "Turn two-step sign-in on, or replace the application in use.",
+        "description": "Turn two-step sign-in on, or replace the application. Every other browser is signed out.",
         "operationId": "turnTwoStepOn",
         "requestBody": {
           "content": {
@@ -11441,7 +11441,7 @@
           "instance"
         ],
         "summary": "Update Settings",
-        "description": "Replace the settings. They apply at once, without a restart.",
+        "description": "Replace the settings. They apply at once, without a restart.\n\nThe public address and the trusted proxies take a browser and a password that was just typed.",
         "operationId": "updateSettings",
         "requestBody": {
           "content": {
@@ -13971,8 +13971,8 @@
             }
           },
           {
-            "name": "key",
-            "in": "query",
+            "name": "X-Share-Key",
+            "in": "header",
             "required": false,
             "schema": {
               "anyOf": [
@@ -13985,7 +13985,7 @@
                 }
               ],
               "description": "From unlock",
-              "title": "Key"
+              "title": "X-Share-Key"
             },
             "description": "From unlock"
           }
@@ -14020,7 +14020,7 @@
           "public"
         ],
         "summary": "Unlock Share",
-        "description": "Exchange the password of a link for a key that goes with every other request.",
+        "description": "Exchange the password of a link for a key that opens its page.",
         "operationId": "unlockShare",
         "security": [
           {
@@ -14118,10 +14118,10 @@
                   "type": "null"
                 }
               ],
-              "description": "From unlock",
+              "description": "From the page, for this item",
               "title": "Key"
             },
-            "description": "From unlock"
+            "description": "From the page, for this item"
           },
           {
             "name": "view",
@@ -14199,10 +14199,10 @@
                   "type": "null"
                 }
               ],
-              "description": "From unlock",
+              "description": "From the page, for this item",
               "title": "Key"
             },
-            "description": "From unlock"
+            "description": "From the page, for this item"
           },
           {
             "name": "plate",
@@ -14284,10 +14284,10 @@
                   "type": "null"
                 }
               ],
-              "description": "From unlock",
+              "description": "From the page, for this item",
               "title": "Key"
             },
-            "description": "From unlock"
+            "description": "From the page, for this item"
           },
           {
             "name": "plate",
@@ -14364,10 +14364,10 @@
                   "type": "null"
                 }
               ],
-              "description": "From unlock",
+              "description": "From the page, for this item",
               "title": "Key"
             },
-            "description": "From unlock"
+            "description": "From the page, for this item"
           },
           {
             "name": "small",
@@ -14434,10 +14434,10 @@
                   "type": "null"
                 }
               ],
-              "description": "From unlock",
+              "description": "From the page, for this item",
               "title": "Key"
             },
-            "description": "From unlock"
+            "description": "From the page, for this item"
           },
           {
             "name": "view",
@@ -14721,26 +14721,6 @@
         "title": "Activity",
         "description": "An entry of the audit log."
       },
-      "Amount": {
-        "properties": {
-          "grams": {
-            "type": "number",
-            "title": "Grams"
-          },
-          "lost": {
-            "type": "number",
-            "title": "Lost",
-            "description": "Of these grams, as in the prints"
-          }
-        },
-        "type": "object",
-        "required": [
-          "grams",
-          "lost"
-        ],
-        "title": "Amount",
-        "description": "Filament, and how much of it gave nothing."
-      },
       "Analysis": {
         "type": "string",
         "enum": [
@@ -15009,7 +14989,8 @@
           "token_created",
           "token_revoked",
           "two_step_off",
-          "two_step_on"
+          "two_step_on",
+          "username_changed"
         ],
         "title": "AuditAction",
         "description": "Every recorded action. The interface translates it: ``activity.actions.<action>``."
@@ -15486,6 +15467,16 @@
         "title": "Cost",
         "description": "What a print costs, and why."
       },
+      "Count": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
       "CountedFile": {
         "properties": {
           "file_id": {
@@ -15636,27 +15627,11 @@
             "title": "Printer"
           },
           "nozzle": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Nozzle",
+            "$ref": "#/components/schemas/slicebook__metadata__details__Amount",
             "description": "In mm"
           },
           "layer_height": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Layer Height",
+            "$ref": "#/components/schemas/slicebook__metadata__details__Amount",
             "description": "In mm"
           },
           "plates": {
@@ -15710,15 +15685,7 @@
             "title": "Material"
           },
           "mass": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Mass",
+            "$ref": "#/components/schemas/slicebook__metadata__details__Amount",
             "description": "Worked out by a CAD program, in grams"
           },
           "variant": {
@@ -15927,26 +15894,10 @@
             "description": "As #rrggbb"
           },
           "grams": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Grams"
+            "$ref": "#/components/schemas/slicebook__metadata__details__Amount"
           },
           "metres": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Metres"
+            "$ref": "#/components/schemas/slicebook__metadata__details__Amount"
           }
         },
         "type": "object",
@@ -16133,7 +16084,7 @@
             "description": "The prints that do not say what they used: not counted"
           },
           "total": {
-            "$ref": "#/components/schemas/Amount"
+            "$ref": "#/components/schemas/slicebook__schemas__projects__Amount"
           },
           "paid": {
             "anyOf": [
@@ -17060,6 +17011,7 @@
             "anyOf": [
               {
                 "type": "integer",
+                "maximum": 1000.0,
                 "minimum": 1.0
               },
               {
@@ -17120,7 +17072,7 @@
           "key"
         ],
         "title": "Key",
-        "description": "Goes with every request of a link that has a password."
+        "description": "Opens the page of a link that has a password, in the X-Share-Key header."
       },
       "KnownHardware": {
         "properties": {
@@ -19006,15 +18958,7 @@
             "description": "Empty when the file does not say it"
           },
           "grams": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Grams",
+            "$ref": "#/components/schemas/slicebook__metadata__details__Amount",
             "description": "Its part of the weight of the plate"
           },
           "outline": {
@@ -19083,6 +19027,11 @@
             ],
             "title": "Number",
             "description": "The version, or the one that it would become"
+          },
+          "mine": {
+            "type": "boolean",
+            "title": "Mine",
+            "description": "Whether the caller made this project. What goes to the one of someone else can be read by people that the caller did not choose"
           }
         },
         "type": "object",
@@ -19091,7 +19040,8 @@
           "project",
           "file_id",
           "file",
-          "number"
+          "number",
+          "mine"
         ],
         "title": "Place",
         "description": "A project, and a file of it."
@@ -19265,37 +19215,13 @@
             "default": ""
           },
           "seconds": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Seconds"
+            "$ref": "#/components/schemas/Count"
           },
           "grams": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Grams"
+            "$ref": "#/components/schemas/slicebook__metadata__details__Amount"
           },
           "layers": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Layers"
+            "$ref": "#/components/schemas/Count"
           },
           "filaments": {
             "items": {
@@ -20459,9 +20385,16 @@
             "description": "The file or the photo chosen to stand for it. Null for its first object"
           },
           "folder": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Folder",
-            "description": "Name of its folder in the library"
+            "description": "Name of its folder in the library, for administrators only: its number tells that another project has the same title"
           },
           "size": {
             "$ref": "#/components/schemas/ProjectSize"
@@ -20647,6 +20580,18 @@
             },
             "type": "array",
             "title": "Plates"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key",
+            "description": "Goes with what is asked about this file, if not null"
           }
         },
         "type": "object",
@@ -20660,7 +20605,8 @@
           "shape",
           "picture",
           "light",
-          "plates"
+          "plates",
+          "key"
         ],
         "title": "PublicFile",
         "description": "A file that a link gives."
@@ -20725,6 +20671,18 @@
             "type": "integer",
             "title": "Framing",
             "description": "What a small picture shows of it, from 0 to 100"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key",
+            "description": "Goes with this photo, if not null"
           }
         },
         "type": "object",
@@ -20733,7 +20691,8 @@
           "caption",
           "width",
           "height",
-          "framing"
+          "framing",
+          "key"
         ],
         "title": "PublicPhoto",
         "description": "A photo of the project."
@@ -20862,6 +20821,18 @@
             "type": "string",
             "title": "Contact",
             "description": "Who answers for this instance, when an administrator said"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key",
+            "description": "Goes with the archive of everything, if not null"
           }
         },
         "type": "object",
@@ -20876,7 +20847,8 @@
           "notes",
           "photos",
           "links",
-          "contact"
+          "contact",
+          "key"
         ],
         "title": "PublicView",
         "description": "What a public page shows: no account, no print, no date."
@@ -21722,8 +21694,16 @@
       "SharedProject": {
         "properties": {
           "project": {
-            "type": "string",
-            "title": "Project"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project",
+            "description": "Null when the account does not see it any more"
           },
           "name": {
             "type": "string",
@@ -23855,6 +23835,36 @@
         "type": "integer",
         "maximum": 999.0,
         "minimum": 1.0
+      },
+      "slicebook__metadata__details__Amount": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "slicebook__schemas__projects__Amount": {
+        "properties": {
+          "grams": {
+            "type": "number",
+            "title": "Grams"
+          },
+          "lost": {
+            "type": "number",
+            "title": "Lost",
+            "description": "Of these grams, as in the prints"
+          }
+        },
+        "type": "object",
+        "required": [
+          "grams",
+          "lost"
+        ],
+        "title": "Amount",
+        "description": "Filament, and how much of it gave nothing."
       },
       "slicebook__services__contributions__Kind": {
         "type": "string",

@@ -6,6 +6,7 @@ import {
   type RouteRecordRaw,
 } from 'vue-router';
 
+import { within } from '@/browser';
 import { isLate } from '@/fresh';
 import { leadsTo, leadsToSheet } from '@/label';
 import { useSession } from '@/stores/session';
@@ -157,7 +158,7 @@ router.beforeEach((to, from) => {
   // The page of another version cannot be followed by one of this version. What is open on it stays for
   // as long as it is the same page.
   if (!isLate() || !from.matched.length || to.path === from.path) return redirect(to);
-  window.location.assign(to.fullPath);
+  window.location.assign(within(to.fullPath));
   // Nothing else happens until then.
   return new Promise<never>(() => undefined);
 });

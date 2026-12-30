@@ -55,6 +55,8 @@ What was done since that copy is lost, but its files stay in `library`. A projec
 it into `library/_import` to [bring it back](library.md#import-folders).
 
 What was deleted since that copy is back too, accounts and public links included. If someone asked you to delete theirs, delete it again.
+What was withdrawn is back as well: an API token, access to a project, a role, an old password. Look at them before you open the instance
+to others. Everyone signs in again, because a copy holds no session, and invitations have to be made again.
 
 ### On a new one
 
@@ -66,7 +68,7 @@ tar xzf slicebook-20261224-031200.tar.gz -C data
 docker compose up -d
 ```
 
-Accounts, links and settings are as they were. Pictures are not in the copy: those of sliced files come back by themselves, and
+Accounts, public links and settings are as they were, and everyone signs in again. Pictures are not in the copy: those of sliced files come back by themselves, and
 the menu of **Projects** [draws the others](projects.md#draw-the-missing-pictures).
 
 Try it once before you need it: another folder, another port and another `container_name` are enough.

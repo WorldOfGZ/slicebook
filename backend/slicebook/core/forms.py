@@ -57,9 +57,9 @@ class Form:
 
     def _read_heading(self) -> bool:
         end = self._waiting.find(b"\r\n\r\n")
+        if (len(self._waiting) if end < 0 else end) > _LONGEST:
+            raise Malformed("A heading that is too long")
         if end < 0:
-            if len(self._waiting) > _LONGEST:
-                raise Malformed("A heading that does not end")
             return False
         heading = bytes(self._waiting[:end])
         del self._waiting[: end + 4]

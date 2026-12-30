@@ -9,6 +9,7 @@ import type { Shown } from '@/components/ObjectViewer.vue';
 import UiButton from '@/components/UiButton.vue';
 import UiNotice from '@/components/UiNotice.vue';
 import UiProgress from '@/components/UiProgress.vue';
+import { begin, end, interrupted } from '@/drawing';
 import { formatOf, HEAVY } from '@/three/read';
 import type { Source } from '@/three/worker';
 
@@ -32,7 +33,7 @@ const hopeless = new Set((localStorage.getItem(FAILED) ?? '').split(',').filter(
 /** A phone does not take the largest files unless someone opens them. */
 const phone = window.matchMedia('(pointer: coarse)').matches;
 const possible = (file: UndrawnFile) =>
-  formatOf(file.name) && !hopeless.has(keyOf(file)) && !(phone && file.size > HEAVY && !file.light);
+  formatOf(file.name) && !hopeless.has(keyOf(file)) && !interrupted().has(keyOf(file)) && !(phone && file.size > HEAVY && !file.light);
 
 const left = ref<UndrawnFile[]>([]);
 const list = async () => {
@@ -68,6 +69,7 @@ function start(): void {
   next();
 }
 function stop(): void {
+  if (file.value) end(keyOf(file.value));
   running.value = false;
   file.value = source.value = undefined;
   emit('drawn');
@@ -75,7 +77,9 @@ function stop(): void {
 function next(): void {
   const one = left.value[0];
   const format = one && formatOf(one.name);
+  if (file.value) end(keyOf(file.value));
   if (!one || !format) return stop();
+  begin(keyOf(one));
   const base = `/api/v1/projects/${one.project_id}/files/${one.file_id}/versions/${one.number}`;
   file.value = one;
   source.value = {
@@ -144,7 +148,10 @@ async function skip(one: UndrawnFile): Promise<void> {
   left.value = left.value.filter(possible);
   next();
 }
-onBeforeUnmount(() => (file.value = undefined));
+onBeforeUnmount(() => {
+  if (file.value) end(keyOf(file.value));
+  file.value = undefined;
+});
 </script>
 
 <template>

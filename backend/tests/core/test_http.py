@@ -1,9 +1,11 @@
 """Client address, security headers and request log."""
 
+from collections.abc import Callable
 from ipaddress import ip_network
 
 import pytest
 import structlog
+from conftest import Browser
 from fastapi.testclient import TestClient
 
 from slicebook.core.config import get_settings
@@ -61,6 +63,14 @@ def test_the_request_log_holds_no_personal_data(web_client: TestClient) -> None:
     assert entry["path"] == "/s/[token]"
 
 
+def test_a_method_that_someone_made_up_does_not_fill_the_log(client: TestClient) -> None:
+    """The logs have a size: a few long lines would push the others out."""
+    with structlog.testing.capture_logs() as logs:
+        client.request("X" * 60_000, "/api/v1/me")
+    [entry] = [log for log in logs if log["event"] == "request"]
+    assert entry["method"] == "X" * 20
+
+
 @pytest.mark.parametrize(
     ("peer", "forwarded", "expected"),
     [
@@ -75,6 +85,15 @@ def test_the_request_log_holds_no_personal_data(web_client: TestClient) -> None:
         ("172.18.0.1", "2001:db8::1", "2001:db8::1"),
         ("172.18.0.1", "not an address", "172.18.0.1"),
         ("172.18.0.1", "", "172.18.0.1"),
+        # What comes before something that cannot be read may be made up too.
+        ("172.18.0.1", "1.2.3.4, unknown", "172.18.0.1"),
+        ("172.18.0.1", "1.2.3.4,", "172.18.0.1"),
+        ("172.18.0.1", "1.2.3.4, 203.0.113.7:99999999", "172.18.0.1"),
+        # Some proxies add the port, or the name of a network card.
+        ("172.18.0.1", "1.2.3.4, 203.0.113.7:51234", "203.0.113.7"),
+        ("172.18.0.1", "1.2.3.4, [2001:db8::1]:51234", "2001:db8::1"),
+        ("172.18.0.1", "[2001:db8::1]", "2001:db8::1"),
+        ("172.18.0.1", "fe80::1%eth0", "fe80::1"),
         ("testclient", "203.0.113.7", None),
     ],
 )
@@ -82,6 +101,19 @@ def test_the_address_of_the_client(peer: str, forwarded: str, expected: str | No
     """Read from the end of X-Forwarded-For, as far as the trusted proxies go."""
     trust_proxies([ip_network("172.18.0.0/16")])
     assert real_address(peer, forwarded) == expected
+
+
+def test_the_lines_of_a_header_are_one_list(
+    admin: Browser, browser: Callable[..., Browser]
+) -> None:
+    """HAProxy adds a line of its own, after the one that the client made up."""
+    settings = admin.send("GET", "/settings").json()["settings"]
+    admin.send("PUT", "/settings", {**settings, "trusted_proxies": ["192.0.2.1/32"]})
+    lines = [("X-Forwarded-For", "1.2.3.4"), ("X-Forwarded-For", "203.0.113.7")]
+    phone = browser(client=("192.0.2.1", 1234))
+    phone.sign_in("owner")
+    seen = phone.http.get("/api/v1/settings", headers=lines)
+    assert seen.json()["seen_address"] == "203.0.113.7"
 
 
 def test_a_proxy_with_https_needs_no_setting(client: TestClient) -> None:

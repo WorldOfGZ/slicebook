@@ -11,11 +11,35 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 
 ### Fixes
 
-- None.
+- A security audit read the whole of Slicebook, and what follows comes from it. Most of it needed an account, a public link or a printer that lies.
+  Update when you can.
+- A very long name, in a file, a note or an answer of a printer, could keep the server busy for minutes. It is read at once, or refused.
+- Someone who is sent away, loses a role or whose link is stopped could still finish what they had begun, for as long as a file was being sent. Their
+  rights are read again at the end.
+- A new password, and two-step sign-in when it is turned on, also end a copy of your own session. A new password withdraws the links to choose one.
+- The copies of the database hold no session any more. After an older one is put back, everyone signs in again.
+- Files given by a public link lose more of what is personal: notes of the slicer, whole personal profiles, folders of a computer in the 3MF of Cura, and
+  what a program wrote after the last triangle of an STL. A file that cannot be cleaned is not given.
+- The files and the photos of a link with a password have a key each in their address, and not the one that opens the whole page. Visitors do not
+  see when a file was added either.
+- Behind some proxies, a visitor could choose the address that the server counts attempts for. An address with a port, or on a second line, is
+  now read as it should be.
+- A weight, a date or a quantity out of all proportion made the statistics or the list of projects fail for everyone. It is refused.
+- A 3D file made to freeze the browser is refused by the viewer, and an object that closed the page is not drawn by itself at the next visit.
+- A printer or a Spoolman that answers without an end, very slowly or with nonsense is shown as away, and does not hold the others up.
+- Cleaned copies, pictures and files that wait leave 100 MB free on the disk, like all the others.
+- Putting an older database back no longer takes the folder of another project, nor a photo that only looks like the right one.
+- An imported folder with long lists, repeated files or a damaged history comes in seconds, and is told apart from an export that is whole.
+- A token limited to one project learns nothing of the others, and does not change the price of a shared item. The project of someone else is no
+  longer chosen in advance for a file **To sort**.
+- Another site could put files in **To sort** through the installed application. They now only go to the page that they were shared with.
+- The forms to report a problem say to remove the setup code from the logs, and the robot that answers first only links to pages of the project.
+- The image is built from parts that are named by their fingerprint, and from no package that would have to be compiled.
 
 ### Breaking changes
 
-- None.
+- In the API, `folder` of a project is `null` unless the caller is an administrator, and the key of a public link with a password goes in the header
+  `X-Share-Key`. Dates of prints go from 1984 to 2100.
 
 ## 0.5.0 (2026-12-27)
 

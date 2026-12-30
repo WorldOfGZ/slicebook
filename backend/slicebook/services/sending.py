@@ -10,8 +10,9 @@ from dataclasses import dataclass
 from sqlalchemy.orm import Session
 
 from slicebook.core.errors import AppError, ErrorCode
-from slicebook.models import ApiToken, ProjectRole, Scope, Upload, User
-from slicebook.services import copies, files, projects, rights, uploads, waiting
+from slicebook.models import ApiToken, Project, ProjectRole, Scope, Upload, User
+from slicebook.services import copies, files, rights, tokens, uploads, waiting
+from slicebook.storage import names
 
 
 @dataclass(frozen=True)
@@ -20,6 +21,7 @@ class Sender:
 
     user: User
     project_id: uuid.UUID | None
+    token_id: uuid.UUID
 
 
 def sender(db: Session, token: ApiToken) -> Sender:
@@ -29,10 +31,17 @@ def sender(db: Session, token: ApiToken) -> Sender:
     if token.project_id is None:
         waiting.check(token.user)
     else:
-        _project, role = projects.find(db, token.user, token.project_id)
-        if not rights.allows(role, ProjectRole.EDITOR):
-            raise AppError(ErrorCode.FORBIDDEN, "Only for people who can change the project", 403)
-    return Sender(token.user, token.project_id)
+        rights.require(db, db.get(Project, token.project_id), token.user, ProjectRole.EDITOR)
+    return Sender(token.user, token.project_id, token.id)
+
+
+def _still(db: Session, by: Sender) -> None:
+    """A file can take hours to arrive. What let it in may have been withdrawn meanwhile."""
+    db.expire_all()
+    token = db.get(ApiToken, by.token_id)
+    if token is None or not tokens.works(token):
+        raise AppError(ErrorCode.SIGNED_OUT, "This token does not work any more", 401)
+    sender(db, token)
 
 
 def start(db: Session, by: Sender, size: int) -> Upload:
@@ -44,6 +53,8 @@ def start(db: Session, by: Sender, size: int) -> Upload:
 
 def finish(db: Session, by: Sender, upload: Upload, name: str) -> None:
     """Put a file that has fully arrived where it goes."""
+    _still(db, by)
+    name = names.clean(name, "file")
     uploads.settle(db, upload)
     if by.project_id is None:
         waiting.add(db, by.user, upload.id, name)

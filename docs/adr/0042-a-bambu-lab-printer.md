@@ -1,6 +1,7 @@
 # 0042 - A Bambu Lab printer is asked for its state, and recognised by its pictures
 
-Accepted, 2026-12-25. Completes [ADR 0021](0021-printers-are-read.md) and [ADR 0028](0028-spools-are-read.md).
+Accepted, 2026-12-25. Completes [ADR 0021](0021-printers-are-read.md) and [ADR 0028](0028-spools-are-read.md). Completed by
+[ADR 0050](0050-what-comes-from-outside-is-bounded.md).
 
 ## Context
 

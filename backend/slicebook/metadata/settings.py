@@ -13,7 +13,7 @@ type Settings = dict[str, Value]
 PRIVATE = (
     r"(?:print_?host\w*|bbl_use_printhost|physical_printer_settings_id|post_process|"
     r"printer_agent|access_code|user_id|project_id|profile_id|model_id|design_id|"
-    r"(?:filament_)?notes)"
+    r"bed_custom_(?:texture|model)|(?:filament_|printer_)?notes)"
 )
 # Settings that hold the names of profiles.
 NAMED = r"(?:\w*settings_id|\w*compatible\w*|default_\w*profile)"

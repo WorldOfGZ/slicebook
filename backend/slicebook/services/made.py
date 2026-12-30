@@ -13,9 +13,11 @@ from collections import Counter, defaultdict
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from fractions import Fraction
+from functools import cache
 from typing import Any
 
 from slicebook.metadata.pieces import named
+from slicebook.metadata.values import sane
 from slicebook.models import FileVersion, Print, Project, ProjectFile, Result
 from slicebook.services import materials, recognition
 
@@ -157,7 +159,7 @@ def _named(plate: Plate) -> list[tuple[str, float]]:
     """The objects of a plate and what they weigh, when all of them have a name."""
     pieces = plate.get("pieces") or []
     told = all(piece["name"] for piece in pieces)
-    return [(piece["name"], piece["grams"] or 0) for piece in pieces] if told else []
+    return [(piece["name"], sane(piece["grams"]) or 0) for piece in pieces] if told else []
 
 
 def _given(project: Project, known: Mapping[str, _Piece]) -> Iterator[_Given]:
@@ -165,11 +167,17 @@ def _given(project: Project, known: Mapping[str, _Piece]) -> Iterator[_Given]:
     files = {version.id: (file, version) for file in project.files for version in file.versions}
     # What failed and was not printed again yet.
     due: Counter[Kind] = Counter()
+
+    # Once each: many prints are of the same plate, and a file may say a lot.
+    @cache
+    def made_by(file: ProjectFile, plate: int | None) -> list[_Piece]:
+        return list(_pieces(file, plate))
+
     for entry in project.prints:
         if entry.version_id is None or entry.version_id not in files:
             continue
         file, version = files[entry.version_id]
-        pieces = list(_pieces(file, entry.plate))
+        pieces = made_by(file, entry.plate)
         own = bool(pieces and file.quantity)
         pieces = pieces or _again(entry, file, version, known, due)
         if not own and not any(piece.name.casefold() in known for piece in pieces):
@@ -254,6 +262,7 @@ def _missing(
 ) -> Iterator[Missing]:
     """What a first object still needs, in the order of the files."""
     files: dict[uuid.UUID | None, ProjectFile] = {file.id: file for file in project.files}
+    several = {file.id: len(materials.sliced(file.shown.details)) > 1 for file in project.files}
     spare = {kind: Fraction(lot.count) for (file_id, kind), lot in lots.items() if file_id is None}
     for part, count in takes.items():
         file_id, kind = part
@@ -267,8 +276,7 @@ def _missing(
         if isinstance(kind, str):
             yield Missing(kind, file.name, None)
         else:
-            several = len(materials.sliced(file.shown.details)) > 1
-            yield Missing(None, file.name, kind[1] if several else None)
+            yield Missing(None, file.name, kind[1] if several[kind[0]] else None)
 
 
 def _complete(takes: Mapping[Part, Fraction], lots: defaultdict[Part, _Lot]) -> int:

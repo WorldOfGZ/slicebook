@@ -178,6 +178,28 @@ describe('the pictures that are missing', () => {
     expect(await menu()).toContain('Draw the missing pictures1');
   });
 
+  it('do not come back to the one that took the page away', async () => {
+    // As it is after the browser ran out of memory, or while another tab draws it.
+    localStorage.setItem('slicebook.drawing', 'arm 1');
+    const { wrapper } = await start([undrawn('arm'), undrawn('base')]);
+    await draw();
+    await vi.waitFor(() => expect(wrapper.text()).toContain('One picture was drawn.'), PATIENCE);
+    expect(sent(pathOf('arm', 'picture'))).toBe(0);
+    expect(localStorage.getItem('slicebook.drawing')).toBe('arm 1');
+  });
+
+  it('are written down while they are drawn, and until the page is left', async () => {
+    vi.mocked(load).mockReturnValue(new Promise(() => undefined));
+    const noted = () => localStorage.getItem('slicebook.drawing');
+    const { wrapper } = await start([undrawn('arm')]);
+    expect(noted()).toBe(null);
+    await draw();
+    expect(noted()).toBe('arm 1');
+    window.dispatchEvent(new Event('pagehide'));
+    expect(noted()).toBe(null);
+    wrapper.unmount();
+  });
+
   it('stop when the server cannot be reached, and accuse no file', async () => {
     vi.mocked(load).mockRejectedValue(new Error('answer 502'));
     let calls = 0;

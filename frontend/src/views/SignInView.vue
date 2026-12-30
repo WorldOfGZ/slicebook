@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router';
 
 import { useAction } from '@/api/action';
 import { api, unwrap } from '@/api/client';
+import { within } from '@/browser';
 import EntryLayout from '@/components/EntryLayout.vue';
 import UiButton from '@/components/UiButton.vue';
 import UiField from '@/components/UiField.vue';
@@ -35,9 +36,7 @@ async function submit(): Promise<void> {
     session.apply(await unwrap(api.POST('/api/v1/session', { body }))),
   );
   if (done) {
-    const next = String(route.query.next ?? '/');
-    // Only a page of the application: "//example.com" would be another site.
-    await router.replace(/^\/(?!\/)/.test(next) ? next : '/');
+    await router.replace(within(String(route.query.next ?? '/')));
   } else if (error.value === 'code_required') {
     error.value = undefined;
     second.value = true;

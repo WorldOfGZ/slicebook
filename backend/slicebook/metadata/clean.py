@@ -26,13 +26,20 @@ from slicebook.metadata import limit, profiles, threemf
 from slicebook.metadata.settings import LONGEST_NAME, NAMED, PRIVATE, Settings
 
 _BLOCK = 1024 * 1024
+# The description of a model, with its pictures. One that goes on has no end.
+_LONGEST_METADATA = 8 * _BLOCK
 # One entry of an archive, once unpacked.
 _LIMIT = 1024 * 1024 * 1024
 # Longer than the start of what is looked for in a large text.
 _HALF = 64
 _OLDEST = (1980, 1, 1, 0, 0, 0)
 
-_SETTING = re.compile(rb"^(;\s*" + PRIVATE.encode() + rb"\s*=).*$", re.IGNORECASE)
+_SETTING = re.compile(rb"^(;\s*" + PRIVATE.encode() + rb"\s*=)(.*)$", re.IGNORECASE)
+# In the notes of a printer, what the profiles of PrusaSlicer look for to know which one it is.
+_PRINTER_NOTES = "printer_notes"
+_WORDS = re.compile(rb"PRINTER_[A-Z0-9_]+")
+# A profile of Cura, whole and with its name, which it writes at the end of a G-code.
+_CURA = re.compile(rb";SETTING_\d+ ")
 _GENERATED = re.compile(rb"^(;\s*generated (?:by|with) .*?) (?:on|at) \d{4}-.*$", re.IGNORECASE)
 _KEY = re.compile(PRIVATE, re.IGNORECASE)
 _NAMED_KEY = re.compile(NAMED)
@@ -68,8 +75,28 @@ _METADATA_END = re.compile(
 _PROPERTIES = re.compile(r"(?:^|/)docprops/[^/]*\.xml$|\.psmdcp$")
 _TEXT = re.compile(rb">[^<]++(<|\Z)")
 _PICTURES = (".jpg", ".jpeg", ".png")
+# What a project is made of, and what is looked at here. The rest may be anything: the profiles that
+# Cura saves, the drawing that a text was made from. Nobody can say that it names no one.
+_KNOWN = re.compile(
+    r"\[content_types\]\.xml|(?:[^/]+/)*_rels/[^/]*\.rels|"
+    r".*\.(?:model|gcode|gcode\.md5|config|jpe?g|png)|"
+    r"metadata/(?:plate_\d+|filament_sequence)\.json|"
+    r"metadata/(?:prusa_slicer_|slic3r_pe_)?(?:layer_heights_profile|layer_config_ranges|"
+    r"custom_gcode_per_layer|custom_gcode_per_print_z|cut_information|brim_ear_points|"
+    r"wipe_tower_information|sla_support_points|sla_drain_holes)\.(?:txt|xml)"
+)
+# The start of a place on a computer. Only the name of the file is told.
+_PLACE = r"(?:[a-z]:[/\\]|\\\\\w|/(?:home|users|root|volumes|media|mnt|private|tmp|var|opt)/)"
+_PLACED = re.compile(r"\A\s*+" + _PLACE + r"(?:.*[/\\])?", re.IGNORECASE)
+_PLACED_LINE = re.compile(
+    rb'\A((?:;\s*+)?\w{1,80}+\s*+=\s*+"?)' + _PLACE.encode() + rb"(?:.*[/\\])?", re.IGNORECASE
+)
 # key="source_file" value="C:\\Users\\someone\\arm.stl"
-_FOLDERS = re.compile(rb'(key="source_file"\s+value=")[^"]*[/\\]([^"/\\]*")')
+_FOLDERS = re.compile(
+    rb'(key="source_file"\s+value=")[^"]*[/\\]|'
+    rb"(=\s*+([\"']))" + _PLACE.encode() + rb"(?:(?:(?!\3)[^<>])*[/\\])?",
+    re.IGNORECASE,
+)
 
 type Cleaner = Callable[[Path, Path], None]
 type Names = dict[str, str]
@@ -89,11 +116,20 @@ def _line(line: bytes, names: Names) -> bytes:
     """One line of G-code, or of the settings that some slicers write the same way."""
     if not line.startswith(b";"):
         return line
+    if _CURA.match(line):
+        return b""
     body = line.rstrip(b"\r\n")
     end = line[len(body) :]
     # PrusaSlicer stops at once on a project whose empty settings have no space after the sign.
-    cleaned = _GENERATED.sub(rb"\1", _SETTING.sub(rb"\1 ", body))
-    return _renamed(cleaned, names) + end
+    cleaned = _GENERATED.sub(rb"\1", _SETTING.sub(lambda one: one[1] + b" " + _words(one), body))
+    return _renamed(_PLACED_LINE.sub(rb"\1", cleaned), names) + end
+
+
+def _words(setting: re.Match[bytes]) -> bytes:
+    """What is left of a private setting: nothing, or the words that say which printer it is."""
+    if not setting[1].lower().rstrip(b" \t=").endswith(_PRINTER_NOTES.encode()):
+        return b""
+    return rb"\n".join(_WORDS.findall(setting[2]))
 
 
 def _renamed(line: bytes, names: Names) -> bytes:
@@ -138,9 +174,9 @@ def _threemf(source: Path, copy: Path) -> None:
                         digest.update(cleaned)
                         writer.write(cleaned)
                     sums[lower + ".md5"] = digest.hexdigest().upper()
-                elif lower in sums:
+                elif lower.endswith(".md5"):
                     # Printers check it.
-                    writer.write(sums[lower].encode())
+                    writer.write(sums.get(lower, "").encode())
                 elif lower.endswith(".model"):
                     _model(reader, writer)
                 elif lower.endswith(".config"):
@@ -159,7 +195,7 @@ def _belongs(entry: ZipInfo) -> bool:
     And the profiles that someone saved: their settings are in those of the project.
     """
     name = entry.filename.lower().lstrip("/")
-    if _EMBEDDED.fullmatch(name):
+    if _EMBEDDED.fullmatch(name) or not (_KNOWN.fullmatch(name) or _PROPERTIES.search(name)):
         return False
     return not name.startswith("auxiliaries/") or name.startswith("auxiliaries/.thumbnails/")
 
@@ -179,6 +215,8 @@ def _model(reader: IO[bytes], writer: IO[bytes]) -> None:
         cut = max(safe, ended.end()) if ended else last[0].start() if last else safe
         writer.write(_WRITTEN.sub(rb"\1\3", left[:cut]))
         left = left[cut:]
+        if len(left) > _LONGEST_METADATA:
+            raise ValueError("a metadata without an end")
     writer.write(_WRITTEN.sub(rb"\1\3", left))
 
 
@@ -186,10 +224,15 @@ def _picture(content: bytes) -> bytes:
     """A texture or a thumbnail, without the position, the date and the camera of a photo."""
     if content.startswith(b"\xff\xd8"):
         return _jpeg(content)
-    return _png(content) if content.startswith(_PNG) else content
+    # Something else under that name is not a picture that any slicer shows.
+    return _png(content) if content.startswith(_PNG) else b""
 
 
 _JPEG_END, _JPEG_SCAN = 0xD9, 0xDA
+# What draws the picture: its size, its tables, how often it starts again.
+_JPEG_PARTS = {*range(0xC0, 0xD0), *range(0xDA, 0xE0)}
+# And what programs write next to it, as far as it says how to show it: its size, its colours.
+_JPEG_SAID = {0xE0: b"JFIF\0", 0xE2: b"ICC_PROFILE\0", 0xEE: b"Adobe"}
 _AFTER_SCAN = re.compile(rb"\xff[^\x00\xd0-\xd7\xff]")
 
 
@@ -200,6 +243,9 @@ def _jpeg(content: bytes) -> bytes:
         if content[at] != 0xFF:  # noqa: PLR2004 - what every segment starts with
             break
         kind = content[at + 1]
+        if kind == 0xFF:  # noqa: PLR2004 - there may be several of them before its name
+            at += 1
+            continue
         if kind == _JPEG_END:
             break
         end = at + 2 + int.from_bytes(content[at + 2 : at + 4])
@@ -207,9 +253,8 @@ def _jpeg(content: bytes) -> bytes:
             following = _AFTER_SCAN.search(content, end)
             end = following.start() if following else len(content)
         segment = content[at:end]
-        # APP1 to APP15 and comments, except the colours (ICC) and how they are written (Adobe).
-        spoken = kind in {*range(0xE1, 0xEE), 0xEF, 0xFE}
-        if not spoken or segment[4:].startswith(b"ICC_PROFILE\0"):
+        said = _JPEG_SAID.get(kind)
+        if kind in _JPEG_PARTS or (said and segment[4:].startswith(said)):
             kept += segment
         at = end
     return bytes(kept) + b"\xff\xd9"
@@ -303,14 +348,24 @@ def _settings(content: bytes) -> bytes:
         lines = content.splitlines(keepends=True)
         names = _names(lines)
         return b"".join(_line(line, names) for line in lines)
-    return _FOLDERS.sub(rb"\1\2", content)
+    return _FOLDERS.sub(lambda one: one[1] or one[2], content)
 
 
 def _kept(key: str, value: Any, names: Names) -> Any:
+    if key.lower() == _PRINTER_NOTES:
+        return b"\n".join(_WORDS.findall(str(value).encode())).decode()
     if _KEY.fullmatch(key):
         return [] if isinstance(value, list) else ""
+    value = _placed(value)
     named = len(key) <= LONGEST_NAME and _NAMED_KEY.fullmatch(key)
     return profiles.renamed(key, value, names) if named else value
+
+
+def _placed(value: Any) -> Any:
+    """A setting that is a file on a computer keeps the name of the file."""
+    if isinstance(value, list):
+        return [_placed(one) for one in value]
+    return _PLACED.sub("", value) if isinstance(value, str) else value
 
 
 def _bgcode(source: Path, copy: Path) -> None:
@@ -327,7 +382,10 @@ def _bgcode(source: Path, copy: Path) -> None:
             data = _exactly(reader, size)
             reader.seek(4 if checksum else 0, 1)
             whole = len(data) if not compression else struct.unpack("<I", head[4:])[0]
-            if kind in _SETTINGS and compression in {0, 1}:
+            if kind not in _BLOCKS or (kind in _SETTINGS and compression not in _READ):
+                # Nobody can say what it holds.
+                raise ValueError("written in another way")
+            if kind in _SETTINGS:
                 text = zlib.decompress(data) if compression else data
                 lines = text.split(b"\n")
                 names = _names(lines)
@@ -344,11 +402,14 @@ def _bgcode(source: Path, copy: Path) -> None:
 
 _THUMBNAIL = 5
 _SETTINGS = {0, 2, 3, 4}
-_INI = re.compile(rb"^(\s*(?:" + PRIVATE.encode() + rb"|produced on)\s*=).*$", re.IGNORECASE)
+_BLOCKS = {*_SETTINGS, 1, _THUMBNAIL}
+# As they are, or as zlib packs them.
+_READ = {0, 1}
+_INI = re.compile(rb"^(\s*(?:" + PRIVATE.encode() + rb"|produced on)\s*=)(.*)$", re.IGNORECASE)
 
 
 def _ini(line: bytes) -> bytes:
-    return _INI.sub(rb"\1", line)
+    return _PLACED_LINE.sub(rb"\1", _INI.sub(lambda one: one[1] + _words(one), line))
 
 
 def _exactly(reader: BinaryIO, size: int) -> bytes:
@@ -406,22 +467,36 @@ def _long_ago(statement: re.Match[bytes]) -> bytes:
 
 
 _STL_HEADER = 80
+_TRIANGLE = 50
+# A line of a mesh written as text: words of the format, and numbers. A normal that a program could
+# not compute may be "-nan(ind)" or "1.#QNAN".
+_MESH_LINE = re.compile(
+    rb"""\s*+(?:(?:facet|normal|outer|loop|vertex|endloop|endfacet
+        |[-+]?(?:inf|nan(?:\((?:ind|snan)\))?|1\.\#(?:inf|ind|qnan|snan)0*+)
+        |[-+.0-9e]++)(?:\s++|$))*+""",
+    re.IGNORECASE | re.VERBOSE,
+)
 
 
 def _stl(source: Path, copy: Path) -> None:
-    """The header is free text, where programs write names and folders."""
+    """Only the mesh. Programs write names and folders before it, and may write anything after."""
     size = source.stat().st_size
     with source.open("rb") as reader, copy.open("wb") as writer:
         reader.seek(_STL_HEADER)
         count = int.from_bytes(reader.read(4), "little")
-        if size >= _STL_HEADER + 4 + count * 50 and count:
+        if size >= _STL_HEADER + 4 + count * _TRIANGLE and count:
             writer.write(b"\0" * _STL_HEADER + count.to_bytes(4, "little"))
-            shutil.copyfileobj(reader, writer, _BLOCK)
+            left = count * _TRIANGLE
+            while block := reader.read(min(left, _BLOCK)):
+                writer.write(block)
+                left -= len(block)
             return
         reader.seek(0)
         for line in reader:
-            named = re.match(rb"\s*(solid|endsolid)\b", line)
-            writer.write(named[1] + b"\n" if named else line)
+            if named := re.match(rb"\s*(solid|endsolid)\b", line, re.IGNORECASE):
+                writer.write(named[1] + b"\n")
+            elif _MESH_LINE.fullmatch(line):
+                writer.write(line)
 
 
 def _obj(source: Path, copy: Path) -> None:
@@ -449,5 +524,6 @@ _CLEANERS: dict[str, Cleaner] = {
 EXTENSIONS = frozenset(_CLEANERS)
 
 if __name__ == "__main__":
-    limit.apply()
+    # Little is added to a file, whatever it holds: what grows further is made to fill the disk.
+    limit.apply(written=2 * Path(sys.argv[1]).stat().st_size + 16 * _BLOCK)
     _CLEANERS[sys.argv[2]](Path(sys.argv[1]), Path(sys.argv[3]))

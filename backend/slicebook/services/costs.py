@@ -221,7 +221,7 @@ def _of_files(
         if not plates:
             return None
         filaments = [_look(spools(), one) for one in materials.of_plates(plates)]
-        seconds = sum(plate["seconds"] or 0 for plate in plates)
+        seconds = sum(map(materials.seconds, plates))
         work = Work(seconds, [], plates=len(plates))
         return price(work, filaments, printers.of_file(version.details))
 
@@ -273,7 +273,7 @@ def complete(db: Session, project: Project, estimate: Estimate) -> Complete:
             Counted(
                 file,
                 file.shown,
-                seconds=round(times * sum(plate["seconds"] or 0 for plate in plates)),
+                seconds=round(times * sum(map(materials.seconds, plates))),
                 grams=round(times * sum(map(materials.weight, plates)), 2),
                 total=round(cost["total"] * times, 2) if cost else None,
             )

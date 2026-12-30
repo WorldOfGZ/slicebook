@@ -85,7 +85,8 @@
       "token_created": "Jeton créé",
       "token_revoked": "Jeton révoqué",
       "two_step_off": "Double authentification désactivée",
-      "two_step_on": "Double authentification activée"
+      "two_step_on": "Double authentification activée",
+      "username_changed": "Nom d'utilisateur changé"
     },
     "details": {
       "admin": "administrateur",
@@ -1715,7 +1716,7 @@
     "code": "Code affiché par l'application",
     "codes": "Codes de secours",
     "codes_saved": "Je les ai enregistrés",
-    "codes_text": "Sans votre téléphone, chacun de ces codes vous laisse entrer une fois. Gardez-les ailleurs que sur votre téléphone : ils ne s'affichent que maintenant.",
+    "codes_text": "Vos autres navigateurs sont déconnectés. Sans votre téléphone, chacun de ces codes vous laisse entrer une fois. Gardez-les ailleurs que sur votre téléphone : ils ne s'affichent que maintenant.",
     "codes_title": "Enregistrez vos codes de secours",
     "disable": "Désactiver",
     "enable": "Activer",
@@ -1728,7 +1729,7 @@
     "scan": "Scannez ce code avec une application d'authentification (Aegis, 2FAS, Google Authenticator...), puis saisissez le code qu'elle affiche.",
     "title": "Double authentification",
     "turn_off": "Désactiver la double authentification",
-    "turn_off_text": "Votre mot de passe suffira pour vous connecter.",
+    "turn_off_text": "Votre mot de passe suffira pour vous connecter. Vos autres navigateurs sont déconnectés.",
     "turn_on": "Activer la double authentification"
   },
   "undrawn": {
@@ -1801,8 +1802,10 @@
   },
   "waiting": {
     "as_version": "Version {number} de {file}, dans {project}",
+    "as_version_theirs": "Version {number} de {file}, dans {project}, créé par quelqu'un d'autre",
     "drop": "Déposez vos fichiers ici, vous choisirez leur projet ensuite",
     "in_project": "Dans {project}",
+    "in_project_theirs": "Dans {project}, créé par quelqu'un d'autre",
     "known": "Vous l'avez déjà :",
     "lost": "{name} n'est pas arrivé. {reason}",
     "more": "Voir l'autre | Voir les {n} autres",

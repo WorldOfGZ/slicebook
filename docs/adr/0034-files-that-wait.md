@@ -1,6 +1,7 @@
 # 0034 - A file can wait for its project
 
 Accepted, 2026-12-24. Follows [ADR 0011](0011-privacy-by-design.md) and [ADR 0014](0014-uploads-in-pieces.md).
+Completed by [ADR 0052](0052-nothing-crosses-from-one-project-to-another.md).
 
 ## Context
 

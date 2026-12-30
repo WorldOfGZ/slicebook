@@ -7,13 +7,16 @@ import { api, type FilamentUse, unwrap } from '@/api/client';
 export type Period = 'months' | 'all' | `${number}`;
 
 const MONTHS = 12;
+/** How many years the server adds up at once. A date that was typed wrong may be of any century. */
+const YEARS = 120;
+const firstYear = (first: Date, year: number) => Math.max(first.getFullYear(), year - YEARS + 1);
 
 /** The first of each month where the reader lives, or of each year, and the end of the last one. */
 export function momentsOf(period: Period, first: Date, now = new Date()): Date[] {
   const year = now.getFullYear();
   if (period === 'all') {
-    const years = year - first.getFullYear() + 1;
-    return Array.from({ length: years + 1 }, (_, at) => new Date(first.getFullYear() + at, 0, 1));
+    const from = firstYear(first, year);
+    return Array.from({ length: year - from + 2 }, (_, at) => new Date(from + at, 0, 1));
   }
   const [from, month] = period === 'months' ? [year, now.getMonth() - MONTHS + 1] : [Number(period), 0];
   return Array.from({ length: MONTHS + 1 }, (_, at) => new Date(from, month + at, 1));
@@ -22,7 +25,8 @@ export function momentsOf(period: Period, first: Date, now = new Date()): Date[]
 /** Those that show something else than the last twelve months. */
 export function periodsOf(first: string | null | undefined, now = new Date()): Period[] {
   if (!first) return ['months'];
-  const [from, year] = [new Date(first).getFullYear(), now.getFullYear()];
+  const year = now.getFullYear();
+  const from = firstYear(new Date(first), year);
   const years = Array.from({ length: year - from + 1 }, (_, at): Period => `${year - at}`);
   // In December, the last twelve months are those of the year.
   const others = years.filter((one) => now.getMonth() < MONTHS - 1 || one !== `${year}`);

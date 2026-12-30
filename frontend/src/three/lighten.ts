@@ -2,7 +2,7 @@ import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
 
 import type { Light } from './light';
 import { MOST_COLORS } from './light';
-import { type Offset, UNPAINTED } from './mesh';
+import { check, checked, type Offset, UNPAINTED } from './mesh';
 import { Indices, Numbers } from './numbers';
 
 /** How far the surface may move, in mm: a quarter of a layer, which no printer shows. */
@@ -39,7 +39,8 @@ export class Lightener {
   /** Add triangles, nine numbers each, with their colours when there are any (threemf.ts). */
   take(positions: Float32Array, codes?: Uint32Array): void {
     this.taken += positions.length / 9;
-    this.measure(positions);
+    this.measure(checked(positions));
+    check(...this.min.map((low, axis) => [low, this.max[axis] as number] as const));
     // Without a colour, corners at the same place become one point.
     const same = MeshoptSimplifier.generatePositionRemap(positions, 3);
     const span = Math.hypot(...[0, 1, 2].map((axis) => extent(positions, axis)));

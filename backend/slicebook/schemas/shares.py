@@ -74,6 +74,7 @@ class PublicFile(BaseModel):
     picture: bool
     light: list[int] = Field(description="Plates with a light copy. 0 is the whole object")
     plates: list[PublicPlate]
+    key: str | None = Field(description="Goes with what is asked about this file, if not null")
 
 
 class PublicPhoto(BaseModel):
@@ -84,6 +85,7 @@ class PublicPhoto(BaseModel):
     width: int
     height: int
     framing: int = Field(description="What a small picture shows of it, from 0 to 100")
+    key: str | None = Field(description="Goes with this photo, if not null")
 
 
 class PublicNote(BaseModel):
@@ -114,6 +116,7 @@ class PublicView(BaseModel):
     photos: list[PublicPhoto]
     links: list[PublicLink]
     contact: str = Field(description="Who answers for this instance, when an administrator said")
+    key: str | None = Field(description="Goes with the archive of everything, if not null")
 
 
 class Unlock(BaseModel):
@@ -123,6 +126,6 @@ class Unlock(BaseModel):
 
 
 class Key(BaseModel):
-    """Goes with every request of a link that has a password."""
+    """Opens the page of a link that has a password, in the X-Share-Key header."""
 
     key: str

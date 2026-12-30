@@ -41,8 +41,10 @@ jobs:
           AUTHOR: ${{ github.event.issue.user.login }}
         run: |
           since=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)
-          gh api "repos/$GITHUB_REPOSITORY/issues?state=all&sort=created&direction=desc&per_page=100" \
-            --jq ".[] | select(.pull_request == null and .created_at > \"$since\") | .user.login" > recent.txt
+          # The last issues, newest first. Never the address of the API for them: its pages hold the pull
+          # requests too, and anyone can fill one with those.
+          gh issue list --repo "$GITHUB_REPOSITORY" --state all --limit 100 --json author,createdAt \
+            --jq ".[] | select(.createdAt > \"$since\") | .author.login" > recent.txt
           all=$(wc -l < recent.txt)
           own=$(grep -cxF -- "$AUTHOR" recent.txt || true)
           echo "$all issues in 24 hours, $own by this author."
@@ -145,11 +147,18 @@ jobs:
 
             A first line saying who writes is added for you. Never promise a fix, a release or a date.
 
-            A script refuses the whole comment if it holds: an address or a link outside of
-            https://github.com/${{ github.repository }}/ (write other ones without `http://` or
-            `https://`), HTML, a backslash or a lone backtick outside of code, code that goes on over
-            several lines without a fence, an issue of another repository, or 60 letters without a
-            space, which look like a secret: link to the page when a title is that long.
+            A script refuses the whole comment if it holds:
+            - an address other than a file of the current commit, of `main` or of a version (`blob/` or
+              `tree/`), an issue, a pull request, a discussion or a release of
+              https://github.com/${{ github.repository }}/. Write other ones without `http://` or `https://`;
+            - HTML, `&` followed by a name and `;`, a backslash or a lone backtick outside of code;
+            - code over several lines that is not between two lines of three backticks. The first may name
+              one of these languages: bash, css, diff, dockerfile, html, ini, js, json, nginx, powershell,
+              python, sh, sql, text, ts, vue, yaml. In a list, every line has the same margin, of three
+              spaces at most;
+            - an issue or a commit of another repository, or a number of 7 digits outside of code, which
+              looks like a commit;
+            - 60 letters without a space, which look like a secret: link to the page when a title is that long.
 
   answer:
     needs: read
@@ -172,14 +181,16 @@ jobs:
           RESULT: ${{ needs.read.outputs.result }}
         run: |
           repo=(--repo "$GITHUB_REPOSITORY")
-          if gh issue view "$NUMBER" "${repo[@]}" --json comments --jq '.comments[].body' \
-            | grep -qF '<!-- slicebook-triage-bot -->'; then
+          # Only what this job wrote: anyone can write the same mark. No account of a person has "[bot]".
+          if gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" \
+            --jq '.[] | select(.user.login == "github-actions[bot]") | .body' \
+            | grep -F '<!-- slicebook-triage-bot -->' > /dev/null; then
             echo "Already answered."
             exit 0
           fi
           gh label list "${repo[@]}" --limit 200 --json name > labels.json
           # Stops here when something is wrong with the answer.
-          python3 -I scripts/triage_comment.py "$GITHUB_REPOSITORY" labels.json comment.md > wanted.txt
+          python3 -I scripts/triage_comment.py "$GITHUB_REPOSITORY" "$GITHUB_SHA" labels.json comment.md > wanted.txt
           gh issue comment "$NUMBER" "${repo[@]}" --body-file comment.md
           while read -r label; do
             gh issue edit "$NUMBER" "${repo[@]}" --add-label "$label"

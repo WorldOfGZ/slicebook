@@ -17,9 +17,13 @@ from sqlalchemy.orm import Session
 
 from slicebook.core.database import open_database
 from slicebook.core.errors import AppError, ErrorCode
+from slicebook.core.logging import get_logger
 from slicebook.models import Article, Base, Hardware, Project, ProjectFile
 from slicebook.models.base import utc_now
+from slicebook.services import rights
 from slicebook.storage import library, locks, names
+
+logger = get_logger(__name__)
 
 # Of _slicebook.json. An older Slicebook refuses a higher number (services/imports.py), and loses
 # without a word what it does not know: the number goes up with each thing that is added.
@@ -30,13 +34,14 @@ FORMAT = 3
 
 @contextmanager
 def alone(db: Session, project_id: uuid.UUID) -> Iterator[Project]:
-    """Work on a project while nobody else does, on fresh data."""
+    """Work on a project while nobody else does, on fresh data and with a role that still counts."""
     with locks.held(project_id):
         # What was read before waiting may be out of date.
         db.expire_all()
         project = db.get(Project, project_id)
         if project is None:
             raise AppError(ErrorCode.NOT_FOUND, "Unknown project", 404)
+        rights.check_again(db, project)
         yield project
 
 
@@ -91,8 +96,17 @@ def catch_up(db: Session) -> None:
         with locks.held(project_id):
             db.expire_all()
             project = db.get(Project, project_id)
-            if project is not None:
+            if project is None:
+                continue
+            try:
                 _repair(db, project)
+            except Exception as exc:
+                # This runs at each start: one project must not keep the others, and the whole
+                # application, from starting.
+                db.rollback()
+                logger.error(
+                    "the copies of a project failed", error=type(exc).__name__, exc_info=exc
+                )
 
 
 def _repair(db: Session, project: Project) -> None:

@@ -89,4 +89,4 @@ def main(path: Path, extension: str, before: Path, extension_before: str) -> str
 
 if __name__ == "__main__":
     limit.apply()
-    sys.stdout.write(main(Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3]), sys.argv[4]))
+    limit.answer(main(Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3]), sys.argv[4]))

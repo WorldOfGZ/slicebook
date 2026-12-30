@@ -9,10 +9,12 @@ without what they say about people, and nothing tells about prints, printers or 
 import hmac
 import time
 import uuid
+from collections import Counter
 from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from datetime import timedelta
 from pathlib import Path
-from threading import BoundedSemaphore
+from threading import BoundedSemaphore, Lock
 
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
@@ -44,8 +46,19 @@ _CLEANING = 300
 # everyone else, whatever a visitor asks for.
 _WAITING = 6
 _places = BoundedSemaphore(_WAITING)
+# Of them, those that may wait for one and the same file: a single link must not take them all.
+_WAITING_FOR_ONE = 3
+_waiting: Counter[uuid.UUID] = Counter()
+_counting = Lock()
+# In seconds. A file that could not be cleaned would fail again, after as much work.
+_NOT_AGAIN = 60 * 60
+_MOST_FAILURES = 1000
+_failures: dict[uuid.UUID, float] = {}
 # Copies are made again when they are needed.
 _COPY_LIFE = timedelta(days=7)
+
+# What a key opens, besides one file or one photo by its public name.
+PAGE, ARCHIVE = "page", "all"
 
 type Shown = tuple[ProjectFile, FileVersion]
 
@@ -58,6 +71,9 @@ def list_owned(db: Session, user: User, project_id: uuid.UUID | None = None) -> 
     query = select(Share).order_by(Share.id.desc())
     if project_id:
         query = query.where(Share.project_id == project_id)
+    elif user.role == Role.VIEWER:
+        # Never an owner, whatever a project still says of them.
+        return []
     elif user.role != Role.ADMIN:
         query = query.join(ProjectMember, ProjectMember.project_id == Share.project_id).where(
             ProjectMember.user_id == user.id, ProjectMember.role == ProjectRole.OWNER
@@ -65,15 +81,21 @@ def list_owned(db: Session, user: User, project_id: uuid.UUID | None = None) -> 
     return list(db.scalars(query))
 
 
-def created_by(db: Session, user: User) -> list[tuple[Project, Share]]:
-    """The links that someone created, for the export of an account."""
+def created_by(db: Session, user: User) -> list[tuple[str | None, Share]]:
+    """The links that someone created, for the export of an account.
+
+    With the title of the project, unless they do not see it any more.
+    """
     query = (
         select(Project, Share)
         .join(Share, Share.project_id == Project.id)
         .where(Share.created_by == user.id)
         .order_by(Share.id)
     )
-    return [(project, share) for project, share in db.execute(query)]
+    return [
+        (project.title if rights.role_in(project, user) else None, share)
+        for project, share in db.execute(query)
+    ]
 
 
 def create(  # noqa: PLR0913 - the choices of the form
@@ -181,30 +203,43 @@ def find(db: Session, secret: str) -> tuple[Share, Project, list[Shown]]:
     return share, project, shown
 
 
-def check_key(share: Share, key: str | None) -> None:
-    """Refuse a visitor who did not type the password."""
+def check_key(share: Share, key: str | None, item: str = PAGE) -> None:
+    """Refuse a visitor who did not type the password.
+
+    The key of the page opens everything, and is never in an address: browsers and proxies remember
+    those. Each item has one of its own, which gives nothing else.
+    """
     if share.password_hash is None:
         return
     until, _, proof = (key or "").partition(".")
     # The proof first: the date is then one that we wrote.
-    right = hmac.compare_digest(proof.encode(), _proof(share, until).encode())
+    right = hmac.compare_digest(proof.encode(), _proof(share, until, item).encode())
     if not right or int(until) < time.time():
         raise AppError(ErrorCode.PASSWORD_REQUIRED, "This link has a password", 401)
 
 
 def unlock(share: Share, password: str) -> str:
-    """Exchange the password for a key that goes with every request, since nothing is stored."""
+    """Exchange the password for the key of the page, since nothing is stored."""
     attempts = f"share:{share.id}:{limits.address_key(client_address.get())}"
     limits.accounts.take(attempts)
+    limits.links.take(str(share.id))
     if not passwords.matches(password, share.password_hash):
         raise AppError(ErrorCode.WRONG_PASSWORD, "Wrong password", 403)
     limits.accounts.reset(attempts)
     until = str(int(time.time()) + _UNLOCKED)
-    return f"{until}.{_proof(share, until)}"
+    return f"{until}.{_proof(share, until, PAGE)}"
 
 
-def _proof(share: Share, until: str) -> str:
-    return crypto.fingerprint("unlock", f"{share.id}:{until}:{share.password_hash}")
+def key_for(share: Share, key: str | None, item: str) -> str | None:
+    """The key of one item, for as long as the one of the page, which was checked."""
+    if share.password_hash is None:
+        return None
+    until = (key or "").partition(".")[0]
+    return f"{until}.{_proof(share, until, item)}"
+
+
+def _proof(share: Share, until: str, item: str) -> str:
+    return crypto.fingerprint("unlock", f"{share.id}:{until}:{item}:{share.password_hash}")
 
 
 def label(share: Share, item_id: uuid.UUID) -> str:
@@ -251,22 +286,54 @@ def copy_of(project: Project, file: ProjectFile, version: FileVersion) -> Path:
     copy = pictures.public(version.id)
     if copy.is_file():
         return copy
-    if not _places.acquire(blocking=False):
+    with _a_place(version.id):
+        _clean(version, original, names.split(file.name)[1].lower(), copy)
+    return copy
+
+
+@contextmanager
+def _a_place(version_id: uuid.UUID) -> Iterator[None]:
+    """Be one of the few requests that may wait for a copy, or be told to come back."""
+    with _counting:
+        taken = _waiting[version_id] < _WAITING_FOR_ONE and _places.acquire(blocking=False)
+        if taken:
+            _waiting[version_id] += 1
+    if not taken:
         raise AppError(
             ErrorCode.TOO_MANY_ATTEMPTS, "Too many copies are being made", 429, retry_after=30
         )
     try:
-        _clean(version, original, names.split(file.name)[1].lower(), copy)
+        yield
     finally:
-        _places.release()
-    return copy
+        with _counting:
+            _waiting[version_id] -= 1
+            if not _waiting[version_id]:
+                del _waiting[version_id]
+            _places.release()
+
+
+def _failed_lately(version_id: uuid.UUID) -> bool:
+    failed = _failures.get(version_id)
+    return failed is not None and time.monotonic() - failed < _NOT_AGAIN
+
+
+def _remember_failure(version_id: uuid.UUID) -> None:
+    _failures.pop(version_id, None)
+    _failures[version_id] = time.monotonic()
+    while len(_failures) > _MOST_FAILURES:
+        # The oldest one.
+        del _failures[next(iter(_failures))]
 
 
 def _clean(version: FileVersion, original: Path, extension: str, copy: Path) -> None:
     """Make a copy, once: those who come meanwhile wait for it."""
     with locks.held(version.id):
+        if _failed_lately(version.id):
+            raise _not_given()
         if not copy.is_file():
-            draft = pictures.prepare(version.id) / "public.part"
+            folder = pictures.prepare(version.id)
+            disk.check_room(folder, version.size)
+            draft = folder / "public.part"
             try:
                 isolated.run(
                     ".clean",
@@ -278,8 +345,11 @@ def _clean(version: FileVersion, original: Path, extension: str, copy: Path) -> 
                 )
             except isolated.Failed as exc:
                 draft.unlink(missing_ok=True)
-                # Never the original instead: it may say who made it.
-                raise AppError(ErrorCode.FILE_MISSING, "This file cannot be given", 404) from exc
+                # A disk that went away meanwhile says nothing of the file.
+                with disk.reported(), original.open("rb") as reader:
+                    reader.read(1)
+                _remember_failure(version.id)
+                raise _not_given() from exc
             with disk.reported():
                 draft.replace(copy)
 
@@ -296,6 +366,11 @@ def everything(project: Project, shown: Sequence[Shown]) -> Iterator[tuple[str, 
     """Every file of a link, for one archive."""
     for file, version in shown:
         yield file.name, copy_of(project, file, version)
+
+
+def _not_given() -> AppError:
+    """Never the original instead: it may say who made it."""
+    return AppError(ErrorCode.FILE_MISSING, "This file cannot be given", 404)
 
 
 def _nowhere() -> AppError:

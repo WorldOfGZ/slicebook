@@ -3,7 +3,18 @@
 from enum import StrEnum
 from typing import Annotated
 
-from pydantic import BaseModel, Field, WithJsonSchema
+from pydantic import BaseModel, BeforeValidator, Field, WithJsonSchema
+
+from slicebook.metadata.values import sane
+
+
+def _measured(value: object) -> object:
+    """What cannot be a weight nor a time says nothing, and the rest of the file still does."""
+    return sane(value) if isinstance(value, (int, float)) else value
+
+
+type Amount = Annotated[float | None, BeforeValidator(_measured)]
+type Count = Annotated[int | None, BeforeValidator(_measured)]
 
 
 class Personal(StrEnum):
@@ -21,8 +32,8 @@ class Filament(BaseModel):
 
     type: str | None = None
     color: str | None = Field(default=None, description="As #rrggbb")
-    grams: float | None = None
-    metres: float | None = None
+    grams: Amount = None
+    metres: Amount = None
 
 
 # Described as a list: many programs that read the API have no word for a pair.
@@ -39,7 +50,7 @@ class Piece(BaseModel):
 
     label: str = Field(description="What the printer knows it by")
     name: str = Field(description="Empty when the file does not say it")
-    grams: float | None = Field(default=None, description="Its part of the weight of the plate")
+    grams: Amount = Field(default=None, description="Its part of the weight of the plate")
     outline: list[Point] = Field(default=[], description="Seen from above, in mm on the bed")
 
 
@@ -48,9 +59,9 @@ class Plate(BaseModel):
 
     number: int
     name: str = ""
-    seconds: int | None = None
-    grams: float | None = None
-    layers: int | None = None
+    seconds: Count = None
+    grams: Amount = None
+    layers: Count = None
     filaments: list[Filament] = []
     objects: list[str] = Field(default=[], description="Names given by the slicer")
     picture: bool = False
@@ -151,6 +162,8 @@ class Comparison(BaseModel):
 
 # A file could bring hundreds of them.
 MOST_PHOTOS = 24
+# The same for the pictures of its plates. The slicers stop well before.
+MOST_PLATES = 100
 
 
 class Details(BaseModel):
@@ -158,8 +171,8 @@ class Details(BaseModel):
 
     slicer: str | None = None
     printer: str | None = None
-    nozzle: float | None = Field(default=None, description="In mm")
-    layer_height: float | None = Field(default=None, description="In mm")
+    nozzle: Amount = Field(default=None, description="In mm")
+    layer_height: Amount = Field(default=None, description="In mm")
     plates: list[Plate] = Field(
         default=[], description="A CAD file has one, with its preview and nothing else"
     )
@@ -174,7 +187,7 @@ class Details(BaseModel):
     )
     program: str | None = Field(default=None, description="The CAD program that wrote the file")
     material: str | None = None
-    mass: float | None = Field(default=None, description="Worked out by a CAD program, in grams")
+    mass: Amount = Field(default=None, description="Worked out by a CAD program, in grams")
     variant: str | None = Field(default=None, description="The one that was saved last")
     photos: int = Field(
         default=0,

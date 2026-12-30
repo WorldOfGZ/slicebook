@@ -1,5 +1,6 @@
 """What a slicer sends by itself, as it would to OctoPrint."""
 
+import time
 from collections.abc import Callable, Iterator
 from typing import Any
 
@@ -206,3 +207,12 @@ def test_a_library_that_is_away_is_said(admin: Browser, slicer: TestClient) -> N
 
 def _away() -> None:
     raise AppError(ErrorCode.LIBRARY_UNAVAILABLE, "Away", 503)
+
+
+@pytest.mark.parametrize("name", ["-" * 60_000 + ".gcode", "a_PLA_1h" * 7_000 + ".gcode"])
+def test_a_name_as_long_as_one_wants(admin: Browser, slicer: TestClient, name: str) -> None:
+    """It is refused at once: what looks for a version in a name went over it again and again."""
+    begun = time.monotonic()
+    assert _send(slicer, _token(admin), name).status_code in {400, 413, 422}
+    assert time.monotonic() - begun < 5
+    assert _waiting(admin) == []

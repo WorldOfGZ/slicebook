@@ -38,15 +38,15 @@ const source = computed(() => {
   if (!file || !format || failed.value) return undefined;
   const plate = file.plates.length > 1 ? 1 : undefined;
   const at = String(plate ?? 0);
-  const light = file.light.includes(Number(at)) ? address(`light/${file.id}`, { plate: at }) : undefined;
+  const light = file.light.includes(Number(at)) ? address(`light/${file.id}`, file.key, { plate: at }) : undefined;
   if (!light && file.size > HEAVY) return undefined;
-  return { url: address(`files/${file.id}`, { view: '1' }), format, plate, light, side: file.side };
+  return { url: address(`files/${file.id}`, file.key, { view: '1' }), format, plate, light, side: file.side };
 });
 
 function pictureOf(file: PublicFile): string | undefined {
-  if (file.picture) return address(`picture/${file.id}`);
+  if (file.picture) return address(`picture/${file.id}`, file.key);
   const plate = file.plates.find(({ picture }) => picture);
-  return plate && address(`picture/${file.id}`, { plate: String(plate.number) });
+  return plate && address(`picture/${file.id}`, file.key, { plate: String(plate.number) });
 }
 const picture = computed(() => chosen.value && pictureOf(chosen.value));
 
@@ -68,13 +68,13 @@ function describe(file: PublicFile): string {
 /** What is being asked for, and what could not be had. */
 const asked = ref<string>();
 const refused = ref<string>();
-async function take(path: string, event: MouseEvent): Promise<void> {
+async function take(path: string, key: string | null, event: MouseEvent): Promise<void> {
   if (!isPlain(event)) return;
   event.preventDefault();
   asked.value = path;
   refused.value = undefined;
   try {
-    await download(path);
+    await download(path, key);
   } catch {
     refused.value = path;
   } finally {
@@ -102,7 +102,7 @@ onBeforeUnmount(() => window.removeEventListener('popstate', onBack));
         <p v-if="view.description" class="description">{{ view.description }}</p>
         <CreditLine :of="view" />
         <div v-if="view.files.length > 1">
-          <UiButton variant="primary" :href="address('all')" download :busy="asked === 'all'" @click="take('all', $event)">
+          <UiButton variant="primary" :href="address('all', view.key)" download :busy="asked === 'all'" @click="take('all', view.key, $event)">
             {{ t('share.download_all') }}
           </UiButton>
         </div>
@@ -138,11 +138,11 @@ onBeforeUnmount(() => window.removeEventListener('popstate', onBack));
             </button>
             <UiButton
               :variant="view.files.length > 1 ? 'secondary' : 'primary'"
-              :href="address(`files/${file.id}`)"
+              :href="address(`files/${file.id}`, file.key)"
               download
               :aria-label="t('share.download_one', { name: file.name })"
               :busy="asked === `files/${file.id}`"
-              @click="take(`files/${file.id}`, $event)"
+              @click="take(`files/${file.id}`, file.key, $event)"
             >
               {{ t('share.download') }}
             </UiButton>
@@ -164,8 +164,8 @@ onBeforeUnmount(() => window.removeEventListener('popstate', onBack));
           <h2>{{ t('share.photos') }}</h2>
           <ul class="photos">
             <li v-for="photo in view.photos" :key="photo.id">
-              <a :href="address(`photo/${photo.id}`)" target="_blank">
-                <img :src="address(`photo/${photo.id}`, { small: '1' })" :alt="photo.caption || t('share.photo')" :style="framed(photo.framing)" loading="lazy" />
+              <a :href="address(`photo/${photo.id}`, photo.key)" target="_blank">
+                <img :src="address(`photo/${photo.id}`, photo.key, { small: '1' })" :alt="photo.caption || t('share.photo')" :style="framed(photo.framing)" loading="lazy" />
               </a>
               <span v-if="photo.caption" class="muted">{{ photo.caption }}</span>
             </li>

@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse
 from slicebook.api.access import CallerDep, Db, EditorDep, ViewerDep
 from slicebook.core.http import MAX_PIECE
 from slicebook.metadata.details import Comparison, Details
-from slicebook.models import FileVersion, ProjectFile, Upload
+from slicebook.models import FileVersion, ProjectFile, Upload, User
 from slicebook.schemas.projects import (
     Cost,
     File,
@@ -142,7 +142,7 @@ def picture_of_plate(version: FileVersion, plate: int | None) -> ObjectPicture |
     return picture_of(version)
 
 
-def describe_place(found: copies.Place) -> Place:
+def describe_place(found: copies.Place, user: User) -> Place:
     """Where a file is, or could go."""
     file = found.file
     return Place(
@@ -151,6 +151,7 @@ def describe_place(found: copies.Place) -> Place:
         file_id=file.id if file else None,
         file=file.name if file else None,
         number=found.number,
+        mine=found.is_of(user),
     )
 
 
@@ -196,8 +197,8 @@ def find_copy(db: Db, access: EditorDep, upload_id: uuid.UUID) -> Place | None:
 
     Null when it is new. This only informs: the upload can be added all the same.
     """
-    found = copies.of_upload(db, access.project.id, access.user, upload_id)
-    return describe_place(found) if found else None
+    found = copies.of_upload(db, access.project.id, access.user, upload_id, alone=access.alone)
+    return describe_place(found, access.user) if found else None
 
 
 @router.delete("/uploads/{upload_id}", operation_id="cancelUpload", status_code=_DONE)

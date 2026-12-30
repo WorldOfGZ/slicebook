@@ -56,14 +56,19 @@ async function createLink(body: { role?: Role; user_id?: string }): Promise<stri
 const inviting = ref(false);
 const role = ref<Role>('member');
 const address = ref('');
+/** Goes up with each window: an answer that comes late is not for the one that is open now. */
+let turn = 0;
 function showInvitation(open: boolean): void {
+  turn++;
   inviting.value = open;
   invitation.error.value = undefined;
   address.value = '';
 }
 async function invite(): Promise<void> {
+  const mine = turn;
   await invitation.run(async () => {
-    address.value = await createLink({ role: role.value });
+    const made = await createLink({ role: role.value });
+    if (mine === turn) address.value = made;
   });
   await load();
 }
@@ -130,7 +135,9 @@ const questions = {
 const question = computed(() => asked.value && questions[asked.value]);
 const makePasswordLink = () =>
   apply(async ({ path }) => {
-    passwordLink.value = await createLink({ user_id: path.user_id });
+    const made = await createLink({ user_id: path.user_id });
+    // Another account may be open by now, and would be given the link of this one.
+    if (managed.value?.id === path.user_id) passwordLink.value = made;
   }, false);
 </script>
 

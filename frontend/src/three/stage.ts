@@ -8,6 +8,7 @@ import {
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
+import { gridUnder } from './grid';
 import { paint, type Surface, visible } from './surface';
 
 /** The same angle and the same light for every object: docs/DESIGN.md. */
@@ -34,7 +35,6 @@ const HEAVY = 12;
 /** Time given to the lights of the object, and to those of the ground, in ms. */
 const OBJECT_TIME = 500;
 const GROUND_TIME = 350;
-const GRID = 10;
 const PICTURE = { width: 800, height: 600 };
 /** Triangles that a picture may draw. A heavy object gets fewer lights, not a graphics card at work. */
 const EFFORT = 60e6;
@@ -295,13 +295,8 @@ export class Stage {
 
   private grid(): void {
     this.clear(this.plate);
-    const reach = Math.ceil((this.sphere.radius * 2.2) / GRID) * GRID;
-    const points: number[] = [];
-    for (let at = -reach; at <= reach; at += GRID) {
-      points.push(at, -reach, 0, at, reach, 0, -reach, at, 0, reach, at, 0);
-    }
     const geometry = new BufferGeometry();
-    geometry.setAttribute('position', new BufferAttribute(new Float32Array(points), 3));
+    geometry.setAttribute('position', new BufferAttribute(gridUnder(this.sphere.radius), 3));
     const lines = new LineBasicMaterial({
       color: this.look.dark ? '#ffffff' : '#000000',
       transparent: true,

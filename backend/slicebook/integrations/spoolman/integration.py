@@ -8,10 +8,15 @@ from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, StringConstraints, ValidationError
 
+from slicebook.integrations.bounds import Amount, Count, Line, Word
 from slicebook.integrations.contract import FilamentSource, IntegrationError, Problem, Spool
 from slicebook.integrations.outgoing import Address, Outgoing
 from slicebook.integrations.spoolman import looks
 
+# Far more than anyone has at hand: every page that shows a price goes through all of them.
+_MOST = 5000
+# For a kilogram, in any currency.
+_DEAREST = 1e9
 # Where a browser finds it, when it is not where the server does. Not an ``Address``: nothing is
 # sent there, so changing it does not make the password to be typed again.
 _PageAddress = Annotated[
@@ -37,29 +42,29 @@ class _Known(BaseModel):
 
 
 class _Vendor(_Known):
-    name: str
+    name: Word
 
 
 class _Filament(_Known):
-    name: str | None = None
+    name: Word | None = None
     vendor: _Vendor | None = None
-    material: str | None = None
-    price: float | None = None
-    weight: float | None = None
-    color_hex: str | None = None
-    multi_color_hexes: str | None = None
-    multi_color_direction: str | None = None
+    material: Word | None = None
+    price: Amount | None = None
+    weight: Amount | None = None
+    color_hex: Word | None = None
+    multi_color_hexes: Line | None = None
+    multi_color_direction: Word | None = None
     # Its number in the catalogue, when it was added from there.
-    external_id: str | None = None
+    external_id: Word | None = None
 
 
 class _Spool(_Known):
-    id: int
+    id: Count
     filament: _Filament
-    price: float | None = None
-    initial_weight: float | None = None
-    remaining_weight: float | None = None
-    location: str | None = None
+    price: Amount | None = None
+    initial_weight: Amount | None = None
+    remaining_weight: Amount | None = None
+    location: Word | None = None
     # In UTC, and sent without saying so.
     last_used: datetime | None = None
     registered: datetime | None = None
@@ -90,7 +95,7 @@ class Spoolman(FilamentSource):
     def spools(self) -> list[Spool]:
         """Those that are not archived, the last used first."""
         answer = self._server.get("/spool", {"allow_archived": "false", "sort": "last_used:desc"})
-        if not isinstance(answer, list):
+        if not isinstance(answer, list) or len(answer) > _MOST:
             raise IntegrationError(Problem.UNEXPECTED)
         found = [self._read(_Spool, one) for one in answer]
         there = [one for one in found if not one.archived]
@@ -152,8 +157,8 @@ def _price(spool: _Spool) -> float | None:
         (spool.price, spool.initial_weight or filament.weight),
         (filament.price, filament.weight or spool.initial_weight),
     ):
-        if price and weight:
-            return price / weight * 1000
+        if price and weight and 0 < (found := price / weight * 1000) <= _DEAREST:
+            return found
     return None
 
 

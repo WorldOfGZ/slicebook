@@ -11,6 +11,7 @@ from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timedelta
 from threading import Event, Lock, Thread
+from typing import Any
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
@@ -314,8 +315,8 @@ def _look(db: Session, printer: Printer) -> None:
         watched.look_back -= 1
         # Before the job under way: what someone said of the one that ended goes with it.
         _collect(db, printer, watched)
-    if another and before.state and state.job and printer.claimed:
-        # The printer forgot the job that it was about.
+    if state.job and printer.claimed and not _about(printer.claimed, state.job):
+        # The printer forgot the job that it was about, maybe while nobody looked.
         printer.claimed = None
         db.commit()
     watched.live = Live(state=state, match=_match(db, printer, watched, state.job, another=another))
@@ -350,7 +351,7 @@ def _match(
         return None
     if another:
         watched.unknown = 0
-        claimed = _claimed(db, printer)
+        claimed = _claimed(db, printer, job)
         if claimed:
             return claimed
     elif watched.live.match:
@@ -362,9 +363,22 @@ def _match(
     return recognition.recognise(db, job, lambda: watched.digest(job))
 
 
-def _claimed(db: Session, printer: Printer) -> recognition.Match | None:
-    """What someone said of the job under way, while that version is there."""
-    if printer.claimed is None:
+def _mark(job: Job) -> dict[str, Any]:
+    """What tells a job from the next one. Its name is not kept as it is (docs/adr/0029)."""
+    return {"job": crypto.fingerprint("job", job.file), "size": job.size}
+
+
+def _about(claimed: dict[str, Any], job: Job) -> bool:
+    """Whether what someone said was about this job."""
+    mark = _mark(job)
+    # The printer may only have read its size later on.
+    sizes = {claimed.get("size"), job.size} - {None}
+    return claimed.get("job", mark["job"]) == mark["job"] and len(sizes) <= 1
+
+
+def _claimed(db: Session, printer: Printer, job: Job) -> recognition.Match | None:
+    """What someone said of a job, while that version is there."""
+    if printer.claimed is None or not _about(printer.claimed, job):
         return None
     version = db.get(FileVersion, uuid.UUID(printer.claimed["version_id"]))
     file = db.get(ProjectFile, version.file_id) if version else None
@@ -398,13 +412,14 @@ def _collect(db: Session, printer: Printer, watched: _Watched) -> None:
 def _propose(
     db: Session, printer: Printer, watched: _Watched, done: Finished, stopped: list[str]
 ) -> None:
-    match = _claimed(db, printer) or recognition.recognise(
+    match = _claimed(db, printer, done.job) or recognition.recognise(
         db, done.job, lambda: watched.digest(done.job)
     )
     if match is None:
         return
     known = asdict(match)
     del known["file_id"]
+    labels = _labels(db.get(FileVersion, match.version_id))
     db.add(
         Offer(
             **known,
@@ -415,9 +430,20 @@ def _propose(
             seconds=done.seconds,
             grams=grams(done),
             filament=[asdict(one) for one in done.filament],
-            stopped=stopped,
+            stopped=[
+                # The version does not have it: it may be the name of the file of someone else, and
+                # only how many there are is told.
+                one if one in labels else f"unknown-{rank}"
+                for rank, one in enumerate(stopped, 1)
+            ],
         )
     )
+
+
+def _labels(version: FileVersion | None) -> set[str]:
+    """What a printer calls the objects of a version."""
+    plates = ((version.details if version else None) or {}).get("plates", [])
+    return {piece["label"] for plate in plates for piece in plate.get("pieces", [])}
 
 
 def _result(done: Finished, stopped: list[str]) -> Result:
@@ -476,7 +502,7 @@ def claim(db: Session, user: User, printer_id: uuid.UUID, said: Claim) -> None:
         _try(db, printer)
         if watched is None or job is None or watched.job != job or watched.live.match:
             raise AppError(ErrorCode.JOB_GONE, "This job has ended, or is known by now", 409)
-        printer.claimed = {"version_id": str(version.id), "plate": said.plate}
+        printer.claimed = {"version_id": str(version.id), "plate": said.plate, **_mark(job)}
         db.commit()
         match = recognition.described(file, version, said.plate)
         watched.live = replace(watched.live, match=match)
@@ -496,11 +522,12 @@ class Remembered:
 
 
 def remembered(
-    db: Session, user: User, project_id: uuid.UUID
+    db: Session, user: User, project_id: uuid.UUID, *, alone: bool = False
 ) -> tuple[list[Remembered], list[str]]:
     """The last jobs of the printers, and the names of those that do not answer.
 
-    Read from the printers for whoever asks, and not kept.
+    Read from the printers for whoever asks, and not kept. ``alone``: only those of the project, for
+    who may not learn anything of the rest.
     """
     found: list[tuple[str, Finished, datetime]] = []
     away = []
@@ -515,9 +542,22 @@ def remembered(
             ]
         except IntegrationError:
             away.append(printer.name)
+        except Exception as exc:
+            # As in ``_try``: what one of them answers does not hide the jobs of the others.
+            logger.error(
+                "the jobs of a printer cannot be read",
+                integration=printer.integration,
+                error=type(exc).__name__,
+                exc_info=exc,
+            )
+            away.append(printer.name)
     found.sort(key=lambda one: one[2], reverse=True)
     rows = recognition.last_versions(db, project_id)
-    proposed = {(offer.printer, offer.printed_at): offer for offer, _in in offers(db, user)}
+    proposed = {
+        (offer.printer, offer.printed_at): offer
+        for offer, of in offers(db, user)
+        if not alone or of.id == project_id
+    }
     written = {
         (name, _minute(printed_at))
         for name, printed_at in db.execute(select(Print.printer, Print.printed_at))
@@ -533,6 +573,8 @@ def remembered(
         for name, done, ended_at in found
         if (name, _minute(ended_at)) not in written
     ]
+    if alone:
+        return [one for one in jobs if one.match or one.offer][:_REMEMBERED], []
     return jobs[:_REMEMBERED], away
 
 
@@ -581,14 +623,21 @@ def decline(db: Session, user: User, offer_id: uuid.UUID) -> None:
     db.commit()
 
 
-def accepted(db: Session, user: User, offer_id: uuid.UUID) -> None:
-    """The print is written down, maybe in another project: the offer goes with the same change."""
-    _forget(db, user, offer_id)
+def accepted(
+    db: Session, user: User, offer_id: uuid.UUID, *, only: uuid.UUID | None = None
+) -> None:
+    """The print is written down, maybe in another project: the offer goes with the same change.
+
+    An offer of another project than ``only`` stays.
+    """
+    _forget(db, user, offer_id, only)
 
 
-def _forget(db: Session, user: User, offer_id: uuid.UUID) -> bool:
+def _forget(db: Session, user: User, offer_id: uuid.UUID, only: uuid.UUID | None = None) -> bool:
     offer = db.get(Offer, offer_id)
     if offer is None or not _editable(db, user, offer.project_id):
+        return False
+    if only is not None and offer.project_id != only:
         return False
     db.delete(offer)
     return True

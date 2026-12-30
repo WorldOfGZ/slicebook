@@ -9,11 +9,12 @@ three. Going from two to three and back then changes nothing.
 
 import uuid
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import timedelta
 from fractions import Fraction
+from functools import cache
 from math import ceil
 from typing import Any
 
@@ -38,6 +39,9 @@ from slicebook.services import changes, instance, materials, recognition
 MOST = 99
 # The browser gives the date of a print to the minute.
 _MINUTE = timedelta(minutes=1)
+
+# A file to print, or one of its plates when it has several.
+type _Line = tuple[ProjectFile, int | None]
 
 
 @dataclass(frozen=True)
@@ -148,7 +152,7 @@ def _printed(project: Project) -> list[ProjectFile]:
     return [*sliced, *(file for file in meshes if file in left)]
 
 
-def _to_print(project: Project) -> Iterator[tuple[ProjectFile, int | None]]:
+def _to_print(project: Project) -> Iterator[_Line]:
     """Each file, or each of its plates when it has several: a printer gets them one by one."""
     for file in _printed(project):
         plates = _plates(file.shown)
@@ -186,18 +190,17 @@ def _boxes(needed: int, by_hand: Sequence[int], noted: int) -> list[int]:
     return sorted([*own, *free[: max(len(by_hand), noted) - len(own)]])
 
 
-def _noted(
-    project: Project, sheet: Sheet, wanted: Sequence[tuple[ProjectFile, int | None]]
-) -> Mapping[str, list[str]]:
+def _noted(project: Project, sheet: Sheet, wanted: Sequence[_Line]) -> Mapping[str, list[str]]:
     """The good prints of the journal for each line, the first one first."""
     versions = {one.id: (file, one) for file in project.files for one in file.versions}
+    line_of = _finder(wanted)
     found: defaultdict[str, list[str]] = defaultdict(list)
     for entry in project.prints:
         if entry.result != Result.SUCCESS or entry.version_id not in versions:
             continue
         if sheet.since and not _is_after(entry, sheet):
             continue
-        if line := _line_of(entry, *versions[entry.version_id], wanted):
+        if line := line_of(*versions[entry.version_id], entry.plate):
             found[_key(line[0].id, line[1])].append(str(entry.id))
     return found
 
@@ -208,27 +211,43 @@ def _is_after(entry: Print, sheet: Sheet) -> bool:
     return since is None or (entry.created_at > since and entry.printed_at > since - _MINUTE)
 
 
-def _line_of(
-    entry: Print,
-    file: ProjectFile,
-    version: FileVersion,
-    wanted: Sequence[tuple[ProjectFile, int | None]],
-) -> tuple[ProjectFile, int | None] | None:
-    """The line that a print is for."""
-    if any(one is file for one, _plate in wanted):
-        # Among several plates, only when the print says which one.
-        fits = (line for line in wanted if line[0] is file and line[1] in {None, entry.plate})
-        return next(fits, None)
-    # The same plate for another printer, or the project that it was sliced from, makes the same.
-    plates = [one for one in _plates(version) if entry.plate in {None, one["number"]}]
-    names = _names(file, plates)
-    if not all(recognition.tells(name) for name in names):
-        return None
-    for one, plate in wanted:
-        own = [found for found in _plates(one.shown) if plate in {None, found["number"]}]
-        if _names(one, own) == names:
-            return one, plate
-    return None
+def _finder(
+    wanted: Sequence[_Line],
+) -> Callable[[ProjectFile, FileVersion, int | None], _Line | None]:
+    """What tells the line that the print of a plate is for.
+
+    A project may have hundreds of prints and of plates: what a line makes is worked out once.
+    """
+    lines: defaultdict[uuid.UUID, dict[int | None, _Line]] = defaultdict(dict)
+    for line in wanted:
+        lines[line[0].id].setdefault(line[1], line)
+
+    @cache
+    def makers() -> dict[frozenset[tuple[str, int]], _Line]:
+        found: dict[frozenset[tuple[str, int]], _Line] = {}
+        for own in lines.values():
+            for plate, line in own.items():
+                found.setdefault(_makes(line[0], line[0].shown, plate), line)
+        return found
+
+    @cache
+    def line_of(file: ProjectFile, version: FileVersion, plate: int | None) -> _Line | None:
+        if own := lines.get(file.id):
+            # Among several plates, only when the print says which one.
+            return own.get(None) or own.get(plate)
+        # The same plate for another printer, or the project it was sliced from, makes the same.
+        names = _makes(file, version, plate)
+        return makers().get(names) if all(recognition.tells(one) for one, _count in names) else None
+
+    return line_of
+
+
+def _makes(
+    file: ProjectFile, version: FileVersion, plate: int | None
+) -> frozenset[tuple[str, int]]:
+    """The names of what a plate makes, or the whole file, and how many times each."""
+    plates = [one for one in _plates(version) if plate in {None, one["number"]}]
+    return frozenset(_names(file, plates).items())
 
 
 # Changing it

@@ -9,6 +9,7 @@ import UiButton from '@/components/UiButton.vue';
 import UiNotice from '@/components/UiNotice.vue';
 import UiProgress from '@/components/UiProgress.vue';
 import UiSection from '@/components/UiSection.vue';
+import { begin, end, interrupted } from '@/drawing';
 import { canSendAgain, useWaiting } from '@/stores/waiting';
 import { formatOf, HEAVY } from '@/three/read';
 
@@ -93,7 +94,7 @@ onBeforeUnmount(() => {
  * An object gets its picture here, out of sight, one at a time: the server does not read geometry
  * (docs/adr/0016). Not the largest: they would take the network of a phone.
  */
-const tried = ref(new Set<string>());
+const tried = ref(new Set<string>(interrupted()));
 const naked = computed(() =>
   waiting.files.filter(
     ({ id, name, size, picture, plate, analysis }) =>
@@ -112,12 +113,15 @@ watch(
 const source = shallowRef<{ url: string; format: NonNullable<ReturnType<typeof formatOf>> }>();
 watch(
   () => model.value?.id,
-  () => {
+  (id, before) => {
+    if (before) end(before);
+    if (id) begin(id);
     const format = model.value && formatOf(model.value.name);
     source.value = model.value && format && { url: `/api/v1/waiting/${model.value.id}/content`, format };
   },
   { immediate: true },
 );
+onBeforeUnmount(() => model.value && end(model.value.id));
 async function draw({ id }: WaitingFile, object: Shown): Promise<void> {
   try {
     const { image, scale } = await object.draw();

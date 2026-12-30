@@ -50,8 +50,13 @@ class Limiter:
         if len(self._uses) < _MAX_KEYS:
             return
         self._uses = {key: use for key, use in self._uses.items() if use[0] > now}
-        while len(self._uses) >= _MAX_KEYS:
-            del self._uses[next(iter(self._uses))]
+        if len(self._uses) < _MAX_KEYS:
+            return
+        # Those with the fewest uses first, and many at once, so that it does not happen each time.
+        # Someone who invents names must not free the one that they are locked out of.
+        order = sorted(self._uses, key=lambda key: self._uses[key][1])
+        for key in order[: _MAX_KEYS // 10]:
+            del self._uses[key]
 
 
 def address_key(address: str | None) -> str:
@@ -70,11 +75,13 @@ requests = Limiter(1200, 60)
 anonymous = Limiter(20, 60)
 # Passwords and two-step codes, per account, whether the account exists or not.
 accounts = Limiter(5, 15 * 60)
+# Passwords of a public link, whoever asks: someone may have thousands of addresses.
+links = Limiter(100, 60 * 60)
 # What the interface reports by itself, per account: a page that fails in a loop is one problem.
 browsers = Limiter(30, 60)
 
 
 def reset_all() -> None:
     """Forget every counter."""
-    for limiter in (requests, anonymous, accounts, browsers):
+    for limiter in (requests, anonymous, accounts, links, browsers):
         limiter.reset()
