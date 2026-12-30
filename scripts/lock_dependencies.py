@@ -7,12 +7,17 @@ hold for every system, and pip refuses a package whose content changed.
 
     python scripts/lock_dependencies.py             after a change of the requirements
     python scripts/lock_dependencies.py --upgrade   also take the last indirect versions
+    python scripts/lock_dependencies.py --young x   take x even when it was just published
+
+A version that was just published can wait: UV_EXCLUDE_NEWER="5 days" leaves it out, and the weekly
+update says so. --young is for the fix of a flaw, and for what the lists already have.
 
 What moved is printed, so that it can be read about before it is tested.
 """
 
 from __future__ import annotations
 
+import argparse
 import re
 import subprocess
 import sys
@@ -29,15 +34,25 @@ def pins(path: Path) -> dict[str, str]:
     return {name.lower().replace("_", "-"): version for name, version in _PIN.findall(text)}
 
 
+def options(arguments: list[str]) -> list[str]:
+    """What uv is asked for, on top of the usual."""
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--upgrade", action="store_true")
+    parser.add_argument("--young", action="append", default=[], metavar="PACKAGE")
+    given = parser.parse_args(arguments)
+    young = [f"--exclude-newer-package={package}=false" for package in given.young]
+    return [*(["--upgrade"] if given.upgrade else []), *young]
+
+
 def main() -> int:
-    upgrade = ["--upgrade"] if "--upgrade" in sys.argv[1:] else []
+    asked = options(sys.argv[1:])
     for name in FILES:
         lock = BACKEND / f"{name}.lock"
         before = pins(lock)
         command = [
             *("uv", "pip", "compile", f"{name}.txt", "--output-file", lock.name),
             *("--universal", "--generate-hashes", "--python-version", "3.15", "--quiet"),
-            *("--custom-compile-command", "python scripts/lock_dependencies.py", *upgrade),
+            *("--custom-compile-command", "python scripts/lock_dependencies.py", *asked),
         ]
         if name != FILES[0]:
             # What is tested is what runs.
