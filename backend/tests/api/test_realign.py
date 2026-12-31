@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 from conftest import Browser
+from fastapi.testclient import TestClient
 from library import (
     CUBE,
     TALLER,
@@ -23,19 +24,21 @@ from library import (
 from sqlalchemy import select
 
 from slicebook.core.config import get_settings
-from slicebook.core.database import get_engine, open_database, upgrade_database
+from slicebook.core.database import open_database, upgrade_database
 from slicebook.models import Project, Setting
 from slicebook.services import backups, realign, upkeep
 
 
 @pytest.fixture
-def go_back(admin: Browser) -> Callable[[], None]:
-    """Make a copy now. Called later, it puts it back as docs/backup.md says, and starts."""
+def go_back(client: TestClient, admin: Browser) -> Callable[[], None]:
+    """Called once there is a copy, it stops, puts it back as docs/backup.md says, and starts."""
     copy = backups.folder()
 
     def put_back() -> None:
         (name,) = [one.name for one in backups.known()]
-        get_engine().dispose()
+        # What reads files in the background would keep the database that goes away open. The end of
+        # the test stops it again, which does nothing.
+        client.__exit__(None, None, None)
         settings = get_settings()
         for left in settings.data_dir.glob("slicebook.db-*"):
             left.unlink()
