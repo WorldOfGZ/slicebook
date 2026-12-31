@@ -19,8 +19,9 @@ from slicebook.core import backups
 from slicebook.core.config import get_settings
 from slicebook.core.errors import AppError, ErrorCode
 from slicebook.core.logging import get_logger
+from slicebook.models import AuditAction, User
 from slicebook.models.base import utc_now
-from slicebook.services import accounts, instance
+from slicebook.services import accounts, audit, guard, instance
 from slicebook.storage import disk
 
 logger = get_logger(__name__)
@@ -70,6 +71,17 @@ def known() -> list[Copy]:
             continue
         found.append(Copy(path.name, made_at, path.stat().st_size))
     return sorted(found, key=lambda copy: copy.name, reverse=True)
+
+
+def hand_over(db: Session, name: str, actor: User) -> Path:
+    """The file of a copy, for an administrator who takes it elsewhere (docs/adr/0057)."""
+    with guard.by_admin(db, actor):
+        # Only one of ours: the name comes from the request.
+        if name not in {copy.name for copy in known()}:
+            raise AppError(ErrorCode.NOT_FOUND, "Unknown copy", 404)
+        audit.record(db, AuditAction.BACKUP_DOWNLOADED, actor, detail=name)
+        db.commit()
+    return folder() / name
 
 
 def problem() -> ErrorCode | None:

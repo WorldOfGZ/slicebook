@@ -2,6 +2,7 @@ import { flushPromises } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Backups, LibraryCheck } from '@/api/client';
+import { useSession } from '@/stores/session';
 import BackupPage from '@/views/settings/BackupPage.vue';
 
 import { fail, open, serve } from './server';
@@ -31,7 +32,8 @@ async function start(routes: Record<string, unknown> = {}) {
 describe('the copy of the database', () => {
   it('says when the last one was made, and makes another', async () => {
     const { wrapper, click } = await start({ 'POST /backups': backups({ copies: [COPY, COPY] }) });
-    expect(wrapper.text()).toContain('1.2 MB. One is kept in data/backups/daily.');
+    expect(wrapper.text()).toContain('1.2 MB. Whoever has it can read everything');
+    expect(wrapper.text()).toContain('One is kept in data/backups/daily.');
     await click('Copy now');
     expect(wrapper.text()).toContain('Copied.');
     expect(wrapper.text()).toContain('2 are kept in data/backups/daily.');
@@ -43,9 +45,43 @@ describe('the copy of the database', () => {
     });
     expect(wrapper.text()).toContain('The last copy could not be made.');
     expect(wrapper.text()).toContain('No copy yet.');
+    expect(wrapper.text()).not.toContain('Download');
     await click('Copy now');
     expect(wrapper.get('[role="alert"]').text()).toContain('could not be copied');
     expect(wrapper.text()).not.toContain('Copied.');
+  });
+
+  it('is taken elsewhere, under its own name', async () => {
+    const saved: Blob[] = [];
+    URL.createObjectURL = vi.fn((blob: Blob) => {
+      saved.push(blob);
+      return 'blob:copy';
+    });
+    URL.revokeObjectURL = vi.fn();
+    const names: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      names.push(this.download);
+    });
+    const older = { ...COPY, name: 'slicebook-20261223-031200.tar.gz' };
+    const asks = fail(403, 'confirm_password');
+    const answers = [asks, asks, new Response(new Uint8Array([31, 139, 8, 255]))];
+    const { wrapper, click } = await start({
+      'GET /backups': backups({ copies: [COPY, older] }),
+      [`POST /backups/${COPY.name}/download`]: () => answers.shift(),
+    });
+    const answer = async (typed: boolean) => {
+      await click('Download');
+      expect(useSession().confirming).toBe(true);
+      useSession().answer(typed);
+      await flushPromises();
+    };
+    await answer(false);
+    expect(wrapper.get('[role="alert"]').text()).toContain('your password is needed');
+    expect(names).toEqual([]);
+    await answer(true);
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    expect(names).toEqual([COPY.name]);
+    expect([...new Uint8Array((await saved[0]?.arrayBuffer()) ?? [])]).toEqual([31, 139, 8, 255]);
   });
 
   it('can be left to someone else, without touching the other settings', async () => {

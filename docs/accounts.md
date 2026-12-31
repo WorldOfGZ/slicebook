@@ -84,8 +84,8 @@ one signed in and when it was last used: no name, no model, no address. If one i
 password.
 
 Whatever you chose, your password is asked again before a token is made, someone is invited or gets access to a project,
-your username or another account is changed, or the address and the proxies of the server are, unless you typed it less
-than 15 minutes ago.
+a copy of the database is downloaded, your username or another account is changed, or the address and the proxies of the
+server are, unless you typed it less than 15 minutes ago.
 
 **Session closed: a key that was replaced was used again**, in the activity log, means that two browsers had the same
 session: one of them had a copy of it. Sign in again, change your password, and look at your API tokens: they survive a new
@@ -100,6 +100,6 @@ activity log says about you. It also deletes your account, and says who runs the
 Someone whose account is disabled may ask for their data too. In **Settings > People**, **Manage** then has **Download their data**: pass the
 file on to them. The activity log keeps a trace of it.
 
-Administrators have an activity log in **Settings > Activity**: sign-ins, and changes to accounts and settings. It
-deletes itself after 90 days, or the time that you choose. What the application itself does is elsewhere, in
-[the logs](troubleshooting.md), which name nobody.
+Administrators have an activity log in **Settings > Activity**: sign-ins, changes to accounts and settings, and
+copies of the database that were downloaded. It deletes itself after 90 days, or the time that you choose. What the
+application itself does is elsewhere, in [the logs](troubleshooting.md), which name nobody.

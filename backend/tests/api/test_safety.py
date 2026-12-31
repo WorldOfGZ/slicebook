@@ -1,6 +1,9 @@
 """The copies of the database, and the check of the library."""
 
+import io
 import sqlite3
+import subprocess
+import sys
 import tarfile
 import threading
 import time
@@ -11,14 +14,16 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from conftest import Browser
+from conftest import PASSWORD, Browser
 from library import CUBE, TALLER, add_version, folder, new_project, picture, refused, upload
+from sqlalchemy import select
 
 from slicebook.__main__ import main
 from slicebook.core.config import get_settings
 from slicebook.core.database import open_database
 from slicebook.core.errors import AppError
 from slicebook.main import create_app
+from slicebook.models import WebSession
 from slicebook.services import backups, checkup
 from slicebook.storage import disk
 
@@ -170,6 +175,62 @@ def test_a_copy_that_fails_says_why(admin: Browser, monkeypatch: pytest.MonkeyPa
         assert (answer.status_code, answer.json()["code"]) == (503, "copy_failed")
     assert _copies() == []
     assert admin.send("POST", "/backups").json()["problem"] is None
+
+
+def _download(browser: Browser, name: str) -> Any:
+    return browser.http.post(f"/api/v1/backups/{name}/download")
+
+
+def test_a_copy_is_taken_elsewhere(admin: Browser) -> None:
+    """The one that is on the disk, whole. The activity says who took it, and which."""
+    (copy,) = admin.send("POST", "/backups").json()["copies"]
+    answer = _download(admin, copy["name"])
+    assert answer.status_code == 200, answer.text
+    assert answer.content == (backups.folder() / copy["name"]).read_bytes()
+    with tarfile.open(fileobj=io.BytesIO(answer.content)) as archive:
+        assert archive.getnames() == ["slicebook.db", "secret.key"]
+    assert answer.headers["Content-Type"] == "application/gzip"
+    assert answer.headers["Content-Disposition"] == f'attachment; filename="{copy["name"]}"'
+    assert answer.headers["Cache-Control"] == "no-store"
+    last = admin.send("GET", "/activity").json()[0]
+    told = ("backup_downloaded", "owner", copy["name"])
+    assert (last["action"], last["actor"], last["detail"]) == told
+
+
+def test_only_a_copy_is_given(admin: Browser) -> None:
+    """The name comes from the request, and the key is two folders away."""
+    admin.send("POST", "/backups")
+    (backups.folder() / "mine.tar.gz").write_bytes(b"x")
+    for name in ("slicebook-20261203-080000.tar.gz", "mine.tar.gz", "..%2F..%2Fsecret.key", ".."):
+        assert _download(admin, name).status_code == 404, name
+    actions = [one["action"] for one in admin.send("GET", "/activity").json()]
+    assert "backup_downloaded" not in actions
+
+
+def test_a_browser_left_open_gives_no_copy(
+    admin: Browser, browser: Callable[..., Browser], invite: Callable[..., Browser]
+) -> None:
+    """It holds the accounts and their key. A stolen token does not open it either."""
+    (copy,) = admin.send("POST", "/backups").json()["copies"]
+    member = invite("member")
+    refused_member = _download(member, copy["name"])
+    assert (refused_member.status_code, refused_member.json()["code"]) == (403, "forbidden")
+    body = {"name": "Script", "scope": "admin", "days": 1}
+    token = admin.send("POST", "/me/tokens", body).json()["secret"]
+    script = browser(headers={"Authorization": f"Bearer {token}"})
+    assert script.send("GET", "/backups").status_code == 200
+    assert _download(script, copy["name"]).json()["code"] == "forbidden"
+
+    with open_database() as db:
+        for session in db.scalars(select(WebSession)):
+            session.confirmed_at -= timedelta(minutes=16)
+        db.commit()
+    assert _download(admin, copy["name"]).json()["code"] == "confirm_password"
+    assert admin.send("POST", "/me/confirm", {"password": PASSWORD}).status_code == 204
+    assert _download(admin, copy["name"]).status_code == 200
+    # Another site can make a browser send its cookie, and nothing more.
+    del admin.http.headers["X-CSRF-Token"]
+    assert _download(admin, copy["name"]).json()["code"] == "csrf_failed"
 
 
 def test_only_administrators_see_them(admin: Browser, invite: Callable[..., Browser]) -> None:
@@ -361,6 +422,16 @@ def test_the_same_from_a_command(admin: Browser, capsys: pytest.CaptureFixture[s
     assert path.is_file()
     main(["check-library"])
     assert "Files read: 1. All of them are as they were." in capsys.readouterr().out
+
+
+def test_a_script_gets_the_path_and_nothing_else(admin: Browser) -> None:
+    """Its own process, as on a server: what is logged must not end up in the path."""
+    add_version(admin, new_project(admin))
+    done = subprocess.run(
+        [sys.executable, "-m", "slicebook", "backup"], capture_output=True, text=True, check=True
+    )
+    assert [Path(line) for line in done.stdout.splitlines()] == _copies()
+    assert "database copied" in done.stderr
 
 
 def test_a_command_that_cannot_copy_says_why(

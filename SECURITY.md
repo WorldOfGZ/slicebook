@@ -26,7 +26,8 @@ Slicebook is meant to be reachable from the internet, but does not require it.
   tokens and roles that were withdrawn since included.
 - A session ends when Slicebook is closed, unless one asks to stay signed in. The key of a browser that
   stays signed in changes every day: a copy that is used after that closes the session and is written
-  to the log. The password is asked again before anything that gives access to a person or a script.
+  to the log. The password is asked again before anything that gives access to a person or a script,
+  and before a copy of the database is downloaded.
   Closing is seen by the page, and not by the server, which only ends the session an hour later:
   someone who takes the cookie out of the browser within that hour can use it.
 - A token never gives access to people: accounts, invitations, new passwords and two-step sign-in

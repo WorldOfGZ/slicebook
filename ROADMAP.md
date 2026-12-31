@@ -29,6 +29,7 @@ No date is promised. Something you miss?
 - [x] A list of the files that say less since an update, for administrators
 - [x] The `.bgcode` of PrusaSlicer read whole: pauses, printed supports and the weight of each object
 - [x] The tries before a good print, and what changed from one to the next
+- [x] The last copy of the database, downloaded from the settings
 
 ## Versions
 

@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from slicebook.core.config import get_settings
 from slicebook.core.database import open_database, upgrade_database
 from slicebook.core.errors import AppError
+from slicebook.core.logging import log_apart
 from slicebook.models import Role, User
 from slicebook.services import accounts, backups, checkup, instance, links
 from slicebook.services.setup import setup_code
@@ -130,4 +131,6 @@ def main(arguments: list[str] | None = None) -> None:
 
 
 if __name__ == "__main__":  # pragma: no cover
+    # Not in main(): the tests call it next to an application that has its own logs.
+    log_apart()
     main()
