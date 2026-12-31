@@ -8,34 +8,46 @@ All of them are looked at, and not only those that the interface knows. Nothing 
 import sys
 from pathlib import Path
 
-from slicebook.metadata import bgcode, gcode, limit, slicing, threemf
+from slicebook.metadata import bgcode, cura, gcode, limit, profiles, slicing, threemf, ufp
 from slicebook.metadata.details import Comparison, SettingChange
 from slicebook.metadata.settings import Settings, Value, values
 
 _MOST = 200
-_READERS = {".gcode": gcode.options, ".gco": gcode.options, ".bgcode": bgcode.options}
+_READERS = {
+    ".gcode": gcode.options,
+    ".gco": gcode.options,
+    ".bgcode": bgcode.options,
+    ".ufp": ufp.options,
+}
 _PROJECTS = frozenset({".3mf", ".gcode.3mf"})
 EXTENSIONS = _PROJECTS | _READERS.keys()
 
-type Own = dict[str, dict[str, str]]
+type Heights = tuple[float, float]
+# By the name of an object, and the part of its height when it is not for all of it.
+type Own = dict[tuple[str, Heights], dict[str, str]]
+_ALL: Heights = (0, 0)
 
 
-def _read(path: Path, extension: str) -> tuple[Settings, Own]:
-    """The settings of a file, then those of some of its objects."""
+# The settings of a file, then those of some of its objects, which a G-code cannot tell.
+type Told = tuple[Settings, Own | None]
+
+
+def _read(path: Path, extension: str) -> Told:
     if extension not in _PROJECTS:
-        return _READERS[extension](path), {}
+        return _READERS[extension](path), None
     settings, objects = threemf.options(path)
     own: Own = {}
-    for name, chosen in objects:
-        kept = {key: value for key, value in chosen.items() if key in settings}
+    for one in objects:
+        kept = {key: value for key, value in one.settings.items() if key in settings}
         if not kept:
             continue
         # Copies of an object have its name.
-        number, unique = 1, name
-        while unique in own and len(own) < _MOST:
+        number, unique = 1, one.name
+        heights = (one.bottom or 0, one.top) if one.top else _ALL
+        while (unique, heights) in own and len(own) < _MOST:
             number += 1
-            unique = f"{name} ({number})"
-        own[unique] = kept
+            unique = f"{one.name} ({number})"
+        own[unique, heights] = kept
     return settings, own
 
 
@@ -50,36 +62,67 @@ def _same(now: Value | None, before: Value | None) -> bool:
         return False
 
 
-def compare(now: tuple[Settings, Own], before: tuple[Settings, Own]) -> Comparison:
-    """The settings that both files have, and that differ."""
+def _names(now: Settings, before: Settings) -> list[str]:
+    """The settings that can be compared.
+
+    A newer slicer has some that the older one had not: they are no change of anyone. But two files
+    of Cura that only hold what was changed from a profile tell something by what they leave out.
+    """
+    both = now.keys() & before.keys()
+    if cura.PARTIAL in both:
+        both |= {
+            name
+            for one in (now, before)
+            for name in profiles.one(one, "different_settings_to_system").split(";")
+        }
+    return sorted(slicing.told({**before, **now}).keys() & both)
+
+
+def compare(now: Told, before: Told) -> Comparison:
+    """The settings that differ between two files."""
     (settings, own), (older, own_before) = now, before
     about = slicing.subjects(settings)
     if not about or about != slicing.subjects(older):
         return Comparison(comparable=False)
     changes: list[SettingChange] = []
 
-    def look(name: str, new: Value | None, old: Value | None, owner: str | None = None) -> None:
+    def look(
+        name: str,
+        new: Value | None,
+        old: Value | None,
+        owner: str | None = None,
+        heights: Heights = _ALL,
+    ) -> None:
         if not _same(new, old):
+            everywhere = heights == _ALL
             changes.append(
                 SettingChange(
                     name=name,
                     subject=None if owner else about.get(name),
                     object=owner,
+                    bottom=None if everywhere else heights[0],
+                    top=None if everywhere else heights[1],
                     before=slicing.shown(name, old),
                     after=slicing.shown(name, new),
                 )
             )
 
-    for name, value in sorted(slicing.told(settings).items()):
-        # A newer slicer has settings that the older one had not. They are no change of anyone.
-        if name in older:
-            look(name, value, older[name])
-    for owner in sorted(own.keys() | own_before.keys()):
-        new, old = own.get(owner, {}), own_before.get(owner, {})
+    for name in _names(settings, older):
+        look(name, settings.get(name), older.get(name))
+    if own is None or own_before is None:
+        own = own_before = {}
+    for one in sorted(own.keys() | own_before.keys()):
+        new, old = own.get(one, {}), own_before.get(one, {})
         for name in sorted(slicing.told({**new, **old})):
             # Without one of its own, an object has the setting of the others.
-            look(name, new.get(name, settings.get(name)), old.get(name, older.get(name)), owner)
-    return Comparison(comparable=True, changes=changes[:_MOST], more=max(0, len(changes) - _MOST))
+            after, was = new.get(name, settings.get(name)), old.get(name, older.get(name))
+            look(name, after, was, *one)
+    return Comparison(
+        comparable=True,
+        partial=cura.PARTIAL in settings and cura.PARTIAL in older,
+        changes=changes[:_MOST],
+        more=max(0, len(changes) - _MOST),
+    )
 
 
 def main(path: Path, extension: str, before: Path, extension_before: str) -> str:

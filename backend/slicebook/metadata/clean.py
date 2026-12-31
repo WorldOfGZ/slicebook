@@ -38,8 +38,10 @@ _SETTING = re.compile(rb"^(;\s*" + PRIVATE.encode() + rb"\s*=)(.*)$", re.IGNOREC
 # In the notes of a printer, what the profiles of PrusaSlicer look for to know which one it is.
 _PRINTER_NOTES = "printer_notes"
 _WORDS = re.compile(rb"PRINTER_[A-Z0-9_]+")
-# A profile of Cura, whole and with its name, which it writes at the end of a G-code.
-_CURA = re.compile(rb";SETTING_\d+ ")
+# A profile of Cura, whole and with its name, which it writes at the end of a G-code. Its script
+# "Display Info on LCD" writes that name too, and the one that someone gave to the printer.
+_CURA = re.compile(rb";(?:SETTING_\d+ |Custom Quality Name\s*+:)")
+_CURA_PRINTER = re.compile(rb"^(;TARGET_MACHINE\.NAME:(?:[^ ]| (?!/ ))*+) / .*$")
 _GENERATED = re.compile(rb"^(;\s*generated (?:by|with) .*?) (?:on|at) \d{4}-.*$", re.IGNORECASE)
 _KEY = re.compile(PRIVATE, re.IGNORECASE)
 _NAMED_KEY = re.compile(NAMED)
@@ -122,6 +124,7 @@ def _line(line: bytes, names: Names) -> bytes:
     end = line[len(body) :]
     # PrusaSlicer stops at once on a project whose empty settings have no space after the sign.
     cleaned = _GENERATED.sub(rb"\1", _SETTING.sub(lambda one: one[1] + b" " + _words(one), body))
+    cleaned = _CURA_PRINTER.sub(rb"\1", cleaned)
     return _renamed(_PLACED_LINE.sub(rb"\1", cleaned), names) + end
 
 

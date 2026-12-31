@@ -272,6 +272,70 @@ test('the settings of a print are read, and compared with the version before', a
   await checkAccessibility();
 });
 
+test('what was done by hand is named, before printing again too', async ({ page, checkAccessibility }) => {
+  await send(page, 'Add files', 'tee.gcode.3mf', real('bambu-studio-2.9.2-by-hand.gcode.3mf'));
+  const settings = page.getByRole('region', { name: 'Print settings' });
+  await expect(settings).toContainText('0.2 mm variable', { timeout: 20_000 });
+  await expect(settings).toContainText('Yes normal');
+  await settings.getByRole('button', { name: 'See all the settings' }).click();
+  const all = page.getByRole('dialog', { name: 'Print settings' });
+  const said = (name: string) => all.getByRole('region', { name });
+  await expect(said('Hold')).toContainText(/Supports added by hand\s*tee\.stl/);
+  await expect(said('Hold')).toContainText(/Supports kept away\s*tee\.stl/);
+  await expect(said('Layers')).toContainText(/Painted seam\s*tee\.stl/);
+  await expect(said('During the print')).toContainText(/Pause\s*at 2\smm \(Put the magnet in\)/);
+  await expect(said('During the print')).toContainText(/Filament change\s*at 4\smm/);
+  await expect(all).toContainText('from 0.4 mm to 1.4 mm high');
+  const before = page.viewportSize();
+  for (const [width, height] of [[320, 640], [844, 390], [1280, 800]] as const) {
+    await page.setViewportSize({ width, height });
+    expect(await all.evaluate(({ scrollWidth, clientWidth }) => scrollWidth - clientWidth), `${width}`).toBe(0);
+  }
+  if (before) await page.setViewportSize(before);
+  await checkAccessibility();
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: 'Print again' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Put the magnet in');
+  await checkAccessibility();
+});
+
+test('a file of Cura says what it knows, and that it does not know the rest', async ({ page, checkAccessibility }) => {
+  await send(page, 'Add files', 'tee.gcode', real('cura-5.14.1-raft.gcode'));
+  const settings = page.getByRole('region', { name: 'Print settings' });
+  await expect(settings).toContainText('1.2 mm', { timeout: 20_000 });
+  await send(page, 'Add a version', 'tee.gcode', real('cura-5.14.1.gcode'));
+  await expect(settings).toContainText('35% gyroid', { timeout: 20_000 });
+  await settings.getByRole('button', { name: 'See all the settings' }).click();
+  const all = page.getByRole('dialog', { name: 'Print settings' });
+  await expect(all).toContainText('Cura only writes what was changed from the profile');
+  await expect(all.getByRole('region', { name: 'During the print' })).toContainText(/at 4\.2\smm \(Put the nut in\)/);
+  await checkAccessibility();
+  await page.keyboard.press('Escape');
+  await page.getByRole('radio', { name: 'Compared with v1' }).check();
+  const changes = page.getByRole('region', { name: 'Settings that change' });
+  await expect(changes).toContainText('as the profile → 35%, gyroid');
+  await expect(changes).toContainText('Yes → as the profile');
+  await checkAccessibility();
+});
+
+test('a project and a ufp of Cura say everything', async ({ page, checkAccessibility }) => {
+  await send(page, 'Add files', 'tee.3mf', real('cura-5.14.1.3mf'));
+  const settings = page.getByRole('region', { name: 'Print settings' });
+  await expect(settings).toContainText('Yes tree', { timeout: 20_000 });
+  await settings.getByRole('button', { name: 'See all the settings' }).click();
+  const all = page.getByRole('dialog', { name: 'Print settings' });
+  await expect(all).toContainText('From Standard Quality');
+  await expect(all).toContainText(/Supports kept away\s*tee\.stl/);
+  await expect(all).not.toContainText('Cura only writes');
+  await checkAccessibility();
+  await page.keyboard.press('Escape');
+
+  await send(page, 'Add files', 'table.ufp', real('cura-5.14.1-two-extruders.ufp'));
+  await expect(page.getByRole('region', { name: 'Print settings' })).toContainText('30% grid', { timeout: 20_000 });
+  await expect(page.getByRole('img', { name: /Plate 1/ }).or(page.locator('img[src*="plate=1"]')).first()).toBeVisible();
+});
+
 test('a plate that no slicer drew shows its object, and says which supports it has', async ({ page, checkAccessibility }) => {
   await send(page, 'Add files', 'hook.3mf', scripted(false));
   const plate = page.getByRole('button', { name: /^Plate 1/ });

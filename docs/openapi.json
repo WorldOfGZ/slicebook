@@ -15100,6 +15100,31 @@
         "title": "BrowserProblem",
         "description": "What went wrong in the interface. What a message quotes is not kept, nor any address."
       },
+      "ByHand": {
+        "properties": {
+          "painted": {
+            "items": {
+              "$ref": "#/components/schemas/Painted"
+            },
+            "type": "array",
+            "title": "Painted",
+            "default": []
+          },
+          "varied": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Varied"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "ByHand",
+        "description": "What someone did on the objects themselves, in the slicer."
+      },
       "Capability": {
         "type": "string",
         "enum": [
@@ -15250,6 +15275,12 @@
             "type": "boolean",
             "title": "Comparable",
             "description": "False when two slicers have their own words"
+          },
+          "partial": {
+            "type": "boolean",
+            "title": "Partial",
+            "description": "Both only say what was changed from a profile, which has the empty values",
+            "default": false
           },
           "changes": {
             "items": {
@@ -16380,6 +16411,18 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "HandKind": {
+        "type": "string",
+        "enum": [
+          "supports",
+          "supports_ignored",
+          "supports_blocked",
+          "seam",
+          "fuzzy_skin"
+        ],
+        "title": "HandKind",
+        "description": "What someone paints on an object in a slicer, or places on it."
       },
       "Handover": {
         "properties": {
@@ -18466,6 +18509,29 @@
             "type": "array",
             "title": "Names"
           },
+          "bottom": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bottom",
+            "description": "In mm, when it is only for a part of their height"
+          },
+          "top": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Top"
+          },
           "settings": {
             "additionalProperties": {
               "anyOf": [
@@ -18751,6 +18817,35 @@
         ],
         "title": "OldNote",
         "description": "What a note said before a change."
+      },
+      "Painted": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/HandKind",
+            "description": "Supports are ignored when they are turned off: the slicer prints none"
+          },
+          "names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Names",
+            "description": "The objects"
+          },
+          "mark": {
+            "type": "string",
+            "title": "Mark",
+            "description": "Not the same once it is painted in another way"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "names",
+          "mark"
+        ],
+        "title": "Painted",
+        "description": "Something that was painted on some objects, or placed on them. No setting tells it."
       },
       "PasswordChange": {
         "properties": {
@@ -19244,6 +19339,33 @@
             "type": "boolean",
             "title": "Picture",
             "default": false
+          },
+          "supports": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supports",
+            "description": "Whether some are really printed, whatever the settings. Missing when the file is not sliced, or does not tell"
+          },
+          "stops": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Stop"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stops",
+            "description": "From the lowest one. Missing when the file cannot tell"
           },
           "pieces": {
             "items": {
@@ -21347,6 +21469,29 @@
             "title": "Object",
             "description": "The only object that it applies to"
           },
+          "bottom": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bottom",
+            "description": "In mm, when it is only for a part of its height"
+          },
+          "top": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Top"
+          },
           "before": {
             "anyOf": [
               {
@@ -22041,6 +22186,12 @@
       },
       "Slicing": {
         "properties": {
+          "partial": {
+            "type": "boolean",
+            "title": "Partial",
+            "description": "The file only says what was changed from the profile, as a G-code of Cura",
+            "default": false
+          },
           "profile": {
             "anyOf": [
               {
@@ -22087,6 +22238,24 @@
             ],
             "title": "Seam"
           },
+          "scarf": {
+            "type": "boolean",
+            "title": "Scarf",
+            "description": "A seam that starts and ends as a slope",
+            "default": false
+          },
+          "sequence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sequence",
+            "description": "layer, or object when they are printed one after the other"
+          },
           "walls": {
             "anyOf": [
               {
@@ -22097,6 +22266,30 @@
               }
             ],
             "title": "Walls"
+          },
+          "wall_thickness": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wall Thickness",
+            "description": "In mm, when the file does not say how many walls there are"
+          },
+          "generator": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generator",
+            "description": "Of the walls: classic or arachne"
           },
           "top_layers": {
             "anyOf": [
@@ -22119,6 +22312,18 @@
               }
             ],
             "title": "Bottom Layers"
+          },
+          "shell_thickness": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shell Thickness",
+            "description": "The same for the top and the bottom"
           },
           "infill": {
             "anyOf": [
@@ -22177,6 +22382,30 @@
             "title": "Supports On Plate",
             "default": false
           },
+          "support_gap": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Support Gap",
+            "description": "Between the supports and what they hold, in mm"
+          },
+          "support_interface": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Support Interface",
+            "description": "Dense layers at the top of the supports"
+          },
           "brim": {
             "anyOf": [
               {
@@ -22218,8 +22447,32 @@
             },
             "type": "array",
             "title": "Extras",
-            "description": "ironing, fuzzy_skin or spiral, when they are on",
+            "description": "ironing, fuzzy_skin, spiral or adaptive_layers, when they are on",
             "default": []
+          },
+          "holes": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holes",
+            "description": "What the size of the holes is corrected by, in mm"
+          },
+          "outside": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outside",
+            "description": "The same for the outside"
           },
           "bed": {
             "anyOf": [
@@ -22297,6 +22550,17 @@
             "type": "array",
             "title": "Objects",
             "default": []
+          },
+          "by_hand": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ByHand"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Missing when the file cannot tell, as a G-code"
           }
         },
         "type": "object",
@@ -22571,6 +22835,49 @@
         "title": "State",
         "description": "How far an import is."
       },
+      "Stop": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/StopKind",
+            "description": "A pause, a change of colour by hand, a change of filament, or some G-code"
+          },
+          "height": {
+            "type": "number",
+            "title": "Height",
+            "description": "In mm, before the layer that ends there"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message",
+            "description": "What the printer shows then"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "height"
+        ],
+        "title": "Stop",
+        "description": "Something that someone asked for at a height, in the slicer."
+      },
+      "StopKind": {
+        "type": "string",
+        "enum": [
+          "pause",
+          "color",
+          "filament",
+          "gcode"
+        ],
+        "title": "StopKind",
+        "description": "What the printer does at a height that someone chose."
+      },
       "StorageView": {
         "properties": {
           "data": {
@@ -22628,7 +22935,8 @@
         "enum": [
           "none",
           "normal",
-          "tree"
+          "tree",
+          "on"
         ],
         "title": "Supports",
         "description": "What holds up what hangs in the air."
@@ -23421,6 +23729,41 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "Varied": {
+        "properties": {
+          "names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Names"
+          },
+          "lowest": {
+            "type": "number",
+            "title": "Lowest",
+            "description": "In mm"
+          },
+          "highest": {
+            "type": "number",
+            "title": "Highest",
+            "description": "In mm"
+          },
+          "mark": {
+            "type": "string",
+            "title": "Mark",
+            "description": "Not the same once the heights change"
+          }
+        },
+        "type": "object",
+        "required": [
+          "names",
+          "lowest",
+          "highest",
+          "mark"
+        ],
+        "title": "Varied",
+        "description": "Layers that are not all as high, on some objects."
       },
       "Version": {
         "properties": {

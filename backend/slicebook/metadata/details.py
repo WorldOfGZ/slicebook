@@ -54,6 +54,25 @@ class Piece(BaseModel):
     outline: list[Point] = Field(default=[], description="Seen from above, in mm on the bed")
 
 
+class StopKind(StrEnum):
+    """What the printer does at a height that someone chose."""
+
+    PAUSE = "pause"
+    COLOR = "color"
+    FILAMENT = "filament"
+    GCODE = "gcode"
+
+
+class Stop(BaseModel):
+    """Something that someone asked for at a height, in the slicer."""
+
+    kind: StopKind = Field(
+        description="A pause, a change of colour by hand, a change of filament, or some G-code"
+    )
+    height: float = Field(description="In mm, before the layer that ends there")
+    message: str | None = Field(default=None, description="What the printer shows then")
+
+
 class Plate(BaseModel):
     """One print. The numbers are missing when the file is not sliced."""
 
@@ -65,6 +84,14 @@ class Plate(BaseModel):
     filaments: list[Filament] = []
     objects: list[str] = Field(default=[], description="Names given by the slicer")
     picture: bool = False
+    supports: bool | None = Field(
+        default=None,
+        description="Whether some are really printed, whatever the settings. Missing when the file "
+        "is not sliced, or does not tell",
+    )
+    stops: list[Stop] | None = Field(
+        default=None, description="From the lowest one. Missing when the file cannot tell"
+    )
     pieces: list[Piece] = Field(
         default=[],
         description="Its objects one by one. Empty when the file is not sliced, or does not tell "
@@ -78,6 +105,8 @@ class Supports(StrEnum):
     NONE = "none"
     NORMAL = "normal"
     TREE = "tree"
+    # Of a kind that the file does not tell, as a G-code of Cura.
+    ON = "on"
 
 
 class Loaded(BaseModel):
@@ -93,23 +122,78 @@ class ObjectSettings(BaseModel):
     """What some objects of a project have for themselves, whatever the settings of the others."""
 
     names: list[str]
+    bottom: float | None = Field(
+        default=None, description="In mm, when it is only for a part of their height"
+    )
+    top: float | None = None
     settings: dict[str, str | None] = Field(
         description="As the slicer writes them. Without a value, it is too long to be read"
     )
 
 
+class HandKind(StrEnum):
+    """What someone paints on an object in a slicer, or places on it."""
+
+    SUPPORTS = "supports"
+    SUPPORTS_IGNORED = "supports_ignored"
+    SUPPORTS_BLOCKED = "supports_blocked"
+    SEAM = "seam"
+    FUZZY_SKIN = "fuzzy_skin"
+
+
+class Painted(BaseModel):
+    """Something that was painted on some objects, or placed on them. No setting tells it."""
+
+    kind: HandKind = Field(
+        description="Supports are ignored when they are turned off: the slicer prints none"
+    )
+    names: list[str] = Field(description="The objects")
+    mark: str = Field(description="Not the same once it is painted in another way")
+
+
+class Varied(BaseModel):
+    """Layers that are not all as high, on some objects."""
+
+    names: list[str]
+    lowest: float = Field(description="In mm")
+    highest: float = Field(description="In mm")
+    mark: str = Field(description="Not the same once the heights change")
+
+
+class ByHand(BaseModel):
+    """What someone did on the objects themselves, in the slicer."""
+
+    painted: list[Painted] = []
+    varied: Varied | None = None
+
+
 class Slicing(BaseModel):
     """How a file is sliced, in the same words whichever slicer wrote it."""
 
+    partial: bool = Field(
+        default=False,
+        description="The file only says what was changed from the profile, as a G-code of Cura",
+    )
     profile: str | None = None
     based_on: str | None = Field(
         default=None, description="The official profile that a personal one comes from"
     )
     first_layer: float | None = Field(default=None, description="In mm")
     seam: str | None = None
+    scarf: bool = Field(default=False, description="A seam that starts and ends as a slope")
+    sequence: str | None = Field(
+        default=None, description="layer, or object when they are printed one after the other"
+    )
     walls: int | None = None
+    wall_thickness: float | None = Field(
+        default=None, description="In mm, when the file does not say how many walls there are"
+    )
+    generator: str | None = Field(default=None, description="Of the walls: classic or arachne")
     top_layers: int | None = None
     bottom_layers: int | None = None
+    shell_thickness: float | None = Field(
+        default=None, description="The same for the top and the bottom"
+    )
     infill: float | None = Field(default=None, description="From 0 to 100")
     pattern: str | None = Field(default=None, description="As the slicer writes it")
     supports: Supports | None = None
@@ -118,12 +202,23 @@ class Slicing(BaseModel):
     )
     supports_angle: int | None = Field(default=None, description="In degrees")
     supports_on_plate: bool = False
+    support_gap: float | None = Field(
+        default=None, description="Between the supports and what they hold, in mm"
+    )
+    support_interface: int | None = Field(
+        default=None, description="Dense layers at the top of the supports"
+    )
     brim: str | None = None
     brim_width: float | None = Field(default=None, description="In mm")
     raft: int | None = Field(default=None, description="In layers")
     extras: list[str] = Field(
-        default=[], description="ironing, fuzzy_skin or spiral, when they are on"
+        default=[],
+        description="ironing, fuzzy_skin, spiral or adaptive_layers, when they are on",
     )
+    holes: float | None = Field(
+        default=None, description="What the size of the holes is corrected by, in mm"
+    )
+    outside: float | None = Field(default=None, description="The same for the outside")
     bed: str | None = Field(default=None, description="The surface of the build plate")
     outer_wall_speed: float | None = Field(default=None, description="In mm/s")
     infill_speed: float | None = Field(default=None, description="In mm/s")
@@ -138,6 +233,9 @@ class Slicing(BaseModel):
         description="The same for the settings that are not above, as the slicer writes them",
     )
     objects: list[ObjectSettings] = []
+    by_hand: ByHand | None = Field(
+        default=None, description="Missing when the file cannot tell, as a G-code"
+    )
 
 
 class SettingChange(BaseModel):
@@ -148,6 +246,10 @@ class SettingChange(BaseModel):
         default=None, description="What it is about, in the words of Slicing.changed"
     )
     object: str | None = Field(default=None, description="The only object that it applies to")
+    bottom: float | None = Field(
+        default=None, description="In mm, when it is only for a part of its height"
+    )
+    top: float | None = None
     before: str | None = Field(default=None, description="Missing when it is too long to be read")
     after: str | None = None
 
@@ -156,6 +258,10 @@ class Comparison(BaseModel):
     """What changes between the settings of two files."""
 
     comparable: bool = Field(description="False when two slicers have their own words")
+    partial: bool = Field(
+        default=False,
+        description="Both only say what was changed from a profile, which has the empty values",
+    )
     changes: list[SettingChange] = []
     more: int = Field(default=0, description="How many changes are left out of the list")
 

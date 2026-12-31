@@ -2,6 +2,7 @@
 
 import re
 
+from slicebook.metadata import cura
 from slicebook.metadata.settings import Settings, Value, texts, written
 
 # The number that slicers give to a filament that someone made from nothing.
@@ -35,6 +36,11 @@ def parents(settings: Settings) -> list[tuple[str, str]]:
 def personal(settings: Settings) -> dict[str, str]:
     """The names that someone chose, with the official one that each comes from."""
     return {name: parent for name, parent in parents(settings) if name and parent not in {"", name}}
+
+
+def named(settings: Settings) -> bool:
+    """Whether someone chose one of the names, even if nothing tells the official one."""
+    return bool(personal(settings)) or cura.OWN in settings
 
 
 def doubtful(settings: Settings) -> dict[str, str]:

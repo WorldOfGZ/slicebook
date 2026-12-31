@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from library import archive
 
-from slicebook.metadata import planned
+from slicebook.metadata import painting, planned
 from slicebook.metadata.__main__ import main
 from slicebook.metadata.details import Details
 
@@ -165,18 +165,20 @@ def test_painted_filaments_count_for_the_object_they_are_on(
     assert _used(tmp_path, content + plates, files=files) == ["ae", "bce", "e"]
     # Files are read in pieces: nothing is lost between two of them.
     for size in (1, 7, 64):
-        monkeypatch.setattr(planned, "_CHUNK", size)
+        monkeypatch.setattr(painting, "_CHUNK", size)
         with zipfile.ZipFile(tmp_path / "sent") as project:
-            assert planned.painted(project, MODEL) == {"1": {1}, "7": {0, 2, 3}, "8": set()}
+            found = painting.read(project, MODEL)
+        painted = {number: one.filaments for number, one in found.items()}
+        assert painted == {"1": {1}, "7": {0, 2, 3}, "8": set()}
 
 
 def test_a_painted_number_can_be_long() -> None:
     """Past the seventeenth filament, it takes one digit more. A text cut short gives nothing."""
-    assert list(planned._leaves(b"4")) == [1]
-    assert list(planned._leaves(b"0C")) == [3]
-    assert list(planned._leaves(b"ACBC")) == [14, 13]
-    assert list(planned._leaves(b"2FC")) == [20]
-    assert list(planned._leaves(b"")) == []
+    assert list(painting._leaves(b"4")) == [1]
+    assert list(painting._leaves(b"0C")) == [3]
+    assert list(painting._leaves(b"ACBC")) == [14, 13]
+    assert list(painting._leaves(b"2FC")) == [20]
+    assert list(painting._leaves(b"")) == []
 
 
 def test_a_project_without_colours_says_nothing(tmp_path: Path) -> None:

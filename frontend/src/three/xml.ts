@@ -79,6 +79,12 @@ export class Tags {
     return decoder.decode(this.bytes.subarray(this.valueStart, this.valueEnd));
   }
 
+  /** What is written before the current tag, which closes something. */
+  get text(): string {
+    const end = this.nameStart - 2;
+    return decoder.decode(this.bytes.subarray(this.bytes.lastIndexOf(MORE, end) + 1, end));
+  }
+
   /** The value of the current attribute, as a number. */
   get number(): number {
     const { bytes, valueEnd } = this;

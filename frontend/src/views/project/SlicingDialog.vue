@@ -12,7 +12,7 @@ import { useSlicing } from './slicing';
 const props = defineProps<{ details: Details; file: string }>();
 const open = defineModel<boolean>('open', { required: true });
 const { t } = useI18n();
-const { groups } = useSlicing();
+const { groups, between } = useSlicing();
 
 const its = computed(() => props.details.slicing);
 const shown = computed(() => groups(props.details));
@@ -22,17 +22,24 @@ const raw = computed(() => [
   ...(Object.keys(its.value?.others ?? {}).length
     ? [{ title: t('slicing.others'), about: '', settings: its.value?.others }]
     : []),
-  ...(its.value?.objects ?? []).map(({ names, settings }) => ({ title: t('slicing.objects'), about: names.join(', '), settings })),
+  ...(its.value?.objects ?? []).map((one) => ({
+    title: t('slicing.objects'),
+    about: [one.names.join(', '), between(one)].filter(Boolean).join(', '),
+    settings: one.settings,
+  })),
 ]);
 </script>
 
 <template>
   <UiDialog v-model:open="open" :title="t('slicing.title')" :text="file" wide>
-    <div v-if="its?.profile" class="profile">
-      <span class="muted">{{ t('slicing.profile') }}</span>
-      <strong>{{ its.profile }}</strong>
+    <div v-if="its?.profile || its?.partial" class="profile">
+      <template v-if="its.profile">
+        <span class="muted">{{ t('slicing.profile') }}</span>
+        <strong>{{ its.profile }}</strong>
+      </template>
       <span v-if="its.based_on" class="muted">{{ t('slicing.based_on', { name: its.based_on }) }}</span>
       <span v-if="its.changed.length" class="muted">{{ t('slicing.departs') }}</span>
+      <span v-if="its.partial" class="muted">{{ t('slicing.partial') }}</span>
     </div>
     <div class="groups">
       <section v-for="{ title, settings } in shown" :key="title" :aria-label="title">

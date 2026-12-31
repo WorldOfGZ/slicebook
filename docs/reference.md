@@ -136,9 +136,9 @@ What Slicebook does with some of them:
 | | Formats |
 | --- | --- |
 | Shown in three dimensions, measured and compared | `.stl` `.obj` `.3mf` |
-| Shown by the pictures of their plates | `.gcode.3mf`, and G-code when the slicer put a picture in it |
+| Shown by the pictures of their plates | `.gcode.3mf`, `.ufp`, and G-code when the slicer put a picture in it |
 | Shown by the preview that the file holds | SolidWorks since 2015, FreeCAD |
-| Time, weight, filaments, plates and settings | `.gcode` `.gco` `.bgcode` `.gcode.3mf`, and the `.3mf` of a slicer for its settings and its plates |
+| Time, weight, filaments, plates and settings | `.gcode` `.gco` `.bgcode` `.gcode.3mf` `.ufp`, and the `.3mf` of a slicer for its settings and its plates. Those of Cura [say more or less](projects.md#files-of-cura) |
 | Cleaned before a visitor gets them | `.3mf` `.gcode.3mf` `.gcode` `.gco` `.bgcode` `.step` `.stp` `.stl` `.obj` `.jpg` `.jpeg` `.png` `.webp` |
 | Refused when the content is something else | `.3mf` `.gcode.3mf` `.f3z` `.fcstd` `.ufp` `.stl` `.step` `.stp` `.bgcode` `.gcode` `.gco` `.obj` |
 

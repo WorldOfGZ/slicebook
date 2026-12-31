@@ -189,6 +189,37 @@ def test_the_folders_and_the_notes_of_a_gcode_stay_home(tmp_path: Path) -> None:
     assert cleaned.endswith(b"G1 X1\n")
 
 
+def test_the_names_that_a_script_of_cura_adds_stay_home(tmp_path: Path) -> None:
+    """That of the profile and that of the printer, which people choose. The weight stays."""
+    sent = (FIXTURES / "cura-5.14.1-raft.gcode").read_bytes()
+    printer, profile = b"Creality Ender-3 / Creality Ender-3", b"Custom Quality Name: 'empty'"
+    assert printer in sent
+    assert profile in sent
+    sent = sent.replace(printer, b"Creality Ender-3 / Printer / of Jane")
+    sent = sent.replace(profile, b"Custom Quality Name: 'Jane Doe'")
+    cleaned = _clean(tmp_path, ".gcode", sent)
+    assert b"Jane" not in cleaned
+    assert b"SETTING_3" not in cleaned
+    assert b";TARGET_MACHINE.NAME:Creality Ender-3\n" in cleaned
+    copy = tmp_path / "clean.gcode"
+    copy.write_bytes(cleaned)
+    details = json.loads(main(copy, ".gcode", tmp_path))
+    assert (details["printer"], details["plates"][0]["grams"]) == ("Creality Ender-3", 3.15)
+    assert details["personal"] == []
+
+
+def test_a_project_of_cura_keeps_its_objects(tmp_path: Path) -> None:
+    """The profiles go with the names that people gave to them, and to their printer."""
+    sent = (FIXTURES / "cura-5.14.1.3mf").read_bytes()
+    with zipfile.ZipFile(io.BytesIO(_clean(tmp_path, ".3mf", sent))) as cleaned:
+        assert not any(name.startswith("Cura/") for name in cleaned.namelist())
+        everything = b"".join(cleaned.read(name) for name in cleaned.namelist())
+    for secret in (b"Jane", b"Workshop", b"2026-"):
+        assert secret not in everything
+    for kept in (b'name="tee.stl"', b'"cura:infill_sparse_density">80<', b"anti_overhang_mesh"):
+        assert kept in everything
+
+
 def test_the_folders_and_the_notes_of_a_project_stay_home(tmp_path: Path) -> None:
     """Whether its settings are written as JSON, as lines, or in the parts of an object."""
     lines = "".join(f"; {name} = {value}\n" for name, value in AT_HOME.items())

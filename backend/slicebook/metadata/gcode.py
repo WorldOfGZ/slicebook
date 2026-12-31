@@ -4,9 +4,11 @@ import base64
 import binascii
 import re
 from pathlib import Path
+from typing import IO
 
-from slicebook.metadata import pieces, profiles, settings, slicing, values
-from slicebook.metadata.details import Details, Filament, Personal, Plate
+from slicebook.metadata import cura, pieces, profiles, settings, slicing, values
+from slicebook.metadata.cura_layers import Layers
+from slicebook.metadata.details import Details, Filament, Personal, Plate, Supports
 
 # Slicers write everything that matters at the start and at the end.
 _START = 3 * 1024 * 1024
@@ -31,9 +33,36 @@ type Pictures = dict[int, bytes]
 def read(path: Path) -> tuple[Details, Pictures]:
     """Read a text G-code."""
     content = _ends(path)
+    with path.open("rb") as file:
+        if cura.wrote(content):
+            return of_cura(content, file, cura.pairs(content), cura.of_gcode(content))
+        return _of_others(content, file)
+
+
+def of_cura(
+    content: str, file: IO[bytes], told: dict[str, str], chosen: settings.Settings
+) -> tuple[Details, Pictures]:
+    """Read a G-code of Cura. ``told`` and ``chosen`` are what is known from elsewhere."""
+    details = describe(_pairs(content) | told, chosen)
+    details.slicer = values.words(f"Cura {cura.wrote(content)}")
+    (plate,) = details.plates
+    layers = Layers()
+    pieces.describe(plate, file, metres=metres(plate), also=layers.take)
+    plate.objects, plate.stops = layers.objects, layers.lowest()
+    if plate.supports is not None:
+        plate.supports = layers.supports
+    if plate.supports and details.slicing and not details.slicing.supports:
+        # The profile turned them on, which this file does not say.
+        details.slicing.supports = Supports.ON
+    picture = _largest(content)
+    plate.picture = picture is not None
+    return details, {1: picture} if picture else {}
+
+
+def _of_others(content: str, file: IO[bytes]) -> tuple[Details, Pictures]:
     details = describe(_pairs(content), settings.lines(content))
     if by := _BY.search(content):
-        details.slicer = values.words(by[1].replace("Cura_SteamEngine", "Cura"))
+        details.slicer = values.words(by[1])
         if by[2]:
             details.personal.insert(0, Personal.DATES)
     elif bambu := _BAMBU.match(content):
@@ -41,8 +70,7 @@ def read(path: Path) -> tuple[Details, Pictures]:
     picture = _largest(content)
     (plate,) = details.plates
     plate.picture = picture is not None
-    with path.open("rb") as file:
-        plate.pieces = pieces.read(file, grams=plate.grams, metres=metres(plate))
+    pieces.describe(plate, file, metres=metres(plate))
     if plate.pieces:
         details.bed = pieces.bed(settings.lines(content))
     return details, {1: picture} if picture else {}
@@ -58,8 +86,9 @@ def beginning(content: bytes) -> Plate | None:
 
 
 def options(path: Path) -> settings.Settings:
-    """Every setting that it was sliced with."""
-    return settings.lines(_ends(path))
+    """Every setting that it was sliced with, or those that were changed in Cura."""
+    content = _ends(path)
+    return cura.of_gcode(content) if cura.wrote(content) else settings.lines(content)
 
 
 def metres(plate: Plate) -> float:
@@ -114,7 +143,7 @@ def describe(pairs: dict[str, str], chosen: settings.Settings) -> Details:
     time = first("total estimated time", "estimated printing time (normal mode)", "print_time")
     if not time and "total estimated time:" in first("model printing time"):
         time = first("model printing time").partition("total estimated time:")[2]
-    whole = values.number(first("time"))
+    whole = values.number(first("time", "print.time"))
     plate = Plate(
         number=1,
         seconds=values.seconds(time) or (int(whole) if whole else None),
@@ -127,10 +156,15 @@ def describe(pairs: dict[str, str], chosen: settings.Settings) -> Details:
     )
     return Details(
         printer=values.words(first("printer_model", "target_machine.name")),
-        nozzle=values.number(first("nozzle_diameter")),
-        layer_height=values.number(first("layer_height", "layer height")),
+        nozzle=values.number(
+            first("nozzle_diameter", "nozzle size", "extruder_train.0.nozzle.diameter")
+            or chosen.get("machine_nozzle_size", "")
+        ),
+        layer_height=values.number(
+            first("layer_height", "layer height") or chosen.get("layer_height", "")
+        ),
         plates=[plate],
-        personal=[Personal.PROFILES] if profiles.personal(chosen) else [],
+        personal=[Personal.PROFILES] if profiles.named(chosen) else [],
         slicing=slicing.describe(
             chosen, {at for at, weight in enumerate(grams or metres) if weight}
         ),

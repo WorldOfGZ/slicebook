@@ -13,7 +13,17 @@ from contextlib import suppress
 from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
-from slicebook.metadata import pieces, planned, profiles, slicing, values
+from slicebook.metadata import (
+    by_hand,
+    cura_project,
+    painting,
+    pieces,
+    planned,
+    profiles,
+    slicing,
+    values,
+)
+from slicebook.metadata.by_hand import Item
 from slicebook.metadata.details import (
     MOST_PLATES,
     Details,
@@ -22,10 +32,12 @@ from slicebook.metadata.details import (
     Personal,
     Plate,
     Read,
+    Stop,
 )
 from slicebook.metadata.gcode import Pictures, metres
-from slicebook.metadata.planned import Standing
+from slicebook.metadata.painting import Paint
 from slicebook.metadata.settings import LONGEST_NAME, Settings, lines, texts
+from slicebook.metadata.slicing import Chosen
 from slicebook.metadata.xml import Attributes, Broken, Enough, parse
 
 _MODEL = "3D/3dmodel.model"
@@ -67,36 +79,46 @@ def read(path: Path) -> tuple[Read, Pictures]:
     """Read the plates, sliced or not."""
     with ZipFile(path) as archive:
         names = set(archive.namelist())
-        settings = _settings(archive, names)
+        settings, objects, printed = _what_is_in(archive, names)
         details = _project(settings)
         personal = _read_model(archive, details) if _MODEL in names else set[Personal]()
+        paint = painting.read(archive, _MODEL)
+        if printed:
+            details.plates = [_of_cura(archive, settings, printed)]
         if _PARTS in names:
-            personal |= _read_parts(archive, details, settings)
+            personal |= _read_parts(archive, details, settings, objects, paint)
         used = _read_slices(archive, details, names) if SLICED in names else set[int]()
         if any(plate.pieces for plate in details.plates):
             details.bed = pieces.bed(settings)
         details.slicing = slicing.describe(settings, used)
         if details.slicing:
-            own = _of_objects(archive, names)
+            own = _of_objects(archive, names, objects, settings)
             details.slicing.objects = slicing.objects(settings, own)
-        if profiles.personal(settings):
+            heights = _first(archive, names, by_hand.PROFILES).decode(errors="replace")
+            details.slicing.by_hand = by_hand.read(objects, paint, heights, settings)
+        if profiles.named(settings):
             personal.add(Personal.PROFILES)
+        stops = _stops(archive, names, settings)
         pictures = _pictures(archive, names)
         details.drawn = _drawn(archive)
     if pictures and not details.plates:
         details.plates = [Plate(number=number) for number in sorted(pictures)]
     for plate in details.plates:
         plate.picture = plate.number in pictures
+        # The project says more than its G-code, which does not tell why a filament changes.
+        if stops is not None and not printed:
+            plate.stops = stops.get(plate.number, [])
     details.plates.sort(key=lambda plate: plate.number)
     details.personal = sorted(personal)
     return details, pictures
 
 
-def options(path: Path) -> tuple[Settings, list[tuple[str, dict[str, str]]]]:
+def options(path: Path) -> tuple[Settings, list[Chosen]]:
     """Every setting of a project, then those that some of its objects have for themselves."""
     with ZipFile(path) as archive:
         names = set(archive.namelist())
-        return _settings(archive, names), _of_objects(archive, names)
+        settings, objects, _ = _what_is_in(archive, names)
+        return settings, _of_objects(archive, names, objects, settings)
 
 
 def photos(path: Path) -> Iterator[bytes]:
@@ -154,6 +176,26 @@ def _drawn(archive: ZipFile) -> list[Drawn]:
     return list(found.values())
 
 
+def _what_is_in(archive: ZipFile, names: set[str]) -> tuple[Settings, list[Item], list[str]]:
+    """The settings, the objects, and the names of those that Cura prints: it has one plate."""
+    if cura_project.VERSION in names and _MODEL in names:
+        model = cura_project.model(archive, _MODEL)
+        settings = cura_project.settings(archive, model.extruders)
+        return settings, model.objects, model.printed
+    return _settings(archive, names), _objects(archive, names), []
+
+
+def _of_cura(archive: ZipFile, settings: Settings, printed: list[str]) -> Plate:
+    """The only plate of a project of Cura. How long it takes is not in it."""
+    used = range(1, len(texts(settings.get("filament_type"))) + 1)
+    return Plate(
+        number=1,
+        objects=[values.words(name) or "" for name in printed],
+        filaments=planned.filaments(used, settings),
+        stops=cura_project.stops(archive, settings),
+    )
+
+
 def _settings(archive: ZipFile, names: set[str]) -> Settings:
     if _PROJECT in names:
         return written(take(archive, _PROJECT))
@@ -172,33 +214,48 @@ def written(content: bytes) -> Settings:
     }
 
 
-def _of_objects(archive: ZipFile, names: set[str]) -> list[tuple[str, dict[str, str]]]:
-    """What is written about each object, and about each part that has a name of its own."""
-    source = next((name for name in (_PARTS, _PRUSA_PARTS) if name in names), None)
-    if source is None:
-        return []
-    found: list[tuple[str, dict[str, str]]] = []
+def _first(archive: ZipFile, names: set[str], among: tuple[str, ...]) -> bytes:
+    """The content of the first of some files that is there. Each slicer has its own name for it."""
+    return next((take(archive, name) for name in among if name in names), b"")
 
-    def start(tag: str, attributes: Attributes) -> None:
-        if tag in {"object", "part", "volume"}:
-            found.append(("", {}))
-        elif tag in {"plate", "assemble"}:
-            raise Enough
-        elif tag == "metadata" and found:
-            key, value = attributes.get("key", ""), attributes.get("value", "")
-            if key == "name":
-                found[-1] = (values.words(value) or "", found[-1][1])
-            else:
-                found[-1][1][key] = value
 
-    parse(take(archive, source), start)
+def _objects(archive: ZipFile, names: set[str]) -> list[Item]:
+    content = _first(archive, names, (_PARTS, _PRUSA_PARTS))
+    return by_hand.items(content) if content else []
+
+
+def _of_objects(
+    archive: ZipFile, names: set[str], objects: list[Item], settings: Settings
+) -> list[Chosen]:
+    """What is written about each object, about each of its parts, and about some heights."""
+    found: list[Chosen] = []
+    for one in objects:
+        for own in (one.own, *(own for _, own in one.parts)):
+            chosen = {key: value for key, value in own.items() if key != "name"}
+            found.append(Chosen(values.words(own.get("name", "")) or "", chosen))
+    if content := _first(archive, names, by_hand.RANGES):
+        found += (
+            Chosen(objects[one.item].name, one.own, one.bottom, one.top)
+            for one in by_hand.ranges(content, settings)
+            if 0 <= one.item < len(objects)
+        )
     return found
 
 
+def _stops(archive: ZipFile, names: set[str], settings: Settings) -> dict[int, list[Stop]] | None:
+    """Those of each plate. A project without any has no file about them, and its G-code tells."""
+    if content := _first(archive, names, by_hand.STOPS):
+        return by_hand.stops(content)
+    return {} if settings and SLICED not in names else None
+
+
 def _project(settings: Settings) -> Read:
+    # The first name is that of OrcaSlicer and PrusaSlicer, the other one that of Cura.
+    printer = settings.get("printer_model") or settings.get("machine_name", "")
+    nozzle = settings.get("nozzle_diameter") or settings.get("machine_nozzle_size", "")
     return Read(
-        printer=values.words(settings.get("printer_model", "")),
-        nozzle=values.number(settings.get("nozzle_diameter", "")),
+        printer=values.words(printer),
+        nozzle=values.number(nozzle),
         layer_height=values.number(settings.get("layer_height", "")),
     )
 
@@ -236,66 +293,70 @@ def _heading(archive: ZipFile) -> dict[str, str]:
 def _read_model(archive: ZipFile, details: Details) -> set[Personal]:
     """Which program wrote the file, and what it says of people."""
     texts = _heading(archive)
+    if "Application" not in texts:
+        # Cura says it after the geometry.
+        texts = cura_project.model(archive, _MODEL).texts | texts
     # OrcaSlicer pretends to be Bambu Studio there, and gives its own name apart.
     orca = texts.get("OrcaSlicer", "").strip()
     details.slicer = values.program(f"OrcaSlicer {orca}" if orca else texts.get("Application", ""))
+    if version := cura_project.version(archive):
+        details.slicer = values.words(f"Cura {version}")
     return {kind for name, kind in _PERSONAL.items() if texts.get(name, "").strip()}
 
 
-def _read_parts(archive: ZipFile, details: Details, settings: Settings) -> set[Personal]:
+def _read_parts(
+    archive: ZipFile,
+    details: Details,
+    settings: Settings,
+    objects: list[Item],
+    paint: dict[str, Paint],
+) -> set[Personal]:
     """The plates and what stands on them."""
-    objects: dict[str, Standing] = {}
+    known = {one.number: one for one in objects}
     standing: list[list[str]] = []
     personal: set[Personal] = set()
-    inside, current = "", ""
 
     def start(tag: str, attributes: Attributes) -> None:
-        nonlocal inside, current
-        if tag in {"object", "part", "plate"}:
-            inside = tag
-            if tag == "object":
-                current = attributes.get("id", "")
-                objects[current] = Standing()
-            elif tag == "plate":
-                details.plates.append(Plate(number=len(details.plates) + 1))
-                standing.append([])
-            elif current in objects:
-                objects[current].parts.append((attributes.get("subtype", ""), {}))
+        if tag == "plate":
+            details.plates.append(Plate(number=len(details.plates) + 1))
+            standing.append([])
         elif tag == "assemble":
             raise Enough
         elif tag == "metadata":
             key, value = attributes.get("key", ""), attributes.get("value", "")
             if key == "source_file" and re.search(r"[/\\]", value):
                 personal.add(Personal.PATHS)
-            if inside == "plate":
-                if key == "object_id" and value in objects:
+            if standing:
+                if key == "object_id" and value in known:
                     standing[-1].append(value)
                 _describe_plate(details.plates[-1], key, value)
-            elif inside == "object":
-                objects[current].own[key] = value
-            elif inside == "part" and objects[current].parts:
-                objects[current].parts[-1][1][key] = value
 
     parse(take(archive, _PARTS), start)
     for plate, ids in zip(details.plates, standing, strict=True):
-        plate.objects = [values.words(objects[one].own.get("name", "")) or "" for one in ids]
-    _plan(archive, details, settings, [{one: objects[one] for one in ids} for ids in standing])
+        plate.objects = [known[one].name for one in ids]
+    painted = {number: one.filaments for number, one in paint.items()}
+    on_plates = [{one: known[one] for one in ids} for ids in standing]
+    _plan(archive, details, settings, on_plates, painted)
     return personal
 
 
 def _plan(
-    archive: ZipFile, details: Details, settings: Settings, standing: list[dict[str, Standing]]
+    archive: ZipFile,
+    details: Details,
+    settings: Settings,
+    standing: list[dict[str, Item]],
+    painted: dict[str, set[int]],
 ) -> None:
     """The filaments of each plate. Once it is sliced, the slicer says it itself."""
     if not any(standing):
         return
     several = len(texts(settings.get("filament_colour"))) > 1
-    painted = planned.painted(archive, _MODEL) if several else {}
     named = planned.HEIGHTS in archive.namelist()
     heights = planned.heights(take(archive, planned.HEIGHTS)) if several and named else {}
     for plate, objects in zip(details.plates, standing, strict=True):
         if objects:
-            used = planned.used(objects, painted, settings) | heights.get(plate.number, set())
+            colors = painted if several else {}
+            used = planned.used(objects, colors, settings) | heights.get(plate.number, set())
             plate.filaments = planned.filaments(used, settings)
 
 
@@ -316,9 +377,7 @@ def _read_slices(archive: ZipFile, details: Details, names: set[str]) -> set[int
     for one in details.plates:
         if (name := _GCODE.format(one.number)) in names:
             with archive.open(name) as file:
-                one.pieces = pieces.read(
-                    file, grams=one.grams, metres=metres(one), names=labels, until=until
-                )
+                pieces.describe(one, file, metres=metres(one), names=labels, until=until)
     return used
 
 
@@ -341,6 +400,8 @@ def slices(content: bytes, known: dict[int, Plate]) -> tuple[set[int], dict[str,
                 plate.seconds = int(values.number(value) or 0) or None
             elif key == "weight":
                 plate.grams = values.number(value)
+            elif key == "support_used":
+                plate.supports = value == "true"
         elif tag == "object" and attributes.get("skipped") != "true":
             plate.objects.append(values.words(attributes.get("name", "")) or "")
             labels[attributes.get("identify_id", "")] = plate.objects[-1]

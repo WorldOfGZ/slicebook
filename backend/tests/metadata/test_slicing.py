@@ -14,7 +14,16 @@ from metadata.test_readers import FIXTURES, _read
 
 from slicebook.metadata import clean, compare, gcode, profiles, settings, slicing
 from slicebook.metadata.__main__ import main
-from slicebook.metadata.details import Comparison, Details, Loaded, Personal, Slicing, Supports
+from slicebook.metadata.details import (
+    ByHand,
+    Comparison,
+    Details,
+    Loaded,
+    Personal,
+    Slicing,
+    Supports,
+)
+from slicebook.metadata.slicing import Chosen
 
 CHANGED = ("orcaslicer-2.5.4-changed.gcode.3mf", "bambu-studio-2.9.2-changed.gcode.3mf")
 ORIGINAL = {name: name.replace("-changed", "") for name in CHANGED}
@@ -68,7 +77,10 @@ def test_what_departs_from_the_profile_is_told(tmp_path: Path, name: str) -> Non
     assert found.filaments == [Loaded(type="PLA", profile="Jane Doe PLA", nozzle=213, bed=35)]
     assert (found.profile, found.based_on) == ("Jane Doe fast", "0.20mm Standard @BBL A1M")
     assert (found.changed, found.others) == (["infill", "nozzle", "supports", "walls"], {})
-    assert _slicing(_plate(name, tmp_path), ".gcode", tmp_path) == found
+    # Only the project knows what was done by hand.
+    assert found.by_hand == ByHand()
+    alone = found.model_copy(update={"by_hand": None})
+    assert _slicing(_plate(name, tmp_path), ".gcode", tmp_path) == alone
 
 
 @pytest.mark.parametrize("name", ORIGINAL.values())
@@ -126,6 +138,9 @@ def test_words_of_prusaslicer(tmp_path: Path) -> None:
         ironing="1",
         fuzzy_skin="external",
         spiral_vase="1",
+        complete_objects="1",
+        scarf_seam_placement="everywhere",
+        xy_size_compensation="0",
         temperature="215,240",
         bed_temperature="60,80",
         filament_type="PLA;PETG",
@@ -140,6 +155,7 @@ def test_words_of_prusaslicer(tmp_path: Path) -> None:
     assert (found.supports_angle, found.supports_on_plate) == (None, True)
     assert (found.brim, found.brim_width) == ("outer", 4)
     assert found.extras == ["ironing", "fuzzy_skin", "spiral"]
+    assert (found.sequence, found.scarf, found.holes, found.outside) == ("object", True, None, None)
     assert (found.profile, found.based_on) == ("Jane fast", "0.20mm SPEED @MK4")
     assert found.filaments == [
         Loaded(type="PLA", profile="Prusament PLA", nozzle=215, bed=60),
@@ -214,6 +230,39 @@ def test_what_cannot_be_seen_is_told_apart(tmp_path: Path) -> None:
         "support_threshold_angle": "45",
         "support_threshold_overlap": "50%",
     }
+
+
+def test_settings_that_are_only_told_when_they_matter(tmp_path: Path) -> None:
+    """What is off and was changed is in the list of the others, or nobody would see it."""
+    changed = {
+        "seam_slope_type": "none",
+        "xy_hole_compensation": "0",
+        "xy_contour_compensation": "0",
+        "support_top_z_distance": "0.15",
+        "wall_generator": "classic",
+        "print_sequence": "by layer",
+    }
+    departs = {"different_settings_to_system": [";".join(changed), "", ""]}
+    found = _orca(tmp_path, enable_support="0", **changed, **departs).slicing
+    assert found
+    assert (found.scarf, found.holes, found.outside, found.support_gap) == (False, None, None, 0.15)
+    assert (found.generator, found.sequence) == ("classic", "layer")
+    assert found.changed == ["sequence", "walls"]
+    assert sorted(found.others) == sorted({*changed} - {"wall_generator", "print_sequence"})
+    on = {
+        **changed,
+        "seam_slope_type": "external",
+        "xy_hole_compensation": "0.1",
+        "xy_contour_compensation": "-0.05",
+        "print_sequence": "by object",
+        "support_interface_top_layers": "3",
+    }
+    found = _orca(tmp_path, enable_support="1", **on, **departs).slicing
+    assert found
+    assert (found.scarf, found.holes, found.outside) == (True, 0.1, -0.05)
+    assert (found.sequence, found.support_interface) == ("object", 3)
+    assert found.changed == ["seam", "sequence", "sizes", "support_gap", "walls"]
+    assert found.others == {}
 
 
 def test_a_printer_with_a_single_plate_has_no_smooth_one(tmp_path: Path) -> None:
@@ -355,9 +404,9 @@ def test_supports_of_one_object_change_between_two_versions(tmp_path: Path) -> N
 def test_a_long_list_of_objects_is_cut() -> None:
     """The settings of a file go with every page that shows it."""
     chosen: settings.Settings = {"wall_loops": "2"}
-    own = [(f"part {number}", {"wall_loops": str(number)}) for number in range(40)]
+    own = [Chosen(f"part {number}", {"wall_loops": str(number)}) for number in range(40)]
     assert len(slicing.objects(chosen, own)) == 30
-    same = [(f"part {number}", {"wall_loops": "3"}) for number in range(40)]
+    same = [Chosen(f"part {number}", {"wall_loops": "3"}) for number in range(40)]
     (found,) = slicing.objects(chosen, same)
     assert len(found.names) == 30
 

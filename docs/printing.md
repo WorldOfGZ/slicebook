@@ -42,8 +42,8 @@ Touch those that failed, or tick them in the list. The page then says what was l
 If you stopped an object from the screen of a [printer](#printers) that is linked, it is ticked already. The filament that it did not take is
 not counted as lost.
 
-This needs a G-code that names its objects. Snapmaker Orca, OrcaSlicer, PrusaSlicer and Bambu Studio write them. Otherwise, type the weight in
-**Lost filament (g)**. If you say nothing, the whole print counts as lost.
+This needs a G-code that names its objects. Snapmaker Orca, OrcaSlicer, PrusaSlicer and Bambu Studio write them. Otherwise, as with Cura, type the
+weight in **Lost filament (g)**. If you say nothing, the whole print counts as lost.
 
 Print again what is missing, from the same file or from another one. A part is known by its name, so the object is then complete. A file that
 only holds objects of a larger plate of the project counts for nothing in [a complete object](projects.md#the-parts-list), so nothing is counted
@@ -196,7 +196,8 @@ The card of a spool lists the temperatures that its filament printed well with: 
 them, and the last one. The most used come first.
 
 - Nothing has to be typed. The settings come from the files of the prints that you wrote down as **Good**, and need a file that says them, from
-  OrcaSlicer, Bambu Studio, PrusaSlicer or their relatives.
+  OrcaSlicer, Bambu Studio, PrusaSlicer, Cura or their relatives. A G-code of Cura for two extruders may not say enough: write the print down on
+  its project.
 - They are those of the filament and not of the spool: the next spool of the same one, with the same name in Spoolman, has them from the start.
 - With several filaments of the same material in one file, nothing says which one was used where: this print is left out.
 - They come from the file. What someone changes on the screen of a printer is not known.

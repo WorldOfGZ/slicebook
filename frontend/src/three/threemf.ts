@@ -24,6 +24,9 @@ const UNITS: Record<string, number> = {
   micron: 0.001, millimeter: 1, centimeter: 10, inch: 25.4, foot: 304.8, meter: 1000,
 };
 
+/** What Cura puts among the objects and does not print: they only change how the others are. */
+const UNPRINTED = new Set(['anti_overhang', 'cutting', 'infill', 'support'].map((kind) => `cura:${kind}_mesh`));
+
 type Matrix = number[];
 const IDENTITY: Matrix = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0];
 
@@ -43,6 +46,7 @@ interface Solid {
   colored: Map<number, string>;
   color?: string;
   parts: Placed[];
+  hidden?: boolean;
 }
 interface Part {
   extruder?: number;
@@ -180,6 +184,7 @@ function readModel(
   let palette: string[] | undefined;
   let solid: Solid | undefined;
   let scale = 1;
+  let about = '';
   const place = (known: Record<string, string | undefined>): Placed => {
     const id = known.objectid ?? '';
     const file = known['p:path']?.replace(/^\//, '') ?? path;
@@ -203,11 +208,14 @@ function readModel(
       const { name, closing } = tags;
       if (closing) {
         if (name === 'object') solid = undefined;
+        else if (solid && name === 'metadata' && UNPRINTED.has(about)) solid.hidden = tags.text === 'True';
         continue;
       }
       const known = tags.attributes();
       if (name === 'model') {
         scale = UNITS[known.unit ?? 'millimeter'] ?? 1;
+      } else if (name === 'metadata') {
+        about = known.name ?? '';
       } else if (name === 'basematerials' || name === 'colorgroup') {
         palette = [];
         palettes.set(known.id ?? '', palette);
@@ -355,7 +363,7 @@ export function readThreeMf(bytes: Uint8Array, plate?: number, { tell, take }: R
     if (depth > MAX_DEPTH) return;
     open(placed.file);
     const solid = solids.get(placed.key);
-    if (!solid) return;
+    if (!solid || solid.hidden) return;
     spend(PLACING + (solid.vertices.length + solid.triangles.length) / 3);
     const color = solid.color ?? own;
     const points = transform(solid.vertices.view(), matrix);

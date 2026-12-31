@@ -17,7 +17,7 @@ const props = defineProps<{
   previous: Details;
 }>();
 const { t } = useI18n();
-const { changes } = useSlicing();
+const { changes, between } = useSlicing();
 
 const rows = computed(() => changes(props.details, props.previous));
 
@@ -47,6 +47,13 @@ const others = computed<SettingChange[]>(() => {
   const said = new Set(rows.value.map(({ subject }) => subject));
   return compared.value?.changes.filter(({ subject }) => !subject || !said.has(subject)) ?? [];
 });
+/** One object, or a part of its height. */
+const whose = ({ object, bottom, top }: SettingChange) => {
+  const heights = between({ bottom, top });
+  return object ? t('slicing.of_object', { object: heights ? `${object}, ${heights}` : object }) : heights;
+};
+/** Some files only say what was changed from their profile. */
+const nothing = computed(() => (compared.value?.partial ? t('slicing.as_profile') : '-'));
 const count = computed(() => others.value.length + (compared.value?.more ?? 0));
 const conclusion = computed(() => {
   if (reading.value) return t('slicing.reading');
@@ -69,9 +76,9 @@ const conclusion = computed(() => {
       <summary>{{ t(rows.length ? 'slicing.more_changes' : 'slicing.only_others', count) }}</summary>
       <dl>
         <div v-for="(change, index) in others" :key="index">
-          <dt class="raw"><code><FileName :name="change.name" /></code>{{ ' ' }}<template v-if="change.object">{{ t('slicing.of_object', { object: change.object }) }}</template></dt>
+          <dt class="raw"><code><FileName :name="change.name" /></code>{{ ' ' }}{{ whose(change) }}</dt>
           <dd v-if="change.before === null && change.after === null" class="long">{{ t('slicing.not_shown') }}</dd>
-          <dd v-else><span class="old">{{ change.before || '-' }}</span>{{ ' ' }}<span aria-hidden="true">{{ t('files.arrow') }}</span>{{ ' ' }}{{ change.after || '-' }}</dd>
+          <dd v-else><span class="old">{{ change.before === '' ? nothing : (change.before ?? '-') }}</span>{{ ' ' }}<span aria-hidden="true">{{ t('files.arrow') }}</span>{{ ' ' }}{{ change.after === '' ? nothing : (change.after ?? '-') }}</dd>
         </div>
       </dl>
       <p v-if="compared?.more">{{ t('slicing.more_left', { n: compared.more }) }}</p>

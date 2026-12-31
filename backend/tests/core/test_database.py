@@ -451,6 +451,93 @@ def test_sliced_files_are_read_again_for_their_objects() -> None:
         assert columns.isdisjoint({"failed_pieces", "lost"})
 
 
+def test_files_are_read_again_for_what_was_done_by_hand() -> None:
+    """Whatever slicer wrote them, in a project or not. What they said stays until then."""
+    _start_from("0040")
+    with get_engine().connect() as connection:
+        _fill(connection)
+    tables = {"file_versions": "files", "waiting_files": "waiting_files"}
+
+    def state(name: str, analysis: str) -> set[str | None]:
+        with get_engine().connect() as connection:
+            for table, named in tables.items():
+                connection.execute(text(f"UPDATE {named} SET name = :name"), {"name": name})  # noqa: S608
+                query = f"UPDATE {table} SET analysis = :analysis, details = '{{}}'"  # noqa: S608
+                connection.execute(text(query), {"analysis": analysis})
+            connection.commit()
+        command.upgrade(alembic_config(), "0041")
+        with get_engine().connect() as connection:
+            found = {
+                connection.scalar(text(f"SELECT analysis FROM {table} WHERE details = '{{}}'"))  # noqa: S608
+                for table in tables
+            }
+        command.downgrade(alembic_config(), "0040")
+        return found
+
+    for name in ("arm.3MF", "plate.gcode.3mf", "plate.gcode", "plate.GCO", "plate.bgcode"):
+        assert state(name, "done") == {"pending"}
+    assert state("plate.gcode", "failed") == {"failed"}
+    assert state("arm.sldprt", "done") == {"done"}
+
+
+def test_files_of_cura_are_read_again() -> None:
+    """In a project or not. The others were read already, and a .ufp never was."""
+    _start_from("0041")
+    with get_engine().connect() as connection:
+        _fill(connection)
+    tables = {"file_versions": "files", "waiting_files": "waiting_files"}
+
+    def state(name: str, analysis: str, slicer: str | None) -> list[str | None]:
+        """Once updated, then once back."""
+        details = json.dumps({"slicer": slicer})
+        with get_engine().connect() as connection:
+            for table, named in tables.items():
+                connection.execute(text(f"UPDATE {named} SET name = :name"), {"name": name})  # noqa: S608
+                query = f"UPDATE {table} SET analysis = :analysis, details = :details"  # noqa: S608
+                connection.execute(text(query), {"analysis": analysis, "details": details})
+            connection.commit()
+        found: list[str | None] = []
+        for move, revision in ((command.upgrade, "0042"), (command.downgrade, "0041")):
+            move(alembic_config(), revision)
+            with get_engine().connect() as connection:
+                states = {
+                    connection.scalar(text(f"SELECT analysis FROM {table}"))  # noqa: S608
+                    for table in tables
+                }
+                assert len(states) == 1
+                found += states
+        return found
+
+    def back(name: str, analysis: str) -> set[tuple[str, str | None]]:
+        """What an older version finds once this one read a file."""
+        command.upgrade(alembic_config(), "0042")
+        with get_engine().connect() as connection:
+            for table, named in tables.items():
+                connection.execute(text(f"UPDATE {named} SET name = :name"), {"name": name})  # noqa: S608
+                query = f"UPDATE {table} SET analysis = :analysis, details = :details"  # noqa: S608
+                told = json.dumps({"slicer": "Cura 5.14.1", "slicing": {"supports": "on"}})
+                connection.execute(text(query), {"analysis": analysis, "details": told})
+            connection.commit()
+        command.downgrade(alembic_config(), "0041")
+        with get_engine().connect() as connection:
+            query = "SELECT analysis, details FROM"
+            return {
+                (one, details)
+                for table in tables
+                for one, details in connection.execute(text(f"{query} {table}"))
+            }
+
+    assert state("plate.gcode", "done", "Cura 5.10.0") == ["pending", "pending"]
+    # Its name was after the geometry.
+    assert state("Arm.3MF", "done", None) == ["pending", "pending"]
+    assert state("arm.gcode.3mf", "done", "OrcaSlicer 2.5.4") == ["done", "done"]
+    assert state("plate.gcode", "failed", None) == ["failed", "failed"]
+    assert state("plate.UFP", "none", None) == ["pending", "none"]
+    assert state("arm.stl", "none", None) == ["none", "none"]
+    assert back("plate.gcode", "done") == {("pending", None)}
+    assert back("plate.ufp", "done") == {("none", None)}
+
+
 def test_who_left_leaves_no_address() -> None:
     """Of the entry that says it only: the others were cleaned at the time."""
     _start_from("0037")
