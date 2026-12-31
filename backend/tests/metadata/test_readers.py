@@ -3,7 +3,8 @@
 The G-code of Snapmaker Orca is cut. Its 3MF is a real project of four plates whose objects, names,
 pictures and folders were replaced: the settings and the way it is written are its own. The others
 come whole from the command line of each slicer, in a container: two boxes made for this, in two
-colours, and only the first one for PrusaSlicer.
+colours, and only the first one for PrusaSlicer 2.7.2. Its version 2.9.8 was given the T and the lid
+of test_by_hand.py, for a printer that knows its objects by their numbers.
 """
 
 import io
@@ -17,8 +18,9 @@ import pytest
 from library import archive, picture
 from PIL import ExifTags, Image
 
+from slicebook.metadata import bgcode, pieces
 from slicebook.metadata.__main__ import main
-from slicebook.metadata.details import MOST_PHOTOS, Details, Personal
+from slicebook.metadata.details import MOST_PHOTOS, Details, Personal, Stop, StopKind
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 
@@ -107,9 +109,82 @@ def test_real_files_of_prusaslicer(tmp_path: Path) -> None:
     assert (details.slicer, details.nozzle, details.layer_height) == ("PrusaSlicer 2.7.2", 0.4, 0.2)
     assert (plate.seconds, plate.grams) == (285, 1.01)
     assert (plate.filaments[0].type, plate.filaments[0].color) == ("PETG", "#f0b010")
+    assert (plate.supports, plate.stops, plate.pieces) == (False, [], [])
     path = FIXTURES / "prusaslicer-2.7.2.3mf"
     details = Details.model_validate_json(main(path, ".3mf", tmp_path))
     assert (details.slicer, details.plates) == ("PrusaSlicer 2.7.2", [])
+
+
+BINARY = FIXTURES / "prusaslicer-2.9.8-by-hand.bgcode"
+
+
+def test_the_movements_of_a_binary_gcode(tmp_path: Path) -> None:
+    """They say as much as those of a text: what PrusaSlicer writes in one was compared."""
+    details = Details.model_validate_json(main(BINARY, ".bgcode", tmp_path))
+    assert (details.slicer, details.printer) == ("PrusaSlicer 2.9.8", "MK4S")
+    assert details.bed == [(0, 0), (250, 0), (250, 210), (0, 210)]
+    (plate,) = details.plates
+    assert (plate.grams, plate.supports) == (5.34, True)
+    assert plate.stops == [
+        Stop(kind=StopKind.PAUSE, height=2.07, message="Put the magnet in"),
+        Stop(kind=StopKind.COLOR, height=4.12),
+        Stop(kind=StopKind.GCODE, height=6),
+    ]
+    # The rest went around them, before the first layer.
+    assert [(one.label, one.name, one.grams) for one in plate.pieces] == [
+        ("0", "tee", 4.62),
+        ("1", "lid G2 big", 0.68),
+    ]
+    assert plate.pieces[1].outline == [
+        (100.2, 130.2),
+        (114.8, 130.2),
+        (114.8, 144.8),
+        (100.2, 144.8),
+    ]
+
+
+def test_each_character_of_the_movements_counts() -> None:
+    """All that they lay down is the length that the slicer announces, to a hundredth of a mm.
+
+    It does not count the 2 mm that go back up at the end.
+    """
+    for path in (BINARY, FIXTURES / "prusaslicer-2.7.2.bgcode"):
+        (plate,) = bgcode.read(path)[0].plates
+        with path.open("rb") as file:
+            reading = pieces._Reading()
+            for text in pieces._lines(bgcode._Movements(file)):
+                reading.take(text)
+        assert plate.filaments[0].metres
+        assert reading.total + 2 == pytest.approx(plate.filaments[0].metres * 1000, abs=0.01)
+
+
+@pytest.mark.parametrize("kept", [0.4, 0.7, 0.999])
+def test_a_binary_gcode_that_was_cut_says_what_comes_before(tmp_path: Path, kept: float) -> None:
+    """Half of the movements would give a wrong weight, and miss a stop."""
+    content = BINARY.read_bytes()
+    details = _read(tmp_path, ".bgcode", content[: int(len(content) * kept)])
+    (plate,) = details.plates
+    assert (details.printer, plate.grams, details.bed) == ("MK4S", 5.34, [])
+    assert (plate.supports, plate.stops, plate.pieces) == (None, None, [])
+
+
+def test_movements_that_nobody_can_read(tmp_path: Path) -> None:
+    """In a form that is not known, or larger than any slicer makes them."""
+
+    def content(compression: int, encoding: int, text: bytes) -> bytes:
+        head = struct.pack("<HHI", 1, compression, len(text))
+        head += struct.pack("<I", len(text)) if compression else b""
+        return struct.pack("<4sIH", b"GCDE", 1, 0) + head + struct.pack("<H", encoding) + text
+
+    known = b";Z:1\n;TYPE:Support material\n"
+    for compression, encoding, text, supports in (
+        (0, 0, known, True),
+        (9, 0, known, None),
+        (0, 9, known, None),
+        (0, 0, known + b"\n" * 2**20, None),
+    ):
+        details = _read(tmp_path, ".bgcode", content(compression, encoding, text))
+        assert details.plates[0].supports is supports
 
 
 BAMBU = """; HEADER_BLOCK_START

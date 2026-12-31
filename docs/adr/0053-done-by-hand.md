@@ -1,6 +1,7 @@
 # 0053 - What is done by hand on an object is told, and never shown as printed when it is not
 
-Accepted, 2026-12-31. Completes [ADR 0030](0030-settings-of-prints.md). Completed by [ADR 0054](0054-files-of-cura.md).
+Accepted, 2026-12-31. Completes [ADR 0030](0030-settings-of-prints.md). Completed by [ADR 0054](0054-files-of-cura.md)
+and [ADR 0056](0056-binary-movements.md).
 
 ## Context
 

@@ -17,9 +17,15 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
   It says when supports are turned on and none is printed. The files that are there are read again after the update.
 - **Settings > Backup** lists the files that say less since they were read again: a picture, a weight or supports that an update lost. Until now,
   nobody knew.
+- **A `.bgcode` says as much as a `.gcode`**: its pauses and changes of colour, the supports that are really printed, and the weight of each object.
+  Until now, only its settings were read. The files that are there are read again after the update.
+- The objects of a G-code that PrusaSlicer makes for the printers of Prusa have their weight, for a print that failed in part.
 
 ### Fixes
 
+- PrusaSlicer writes the notes of a print twice in a G-code, and public links gave the second ones to the visitors. They are removed, and so is the name of a
+  personal profile that the printer would show on its screen.
+- With PrusaSlicer and a Klipper printer, the names of the objects were in quotes, and what you stopped on the printer was not ticked.
 - A 3MF without a picture of its plate, as scripts and some programs write them, shows its object there. The plate looked empty.
 - In a G-code of Cura, the script "Display Info on LCD" writes the names that you gave to your profile and to your printer. Public links gave them to the
   visitors. They are removed. That script also made one filament count for two.

@@ -141,7 +141,7 @@ they wait for a place that you did not give.
 
 A G-code alone says less than a project: neither what you painted, nor the variable layers, and only the pauses and the changes that the
 slicer writes in it. Send the project, or the `.gcode.3mf` of OrcaSlicer and Bambu Studio, to have all of it. Slicebook then says nothing of
-what it does not know. In a `.bgcode`, pauses and printed supports are not read.
+what it does not know. A `.bgcode` says as much as a `.gcode`.
 
 They are read in the files of OrcaSlicer, Bambu Studio, Snapmaker Orca, PrusaSlicer, [Cura](#files-of-cura) and the slicers made from
 them. A 3MF that you save in PrusaSlicer or in Cura has them too, before it is sliced.

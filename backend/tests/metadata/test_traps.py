@@ -2,6 +2,7 @@
 
 import json
 import os
+import struct
 import sys
 import time
 from collections.abc import Callable
@@ -13,6 +14,7 @@ import pytest
 import structlog
 from library import archive
 
+from slicebook.metadata import packed
 from slicebook.services import isolated
 
 # Seconds. An ordinary file of this size takes a tenth of one, and starting Python the rest.
@@ -27,6 +29,19 @@ def _model(text: bytes) -> bytes:
 
 def _settings(text: bytes) -> bytes:
     return archive(**{"Metadata/project_settings.config": text})
+
+
+def _binary(kind: int, compression: int, data: bytes, size: int = 0) -> bytes:
+    """One block of a binary G-code, and its size once it is not compressed."""
+    head = struct.pack("<HHI", kind, compression, size or len(data))
+    head += struct.pack("<I", len(data)) if compression else b""
+    return struct.pack("<4sIH", b"GCDE", 1, 0) + head + b"\2\0" + data
+
+
+# The last character, sixteen times, as many times as it takes.
+_AGAIN = int(f"0{0:012b}{15:04b}" * (_SIZE // 16) + "0" * (_SIZE // 16 * 7 % 8), 2).to_bytes(
+    _SIZE // 16 * 17 // 8
+)
 
 
 def _fill(text: bytes, before: bytes = b"", after: bytes = b"") -> bytes:
@@ -66,6 +81,14 @@ def _fill(text: bytes, before: bytes = b"", after: bytes = b"") -> bytes:
         (".gcode", _fill(b" / ", b";TARGET_MACHINE.NAME:a")),
         (".gcode", _fill(b"a /", b";TARGET_MACHINE.NAME:")),
         (".gcode", _fill(b" ", b";Custom Quality Name")),
+        (".gcode", _fill(b'";', b"; filament_notes = ")),
+        (".gcode", _fill(b"a_", b"; ", b"notes = 1\n")),
+        (".gcode", _fill(b"M117 a\n", b"; print_settings_id = a\n")),
+        (
+            ".bgcode",
+            _binary(2, 0, _fill(b"a\\n", b"notes="))
+            + _binary(1, 3, packed.again(_fill(b"M117 a\n"), 3), _SIZE // 7 * 7)[10:],
+        ),
     ],
 )
 def test_cleaning_takes_a_time_that_follows_the_size(
@@ -76,6 +99,25 @@ def test_cleaning_takes_a_time_that_follows_the_size(
     source.write_bytes(content)
     isolated.run(".clean", str(source), extension, str(copy), seconds=_PATIENCE)
     assert copy.is_file()
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        # Orders, whole characters, and what looks back again and again.
+        _binary(1, 0, _fill(b"\xff", after=b"")[:-20]),
+        _binary(1, 0, _fill(b"\xff\xff\xfb\xff\xff\xfa")[:-20]),
+        _binary(1, 0, b"\xff\xff\xfb" + b"\x1f" * (_SIZE - 20)),
+        _binary(1, 3, _AGAIN, _SIZE),
+        _binary(1, 3, _AGAIN, _SIZE) + _binary(1, 3, _AGAIN, _SIZE)[10:] * 20,
+        _binary(1, 0, b"") + _binary(1, 0, b"")[10:] * (_SIZE // 10),
+    ],
+)
+def test_unpacking_takes_a_time_that_follows_the_size(tmp_path: Path, content: bytes) -> None:
+    """The movements of a binary G-code."""
+    source = tmp_path / "source"
+    source.write_bytes(content)
+    isolated.run("", str(source), ".bgcode", str(tmp_path), seconds=_PATIENCE)
 
 
 @pytest.mark.parametrize(

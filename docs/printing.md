@@ -42,8 +42,8 @@ Touch those that failed, or tick them in the list. The page then says what was l
 If you stopped an object from the screen of a [printer](#printers) that is linked, it is ticked already. The filament that it did not take is
 not counted as lost.
 
-This needs a G-code that names its objects. Snapmaker Orca, OrcaSlicer, PrusaSlicer and Bambu Studio write them. Otherwise, as with Cura, type the
-weight in **Lost filament (g)**. If you say nothing, the whole print counts as lost.
+This needs a G-code that names its objects, binary or not. Snapmaker Orca, OrcaSlicer, PrusaSlicer and Bambu Studio write them. Otherwise, as with
+Cura, type the weight in **Lost filament (g)**. If you say nothing, the whole print counts as lost.
 
 Print again what is missing, from the same file or from another one. A part is known by its name, so the object is then complete. A file that
 only holds objects of a larger plate of the project counts for nothing in [a complete object](projects.md#the-parts-list), so nothing is counted

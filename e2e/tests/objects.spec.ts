@@ -300,6 +300,25 @@ test('what was done by hand is named, before printing again too', async ({ page,
   await checkAccessibility();
 });
 
+test('a binary G-code says where it stops, and what each object weighs', async ({ page, checkAccessibility }) => {
+  await send(page, 'Add files', 'tee.bgcode', real('prusaslicer-2.9.8-by-hand.bgcode'));
+  const settings = page.getByRole('region', { name: 'Print settings' });
+  await expect(settings).toContainText('Yes normal', { timeout: 20_000 });
+  await settings.getByRole('button', { name: 'See all the settings' }).click();
+  const stops = page.getByRole('dialog', { name: 'Print settings' }).getByRole('region', { name: 'During the print' });
+  await expect(stops).toContainText(/Pause\s*at 2\.07\smm \(Put the magnet in\)/);
+  await expect(stops).toContainText(/Colou?r change\s*at 4\.12\smm/);
+  await checkAccessibility();
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: 'Write a print down' }).first().click();
+  const print = page.getByRole('dialog', { name: 'Write a print down' });
+  await print.getByRole('radio', { name: 'Partial' }).check();
+  await print.getByRole('checkbox', { name: 'lid G2 big' }).check();
+  await expect(print.getByText('Lost: 0.7 g out of 5.3 g')).toBeVisible();
+  await checkAccessibility();
+});
+
 test('a file of Cura says what it knows, and that it does not know the rest', async ({ page, checkAccessibility }) => {
   await send(page, 'Add files', 'tee.gcode', real('cura-5.14.1-raft.gcode'));
   const settings = page.getByRole('region', { name: 'Print settings' });

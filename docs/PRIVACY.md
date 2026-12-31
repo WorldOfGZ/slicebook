@@ -128,7 +128,7 @@ the account until newer ones take their place.
 | Format | Removed |
 | --- | --- |
 | 3MF, sliced or not | Account and author, copyright, dates, names of personal profiles and the whole profiles that come with the project, addresses and keys of printers, folders of a computer, notes of the slicer and of a printer, the drawing of a bed, pictures and documents that the project carries along, everything that Slicebook does not know, such as the profiles that Cura adds, properties of an office document. The position and the camera of photos used as textures |
-| G-code, binary or not | Date, names of personal profiles, the whole profile that Cura adds, the name that someone gave to the printer in Cura, addresses and keys of printers, folders of a computer, scripts, notes of the slicer and of a printer |
+| G-code, binary or not | Date, names of personal profiles, also in what the printer shows on its screen, the whole profile that Cura adds, the name that someone gave to the printer in Cura, addresses and keys of printers, folders of a computer, scripts, notes of the slicer and of a printer, wherever the slicer writes them |
 | STEP | Name of the file, people, companies, addresses and dates |
 | STL, OBJ | Every free text: comments, names of objects, material files |
 | JPEG, PNG, WebP | Where and when the photo was taken, the camera, the author, every text. The picture and its colours stay as they are, and so does the side that is up |
@@ -136,8 +136,10 @@ the account until newer ones take their place.
 When someone painted on an object in Cura, its project holds a picture of it, with a text that says which numbers stand for supports or for the seam.
 That text stays, written again by Slicebook with nothing else in it: without it, the painted supports would be lost.
 
+What you wrote yourself in a G-code stays, such as the message of a pause, or a comment of your start G-code. Read them again if your name may be there.
+
 A file that has one of these names and turns out to be something else is not given at all, and neither is a binary G-code whose settings are packed in
-a way that Slicebook does not read.
+a way that Slicebook does not read, nor one whose movements are and may name someone.
 
 A SolidWorks or FreeCAD file often holds the name of its author and folders of their computer. Its page says so. Nothing can
 be removed from it without damaging it: share an export instead.

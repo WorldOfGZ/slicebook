@@ -21,7 +21,7 @@ says "Completed by".
 | [0008](0008-public-routes-under-s.md) | Public pages confined to `/s/` | | [Your own sign-in in front](../proxy.md#your-own-sign-in-in-front) |
 | [0009](0009-settings-in-the-interface.md) | Settings live in the database, no `.env` | [0037](0037-copies-and-checks.md) | [Settings](../reference.md) |
 | [0010](0010-immutable-versions.md) | File versions are immutable and numbered | [0032](0032-the-good-version.md), [0037](0037-copies-and-checks.md) | [Versions](../projects.md#versions) |
-| [0011](0011-privacy-by-design.md) | Privacy by Design | [0030](0030-settings-of-prints.md), [0047](0047-an-administrator-allows-sharing.md) | [Privacy](../PRIVACY.md) |
+| [0011](0011-privacy-by-design.md) | Privacy by Design | [0030](0030-settings-of-prints.md), [0047](0047-an-administrator-allows-sharing.md), [0056](0056-binary-movements.md) | [Privacy](../PRIVACY.md) |
 | [0012](0012-optional-print-journal.md) | The print journal is optional and never automatic | [0029](0029-jobs-nobody-knows.md), [0045](0045-what-to-print-next.md) | [Prints](../printing.md) |
 | [0013](0013-accounts-without-email.md) | Accounts without an e-mail address | | [Accounts](../accounts.md) |
 | [0014](0014-uploads-in-pieces.md) | Files arrive in pieces, and join the library whole | | [Files](../projects.md#files) |
@@ -48,7 +48,7 @@ says "Completed by".
 | [0035](0035-a-complete-object.md) | A complete object is counted from its files | [0038](0038-what-failed-on-a-plate.md), [0039](0039-several-objects-at-once.md), [0041](0041-one-plate-for-two-printers.md), [0048](0048-one-list-of-supplies.md) | [The parts list](../projects.md#the-parts-list) |
 | [0036](0036-old-notes.md) | A note keeps what it said before | | [Notes](../projects.md#notes-photos-and-links) |
 | [0037](0037-copies-and-checks.md) | The database is copied every day, and the library checked on demand | [0051](0051-rights-are-checked-again.md), [0052](0052-nothing-crosses-from-one-project-to-another.md), [0055](0055-files-that-say-less.md) | [Back up](../backup.md) |
-| [0038](0038-what-failed-on-a-plate.md) | A plate says what failed on it, and the prints what an object came to | [0039](0039-several-objects-at-once.md), [0040](0040-a-complete-object-without-a-cost.md), [0041](0041-one-plate-for-two-printers.md) | [When a part of the plate failed](../printing.md#when-a-part-of-the-plate-failed) |
+| [0038](0038-what-failed-on-a-plate.md) | A plate says what failed on it, and the prints what an object came to | [0039](0039-several-objects-at-once.md), [0040](0040-a-complete-object-without-a-cost.md), [0041](0041-one-plate-for-two-printers.md), [0056](0056-binary-movements.md) | [When a part of the plate failed](../printing.md#when-a-part-of-the-plate-failed) |
 | [0039](0039-several-objects-at-once.md) | One print can make several objects | | [The parts list](../projects.md#the-parts-list) |
 | [0040](0040-a-complete-object-without-a-cost.md) | A complete object needs neither a cost nor a sliced file for each part | | [The parts list](../projects.md#the-parts-list) |
 | [0041](0041-one-plate-for-two-printers.md) | One plate sliced for two printers counts once | | [The parts list](../projects.md#the-parts-list) |
@@ -63,6 +63,7 @@ says "Completed by".
 | [0050](0050-what-comes-from-outside-is-bounded.md) | What comes from outside has a size, a duration and a range | | [Limits](../reference.md#limits) |
 | [0051](0051-rights-are-checked-again.md) | A right is checked again when its turn comes | | [Security](../../SECURITY.md) |
 | [0052](0052-nothing-crosses-from-one-project-to-another.md) | Nothing goes from one project to another without a word | | [Files without a project](../projects.md#files-without-a-project) |
-| [0053](0053-done-by-hand.md) | What is done by hand on an object is told, and never shown as printed when it is not | [0054](0054-files-of-cura.md) | [Print settings](../projects.md#print-settings) |
+| [0053](0053-done-by-hand.md) | What is done by hand on an object is told, and never shown as printed when it is not | [0054](0054-files-of-cura.md), [0056](0056-binary-movements.md) | [Print settings](../projects.md#print-settings) |
 | [0054](0054-files-of-cura.md) | The settings of Cura are worked out, and what its G-code leaves out stays unknown | | [Files of Cura](../projects.md#files-of-cura) |
 | [0055](0055-files-that-say-less.md) | A file that says less after an update is reported | | [After an update](../update.md#after-an-update) |
+| [0056](0056-binary-movements.md) | The movements of a binary G-code are read, and packed again when they name someone | | [Print settings](../projects.md#print-settings) |

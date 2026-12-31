@@ -107,6 +107,83 @@ def test_labels_without_comments() -> None:
     assert found[0].outline == []
 
 
+NUMBERED = b"""M486 S0
+M486 Atee.stl (Instance 1)
+M486 S-1
+M486 S1
+M486 AM83 lid.3mf
+M486 S-1
+M83
+M486 S1
+G1 X10 Y10 E3
+M486 S-1
+G1 X0 Y0 E1
+M486 S0
+G1 X30 Y30 E6
+M486 S-1
+"""
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        NUMBERED,
+        # RepRap writes both at once.
+        NUMBERED.replace(b"\nM486 A", b" A").replace(b"tee.stl (Instance 1)", b'"tee.stl"'),
+        # Without the names, they are two objects all the same.
+        b"\n".join(line for line in NUMBERED.splitlines() if b" A" not in line),
+        # And a slicer may write its own comments too.
+        NUMBERED.replace(b"M486 S0\nG1", b"; printing object tee.stl id:0 copy 0\nM486 S0\nG1")
+        .replace(b"M486 S1\nG1", b"M486 S1\n; printing object M83 lid.3mf id:1 copy 0\nG1")
+        .replace(b"E3\n", b"E3\n; stop printing object M83 lid.3mf id:1 copy 0\n"),
+    ],
+)
+def test_objects_that_have_a_number(content: bytes) -> None:
+    """Printers of Prusa and others with Marlin: they are told once, before the print."""
+    found = _read(content, grams=10)
+    assert [one.grams for one in found] == [6, 3]
+    assert [one.outline[0] for one in found] == [(30, 30), (10, 10)]
+    if b" A" in content or b"M486 A" in content:
+        assert [one.name for one in found] == ["tee", "M83 lid"]
+    else:
+        assert [(one.label, one.name) for one in found] == [("0", ""), ("1", "")]
+
+
+def test_what_prusaslicer_writes_for_klipper() -> None:
+    """Names in quotes, with neither spaces nor dots."""
+    content = b"""EXCLUDE_OBJECT_DEFINE NAME='left_arm_stl_(Instance_2)' POLYGON=[[0,0],[9,0],[9,9]]
+M83
+EXCLUDE_OBJECT_START NAME='left_arm_stl_(Instance_2)'
+G1 X1 Y1 E2
+EXCLUDE_OBJECT_END NAME='left_arm_stl_(Instance_2)'
+EXCLUDE_OBJECT_START NAME='step_by_step_step'
+G1 X1 Y1 E2
+EXCLUDE_OBJECT_END NAME='step_by_step_step'
+"""
+    found = _read(content, grams=4)
+    assert _weights(found) == [("left_arm", 2), ("step_by_step", 2)]
+    assert found[0].outline == [(0, 0), (9, 0), (9, 9)]
+
+
+def test_movements_without_spaces() -> None:
+    """As a binary G-code has them, with empty lines. Neither G10 nor G92 is a movement."""
+    content = b"""M83
+G92E50
+G10E70
+G28E70
+; printing object arm.stl id:0 copy 0
+G1X10Y-20E.5
+
+G1E-2F2400
+G1E2F2400
+G1X30Y20.5E1.5
+; stop printing object arm.stl id:0 copy 0
+G3X0Y0I1J1E2
+"""
+    (found,) = _read(content, grams=4)
+    assert (found.grams, found.outline[0], found.outline[2]) == (2, (10, -20), (30, 20.5))
+
+
 def test_where_the_filament_is_counted_from_the_start() -> None:
     """Some printers want the position of the filament, and not how much more of it."""
     content = b"""M82

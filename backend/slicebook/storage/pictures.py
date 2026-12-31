@@ -9,7 +9,7 @@ from slicebook.core.config import get_settings
 from slicebook.storage import disk
 
 # The number changes when metadata/clean.py removes more: a copy made before is not given any more.
-_PUBLIC = "public-5"
+_PUBLIC = "public-6"
 _HEX = re.compile(r"[0-9a-f]{32}")
 
 

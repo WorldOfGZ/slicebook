@@ -451,9 +451,24 @@ def test_sliced_files_are_read_again_for_their_objects() -> None:
         assert columns.isdisjoint({"failed_pieces", "lost"})
 
 
-def test_files_are_read_again_for_what_was_done_by_hand() -> None:
-    """Whatever slicer wrote them, in a project or not. What they said stays until then."""
-    _start_from("0040")
+@pytest.mark.parametrize(
+    ("before", "after", "again", "left"),
+    [
+        # What was done by hand, whatever slicer wrote them.
+        (
+            *("0040", "0041"),
+            ("arm.3MF", "plate.gcode.3mf", "plate.gcode", "plate.GCO", "plate.bgcode"),
+            ("arm.sldprt",),
+        ),
+        # The movements of a binary G-code, and the objects of PrusaSlicer.
+        ("0043", "0044", ("plate.BGCODE", "plate.gcode", "a.gco"), ("arm.3mf", "plate.gcode.3mf")),
+    ],
+)
+def test_sliced_files_are_read_again(
+    before: str, after: str, again: tuple[str, ...], left: tuple[str, ...]
+) -> None:
+    """In a project or not. What they said stays until then."""
+    _start_from(before)
     with get_engine().connect() as connection:
         _fill(connection)
     tables = {"file_versions": "files", "waiting_files": "waiting_files"}
@@ -465,19 +480,42 @@ def test_files_are_read_again_for_what_was_done_by_hand() -> None:
                 query = f"UPDATE {table} SET analysis = :analysis, details = '{{}}'"  # noqa: S608
                 connection.execute(text(query), {"analysis": analysis})
             connection.commit()
-        command.upgrade(alembic_config(), "0041")
+        command.upgrade(alembic_config(), after)
         with get_engine().connect() as connection:
             found = {
                 connection.scalar(text(f"SELECT analysis FROM {table} WHERE details = '{{}}'"))  # noqa: S608
                 for table in tables
             }
-        command.downgrade(alembic_config(), "0040")
+        command.downgrade(alembic_config(), before)
         return found
 
-    for name in ("arm.3MF", "plate.gcode.3mf", "plate.gcode", "plate.GCO", "plate.bgcode"):
+    for name in again:
         assert state(name, "done") == {"pending"}
-    assert state("plate.gcode", "failed") == {"failed"}
-    assert state("arm.sldprt", "done") == {"done"}
+        assert state(name, "failed") == {"failed"}
+    for name in left:
+        assert state(name, "done") == {"done"}
+
+
+def test_failed_objects_lose_their_quotes() -> None:
+    """PrusaSlicer writes them for Klipper. The file does not have them any more."""
+    _start_from("0043")
+    pieces = [
+        {"label": "'LEFT_ARM_STL_(INSTANCE_2)'", "name": "'left_arm_stl_(Instance_2)'"},
+        {"label": "ARM.STL_ID_0_COPY_0", "name": "o'arm"},
+    ]
+    with get_engine().connect() as connection:
+        _fill(connection)
+        connection.execute(
+            text("UPDATE prints SET failed_pieces = :all"), {"all": json.dumps(pieces)}
+        )
+        connection.commit()
+    command.upgrade(alembic_config(), "0044")
+    with get_engine().connect() as connection:
+        found = connection.scalar(text("SELECT failed_pieces FROM prints"))
+    assert json.loads(found or "") == [
+        {"label": "LEFT_ARM_STL_(INSTANCE_2)", "name": "left_arm"},
+        pieces[1],
+    ]
 
 
 def test_files_of_cura_are_read_again() -> None:
