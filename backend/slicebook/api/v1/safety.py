@@ -4,9 +4,10 @@ import uuid
 from datetime import datetime
 
 from fastapi import APIRouter, status
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from slicebook.api.access import AdminDep, Db
+from slicebook.api.access import AdminConfirmedDep, AdminDep, Db
 from slicebook.core.errors import ErrorCode
 from slicebook.metadata.said import Lost
 from slicebook.services import backups, checkup, instance, losses
@@ -152,6 +153,17 @@ def make_backup(db: Db, _caller: AdminDep) -> Backups:
     """Copy the database and its key now, in `data/backups/daily`."""
     backups.make()
     return _describe_backups(db)
+
+
+@router.post("/backups/{name}/download", operation_id="downloadBackup", response_class=FileResponse)
+def download_backup(db: Db, caller: AdminConfirmedDep, name: str) -> FileResponse:
+    """One of these copies, with the key that reads it. The activity log says who took it.
+
+    Not with a token: a script on the server reads the folder.
+    """
+    # Not a GET: another site could make the browser of an administrator ask for it.
+    path = backups.hand_over(db, name, caller.user)
+    return FileResponse(path, media_type="application/gzip", filename=path.name)
 
 
 @router.get("/library/check", operation_id="getLibraryCheck")

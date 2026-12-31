@@ -1,7 +1,7 @@
 # 0051 - A right is checked again when its turn comes
 
 Accepted, 2026-12-30. Completes [ADR 0007](0007-sessions-and-tokens.md), [ADR 0017](0017-public-links.md) and
-[ADR 0037](0037-copies-and-checks.md).
+[ADR 0037](0037-copies-and-checks.md). Completed by [ADR 0057](0057-a-copy-in-the-browser.md).
 
 ## Context
 

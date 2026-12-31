@@ -30,7 +30,7 @@ There is no configuration file. `compose.yaml` only says what the container need
 | **Printers** | Administrators | The printers to follow, and what each one costs |
 | **Integrations** | Administrators | Spoolman and Cost |
 | **Import** | Administrators | Folders that wait in `library/_import` |
-| **Backup** | Administrators | The daily copy, the check of the library, and the files that say less since an [update](update.md#after-an-update) |
+| **Backup** | Administrators | The daily copy and its download, the check of the library, and the files that say less since an [update](update.md#after-an-update) |
 | **Server** | Administrators | What the next table lists |
 | **Activity** | Administrators | Who signed in, and what was changed |
 | **Logs** | Administrators | What the application did, to understand a problem |
@@ -230,7 +230,7 @@ On the machine where Docker runs. Add `sudo` where Docker asks for it.
 | `docker exec slicebook python -m slicebook new-password` | Makes a link to choose a new password, valid for a day |
 | `docker exec slicebook python -m slicebook new-password --two-step-off` | The same, and turns two-step sign-in off |
 | `docker exec slicebook python -m slicebook two-step-off` | Turns two-step sign-in off, for a lost phone |
-| `docker exec slicebook python -m slicebook backup` | Copies the database now, and says where the copy is |
+| `docker exec slicebook python -m slicebook backup` | Copies the database now, and writes where the copy is, for a script |
 | `docker exec slicebook python -m slicebook check-library` | Reads every file again, and lists those that are missing or damaged |
 | `docker logs --tail 50 slicebook` | The last lines of the logs, also when Slicebook does not start |
 

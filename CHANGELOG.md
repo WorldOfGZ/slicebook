@@ -21,6 +21,7 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
   Until now, only its settings were read. The files that are there are read again after the update.
 - **What did you change since the print that failed?** Next to a file that came out well after other tries, **Good in 3 tries** opens all of them in order,
   with the settings, the printer and the spool that changed from one to the next.
+- **Settings > Backup** gives you the last copy of the database in your browser. Your password is asked again, and the activity log says who took it.
 - The objects of a G-code that PrusaSlicer makes for the printers of Prusa have their weight, for a print that failed in part.
 
 ### Fixes
@@ -35,6 +36,7 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - In a project of Cura, a block that keeps supports away was drawn with the object.
 - A project of Cura downloaded from a public link lost what was painted on its objects: the supports that you had painted were not printed.
 - Supports that are only on some objects of a file show as **Yes**, with their number, and as a change between two versions. The page said **No**.
+- The command `backup` wrote a line of the logs before the path of the copy, and a script took both.
 - After an import that deletes its originals, the page could go on showing a folder that was gone, or files as missing from it.
 
 ### Breaking changes

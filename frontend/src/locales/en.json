@@ -63,6 +63,7 @@
       "account_disabled": "Account disabled",
       "account_enabled": "Account enabled",
       "account_exported": "Data of an account downloaded",
+      "backup_downloaded": "Copy of the database downloaded",
       "instance_set_up": "Slicebook installed",
       "integration_changed": "Integration changed",
       "item_deleted": "Item moved to the trash",
@@ -229,9 +230,11 @@
     "failed": "The last copy could not be made.",
     "going": "They are deleted after 30 days.",
     "kept": "One is kept in data/backups/daily. | {n} are kept in data/backups/daily.",
-    "last": "The last one: {date}, {size}.",
+    "last": "{date}, {size}.",
+    "latest": "Last copy",
     "none": "No copy yet.",
     "now": "Copy now",
+    "precious": "Whoever has it can read everything: keep it safe.",
     "switch": "Copy the database every day",
     "text": "Accounts, projects, notes and settings, with the key that protects them. Your files are not in it: copy the library as well, and keep both on another machine.",
     "title": "Copy of the database"
@@ -331,7 +334,7 @@
   },
   "confirm": {
     "submit": "Continue",
-    "text": "Your password is asked again before giving access to someone or to a script.",
+    "text": "Your password is asked again before giving access to someone or to a script, or a copy of the database.",
     "title": "Is it you?"
   },
   "cost": {

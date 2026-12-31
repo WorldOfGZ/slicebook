@@ -11693,6 +11693,80 @@
         ]
       }
     },
+    "/api/v1/backups/{name}/download": {
+      "post": {
+        "tags": [
+          "instance"
+        ],
+        "summary": "Download Backup",
+        "description": "One of these copies, with the key that reads it. The activity log says who took it.\n\nNot with a token: a script on the server reads the folder.",
+        "operationId": "downloadBackup",
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/library/check": {
       "get": {
         "tags": [
@@ -15143,6 +15217,7 @@
           "account_disabled",
           "account_enabled",
           "account_exported",
+          "backup_downloaded",
           "instance_set_up",
           "integration_changed",
           "item_deleted",

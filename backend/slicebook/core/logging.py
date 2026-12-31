@@ -113,6 +113,11 @@ def configure_logging() -> None:
     )
 
 
+def log_apart() -> None:
+    """For a command: its output is its answer, which a script reads."""
+    structlog.configure(logger_factory=structlog.PrintLoggerFactory(sys.stderr))
+
+
 def set_level(level: Level) -> None:
     """Choose how much is written, at once."""
     logging.getLogger("slicebook").setLevel(level.number)

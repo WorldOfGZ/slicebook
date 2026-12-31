@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n';
 import { useAction } from '@/api/action';
 import { api, type Backups, type LibraryCheck, unwrap } from '@/api/client';
 import { changeSettings } from '@/api/settings';
+import { saveFile } from '@/browser';
 import HelpTip from '@/components/HelpTip.vue';
 import UiButton from '@/components/UiButton.vue';
 import UiNotice from '@/components/UiNotice.vue';
@@ -67,6 +68,14 @@ async function copy(): Promise<void> {
     backups.value = await unwrap(api.POST('/api/v1/backups'));
   });
 }
+/** In the page rather than by an address: the server asks for the password first, and says why it refuses. */
+const taking = useAction();
+async function take(name: string): Promise<void> {
+  await taking.run(async () => {
+    const params = { path: { name } };
+    saveFile(name, await unwrap(api.POST('/api/v1/backups/{name}/download', { params, parseAs: 'blob' })));
+  });
+}
 /** A switch applies at once, without a window. */
 async function switchDaily(on: boolean): Promise<void> {
   copied.value = false;
@@ -91,12 +100,8 @@ const stop = () => checking.run(async () => follow(await unwrap(api.DELETE('/api
         <template #help><HelpTip topic="backup" :subject="t('backup.daily')" /></template>
         <UiStatus v-if="copied" kind="success">{{ t('backup.done') }}</UiStatus>
         <UiStatus v-else-if="backups.problem" kind="danger">{{ t('backup.failed') }} {{ t(`errors.${backups.problem}`) }}</UiStatus>
-        <template v-if="last">
-          {{ t('backup.last', { date: moment(last.made_at), size: size(last.size) }) }}
-          {{ t('backup.kept', backups.copies.length) }}
-        </template>
-        <template v-else>{{ t('backup.none') }}</template>
-        <template v-if="last && !backups.daily">{{ ' ' }}{{ t('backup.going') }}</template>
+        {{ last ? t('backup.kept', backups.copies.length) : t('backup.none') }}
+        <template v-if="last && !backups.daily">{{ t('backup.going') }}</template>
         <template #actions>
           <UiSwitch
             :model-value="backups.daily"
@@ -105,6 +110,16 @@ const stop = () => checking.run(async () => follow(await unwrap(api.DELETE('/api
             @update:model-value="switchDaily"
           />
         </template>
+      </UiSetting>
+      <UiSetting
+        v-if="last"
+        :name="t('backup.latest')"
+        :action="t('common.download')"
+        :busy="taking.busy.value"
+        :error="taking.error.value"
+        @act="take(last.name)"
+      >
+        {{ t('backup.last', { date: moment(last.made_at), size: size(last.size) }) }} {{ t('backup.precious') }}
       </UiSetting>
     </UiSection>
 

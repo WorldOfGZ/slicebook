@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { gunzipSync } from 'node:zlib';
 
 import type { Page } from '@playwright/test';
 
@@ -184,6 +186,13 @@ test.describe('the owner', () => {
     await page.getByRole('button', { name: 'Copy now' }).click();
     await expect(page.getByText('Copied.')).toBeVisible();
     await expect(page.getByText(/kept in data\/backups\/daily/)).toBeVisible();
+    const saved = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download: Last copy' }).click();
+    const copy = await saved;
+    expect(copy.suggestedFilename()).toMatch(/^slicebook-\d{8}-\d{6}\.tar\.gz$/);
+    // Unpacked: the header of a database, and the name of its key.
+    const content = gunzipSync(await readFile(await copy.path())).toString('latin1');
+    expect(['SQLite format 3', 'secret.key'].filter((one) => !content.includes(one))).toEqual([]);
     await page.getByRole('button', { name: 'Check now' }).click();
     // Another test may be asking for the same thing: whoever comes second follows the first.
     await expect(page.getByText(/^Checked on/)).toBeVisible({ timeout: 30_000 });

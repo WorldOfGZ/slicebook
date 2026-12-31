@@ -22,13 +22,25 @@ rsync -a library data/backups/daily /mnt/other-disk/slicebook/
 The copy holds everything about people, keys included: encrypt it if it leaves your home.
 
 **Settings > Backup** says when the last copy was made, and why one could not be: the disk is too full, for example. **Copy now** makes one
-at once, before you try something. A script can ask for it, and gets its path:
+at once, before you try something. A script can ask for it, and gets its path and nothing else:
 
 ```bash
 docker exec slicebook python -m slicebook backup
 ```
 
 ![The page of the copies: the date of the last one, and the check of the library](images/settings-backup.webp)
+
+## Take a copy with your browser
+
+**Download**, next to **Last copy** in **Settings > Backup**, saves the last copy of the database on the device that you are using. It is handy when
+the folders of the server are hard to reach, and before you change something important. **Copy now** first, if you want what was done today.
+
+- Your password is asked again, unless you typed it less than 15 minutes ago, and the activity log says who took the copy.
+- Whoever has this file can read everything in it, with the key that protects it. Keep it in a safe place, and delete it when it is of no use any more.
+- Over plain HTTP, it crosses your network without encryption. Do it at home, or over HTTPS.
+- Your files are not in it. Copy `library` as well, or [export](library.md#export-a-project) the projects that matter most.
+
+It does not replace a copy made every day by a tool: nobody thinks of it every day.
 
 ## Get it back
 

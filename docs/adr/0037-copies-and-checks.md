@@ -2,7 +2,8 @@
 
 Accepted, 2026-12-24. Completes [ADR 0003](0003-local-sqlite.md), [ADR 0009](0009-settings-in-the-interface.md) and
 [ADR 0010](0010-immutable-versions.md). Completed by [ADR 0051](0051-rights-are-checked-again.md),
-[ADR 0052](0052-nothing-crosses-from-one-project-to-another.md) and [ADR 0055](0055-files-that-say-less.md).
+[ADR 0052](0052-nothing-crosses-from-one-project-to-another.md), [ADR 0055](0055-files-that-say-less.md) and
+[ADR 0057](0057-a-copy-in-the-browser.md).
 
 ## Context
 
@@ -48,6 +49,7 @@ can copy them, but a disk that fails or a file deleted by hand says nothing, and
 
 - **Send the copies to another machine**: a protocol, a password and a failure to handle for each kind of storage. Tools that do only that
   exist, and work better.
-- **A download button**: the accounts and their keys would be one stolen session away.
+- **A download button**: the accounts and their keys would be one stolen session away. There is one since
+  [ADR 0057](0057-a-copy-in-the-browser.md), once the password is typed again.
 - **Check the library every month by itself**: a disk that spins for a night, without anybody knowing why.
 - **Give the file back from another version of the same content**: rare, and a repair that nobody asked for hides a dying disk.

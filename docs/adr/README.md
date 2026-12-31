@@ -47,7 +47,7 @@ says "Completed by".
 | [0034](0034-files-that-wait.md) | A file can wait for its project | [0052](0052-nothing-crosses-from-one-project-to-another.md) | [Files without a project](../projects.md#files-without-a-project) |
 | [0035](0035-a-complete-object.md) | A complete object is counted from its files | [0038](0038-what-failed-on-a-plate.md), [0039](0039-several-objects-at-once.md), [0041](0041-one-plate-for-two-printers.md), [0048](0048-one-list-of-supplies.md) | [The parts list](../projects.md#the-parts-list) |
 | [0036](0036-old-notes.md) | A note keeps what it said before | | [Notes](../projects.md#notes-photos-and-links) |
-| [0037](0037-copies-and-checks.md) | The database is copied every day, and the library checked on demand | [0051](0051-rights-are-checked-again.md), [0052](0052-nothing-crosses-from-one-project-to-another.md), [0055](0055-files-that-say-less.md) | [Back up](../backup.md) |
+| [0037](0037-copies-and-checks.md) | The database is copied every day, and the library checked on demand | [0051](0051-rights-are-checked-again.md), [0052](0052-nothing-crosses-from-one-project-to-another.md), [0055](0055-files-that-say-less.md), [0057](0057-a-copy-in-the-browser.md) | [Back up](../backup.md) |
 | [0038](0038-what-failed-on-a-plate.md) | A plate says what failed on it, and the prints what an object came to | [0039](0039-several-objects-at-once.md), [0040](0040-a-complete-object-without-a-cost.md), [0041](0041-one-plate-for-two-printers.md), [0056](0056-binary-movements.md) | [When a part of the plate failed](../printing.md#when-a-part-of-the-plate-failed) |
 | [0039](0039-several-objects-at-once.md) | One print can make several objects | | [The parts list](../projects.md#the-parts-list) |
 | [0040](0040-a-complete-object-without-a-cost.md) | A complete object needs neither a cost nor a sliced file for each part | | [The parts list](../projects.md#the-parts-list) |
@@ -61,9 +61,10 @@ says "Completed by".
 | [0048](0048-one-list-of-supplies.md) | What is bought is one list for all projects | [0052](0052-nothing-crosses-from-one-project-to-another.md) | [Supplies](../projects.md#supplies) |
 | [0049](0049-a-sheet-to-build-from.md) | A sheet holds what is ticked, and never who ticked it | | [The build sheet](../projects.md#the-build-sheet) |
 | [0050](0050-what-comes-from-outside-is-bounded.md) | What comes from outside has a size, a duration and a range | | [Limits](../reference.md#limits) |
-| [0051](0051-rights-are-checked-again.md) | A right is checked again when its turn comes | | [Security](../../SECURITY.md) |
+| [0051](0051-rights-are-checked-again.md) | A right is checked again when its turn comes | [0057](0057-a-copy-in-the-browser.md) | [Security](../../SECURITY.md) |
 | [0052](0052-nothing-crosses-from-one-project-to-another.md) | Nothing goes from one project to another without a word | | [Files without a project](../projects.md#files-without-a-project) |
 | [0053](0053-done-by-hand.md) | What is done by hand on an object is told, and never shown as printed when it is not | [0054](0054-files-of-cura.md), [0056](0056-binary-movements.md) | [Print settings](../projects.md#print-settings) |
 | [0054](0054-files-of-cura.md) | The settings of Cura are worked out, and what its G-code leaves out stays unknown | | [Files of Cura](../projects.md#files-of-cura) |
 | [0055](0055-files-that-say-less.md) | A file that says less after an update is reported | | [After an update](../update.md#after-an-update) |
 | [0056](0056-binary-movements.md) | The movements of a binary G-code are read, and packed again when they name someone | | [Print settings](../projects.md#print-settings) |
+| [0057](0057-a-copy-in-the-browser.md) | A copy of the database can be downloaded, with the password typed again | | [Take a copy with your browser](../backup.md#take-a-copy-with-your-browser) |

@@ -63,6 +63,7 @@
       "account_disabled": "Compte désactivé",
       "account_enabled": "Compte réactivé",
       "account_exported": "Données d'un compte téléchargées",
+      "backup_downloaded": "Copie de la base de données téléchargée",
       "instance_set_up": "Slicebook installé",
       "integration_changed": "Intégration modifiée",
       "item_deleted": "Élément mis à la corbeille",
@@ -229,9 +230,11 @@
     "failed": "La dernière copie n'a pas pu être faite.",
     "going": "Elles sont supprimées après 30 jours.",
     "kept": "Une est gardée dans data/backups/daily. | {n} sont gardées dans data/backups/daily.",
-    "last": "La dernière : {date}, {size}.",
+    "last": "{date}, {size}.",
+    "latest": "Dernière copie",
     "none": "Aucune copie pour l'instant.",
     "now": "Copier maintenant",
+    "precious": "Qui l'a peut tout lire : gardez-la en lieu sûr.",
     "switch": "Copier la base de données chaque jour",
     "text": "Les comptes, les projets, les notes et les réglages, avec la clé qui les protège. Vos fichiers n'y sont pas : copiez aussi la bibliothèque, et gardez les deux sur une autre machine.",
     "title": "Copie de la base de données"
@@ -331,7 +334,7 @@
   },
   "confirm": {
     "submit": "Continuer",
-    "text": "Votre mot de passe est redemandé avant de donner un accès à quelqu'un ou à un script.",
+    "text": "Votre mot de passe est redemandé avant de donner un accès à quelqu'un ou à un script, ou une copie de la base de données.",
     "title": "Est-ce bien vous ?"
   },
   "cost": {
