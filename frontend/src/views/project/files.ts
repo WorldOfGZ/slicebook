@@ -115,6 +115,16 @@ export function find(project: Project, fileId: string, number: number): Chosen |
   return file && version && { file, version };
 }
 
+/** What a print was made of, while it is there. */
+export const printed = (project: Project, { version }: Print): Chosen | undefined =>
+  version ? find(project, version.file_id, version.number) : undefined;
+
+/** The picture of it: its plate, or else the version. */
+export function objectOf(project: Project, print: Print): ObjectPicture | undefined {
+  const of = printed(project, print);
+  return of && (pictureOf(of, print.plate ?? undefined) ?? pictureOf(of));
+}
+
 /** Names a version in a list to choose from. */
 export const keyOf = ({ file, version }: Chosen) => `${file.id}/${version.number}`;
 

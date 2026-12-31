@@ -187,6 +187,38 @@ async function takePlate(album: Album, page: Page, api: Api): Promise<void> {
   await album.take(page, 'partial', await around(dialog(page)));
 }
 
+/** What an arm that came off the plate took to come out well. */
+const TRIES = [
+  { day: 14, minutes: 6, settings: { brim_type: 'no_brim', brim_width: 0, wall_loops: 2, textured_plate_temp: 60 }, notes: 'A corner lifted from the first layers.' },
+  { day: 16, minutes: 12, settings: { brim_type: 'no_brim', brim_width: 0 }, notes: 'Better, but it came off in the end.' },
+  { day: 19, minutes: 18, settings: {}, notes: 'Solid. Like this from now on.' },
+];
+async function takeTries(album: Album, page: Page, api: Api): Promise<void> {
+  const { id } = await api.call<{ id: string }>('POST', '/projects', { title: 'Rail arm' });
+  const last = readFileSync(join(ROOT, 'docs/examples/library/camera-mount/arm.gcode/v001_arm.gcode'), 'utf8');
+  await page.setViewportSize({ width: 1280, height: 1100 });
+  await page.goto(`${ADDRESS}/projects/${id}`);
+  for (const [at, { minutes, settings }] of TRIES.entries()) {
+    const text = Object.entries(settings).reduce((all, [name, value]) => all.replace(new RegExp(`^; ${name} = .*$`, 'm'), `; ${name} = ${value}`), last);
+    await button(page, at ? 'Add a version' : 'Add files').first().click();
+    const buffer = Buffer.from(text.replace('2h 18m 0s', `2h ${minutes}m 0s`));
+    await dialog(page).getByLabel('Choose', { exact: true }).setInputFiles({ name: 'arm.gcode', mimeType: 'text/plain', buffer });
+    await button(dialog(page), 'Send').click();
+    await expect(page.getByText(`2 h ${String(minutes).padStart(2, '0')} min`).first()).toBeVisible({ timeout: 20_000 });
+  }
+  const [arm] = (await api.call<Project>('GET', `/projects/${id}`)).files;
+  for (const [at, { day, notes }] of TRIES.entries()) {
+    await api.call('POST', `/projects/${id}/prints`, {
+      ...(at < 2 ? { result: 'failed', cause: 'adhesion' } : { result: 'success' }), version: { file_id: arm?.id, number: at + 1 },
+      printer: 'Workshop printer', printed_at: `2026-12-${day}T16:20:00Z`, notes,
+    });
+  }
+  await page.reload();
+  await button(page, 'Good in 3 tries').click();
+  await expect(dialog(page).getByText('All the others are the same.')).toHaveCount(2);
+  await album.take(page, 'tries', await around(dialog(page)));
+}
+
 /** What is left to do for two of them, on screen and on paper. */
 async function takeSheet(album: Album, page: Page, id: string): Promise<void> {
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -442,4 +474,5 @@ test('the pictures of the documentation', async ({ browser }) => {
   // The last ones: their projects would be in the other pictures.
   await takePlate(album, page, api);
   await takeYear(album, page, api);
+  await takeTries(album, page, api);
 });

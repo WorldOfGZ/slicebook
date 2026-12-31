@@ -6,6 +6,7 @@ import type { ObjectPicture, Print, PrintInProject } from '@/api/client';
 import { useDates, useMeasures } from '@/i18n/format';
 
 import CostLink from './CostLink.vue';
+import PrintPhotos from './PrintPhotos.vue';
 import PrintResult from './PrintResult.vue';
 import ProjectPicture from './ProjectPicture.vue';
 import UiButton from './UiButton.vue';
@@ -89,20 +90,7 @@ const title = (print: Print) => fileOf(print) || t(`prints.${print.result}`);
         {{ `${spool.name}, ${grams(spool.grams)}` }}
       </span>
       <span v-if="print.notes" class="notes">{{ print.notes }}</span>
-      <span v-if="print.photos.length" class="photos">
-        <a
-          v-for="photo in print.photos"
-          :key="photo"
-          :href="`/api/v1/projects/${project_id}/photos/${photo}/content`"
-          target="_blank"
-        >
-          <img
-            :src="`/api/v1/projects/${project_id}/photos/${photo}/preview`"
-            :alt="t('prints.photo_of', { title: title(print) })"
-            loading="lazy"
-          />
-        </a>
-      </span>
+      <PrintPhotos :project-id="project_id" :print="print" :title="title(print)" />
     </template>
     <template v-if="editable" #actions="{ row: { print, editable: allowed } }">
       <UiButton
@@ -139,20 +127,5 @@ strong {
 
 .notes {
   white-space: pre-line;
-}
-
-.photos {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-top: var(--space-1);
-}
-
-.photos img {
-  display: block;
-  width: 5rem;
-  height: 5rem;
-  border-radius: var(--radius-sm);
-  object-fit: cover;
 }
 </style>

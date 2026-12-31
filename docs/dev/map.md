@@ -67,6 +67,7 @@ browser -> frontend/src (views, components) -> /api/v1 -> backend/slicebook/api/
 | --- | --- | --- | --- | --- |
 | Print journal | [Write a print down](../printing.md#write-a-print-down) | [PrintDialog](../../frontend/src/views/project/PrintDialog.vue) | [prints](../../backend/slicebook/services/prints.py) | [0012](../adr/0012-optional-print-journal.md) |
 | What failed on a plate | [When a part of the plate failed](../printing.md#when-a-part-of-the-plate-failed) | [WhatFailed](../../frontend/src/views/project/WhatFailed.vue) | [made](../../backend/slicebook/services/made.py) | [0038](../adr/0038-what-failed-on-a-plate.md) |
+| The tries before a good print | [From the first try to the good one](../printing.md#from-the-first-try-to-the-good-one) | [tries](../../frontend/src/views/project/tries.ts), [TriesDialog](../../frontend/src/views/project/TriesDialog.vue) | [comparison](../../backend/slicebook/services/comparison.py) | |
 | Print again | [Print again](../printing.md#print-again) | [ReprintDialog](../../frontend/src/views/project/ReprintDialog.vue) | [worked](../../backend/slicebook/services/worked.py) | |
 | Labels | [A label on a box or an object](../printing.md#a-label-on-a-box-or-an-object) | [label](../../frontend/src/label.ts) | | [0046](../adr/0046-labels.md) |
 | What to print next | [What to print next](../printing.md#what-to-print-next) | [PlannedPrints](../../frontend/src/views/PlannedPrints.vue) | [planned](../../backend/slicebook/services/planned.py) | [0045](../adr/0045-what-to-print-next.md) |

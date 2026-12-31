@@ -211,6 +211,9 @@ Everything else is grey. The yellow is the application's own: it does not follow
 - A file that was printed says it in a card above its details: how it went, what was measured, how far that is from what the
   slicer expected, and the way to the journal. The card only exists for those files. Chosen by the maintainer in December
   2026, among three.
+- What came before a good print is one more link in that card, with the number of tries. Its window hangs them on a thread in the order of time, a knot
+  each, in the colour of the word next to it. What changed stands between two knots, written as in a comparison. It never says which change made the
+  difference. Chosen by the maintainer in December 2026, among three.
 - What a slicer announces is always called expected. A difference that the numbers on screen do not show is not told, and a
   print that failed gives no number.
 - What failed on a plate is touched on a plan of it, seen from above. The list next to it has the same numbers. An object that failed is

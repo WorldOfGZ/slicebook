@@ -52,6 +52,24 @@ twice.
 It also works from the project of your slicer, the `.3mf`: leave the rest of the plate out, slice, print, then write the print down on that file and that
 plate. Slicebook takes it for the part that failed, unless the weight says that the whole plate was printed.
 
+## From the first try to the good one
+
+A corner lifts, you add a brim, you print again, and it holds. Months later, what did you change?
+
+Write the prints that fail down too, and send what you slice again as a [version](projects.md#versions) of the same file. Once a print comes out well,
+the card next to the details of the file says **Good in 3 tries**. It opens all of them in order, with what changed from each one to the next:
+
+- the [print settings](projects.md#print-settings), those that Slicebook has no word for included
+- what the file was made from, when you sliced another version of the object
+- the printer and the spool, when both prints say which ones.
+
+![The window of the tries: two prints that came off the plate, the good one, and the settings that changed in between](images/tries.webp)
+
+It says what changed, and not which of these changes made the difference: nobody can tell from the files. When you printed the same version again, it says that too.
+
+A partial print counts as a try that failed. The count starts again after each good print, and on a file with several plates, each plate has its own. Tries of
+two different files are never put together, even when both were made from the same object.
+
 ## Print again
 
 When a friend wants one too, months later, **Print again** on the page of a project holds all the answers in one window:

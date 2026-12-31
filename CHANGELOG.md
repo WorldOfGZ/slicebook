@@ -19,6 +19,8 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
   nobody knew.
 - **A `.bgcode` says as much as a `.gcode`**: its pauses and changes of colour, the supports that are really printed, and the weight of each object.
   Until now, only its settings were read. The files that are there are read again after the update.
+- **What did you change since the print that failed?** Next to a file that came out well after other tries, **Good in 3 tries** opens all of them in order,
+  with the settings, the printer and the spool that changed from one to the next.
 - The objects of a G-code that PrusaSlicer makes for the printers of Prusa have their weight, for a print that failed in part.
 
 ### Fixes

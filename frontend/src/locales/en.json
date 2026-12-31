@@ -1789,6 +1789,16 @@
     "title": "Trash",
     "version": "Version"
   },
+  "tries": {
+    "changed": "What changed",
+    "link": "Good in {n} tries",
+    "link_plate": "Plate {number}: good in {n} tries",
+    "same_all": "Nothing that was written down. The file is the same.",
+    "same_file": "The file is the same.",
+    "show_all": "Show all {n} tries",
+    "title": "From the first try to the good one",
+    "untold": "These versions do not tell their print settings."
+  },
   "two_step": {
     "by_hand": "Or type this key in the application",
     "code": "Code shown by the application",

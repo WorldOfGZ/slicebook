@@ -1789,6 +1789,16 @@
     "title": "Corbeille",
     "version": "Version"
   },
+  "tries": {
+    "changed": "Ce qui a changé",
+    "link": "Réussie en {n} essais",
+    "link_plate": "Plaque {number} : réussie en {n} essais",
+    "same_all": "Rien de ce qui a été noté. Le fichier est le même.",
+    "same_file": "Le fichier est le même.",
+    "show_all": "Afficher les {n} essais",
+    "title": "Du premier essai au bon",
+    "untold": "Ces versions ne disent pas leurs réglages d'impression."
+  },
   "two_step": {
     "by_hand": "Ou saisissez cette clé dans l'application",
     "code": "Code affiché par l'application",

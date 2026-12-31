@@ -2,12 +2,12 @@
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import type { ObjectPicture, Offer, Print, Project } from '@/api/client';
+import type { Offer, Print, Project } from '@/api/client';
 import PrintList from '@/components/PrintList.vue';
 import UiButton from '@/components/UiButton.vue';
 import UiSection from '@/components/UiSection.vue';
 
-import { type Chosen, pictureOf } from './files';
+import { type Chosen, objectOf } from './files';
 import PrintDialog from './PrintDialog.vue';
 import PrintEditor from './PrintEditor.vue';
 import SpentCard from './SpentCard.vue';
@@ -28,15 +28,8 @@ const emit = defineEmits<{ changed: []; complete: [] }>();
 const { t } = useI18n();
 
 const edited = ref<Print>();
-/** What was printed, while it is there: its plate, or else the version. */
-function objectOf({ version: printed, plate }: Print): ObjectPicture | undefined {
-  const file = props.project.files.find(({ id }) => id === printed?.file_id);
-  const version = file?.versions.find(({ number }) => number === printed?.number);
-  if (!file || !version) return undefined;
-  return pictureOf({ file, version }, plate ?? undefined) ?? pictureOf({ file, version });
-}
 const prints = computed(() =>
-  [...props.project.prints].reverse().map((print) => ({ project_id: props.project.id, object: objectOf(print), print })),
+  [...props.project.prints].reverse().map((print) => ({ project_id: props.project.id, object: objectOf(props.project, print), print })),
 );
 /** Files that were sliced without pictures would only give one empty plate under the other. */
 const pictured = computed(() => prints.value.some(({ object }) => object));

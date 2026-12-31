@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n';
 import { api, type Comparison, type Details, type SettingChange, unwrap } from '@/api/client';
 import FileName from '@/components/FileName.vue';
 
+import ChangeList from './ChangeList.vue';
 import { useSlicing } from './slicing';
 
 /** The settings that are not the same in two versions of a file, and only those. */
@@ -15,6 +16,8 @@ const props = defineProps<{
   since: number;
   details: Details;
   previous: Details;
+  /** Among other changes, which have a title already. */
+  bare?: boolean;
 }>();
 const { t } = useI18n();
 const { changes, between } = useSlicing();
@@ -64,14 +67,9 @@ const conclusion = computed(() => {
 </script>
 
 <template>
-  <section class="changes" :aria-label="t('slicing.changes')">
-    <h3 v-if="rows.length || count">{{ t('slicing.changes') }}</h3>
-    <dl v-if="rows.length">
-      <div v-for="{ subject, name, now, before } in rows" :key="subject">
-        <dt>{{ name }}</dt>
-        <dd><span class="old">{{ before }}</span>{{ ' ' }}<span aria-hidden="true">{{ t('files.arrow') }}</span>{{ ' ' }}{{ now }}</dd>
-      </div>
-    </dl>
+  <component :is="bare ? 'div' : 'section'" class="changes" :aria-label="bare ? undefined : t('slicing.changes')">
+    <h3 v-if="!bare && (rows.length || count)">{{ t('slicing.changes') }}</h3>
+    <ChangeList :rows="rows" />
     <details v-if="count" :open="!rows.length">
       <summary>{{ t(rows.length ? 'slicing.more_changes' : 'slicing.only_others', count) }}</summary>
       <dl>
@@ -84,7 +82,7 @@ const conclusion = computed(() => {
       <p v-if="compared?.more">{{ t('slicing.more_left', { n: compared.more }) }}</p>
     </details>
     <p class="muted" role="status">{{ conclusion }}</p>
-  </section>
+  </component>
 </template>
 
 <style scoped>
