@@ -35,6 +35,7 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - In a project of Cura, a block that keeps supports away was drawn with the object.
 - A project of Cura downloaded from a public link lost what was painted on its objects: the supports that you had painted were not printed.
 - Supports that are only on some objects of a file show as **Yes**, with their number, and as a change between two versions. The page said **No**.
+- After an import that deletes its originals, the page could go on showing a folder that was gone, or files as missing from it.
 
 ### Breaking changes
 

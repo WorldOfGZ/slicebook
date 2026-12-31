@@ -11,7 +11,7 @@ import uuid
 from collections import defaultdict
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import suppress
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
@@ -378,20 +378,26 @@ def _readable(name: str) -> str:
 
 def _glimpse(folder: Path) -> Candidate | None:
     """A folder that may be going away: people tidy, and an import removes what it took."""
+    # As it was before the folder is read. Once it is over nobody asks again, so what is told with
+    # it must be what it left.
+    known = _jobs.get(folder.name)
+    job = replace(known) if known else None
+    under_way = job is not None and job.state in _UNDER_WAY
     try:
-        return _describe(folder)
+        found = _describe(folder, job)
     except OSError as exc:
-        job = _jobs.get(folder.name)
-        if job and job.state in _UNDER_WAY:
+        if under_way:
             return Candidate(
                 folder.name, _title(folder.name), {}, 0, 0, 0, exported=False, missing=[], job=job
             )
         if isinstance(exc, FileNotFoundError):
             return None
         raise
+    # One that is gone reads as an empty one.
+    return found if under_way or folder.is_dir() else None
 
 
-def _describe(folder: Path) -> Candidate:
+def _describe(folder: Path, job: Job | None) -> Candidate:
     plan = _plan(folder)
     return Candidate(
         name=folder.name,
@@ -402,7 +408,7 @@ def _describe(folder: Path) -> Candidate:
         size=sum(path.stat().st_size for path in plan.paths),
         exported=plan.newer or plan.manifest is not None,
         missing=plan.missing,
-        job=_jobs.get(folder.name),
+        job=job,
         newer=plan.newer,
         beyond=plan.beyond,
     )
@@ -589,10 +595,11 @@ def _run(job: Job, user_id: uuid.UUID, folder: Path, title: str, remove: bool) -
             )
         except AppError as exc:
             logger.warning("import failed", code=exc.code.value)
-            job.state, job.error = State.FAILED, exc.code
+            # The state comes last: someone may be reading them.
+            job.error, job.state = exc.code, State.FAILED
         except Exception as exc:
             logger.error("import failed", error=type(exc).__name__, exc_info=exc)
-            job.state, job.error = State.FAILED, ErrorCode.INTERNAL
+            job.error, job.state = ErrorCode.INTERNAL, State.FAILED
 
 
 def _import(  # noqa: PLR0913 - what was asked
