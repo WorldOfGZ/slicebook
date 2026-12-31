@@ -114,7 +114,7 @@ const picture = computed(() => {
   return own ?? madeOf(props.project, props.chosen).flatMap((one) => pictureOf(one) ?? [])[0];
 });
 
-const settings = computed(() => (details.value ? reminders(details.value) : []));
+const settings = computed(() => (details.value ? reminders(details.value, plate.value) : []));
 const time = computed(() => {
   const measured = last.value?.result === 'success' && last.value.seconds;
   if (measured) return t('reprint.time_last', { time: duration(measured) });

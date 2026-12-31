@@ -283,6 +283,33 @@ describe('3MF', () => {
     expect(colorsOf(mesh.colors)).toEqual(['0000ff', '00ff00', 'ff0000']);
   });
 
+  it('draws an object that was painted in Cura in its own colour', () => {
+    // The picture that goes around it holds numbers and no colour, and it is not looked at.
+    const painted = solid('1').replaceAll('<triangle ', '<triangle pid="3" p1="0" p2="1" p3="2" ');
+    const about = '<m:texture2d id="2" path="3D/Textures/1.png"/><m:texture2dgroup id="3" texid="2"><m:tex2coord u="0" v="0"/></m:texture2dgroup>';
+    const show = (inside: string) =>
+      readThreeMf(pack({ '3D/3dmodel.model': `<model><resources>${inside}</resources><build><item objectid="1"/></build></model>` }));
+    expect(show(about + painted)).toEqual(show(solid('1')));
+  });
+
+  it('leaves out what Cura puts there to change the others', () => {
+    const about = (kind: string, value = 'True') =>
+      `<metadatagroup><metadata name="cura:drop_to_buildplate">True</metadata><metadata name="cura:${kind}">${value}</metadata></metadatagroup>`;
+    const inside = (id: string, more: string) => solid(id).replace(/<object[^>]*>/, (start) => `${start}${more}`);
+    const model = [
+      inside('1', about('infill_sparse_density', '80')), inside('2', about('anti_overhang_mesh')), inside('3', about('support_mesh')),
+      inside('4', about('anti_overhang_mesh', 'False')),
+      '<object id="5"><components><component objectid="1"/><component objectid="2"/></components></object>',
+    ].join('');
+    const show = (...items: number[]) =>
+      readThreeMf(pack({ '3D/3dmodel.model': `<model><resources>${model}</resources><build>${items.map((id) => `<item objectid="${id}"/>`).join('')}</build></model>` })).positions.length;
+    const one = show(1);
+    expect(one).toBeGreaterThan(0);
+    expect(show(5)).toBe(one);
+    expect(show(3)).toBe(0);
+    expect(show(4, 1, 2, 3)).toBe(2 * one);
+  });
+
   it('shows one plate at a time', () => {
     const second = readThreeMf(pack(project), 2);
     expect(rounded(second.positions)).toEqual([300, 0, 0, 301, 0, 0, 300, 1, 0]);

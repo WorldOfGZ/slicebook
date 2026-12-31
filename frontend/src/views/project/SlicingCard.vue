@@ -19,7 +19,13 @@ const { essentials } = useSlicing();
 const open = ref(false);
 const tiles = computed(() => essentials(props.details));
 /** The four of them are then not true everywhere. */
-const own = computed(() => props.details.slicing?.objects.flatMap(({ names }) => names).length ?? 0);
+const own = computed(() => {
+  const all = props.details.slicing?.objects ?? [];
+  const whole = all.filter(({ top }) => !top).flatMap(({ names }) => names);
+  // One that also has some for a part of its height is still one.
+  const partly = new Set(all.filter(({ top }) => top).flatMap(({ names }) => names));
+  return whole.length + [...partly].filter((name) => !whole.includes(name)).length;
+});
 </script>
 
 <template>

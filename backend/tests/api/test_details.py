@@ -585,7 +585,36 @@ def test_files_without_known_settings_are_not_compared(
     """Nothing is said to be the same when nobody could look."""
     _, path = _two_plates(admin, content, content + b"\n", name)
     answer = admin.send("GET", f"{path}?since=1")
-    assert answer.json() == {"comparable": False, "changes": [], "more": 0}
+    assert answer.json() == {"comparable": False, "partial": False, "changes": [], "more": 0}
+
+
+def test_a_ufp_of_cura_has_a_picture_and_settings(admin: Browser) -> None:
+    """What it says of its settings is compared with those of the next version."""
+    before = (FIXTURES / "cura-5.14.1.ufp").read_bytes()
+    now = (FIXTURES / "cura-5.14.1-two-extruders.ufp").read_bytes()
+    project, path = _two_plates(admin, now, before, "plate.ufp")
+    version = _read(admin, project)
+    assert version["analysis"] == "done"
+    (plate,) = version["details"]["plates"]
+    assert (plate["picture"], plate["grams"], plate["seconds"]) == (True, 5.89, 2121)
+    picture_of = path.replace("/settings", "/picture?plate=1")
+    assert admin.send_raw(picture_of).headers["Content-Type"] == "image/webp"
+    found = admin.send("GET", f"{path}?since=1").json()
+    assert (found["comparable"], found["partial"]) == (True, False)
+    changed = {one["name"]: (one["before"], one["after"]) for one in found["changes"]}
+    assert changed["infill_sparse_density"] == ("35", "30")
+
+
+def test_two_gcodes_of_cura_only_say_what_was_changed(admin: Browser) -> None:
+    """Whoever asks is told so: an empty value is that of the profile."""
+    before = (FIXTURES / "cura-5.14.1-raft.gcode").read_bytes()
+    now = (FIXTURES / "cura-5.14.1.gcode").read_bytes()
+    _, path = _two_plates(admin, now, before, "plate.gcode")
+    found = admin.send("GET", f"{path}?since=1").json()
+    assert (found["comparable"], found["partial"]) == (True, True)
+    changed = {one["name"]: (one["before"], one["after"]) for one in found["changes"]}
+    assert changed["infill_sparse_density"] == ("", "35")
+    assert changed["magic_fuzzy_skin_enabled"] == ("True", "")
 
 
 @pytest.mark.parametrize("content", [b"", b"not a picture", picture((1700, 10), "PNG")])

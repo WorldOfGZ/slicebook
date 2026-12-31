@@ -134,8 +134,8 @@ that program.
 
 ### Why are the settings of my print not shown?
 
-They are read in the files of OrcaSlicer, Bambu Studio, Snapmaker Orca, PrusaSlicer and those made from them. A G-code of Cura only gives the height of
-its layers. See [Print settings](projects.md#print-settings).
+They are read in the files of OrcaSlicer, Bambu Studio, Snapmaker Orca, PrusaSlicer, Cura and those made from them. A G-code of Cura only holds the
+settings that were changed from the profile: send its project to have all of them. See [Files of Cura](projects.md#files-of-cura).
 
 ## Printers and prints
 

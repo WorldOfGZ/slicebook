@@ -2,12 +2,15 @@
 
 import time
 from collections.abc import Callable, Iterator
+from pathlib import Path
 from typing import Any
 
 import pytest
 from conftest import Browser
 from integrations.spoolman import GALAXY, ORANGE, FakeSpoolman, fake_spoolman
 from library import add_version, new_project, plate_of, reload
+
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 
 
 @pytest.fixture(autouse=True)
@@ -44,7 +47,12 @@ def _file(  # noqa: PLR0913 - what a slicer says
         # Both of them are on the plate.
         content = content.replace(b"used [g] = 10", b"used [g] = 5, 5")
         content = content.replace(b"used [mm] = 1000", b"used [mm] = 500, 500")
-    file = add_version(admin, project, f"{name}.gcode", content + b"\n" + lines.encode()).json()
+    return _read(admin, project, f"{name}.gcode", content + b"\n" + lines.encode())
+
+
+def _read(admin: Browser, project: dict[str, Any], name: str, content: bytes) -> dict[str, Any]:
+    """A file, once it was read."""
+    file = add_version(admin, project, name, content).json()
     for _ in range(400):
         (found,) = (one for one in reload(admin, project)["files"] if one["id"] == file["id"])
         if found["versions"][0]["analysis"] == "done":
@@ -116,6 +124,27 @@ def test_good_prints_tell_the_settings_of_their_filament(admin: Browser) -> None
     # Not how someone writes it: it is the same material.
     assert _heats(_worked(admin, name, material.lower())) == [(245, 70, 2), (230, 0, 1)]
     assert _worked(admin, name, "ABS") == []
+
+
+@pytest.mark.parametrize("extension", ["gcode", "3mf", "ufp"])
+def test_the_files_of_cura_tell_it_too(admin: Browser, extension: str) -> None:
+    """Even a G-code, which has the temperatures in its commands."""
+    spool = _spool(admin)
+    project = new_project(admin)
+    content = (FIXTURES / f"cura-5.14.1.{extension}").read_bytes()
+    _print(admin, project, _read(admin, project, f"lid.{extension}", content), 1)
+    assert _heats(_worked(admin, spool["name"], spool["material"])) == [(215, 50, 1)]
+
+
+def test_a_gcode_of_cura_for_two_extruders_says_less_than_its_project(admin: Browser) -> None:
+    """It leaves out what nobody changed, and nothing says which nozzle has which temperature."""
+    spool = _spool(admin)
+    project = new_project(admin)
+    for day, extension in enumerate(("gcode", "3mf"), 1):
+        content = (FIXTURES / f"cura-5.14.1-two-extruders.{extension}").read_bytes()
+        _print(admin, project, _read(admin, project, f"tee.{extension}", content), day)
+        found = _heats(_worked(admin, spool["name"], spool["material"]))
+        assert found == ([] if extension == "gcode" else [(205, 60, 1)])
 
 
 def test_each_printer_has_its_own_temperatures(admin: Browser) -> None:

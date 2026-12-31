@@ -73,7 +73,8 @@ size accepted, 500 MB, can be changed in **Settings > Server**.
 **Add anyway**.
 
 Each plate shows its filaments, by their material and their colour. The 3MF of Bambu Studio, OrcaSlicer and Snapmaker Orca
-tell them before slicing too, painted ones included. What each one weighs is only known once the plate is sliced.
+tell them before slicing too, painted ones included. The project of [Cura](#files-of-cura) tells them as well.
+What each one weighs is only known once the plate is sliced.
 Its picture is the one that the slicer left in the file. Without it, a plate that is alone in its file shows the object, and the others stay empty.
 
 ![A G-code: the print that came of it, its time, its weight, its cost, its settings, and the version that it was made from](images/sliced-file.webp)
@@ -114,7 +115,8 @@ the object is meant for.
 ### Print settings
 
 A sliced file, or the project of a slicer, shows the height of its layers, its walls, its infill and its supports. **See all the
-settings** opens the others: the profile, the seam, the brim, the temperatures, the speeds and the filaments.
+settings** opens the others: the profile, the order of the objects, the seam, the brim, the gap to the supports, the temperatures, the
+speeds and the filaments.
 
 ![The settings of a print: its profile, and what was changed in it](images/print-settings.webp)
 
@@ -122,11 +124,50 @@ settings** opens the others: the profile, the seam, the brim, the temperatures, 
   it, so nothing is marked in its files.
 - A changed setting that Slicebook has no word for is listed under **Other settings that were changed**, with the name that the
   slicer gives it.
-- When some objects have settings of their own, the page says how many, and the window which ones. Supports that only some objects have
-  show as **Yes**, with their number. Supports that you paint are not compared from one version to the next.
+- When some objects have settings of their own, or a part of their height has, the page says how many, and the window which ones. Supports
+  that only some objects have show as **Yes**, with their number.
 
-They are read in the files of OrcaSlicer, Bambu Studio, Snapmaker Orca, PrusaSlicer and the slicers made from them. A G-code of
-Cura only gives the height of its layers. A 3MF that you save in PrusaSlicer has them too, before it is sliced.
+What you do by hand on an object is there too, and each version is compared with the one before:
+
+- **Supports added by hand** and **Supports kept away** name the objects where you painted them, or placed a volume that asks for them or
+  refuses them. Most slicers print none of them while supports are turned off, and the window says so. Cura prints those that you painted.
+- **Painted seam**, **Painted fuzzy skin** and **Variable layers** name their objects. **done in another way**, between two versions, means that
+  the same objects were painted again.
+- **During the print** gives the height of each pause, change of colour, change of filament and added G-code. **Print again** reminds you of
+  the first three.
+
+Once a file is sliced, **none printed** next to the supports means that they are turned on and that the plate has none: nothing hangs, or
+they wait for a place that you did not give.
+
+A G-code alone says less than a project: neither what you painted, nor the variable layers, and only the pauses and the changes that the
+slicer writes in it. Send the project, or the `.gcode.3mf` of OrcaSlicer and Bambu Studio, to have all of it. Slicebook then says nothing of
+what it does not know. In a `.bgcode`, pauses and printed supports are not read.
+
+They are read in the files of OrcaSlicer, Bambu Studio, Snapmaker Orca, PrusaSlicer, [Cura](#files-of-cura) and the slicers made from
+them. A 3MF that you save in PrusaSlicer or in Cura has them too, before it is sliced.
+
+### Files of Cura
+
+Cura does not write the same things in each of its files. Send the G-code to know how long a print takes, and the project to know how it was
+set.
+
+| | G-code | Project (`.3mf`) | `.ufp` |
+| --- | --- | --- | --- |
+| Settings | Only those that were changed from the profile | All | All |
+| Time and number of layers | Yes | No | Yes |
+| Weight | Only with the script "Display Info on LCD" of Cura | No | Yes |
+| Material of the filament | Only with the script "Display Info on LCD" of Cura | Yes, with its colour | Yes |
+| Picture of the plate | When Cura put one in it | Yes | Yes |
+| Settings of one object, supports kept away | No | Yes | No |
+| [Weight of each object](printing.md#when-a-part-of-the-plate-failed), for a print that failed in part | No | No | No |
+| Pauses and changes of colour | Yes | Yes, without a raft nor adaptive layers | Yes |
+
+- In a G-code, a setting that nobody changed is not written anywhere. Slicebook shows **-**, or leaves its line out, and guesses nothing. When supports are
+  printed, it says **Yes**, without their kind.
+- Between two versions of a G-code, **as the profile** stands for what one of them did not change.
+- What you paint in Cura is only in its project: supports, the seam, and the filaments, which show with those of the plate. Cura prints the supports that you
+  painted even when supports are turned off, so they count as **Yes**.
+- The angle of the supports is the one that the slicer shows. Cura counts it from the vertical, and the others from the bed.
 
 ## The parts list
 

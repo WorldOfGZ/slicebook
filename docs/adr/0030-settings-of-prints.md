@@ -1,6 +1,7 @@
 # 0030 - The settings of a print are read, compared, and shared without names
 
-Accepted, 2026-12-23. Completes [ADR 0011](0011-privacy-by-design.md).
+Accepted, 2026-12-23. Completes [ADR 0011](0011-privacy-by-design.md). Completed by [ADR 0053](0053-done-by-hand.md) and
+[ADR 0054](0054-files-of-cura.md).
 
 ## Context
 

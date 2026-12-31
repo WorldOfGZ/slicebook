@@ -5,17 +5,13 @@ each part, those that were painted on it, those of its supports, and those that 
 How much of each is not known before slicing, so nothing here has a weight.
 """
 
-import re
-from collections.abc import Collection, Iterator, Mapping
-from dataclasses import dataclass, field
-from zipfile import ZipFile
+from collections.abc import Collection, Mapping
 
 from slicebook.metadata import values
+from slicebook.metadata.by_hand import Item
 from slicebook.metadata.details import Filament
 from slicebook.metadata.settings import Settings, texts
 from slicebook.metadata.xml import Attributes, parse
-
-type Own = dict[str, str]
 
 # What a part can be without being printed: a hole, or a place with or without supports.
 _NOT_PRINTED = {"negative_part", "support_blocker", "support_enforcer", "precise_seam"}
@@ -31,27 +27,9 @@ _PLACES = (
 HEIGHTS = "Metadata/custom_gcode_per_layer.xml"
 _TOOL_CHANGE = "2"
 
-_CHUNK = 1024 * 1024
-_PAINT = b"paint_color="
-# The number of a painted filament goes on in the next digit, and once again.
-_MORE, _EVEN_MORE = 0b11, 0b1111
-# In the geometry: where an object starts, what it is made of, and a painted triangle.
-_MARK = re.compile(
-    rb'<object\s[^>]*?\bid="(\d+)"|<component\s([^>]*)|\bpaint_color="([0-9A-Fa-f]*)"'
-)
-_PATH, _TARGET = re.compile(rb'\bp:path="/?([^"]*)"'), re.compile(rb'\bobjectid="(\d+)"')
-
-
-@dataclass
-class Standing:
-    """An object of a project, with what is written about it and about each of its parts."""
-
-    own: Own = field(default_factory=dict[str, str])
-    parts: list[tuple[str, Own]] = field(default_factory=list[tuple[str, Own]])
-
 
 def used(
-    objects: Mapping[str, Standing], painted: Mapping[str, set[int]], settings: Settings
+    objects: Mapping[str, Item], painted: Mapping[str, set[int]], settings: Settings
 ) -> set[int]:
     """The numbers of the filaments that some objects print with, from 1."""
     found: set[int] = set()
@@ -60,7 +38,7 @@ def used(
     return found - {0}
 
 
-def _of_object(one: Standing, settings: Settings) -> set[int]:
+def _of_object(one: Item, settings: Settings) -> set[int]:
     def asked(key: str) -> int:
         return _number(one.own.get(key)) or _number(_first(settings, key))
 
@@ -108,67 +86,3 @@ def heights(content: bytes) -> dict[int, set[int]]:
 
     parse(content, start)
     return found
-
-
-def painted(archive: ZipFile, model: str) -> dict[str, set[int]]:
-    """The filaments that were painted on each object, by its number in the model."""
-    models = [name for name in archive.namelist() if name.endswith(".model")]
-    touched = {name for name in models if any(_PAINT in chunk for chunk in _chunks(archive, name))}
-    if not touched:
-        return {}
-    own: dict[tuple[str, str], set[int]] = {}
-    made: dict[str, list[tuple[str, str]]] = {}
-    for name in touched | {model}:
-        current = ""
-        for number, component, code in _marks(archive, name):
-            if number:
-                current = number.decode()
-            elif component:
-                path, target = _PATH.search(component), _TARGET.search(component)
-                if name == model and target:
-                    where = path[1].decode(errors="replace") if path else model
-                    made.setdefault(current, []).append((where, target[1].decode()))
-            elif code:
-                own.setdefault((name, current), set()).update(_leaves(code))
-    found = {number: set(numbers) for (name, number), numbers in own.items() if name == model}
-    for number, components in made.items():
-        for one in components:
-            found.setdefault(number, set()).update(own.get(one, ()))
-    return found
-
-
-def _leaves(code: bytes) -> Iterator[int]:
-    """The filaments of a painted triangle, cut or not: see TriangleSelector::deserialize."""
-    digits = (int(chr(digit), 16) for digit in reversed(code))
-    for digit in digits:
-        # A piece that is cut again says nothing by itself: its own pieces follow.
-        if digit & 0b11:
-            continue
-        number = digit >> 2
-        if number == _MORE:
-            more = next(digits, 0)
-            number = next(digits, 0) + 18 if more == _EVEN_MORE else more + 3
-        yield number
-
-
-def _chunks(archive: ZipFile, name: str) -> Iterator[bytes]:
-    """A file in pieces that overlap a little: what is looked for may be cut between two."""
-    kept = b""
-    with archive.open(name) as file:
-        while content := file.read(_CHUNK):
-            kept += content
-            yield kept
-            kept = kept[-len(_PAINT) :]
-
-
-def _marks(archive: ZipFile, name: str) -> Iterator[tuple[bytes, bytes, bytes]]:
-    rest = b""
-    with archive.open(name) as file:
-        while content := file.read(_CHUNK):
-            # The last mark may go on in the next piece.
-            whole, _, rest = (rest + content).rpartition(b"<")
-            rest = b"<" + rest
-            for mark in _MARK.finditer(whole):
-                yield mark[1] or b"", mark[2] or b"", mark[3] or b""
-    for mark in _MARK.finditer(rest):
-        yield mark[1] or b"", mark[2] or b"", mark[3] or b""

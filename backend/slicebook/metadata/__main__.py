@@ -14,7 +14,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from slicebook.metadata import bgcode, freecad, gcode, limit, pixels, solidworks, threemf
+from slicebook.metadata import bgcode, freecad, gcode, limit, pixels, solidworks, threemf, ufp
 from slicebook.metadata.details import MOST_PHOTOS
 
 # In pixels, for the longest side.
@@ -31,6 +31,7 @@ _READERS = {
     ".gcode": gcode.read,
     ".gco": gcode.read,
     ".bgcode": bgcode.read,
+    ".ufp": ufp.read,
     ".sldprt": solidworks.read,
     ".sldasm": solidworks.read,
     ".slddrw": solidworks.read,

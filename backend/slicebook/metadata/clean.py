@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import IO, Any, BinaryIO
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
-from slicebook.metadata import limit, profiles, threemf
+from slicebook.metadata import cura_painting, limit, profiles, threemf
 from slicebook.metadata.settings import LONGEST_NAME, NAMED, PRIVATE, Settings
 
 _BLOCK = 1024 * 1024
@@ -38,8 +38,10 @@ _SETTING = re.compile(rb"^(;\s*" + PRIVATE.encode() + rb"\s*=)(.*)$", re.IGNOREC
 # In the notes of a printer, what the profiles of PrusaSlicer look for to know which one it is.
 _PRINTER_NOTES = "printer_notes"
 _WORDS = re.compile(rb"PRINTER_[A-Z0-9_]+")
-# A profile of Cura, whole and with its name, which it writes at the end of a G-code.
-_CURA = re.compile(rb";SETTING_\d+ ")
+# A profile of Cura, whole and with its name, which it writes at the end of a G-code. Its script
+# "Display Info on LCD" writes that name too, and the one that someone gave to the printer.
+_CURA = re.compile(rb";(?:SETTING_\d+ |Custom Quality Name\s*+:)")
+_CURA_PRINTER = re.compile(rb"^(;TARGET_MACHINE\.NAME:(?:[^ ]| (?!/ ))*+) / .*$")
 _GENERATED = re.compile(rb"^(;\s*generated (?:by|with) .*?) (?:on|at) \d{4}-.*$", re.IGNORECASE)
 _KEY = re.compile(PRIVATE, re.IGNORECASE)
 _NAMED_KEY = re.compile(NAMED)
@@ -122,6 +124,7 @@ def _line(line: bytes, names: Names) -> bytes:
     end = line[len(body) :]
     # PrusaSlicer stops at once on a project whose empty settings have no space after the sign.
     cleaned = _GENERATED.sub(rb"\1", _SETTING.sub(lambda one: one[1] + b" " + _words(one), body))
+    cleaned = _CURA_PRINTER.sub(rb"\1", cleaned)
     return _renamed(_PLACED_LINE.sub(rb"\1", cleaned), names) + end
 
 
@@ -275,8 +278,30 @@ def _png(content: bytes) -> bytes:
         kind = content[at + 4 : at + 8]
         if kind in _PNG_PARTS:
             kept += content[at:end]
+        elif kind in {b"tEXt", b"zTXt"}:
+            kept += _painted(content[at + 8 : end - 4], packed=kind == b"zTXt")
         at = end
     return bytes(kept)
+
+
+def _painted(text: bytes, *, packed: bool) -> bytes:
+    """What says how to read the picture that someone painted on an object in Cura.
+
+    Without it, whoever opens the project loses the supports that were painted. It is written again
+    from what is understood of it, so nothing else goes through.
+    """
+    name, _, said = text.partition(b"\0")
+    if name.decode(errors="replace") != cura_painting.NOTE:
+        return b""
+    if packed:
+        with suppress(zlib.error):
+            # After a byte for the way it is packed.
+            said = zlib.decompressobj().decompress(said[1:], cura_painting.LONGEST_NOTE + 1)
+    uses = cura_painting.uses(said.decode(errors="replace"))
+    if not uses:
+        return b""
+    part = b"tEXt" + name + b"\0" + json.dumps(uses).encode()
+    return struct.pack(">I", len(part) - 4) + part + struct.pack(">I", zlib.crc32(part))
 
 
 _WEBP_PARTS = {b"VP8X", b"VP8 ", b"VP8L", b"ALPH", b"ANIM", b"ANMF", b"ICCP"}

@@ -3160,6 +3160,18 @@ export interface components {
             page: string;
         };
         /**
+         * ByHand
+         * @description What someone did on the objects themselves, in the slicer.
+         */
+        ByHand: {
+            /**
+             * Painted
+             * @default []
+             */
+            painted: components["schemas"]["Painted"][];
+            varied?: components["schemas"]["Varied"] | null;
+        };
+        /**
          * Capability
          * @description What an integration can do.
          * @enum {string}
@@ -3246,6 +3258,12 @@ export interface components {
              * @description False when two slicers have their own words
              */
             comparable: boolean;
+            /**
+             * Partial
+             * @description Both only say what was changed from a profile, which has the empty values
+             * @default false
+             */
+            partial: boolean;
             /**
              * Changes
              * @default []
@@ -3769,6 +3787,12 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /**
+         * HandKind
+         * @description What someone paints on an object in a slicer, or places on it.
+         * @enum {string}
+         */
+        HandKind: "supports" | "supports_ignored" | "supports_blocked" | "seam" | "fuzzy_skin";
         /**
          * Handover
          * @description Where a slicer can fetch a version.
@@ -4843,6 +4867,13 @@ export interface components {
             /** Names */
             names: string[];
             /**
+             * Bottom
+             * @description In mm, when it is only for a part of their height
+             */
+            bottom?: number | null;
+            /** Top */
+            top?: number | null;
+            /**
              * Settings
              * @description As the slicer writes them. Without a value, it is too long to be read
              */
@@ -4961,6 +4992,24 @@ export interface components {
              * Format: date-time
              */
             written_at: string;
+        };
+        /**
+         * Painted
+         * @description Something that was painted on some objects, or placed on them. No setting tells it.
+         */
+        Painted: {
+            /** @description Supports are ignored when they are turned off: the slicer prints none */
+            kind: components["schemas"]["HandKind"];
+            /**
+             * Names
+             * @description The objects
+             */
+            names: string[];
+            /**
+             * Mark
+             * @description Not the same once it is painted in another way
+             */
+            mark: string;
         };
         /**
          * PasswordChange
@@ -5216,6 +5265,16 @@ export interface components {
              * @default false
              */
             picture: boolean;
+            /**
+             * Supports
+             * @description Whether some are really printed, whatever the settings. Missing when the file is not sliced, or does not tell
+             */
+            supports?: boolean | null;
+            /**
+             * Stops
+             * @description From the lowest one. Missing when the file cannot tell
+             */
+            stops?: components["schemas"]["Stop"][] | null;
             /**
              * Pieces
              * @description Its objects one by one. Empty when the file is not sliced, or does not tell them apart
@@ -6144,6 +6203,13 @@ export interface components {
              */
             object?: string | null;
             /**
+             * Bottom
+             * @description In mm, when it is only for a part of its height
+             */
+            bottom?: number | null;
+            /** Top */
+            top?: number | null;
+            /**
              * Before
              * @description Missing when it is too long to be read
              */
@@ -6482,6 +6548,12 @@ export interface components {
          * @description How a file is sliced, in the same words whichever slicer wrote it.
          */
         Slicing: {
+            /**
+             * Partial
+             * @description The file only says what was changed from the profile, as a G-code of Cura
+             * @default false
+             */
+            partial: boolean;
             /** Profile */
             profile?: string | null;
             /**
@@ -6496,12 +6568,38 @@ export interface components {
             first_layer?: number | null;
             /** Seam */
             seam?: string | null;
+            /**
+             * Scarf
+             * @description A seam that starts and ends as a slope
+             * @default false
+             */
+            scarf: boolean;
+            /**
+             * Sequence
+             * @description layer, or object when they are printed one after the other
+             */
+            sequence?: string | null;
             /** Walls */
             walls?: number | null;
+            /**
+             * Wall Thickness
+             * @description In mm, when the file does not say how many walls there are
+             */
+            wall_thickness?: number | null;
+            /**
+             * Generator
+             * @description Of the walls: classic or arachne
+             */
+            generator?: string | null;
             /** Top Layers */
             top_layers?: number | null;
             /** Bottom Layers */
             bottom_layers?: number | null;
+            /**
+             * Shell Thickness
+             * @description The same for the top and the bottom
+             */
+            shell_thickness?: number | null;
             /**
              * Infill
              * @description From 0 to 100
@@ -6529,6 +6627,16 @@ export interface components {
              * @default false
              */
             supports_on_plate: boolean;
+            /**
+             * Support Gap
+             * @description Between the supports and what they hold, in mm
+             */
+            support_gap?: number | null;
+            /**
+             * Support Interface
+             * @description Dense layers at the top of the supports
+             */
+            support_interface?: number | null;
             /** Brim */
             brim?: string | null;
             /**
@@ -6543,10 +6651,20 @@ export interface components {
             raft?: number | null;
             /**
              * Extras
-             * @description ironing, fuzzy_skin or spiral, when they are on
+             * @description ironing, fuzzy_skin, spiral or adaptive_layers, when they are on
              * @default []
              */
             extras: string[];
+            /**
+             * Holes
+             * @description What the size of the holes is corrected by, in mm
+             */
+            holes?: number | null;
+            /**
+             * Outside
+             * @description The same for the outside
+             */
+            outside?: number | null;
             /**
              * Bed
              * @description The surface of the build plate
@@ -6586,6 +6704,8 @@ export interface components {
              * @default []
              */
             objects: components["schemas"]["ObjectSettings"][];
+            /** @description Missing when the file cannot tell, as a G-code */
+            by_hand?: components["schemas"]["ByHand"] | null;
         };
         /**
          * Sorting
@@ -6702,6 +6822,30 @@ export interface components {
          */
         State: "waiting" | "running" | "done" | "failed";
         /**
+         * Stop
+         * @description Something that someone asked for at a height, in the slicer.
+         */
+        Stop: {
+            /** @description A pause, a change of colour by hand, a change of filament, or some G-code */
+            kind: components["schemas"]["StopKind"];
+            /**
+             * Height
+             * @description In mm, before the layer that ends there
+             */
+            height: number;
+            /**
+             * Message
+             * @description What the printer shows then
+             */
+            message?: string | null;
+        };
+        /**
+         * StopKind
+         * @description What the printer does at a height that someone chose.
+         * @enum {string}
+         */
+        StopKind: "pause" | "color" | "filament" | "gcode";
+        /**
          * StorageView
          * @description The two folders of Slicebook.
          */
@@ -6737,7 +6881,7 @@ export interface components {
          * @description What holds up what hangs in the air.
          * @enum {string}
          */
-        Supports: "none" | "normal" | "tree";
+        Supports: "none" | "normal" | "tree" | "on";
         /**
          * Token
          * @description A personal token, without its secret.
@@ -7105,6 +7249,29 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /**
+         * Varied
+         * @description Layers that are not all as high, on some objects.
+         */
+        Varied: {
+            /** Names */
+            names: string[];
+            /**
+             * Lowest
+             * @description In mm
+             */
+            lowest: number;
+            /**
+             * Highest
+             * @description In mm
+             */
+            highest: number;
+            /**
+             * Mark
+             * @description Not the same once the heights change
+             */
+            mark: string;
         };
         /**
          * Version

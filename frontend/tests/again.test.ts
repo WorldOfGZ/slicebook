@@ -290,6 +290,19 @@ describe('printing again', () => {
     expect(dialog().text()).not.toContain('No spool');
   });
 
+  it('says where the plate that is printed stops, and what else to expect', async () => {
+    const stops = [{ kind: 'pause', height: 2.4, message: 'Put the magnet in' }, { kind: 'filament', height: 4, message: null }, { kind: 'gcode', height: 5, message: null }];
+    const two = file('gcode', 'arm.gcode.3mf', 'sliced', [version(1, { details: details(plate(1, { supports: false }), plate(2, { stops })) })]);
+    await show(project([two]), { query: '?file=gcode' });
+    await reprint();
+    const said = () => dialog().findAll('dl > div').map((one) => one.text());
+    expect(said()).toContain('SupportsYes tree, none printed');
+    expect(said().join()).not.toContain('Pause');
+    await dialog().get('select').setValue('2');
+    // What the printer does by itself needs nobody.
+    expect(said().slice(-2)).toEqual(['Pauseat 2.4 mm (Put the magnet in)', 'Filament changeat 4 mm']);
+  });
+
   it('is still useful without the spools, and without a sliced file', async () => {
     const bare = print('b', { version: { file_id: 'arm', number: 3 }, result: 'failed', cause: 'adhesion', notes: '', printer: 'U1' });
     await show(project([ARM], [bare]), { features: ['filament_source'], routes: { 'GET /spools': fail(502, 'integration_failed') } });

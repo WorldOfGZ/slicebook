@@ -9,13 +9,19 @@ from library import plate_of
 
 from slicebook.metadata import pieces
 from slicebook.metadata.__main__ import main
-from slicebook.metadata.details import Details, Piece
+from slicebook.metadata.details import Details, Piece, Plate, Stop, StopKind
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 
 
-def _read(content: bytes, grams: float | None = 10, metres: float = 0) -> list[Piece]:
-    return pieces.read(io.BytesIO(content), grams=grams, metres=metres)
+def _plate(content: bytes, grams: float | None = 10, until: float | None = None) -> Plate:
+    plate = Plate(number=1, grams=grams)
+    pieces.describe(plate, io.BytesIO(content), metres=0, until=until)
+    return plate
+
+
+def _read(content: bytes, grams: float | None = 10) -> list[Piece]:
+    return _plate(content, grams).pieces
 
 
 def _weights(found: list[Piece]) -> list[tuple[str, float | None]]:
@@ -145,7 +151,8 @@ def test_too_much_is_left_out() -> None:
     content = plate_of(*[(f"clip {at}", 1) for at in range(201)])
     assert _read(content) == []
     assert len(_read(content.partition(b"EXCLUDE_OBJECT_START NAME=clip_200")[0])) == 200
-    assert pieces.read(io.BytesIO(plate_of(("arm", 1))), grams=1, metres=0, until=1) == []
+    late = _plate(plate_of(("arm", 1)) + b";Z:1\n;TYPE:Support\n;PAUSE_PRINT\n", until=1)
+    assert (late.pieces, late.supports, late.stops) == ([], None, None)
 
 
 def test_a_round_object_has_fewer_corners() -> None:
@@ -170,3 +177,39 @@ def test_a_round_object_has_fewer_corners() -> None:
 def test_the_bed(settings: dict[str, str | list[str]], corners: int) -> None:
     """Square or round, as each slicer writes it."""
     assert len(pieces.bed(settings)) == corners
+
+
+@pytest.mark.parametrize(
+    ("content", "supports"),
+    [
+        (b";TYPE:External perimeter\n;TYPE:Support material interface\n", True),
+        (b"; FEATURE: Outer wall\n; FEATURE: Support\n; FEATURE: Bridge\n", True),
+        # Cura
+        (b";TYPE:WALL-OUTER\n;TYPE:SUPPORT-INTERFACE\n", True),
+        (b";TYPE:Inner wall\n; support_type = tree(auto)\n", False),
+        (b"G1 X1 Y1 E1\n; support_type = tree(auto)\n", None),
+    ],
+)
+def test_supports_are_what_is_laid_down(content: bytes, supports: bool | None) -> None:
+    """Each slicer says what it lays down. Without a word of it, nobody knows."""
+    assert _plate(content).supports is supports
+
+
+def test_where_a_print_stops() -> None:
+    """At the height of the layer that comes next. Before the first one, it is no stop."""
+    content = (
+        b";CUSTOM_GCODE\n;LAYER_CHANGE\n;Z:2.4000001\n;PAUSE_PRINT\nM117 Put the nut in\nM601\n"
+        b"; Z_HEIGHT: 3\n; PAUSE_PRINTING\nM400 U1\n;Z:4\n;COLOR_CHANGE,T0,#E0C040\nM117 Change\n"
+        b";CUSTOM_GCODE\nM300\n"
+    )
+    assert _plate(content).stops == [
+        Stop(kind=StopKind.PAUSE, height=2.4, message="Put the nut in"),
+        Stop(kind=StopKind.PAUSE, height=3),
+        Stop(kind=StopKind.COLOR, height=4),
+        Stop(kind=StopKind.GCODE, height=4),
+    ]
+    assert _plate(b";Z:1\n").stops == []
+    assert _plate(b";PAUSE_PRINT\n").stops is None
+    many = _plate(b";Z:1\n" + b";PAUSE_PRINT\n" * 1000).stops
+    assert many
+    assert len(many) == 50

@@ -40,7 +40,7 @@ says "Completed by".
 | [0027](0027-prices-by-material.md) | A filament costs what its spool does | | [What each filament costs](../integrations.md#what-each-filament-costs) |
 | [0028](0028-spools-are-read.md) | Spools are read, and never written | [0031](0031-spools-of-a-print.md), [0042](0042-a-bambu-lab-printer.md), [0043](0043-what-a-filament-looks-like.md) | [Filament](../printing.md#filament) |
 | [0029](0029-jobs-nobody-knows.md) | People say where a job comes from, when its name does not | [0052](0052-nothing-crosses-from-one-project-to-another.md) | [Printers](../printing.md#printers) |
-| [0030](0030-settings-of-prints.md) | The settings of a print are read, compared, and shared without names | | [Print settings](../projects.md#print-settings) |
+| [0030](0030-settings-of-prints.md) | The settings of a print are read, compared, and shared without names | [0053](0053-done-by-hand.md) | [Print settings](../projects.md#print-settings) |
 | [0031](0031-spools-of-a-print.md) | The printer says what it had loaded, before the file does | | [Filament](../printing.md#filament) |
 | [0032](0032-the-good-version.md) | The good version is chosen, and never guessed | | [Versions](../projects.md#versions) |
 | [0033](0033-offline-says-so.md) | Offline, Slicebook says so and shows nothing old | | [When Slicebook cannot be reached](../projects.md#when-slicebook-cannot-be-reached) |
@@ -63,3 +63,5 @@ says "Completed by".
 | [0050](0050-what-comes-from-outside-is-bounded.md) | What comes from outside has a size, a duration and a range | | [Limits](../reference.md#limits) |
 | [0051](0051-rights-are-checked-again.md) | A right is checked again when its turn comes | | [Security](../../SECURITY.md) |
 | [0052](0052-nothing-crosses-from-one-project-to-another.md) | Nothing goes from one project to another without a word | | [Files without a project](../projects.md#files-without-a-project) |
+| [0053](0053-done-by-hand.md) | What is done by hand on an object is told, and never shown as printed when it is not | [0054](0054-files-of-cura.md) | [Print settings](../projects.md#print-settings) |
+| [0054](0054-files-of-cura.md) | The settings of Cura are worked out, and what its G-code leaves out stays unknown | | [Files of Cura](../projects.md#files-of-cura) |

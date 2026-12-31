@@ -1,7 +1,11 @@
 """Files made to keep the server busy. A visitor of a public link starts the cleaning of a file."""
 
+import json
 import os
 import sys
+import time
+from collections.abc import Callable
+from contextlib import suppress
 from pathlib import Path
 from zipfile import ZIP_LZMA, ZipFile
 
@@ -59,6 +63,9 @@ def _fill(text: bytes, before: bytes = b"", after: bytes = b"") -> bytes:
         (".3mf", _settings(_fill(b'key="source_file" value="', b"<a"))),
         (".gcode", _fill(b"C:/", b"; a = ")),
         (".gcode", _fill(b"PRINTER_", b"; printer_notes = ", b"\n")),
+        (".gcode", _fill(b" / ", b";TARGET_MACHINE.NAME:a")),
+        (".gcode", _fill(b"a /", b";TARGET_MACHINE.NAME:")),
+        (".gcode", _fill(b" ", b";Custom Quality Name")),
     ],
 )
 def test_cleaning_takes_a_time_that_follows_the_size(
@@ -83,6 +90,9 @@ def test_cleaning_takes_a_time_that_follows_the_size(
         _fill(b"; CONFIG_BLOCK_START\n"),
         _fill(b"a_", b"; wall_loops = 2\n; "),
         _fill(b'"\\";', b"; wall_loops = 2\n; filament_settings_id = "),
+        _fill(b";Z:1\n;PAUSE_PRINT\nM117 a\n"),
+        _fill(b"; FEATURE: "),
+        _fill(b"PAUSE_PRINT", b";Z:1\n;"),
     ],
 )
 def test_reading_takes_a_time_that_follows_the_size(tmp_path: Path, content: bytes) -> None:
@@ -114,6 +124,149 @@ def test_comparing_takes_a_time_that_follows_the_size(tmp_path: Path, content: b
     source = tmp_path / "source"
     source.write_bytes(content)
     isolated.run(".compare", *[str(source), ".3mf"] * 2, seconds=_PATIENCE)
+
+
+_CURA = b";Generated with Cura_SteamEngine 5.14.1\n;LAYER:0\n"
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        _fill(b";SETTING_3 a\n"),
+        _fill(b";SETTING_3 "),
+        _fill(b"\\\\", b';SETTING_3 {"global_quality": "', b'"}'),
+        _fill(b"[a]\\nb = 1\\n c\\n", b';SETTING_3 {"global_quality": "', b'"}'),
+        _fill(b"0m, ", b";Filament used: "),
+        _fill(b";  Filament used: 1m (1g)\n"),
+        _fill(b";Base Quality Name  : '"),
+        _fill(b" / ", b";TARGET_MACHINE.NAME:a"),
+        _fill(b";LAYER:-1\n"),
+        _fill(b"M104 S200\n"),
+        # What is between two layers.
+        _fill(b";MESH:a\n;MESH:b\n"),
+        _fill(b"a", b";MESH:"),
+        _fill(b"-", b";TYPE:CUSTOM"),
+        _fill(b"M600\n"),
+        _fill(b"M25\nG1 X1 Y1 E1\n"),
+        _fill(b"G1 F1 X1 Y1\n", b"M25\n"),
+        _fill(b"1", b"M25\nG1 X"),
+        _fill(b"G0 X1 Y1 Z1\n", b"M25\n"),
+        _fill(b"G1 X1 Z1 ", b"M25\n"),
+        _fill(b"M117 a\n", b"M25\n"),
+    ],
+)
+def test_a_gcode_of_cura_takes_a_time_that_follows_the_size(tmp_path: Path, content: bytes) -> None:
+    """The same for what only Cura writes, alone or in a .ufp."""
+    source = tmp_path / "source"
+    for extension, sent in (
+        (".gcode", _CURA + content),
+        (".ufp", archive(**{"3D/model.gcode": _CURA + content})),
+    ):
+        source.write_bytes(sent)
+        isolated.run("", str(source), extension, str(tmp_path), seconds=_PATIENCE)
+
+
+def _definitions(**values: str) -> dict[str, bytes]:
+    """A printer with settings that are formulas."""
+    told = {name: {"type": "float", "value": value} for name, value in values.items()}
+    return {"Cura/a.def.json": json.dumps({"name": "a", "settings": told}).encode()}
+
+
+def _each(count: int, formula: Callable[[int], str]) -> dict[str, bytes]:
+    return _definitions(**{f"a{at}": formula(at) for at in range(count)})
+
+
+@pytest.mark.parametrize(
+    "files",
+    [
+        # Each asks for the one before, twice, or for all the others, or for itself.
+        _each(3000, lambda at: f"=a{at - 1} + a{at - 1}" if at else "1"),
+        _each(500, lambda _at: "=" + " + ".join(f"a{one}" for one in range(500))),
+        _each(3000, lambda at: f"=sum(extruderValues('a{(at + 1) % 3000}'))"),
+        _each(3000, lambda at: f"=a{at} + a{(at + 7) % 3000}"),
+        _definitions(a0="=" + "(" * 4000, a1="=" + "-" * 4000, a2="=" + "9 ** " * 900 + "9"),
+        _definitions(a0="=" + "[" * 900 + "]" * 900, a1="=" + "map(a0, " * 500),
+        # Settings inside of each other, without an end.
+        {"Cura/a.def.json": _fill(b'{"children": {"a": ', b'{"settings": {"a": ')},
+        {"Cura/a.def.json": b'{"settings": {"a": ' + b'{"children": {"a": ' * 300 + b"1"},
+        {"Cura/a.global.cfg": _fill(b" a\n", b"[metadata]\na = 1\n")},
+        {"Cura/a.global.cfg": _fill(b"[a]")},
+        {
+            "Cura/a.global.cfg": _fill(
+                b"[PauseAtHeight]\\\\\\npause_layer = 1\\\\\\n\n\t",
+                b"[metadata]\npost_processing_scripts = ",
+            )
+        },
+        {f"Cura/b{at}.xml.fdm_material": b"<a/>" for at in range(2000)},
+        {"3D/3dmodel.model": _fill(b"<mesh")},
+        {"3D/3dmodel.model": _fill(b"<mesh></mesh>", b"<model>", b"</model>")},
+        {"3D/3dmodel.model": _fill(b"<mesh></mes", b"<model>")},
+        {"3D/3dmodel.model": _fill(b"<", b"<model>")},
+        {
+            "3D/3dmodel.model": _fill(
+                b'<component objectid="1"/><component objectid="2"/>',
+                b'<model><object id="1"><components>',
+                b'</components></object><build><item objectid="1"/></build></model>',
+            )
+        },
+    ],
+)
+def test_a_project_of_cura_takes_a_time_that_follows_the_size(
+    tmp_path: Path, files: dict[str, bytes]
+) -> None:
+    """Its formulas are worked out: some would never end."""
+    source = tmp_path / "source"
+    known = {
+        "Cura/version.ini": b"[versions]\ncura_version = 5\n",
+        "Cura/a.global.cfg": b"[containers]\n4 = b\n7 = a\n",
+        "3D/3dmodel.model": b"<model/>",
+        **{
+            f"Cura/{at}.extruder.cfg": b"[metadata]\nposition = %d\n[containers]\n4 = b\n" % at
+            for at in range(32)
+        },
+    }
+    source.write_bytes(archive(**{**known, **files}))
+    started = time.monotonic()
+    with suppress(isolated.Failed):
+        isolated.run("", str(source), ".3mf", str(tmp_path), seconds=_PATIENCE)
+    assert time.monotonic() - started < _PATIENCE
+
+
+@pytest.mark.parametrize(
+    "files",
+    [
+        # Paint without a triangle, triangles without an end, and a triangle painted for ever.
+        {"3D/3dmodel.model": _fill(b' paint_supports="4"', b"<triangle")},
+        {"3D/3dmodel.model": _fill(b"<object <triangle paint_")},
+        {"3D/3dmodel.model": _fill(b"0", b'<triangle paint_supports="')},
+        {"3D/3dmodel.model": _fill(b"8", b'<triangle paint_supports="', b'"/>')},
+        {"3D/3dmodel.model": _fill(b"slic3rpe:custom_")},
+        {"Metadata/layer_heights_profile.txt": _fill(b"0;", b"object_id=1|")},
+        {"Metadata/layer_heights_profile.txt": _fill(b"9", b"object_id=1|0;")},
+        {"Metadata/layer_heights_profile.txt": _fill(b"object_id=1|0;0.2;1;0.2;2;0.1\n")},
+        {"Metadata/custom_gcode_per_layer.xml": _fill(b'<layer top_z="1" type="1" extra="a"/>')},
+        {"Metadata/custom_gcode_per_layer.xml": _fill(b"<?xml ")},
+        {
+            "Metadata/layer_config_ranges.xml": _fill(
+                b"9\n", b'<object id="1"><range><option opt_key="a">', b"</option></range></object>"
+            )
+        },
+    ],
+)
+def test_what_is_done_by_hand_takes_a_time_that_follows_the_size(
+    tmp_path: Path, files: dict[str, bytes]
+) -> None:
+    """Some of these cannot be read: they are given up at once."""
+    source = tmp_path / "source"
+    known = {
+        "Metadata/project_settings.config": b'{"wall_loops": "2"}',
+        "Metadata/model_settings.config": b'<config><object id="1"/></config>',
+    }
+    source.write_bytes(archive(**known, **files))
+    started = time.monotonic()
+    with suppress(isolated.Failed):
+        isolated.run("", str(source), ".3mf", str(tmp_path), seconds=_PATIENCE)
+    assert time.monotonic() - started < _PATIENCE
 
 
 def test_a_metadata_without_an_end_is_not_read_again_and_again(tmp_path: Path) -> None:

@@ -1,4 +1,6 @@
-"""The objects of a plate, as a printer that can leave one out tells them apart (docs/adr/0038).
+"""What a G-code holds between its movements: objects, supports, and where it stops.
+
+The objects are told apart for a printer that can leave one out (docs/adr/0038).
 
 Slicers mark where each object starts and stops, for the printers that can skip one that came
 loose: Klipper (EXCLUDE_OBJECT_*), and comments in OrcaSlicer, PrusaSlicer and Bambu Studio. What is
@@ -8,11 +10,12 @@ extruded between two marks is the weight of the object. Nothing else says it.
 import re
 import time
 from collections import defaultdict
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from typing import IO
 
 from slicebook.metadata import values
-from slicebook.metadata.details import Piece, Point
+from slicebook.metadata.by_hand import lowest
+from slicebook.metadata.details import Piece, Plate, Point, Stop, StopKind
 from slicebook.metadata.settings import Settings, texts
 
 _CHUNK = 4 * 1024 * 1024
@@ -32,9 +35,18 @@ _LINE = re.compile(
     rb"|; printing object ([^\n]+)"
     rb"|; start printing object, unique label id: (\d+)"
     rb"|(; stop printing object)"
+    # What is laid down, how high, and what someone asked for there. Bambu Studio adds a space.
+    rb"|;(?:TYPE:| FEATURE: )([^\n]{0,40})"
+    rb"|;(?:Z:| Z_HEIGHT: )(\d{1,4}(?:\.\d{1,9})?)"
+    rb"|; ?(PAUSE_PRINT|COLOR_CHANGE|CUSTOM_GCODE)[^\n]*(?:\nM117 ([^\n]{0,200}))?"
     rb")",
     re.MULTILINE,
 )
+_STOPS = {
+    b"PAUSE_PRINT": StopKind.PAUSE,
+    b"COLOR_CHANGE": StopKind.COLOR,
+    b"CUSTOM_GCODE": StopKind.GCODE,
+}
 _CORNER = re.compile(rb"\[\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*\]")
 _POINT = re.compile(r"\s*(-?\d+(?:\.\d+)?)x(-?\d+(?:\.\d+)?)\s*")
 # What slicers put after a name: "arm.stl id:0 copy 1", "arm.stl_id_0_copy_1".
@@ -53,6 +65,10 @@ class _Reading:
         # What was laid down of an object that has no outline: left, top, right, bottom.
         self.reach: dict[str, list[float]] = {}
         self.current = ""
+        # Unknown until the slicer says something of it.
+        self.supports: bool | None = None
+        self.stops: list[Stop] | None = None
+        self._height = 0.0
         # Klipper calls an object by a name of its own, which has no spaces.
         self._klipper = self._comments = False
         self._said = ""
@@ -65,6 +81,13 @@ class _Reading:
             kind = found.lastindex
             if kind == _LAID:
                 self._lay(found)
+            elif found[_TYPE] is not None:
+                self.supports = self.supports or found[_TYPE].lower().startswith(b"support")
+            elif found[_HEIGHT]:
+                self._height = round(float(found[_HEIGHT]), 2)
+                self.stops = self.stops or []
+            elif found[_STOP]:
+                self._stop(_STOPS[found[_STOP]], found[_MESSAGE])
             else:
                 self._mark(found)
 
@@ -105,39 +128,60 @@ class _Reading:
         elif found[9] or not self._klipper:
             self.current = ""
 
+    def _stop(self, kind: StopKind, message: bytes | None) -> None:
+        """Only once its height is known, and as many as anyone would read."""
+        if self.stops is not None and len(self.stops) < _MOST:
+            said = values.words(_text(message or b"")) if kind == StopKind.PAUSE else None
+            self.stops.append(Stop(kind=kind, height=self._height, message=said))
+
     def _start(self, label: str, name: str) -> None:
         self.current = label
         self.names.setdefault(label, name)
 
 
-# The group of a length, in what is looked for.
+# The groups of what is looked for.
 _LAID = 3
+_TYPE, _HEIGHT, _STOP, _MESSAGE = 13, 14, 15, 16
 
 
-def read(
+def describe(  # noqa: PLR0913 - a plate, its G-code, and what is known of both
+    plate: Plate,
     file: IO[bytes],
     *,
-    grams: float | None,
     metres: float,
     names: Mapping[str, str] | None = None,
     until: float | None = None,
-) -> list[Piece]:
-    """The objects of a G-code, in the order of its slicer.
+    also: Callable[[bytes], None] | None = None,
+) -> None:
+    """Add to a plate what its G-code says of it.
 
-    ``grams`` and ``metres`` are those of the whole plate, ``names`` those of the labels of Bambu
-    Studio. Nothing is returned when reading takes too long: a part would be wrong.
+    ``metres`` are those of the whole plate, ``names`` those of the labels of Bambu Studio. Nothing
+    is added when reading takes too long: a part would be wrong. ``also`` is given all of the file,
+    in whole lines.
     """
     until = until or time.monotonic() + PATIENCE
     reading = _Reading()
     for text in _lines(file):
         reading.take(text)
+        if also:
+            also(text)
         if time.monotonic() > until:
-            return []
+            return
+    plate.pieces = _pieces(reading, plate.grams, metres, names or {})
+    if reading.supports is not None:
+        plate.supports = reading.supports
+    plate.stops = reading.stops if reading.stops is None else lowest(reading.stops)
+
+
+def _pieces(
+    reading: _Reading, grams: float | None, metres: float, names: Mapping[str, str]
+) -> list[Piece]:
+    """The objects, in the order of the slicer."""
     whole = metres * 1000 or reading.total
     found = [
         Piece(
             label=label,
-            name=named(name or (names or {}).get(label, "")),
+            name=named(name or names.get(label, "")),
             grams=round(length / whole * grams, 2) if grams and whole > 0 else None,
             outline=_outline(reading, label),
         )

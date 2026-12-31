@@ -40,7 +40,7 @@ All of it is in `/data`, in the database unless stated otherwise. Files, notes a
 | What a project takes of the supplies, and how many. Never on a public page | Know what a complete object takes, and costs | Until it is deleted, then in the trash, with what was known of it |
 | The build sheet of a project: for how many objects, which prints are ticked, how many of each item someone has, and since when it counts. **Never who ticked it.** Not on a public page, nor in an export or in `/library` | Know what is left to print and to buy | Until everything is unticked, or the project is erased |
 | What a sliced file says: time, filament, printer, the names of the objects of each plate, their weight and their outline, a fingerprint of the picture of each plate, and **which kinds of personal data it holds** (account, author, dates, folders, names of profiles). That data is not copied, except the next line. | Show it, and warn before sharing | Until the version is deleted |
-| The settings of a print, with the **names of the profiles** it was sliced with, which people sometimes name after themselves. Only the people of the project read them | Print again, and tell what changed | Until the version is deleted |
+| The settings of a print, with the **names of the profiles** it was sliced with, which people sometimes name after themselves. What was painted on its objects, as a fingerprint, and where it stops, with the **message** that someone wrote for a pause. Only the people of the project read them | Print again, and tell what changed | Until the version is deleted |
 | Pictures, sizes and light copies of objects, in `/data/pictures`. A light copy holds a shape and colours, nothing else. | Show the library, and large objects on small devices | Until the version is erased |
 | The photos that came in a 3MF, up to 24, in `/data/pictures`. Written again as every photo, without their names, which can lead to an account of a social network | Propose them as the picture of a project | Until the version is erased |
 | Prints: date, result, cause, printer, time, filament, the names of the objects that failed, remarks, photos, and who wrote them down | Print again what went well, and add up the filament that they used. **Nothing is written by itself**, and administrators can switch the journal off. | Until they are deleted, then in the trash |
@@ -128,10 +128,13 @@ the account until newer ones take their place.
 | Format | Removed |
 | --- | --- |
 | 3MF, sliced or not | Account and author, copyright, dates, names of personal profiles and the whole profiles that come with the project, addresses and keys of printers, folders of a computer, notes of the slicer and of a printer, the drawing of a bed, pictures and documents that the project carries along, everything that Slicebook does not know, such as the profiles that Cura adds, properties of an office document. The position and the camera of photos used as textures |
-| G-code, binary or not | Date, names of personal profiles, the whole profile that Cura adds, addresses and keys of printers, folders of a computer, scripts, notes of the slicer and of a printer |
+| G-code, binary or not | Date, names of personal profiles, the whole profile that Cura adds, the name that someone gave to the printer in Cura, addresses and keys of printers, folders of a computer, scripts, notes of the slicer and of a printer |
 | STEP | Name of the file, people, companies, addresses and dates |
 | STL, OBJ | Every free text: comments, names of objects, material files |
 | JPEG, PNG, WebP | Where and when the photo was taken, the camera, the author, every text. The picture and its colours stay as they are, and so does the side that is up |
+
+When someone painted on an object in Cura, its project holds a picture of it, with a text that says which numbers stand for supports or for the seam.
+That text stays, written again by Slicebook with nothing else in it: without it, the painted supports would be lost.
 
 A file that has one of these names and turns out to be something else is not given at all, and neither is a binary G-code whose settings are packed in
 a way that Slicebook does not read.
