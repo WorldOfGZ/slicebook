@@ -7,6 +7,20 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 
 ### Features
 
+- None.
+
+### Fixes
+
+- None.
+
+### Breaking changes
+
+- None.
+
+## 0.7.0 (2026-12-31)
+
+### Features
+
 - **The files of Cura say how they were sliced.** Its projects and its `.ufp` give every setting, its G-code what was changed from the profile, and all of them
   the pauses. A `.ufp` also gives its weight and the picture of its plate. What you paint in Cura shows too. The files that are there are read again
   after the update.
