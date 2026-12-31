@@ -17,13 +17,15 @@ the fixes.
 Until then, the numbers start with 0 and things move fast: keep a [backup](docs/backup.md), and read what changed before an
 [update](docs/update.md).
 
-## Next: 0.5.0
+## Next: 0.7.0
 
 No date is promised. Something you miss?
 [Say what you are trying to do](https://github.com/WorldOfGZ/slicebook/issues/new/choose).
 
-- [x] Screws, inserts and other parts shared by all projects, each with one price, a reference, a link and a category
-- [x] A sheet for each project, with what is left to print and to buy, to tick on the screen or on paper
+- [x] What is done by hand on an object, shown and compared: painted or placed supports, the seam, the fuzzy skin, variable layers
+- [x] The height of each pause, change of colour and change of filament, and a reminder of them in **Print again**
+- [x] The files of Cura: its G-code, its projects and its `.ufp`, with their settings
+- [ ] What is painted in Cura
 
 ## Versions
 
@@ -35,6 +37,8 @@ No date is promised. Something you miss?
 | 0.3.1 | 2026-12-24 | Clearer home and project pages, and files on a NAS that are no longer wrongly said to be missing |
 | 0.3.2 | 2026-12-25 | Bambu Lab printers, and spools drawn with all their colours |
 | 0.4.0 | 2026-12-26 | Files sent from a slicer, a list of what to print, labels with a QR code, and public links that an administrator allows first |
+| 0.5.0 | 2026-12-27 | Screws and inserts shared by all projects, a build sheet to tick on the screen or on paper, and a page for every question |
+| 0.6.0 | 2026-12-30 | A security audit of the whole of Slicebook, and all that it asked for |
 
 ## Done
 
@@ -53,6 +57,7 @@ No date is promised. Something you miss?
 - [x] The author, the licence and the page of a model, shown when it is shared (0.4.0)
 - [x] The room that a project takes, documents, photos and older versions included (0.4.0)
 - [x] An import that says no to a project written by a newer version, instead of losing a part of it (0.4.0)
+- [x] Screws, inserts and other parts shared by all projects, each with one price, a reference, a link and a category (0.5.0)
 
 ### Objects in 3D
 
@@ -72,6 +77,7 @@ No date is promised. Something you miss?
 - [x] Sliced files sent straight from OrcaSlicer, PrusaSlicer and some others (0.4.0)
 - [x] The temperatures that worked with each filament, from the prints that went well (0.4.0)
 - [x] A label with a QR code, for a box or an object, that leads to what it takes to print it again (0.4.0)
+- [x] A sheet for each project, with what is left to print and to buy, to tick on the screen or on paper (0.5.0)
 
 ### Print journal, optional
 
@@ -107,6 +113,7 @@ No date is promised. Something you miss?
 - [x] Public links that an administrator allows first, and can stop all at once (0.4.0)
 - [x] Who to contact, on public pages, on invitations and in every account, when it is filled in (0.4.0)
 - [x] Everything that you made, in one download, also for someone whose account is disabled (0.4.0)
+- [x] Public links that never give a file that could not be cleaned (0.6.0)
 
 ### Running it
 
@@ -119,3 +126,4 @@ No date is promised. Something you miss?
 - [x] An application to install on a phone or a computer (0.3.0)
 - [x] What Slicebook takes on its disks, what is left, and a warning when one is nearly full (0.4.0)
 - [x] Updates from every published version, tried before each release (0.4.0)
+- [x] A security audit of the whole of Slicebook (0.6.0)
