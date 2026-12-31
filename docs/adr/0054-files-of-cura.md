@@ -27,6 +27,12 @@ none of them says it as the other slicers do:
   compared by what both tell.
 - **Pauses are found where the scripts of Cura leave a comment**, or by the command itself. The height is the one of the first line that is laid
   down afterwards. In a project, it is worked out from the number of the layer, and left out with a raft or with adaptive layers.
+- **What is painted in Cura is read in its pictures.** Cura 5.11 and later paint supports, the seam and the extruder. Each painted object has a
+  picture that goes around it, where a few bits of every point are for each use, and a text inside says which. Slicebook counts the points of
+  each kind, as Cura does, and tells the same things as for the other slicers: which objects, and another fingerprint once it is painted
+  otherwise. A picture that cannot be read makes the whole painting unknown, not absent.
+- **Supports painted in Cura count even when supports are turned off.** Cura prints them, unlike the other slicers. This was tried with Cura 5.14.1:
+  the same object, supports off, has 53 pieces of supports once it is painted, and none without.
 - **The name of a profile or of a printer that someone chose is told before sharing.** The script "Display Info on LCD", which comes with Cura,
   writes both of them in the G-code: they are removed from the copy that a visitor gets.
 
@@ -36,7 +42,8 @@ none of them says it as the other slicers do:
   are the same. This comparison is one of the tests.
 - A project takes 0.2 seconds more to read.
 - A later Cura may use something new in a formula. Its value is then unknown, and so are those that depend on it.
-- What is painted in Cura is not read: it is a picture that covers the object, and not a mark on each triangle.
+- The copy that a visitor gets keeps the text that says how to read a painted picture, written again from what is understood of it. All the other
+  texts of a picture go. Without it, the painted supports were lost, and nobody was told.
 - The angle of the supports is the one of the slicer. Cura counts it from the vertical, and the others from the bed.
 - The files of Cura that were there are read again after the update.
 

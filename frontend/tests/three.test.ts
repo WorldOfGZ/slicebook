@@ -283,6 +283,15 @@ describe('3MF', () => {
     expect(colorsOf(mesh.colors)).toEqual(['0000ff', '00ff00', 'ff0000']);
   });
 
+  it('draws an object that was painted in Cura in its own colour', () => {
+    // The picture that goes around it holds numbers and no colour, and it is not looked at.
+    const painted = solid('1').replaceAll('<triangle ', '<triangle pid="3" p1="0" p2="1" p3="2" ');
+    const about = '<m:texture2d id="2" path="3D/Textures/1.png"/><m:texture2dgroup id="3" texid="2"><m:tex2coord u="0" v="0"/></m:texture2dgroup>';
+    const show = (inside: string) =>
+      readThreeMf(pack({ '3D/3dmodel.model': `<model><resources>${inside}</resources><build><item objectid="1"/></build></model>` }));
+    expect(show(about + painted)).toEqual(show(solid('1')));
+  });
+
   it('leaves out what Cura puts there to change the others', () => {
     const about = (kind: string, value = 'True') =>
       `<metadatagroup><metadata name="cura:drop_to_buildplate">True</metadata><metadata name="cura:${kind}">${value}</metadata></metadatagroup>`;

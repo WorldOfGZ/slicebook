@@ -35,11 +35,13 @@ const NAMED = 3;
 /** What turns supports on, for OrcaSlicer and its family, for PrusaSlicer, then for Cura. */
 const HOLDING = ['enable_support', 'support_material', 'support_enable'];
 const ON = new Set<string | null | undefined>(['1', 'True']);
-/** Objects that have supports while the others do not: how many. */
-const heldAlone = ({ supports, objects }: Slicing) =>
-  supports === 'none'
-    ? objects.filter(({ settings }) => HOLDING.some((name) => ON.has(settings[name]))).flatMap(({ names }) => names).length
-    : 0;
+/** Objects that have supports while the others do not: how many. Cura also prints those that are painted while supports are off. */
+function heldAlone({ supports, objects, by_hand: hand }: Slicing): number {
+  if (supports !== 'none') return 0;
+  const chosen = objects.filter(({ settings }) => HOLDING.some((name) => ON.has(settings[name]))).flatMap(({ names }) => names);
+  const added = (hand?.painted ?? []).filter(({ kind }) => kind === 'supports').flatMap(({ names }) => names);
+  return chosen.length + added.filter((name) => !chosen.includes(name)).length;
+}
 /** What is really printed, once the file is sliced. */
 const printed = (plates: Plate[]) => {
   const told = plates.map(({ supports }) => supports).filter((one) => typeof one === 'boolean');

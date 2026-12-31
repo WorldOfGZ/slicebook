@@ -167,6 +167,17 @@ describe('the settings of a print', () => {
     expect(dialog.text()).toContain('from 0.4 mm to 1.4 mm high');
   });
 
+  it('counts the supports that Cura prints because they are painted, although they are off', async () => {
+    const own = [{ names: ['hook'], settings: { support_enable: 'True' } }];
+    const { tiles, dialog } = await look(details({ objects: own, by_hand: { ...HANDS, painted: [paint('supports', ['hook', 'lid'])] } }));
+    expect(tiles).toContain('Supports: Yes on 2 objects');
+    expect(rows(dialog)).toContain('Supports: On 2 objects');
+    expect(rows(dialog)).toContain('Supports added by hand: hook, lid');
+    // One that keeps them away adds none.
+    const away = await look(details({ by_hand: { ...HANDS, painted: [paint('supports_blocked')] } }));
+    expect(away.tiles).toContain('Supports: No');
+  });
+
   it('warns that painted supports are not printed while they are turned off, and says on which plate it stops', async () => {
     const stops: Plate['stops'] = [{ kind: 'pause', height: 3, message: null }];
     const { tiles, dialog } = await look(

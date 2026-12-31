@@ -130,7 +130,7 @@ speeds and the filaments.
 What you do by hand on an object is there too, and each version is compared with the one before:
 
 - **Supports added by hand** and **Supports kept away** name the objects where you painted them, or placed a volume that asks for them or
-  refuses them. A slicer prints none of them while supports are turned off, and the window says so.
+  refuses them. Most slicers print none of them while supports are turned off, and the window says so. Cura prints those that you painted.
 - **Painted seam**, **Painted fuzzy skin** and **Variable layers** name their objects. **done in another way**, between two versions, means that
   the same objects were painted again.
 - **During the print** gives the height of each pause, change of colour, change of filament and added G-code. **Print again** reminds you of
@@ -165,7 +165,8 @@ set.
 - In a G-code, a setting that nobody changed is not written anywhere. Slicebook shows **-**, or leaves its line out, and guesses nothing. When supports are
   printed, it says **Yes**, without their kind.
 - Between two versions of a G-code, **as the profile** stands for what one of them did not change.
-- What you paint in Cura is not read.
+- What you paint in Cura is only in its project: supports, the seam, and the filaments, which show with those of the plate. Cura prints the supports that you
+  painted even when supports are turned off, so they count as **Yes**.
 - The angle of the supports is the one that the slicer shows. Cura counts it from the vertical, and the others from the bed.
 
 ## The parts list

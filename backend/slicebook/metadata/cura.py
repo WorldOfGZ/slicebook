@@ -320,10 +320,11 @@ def _fits(product: str, machine: str) -> bool:
     return bool(name) and (machine == name or machine.startswith(name + "_"))
 
 
-def take(archive: ZipFile, name: str) -> bytes:
-    """One of the texts of an archive, unless it is there to fill the memory."""
+def take(archive: ZipFile, name: str, most: int | None = None) -> bytes:
+    """One of the files of an archive, unless it is there to fill the memory."""
+    most = most or _LIMIT
     with archive.open(name) as file:
-        content = file.read(_LIMIT + 1)
-    if len(content) > _LIMIT:
+        content = file.read(most + 1)
+    if len(content) > most:
         raise ValueError("too large once unpacked")
     return content

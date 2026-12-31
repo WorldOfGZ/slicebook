@@ -15,6 +15,7 @@ from zipfile import BadZipFile, ZipFile
 
 from slicebook.metadata import (
     by_hand,
+    cura_painting,
     cura_project,
     painting,
     pieces,
@@ -79,14 +80,15 @@ def read(path: Path) -> tuple[Read, Pictures]:
     """Read the plates, sliced or not."""
     with ZipFile(path) as archive:
         names = set(archive.namelist())
-        settings, objects, printed = _what_is_in(archive, names)
+        settings, objects, printed, paint = _what_is_in(archive, names)
         details = _project(settings)
         personal = _read_model(archive, details) if _MODEL in names else set[Personal]()
-        paint = painting.read(archive, _MODEL)
+        if cura_project.VERSION not in names:
+            paint = painting.read(archive, _MODEL)
         if printed:
             details.plates = [_of_cura(archive, settings, printed)]
         if _PARTS in names:
-            personal |= _read_parts(archive, details, settings, objects, paint)
+            personal |= _read_parts(archive, details, settings, objects, paint or {})
         used = _read_slices(archive, details, names) if SLICED in names else set[int]()
         if any(plate.pieces for plate in details.plates):
             details.bed = pieces.bed(settings)
@@ -95,7 +97,8 @@ def read(path: Path) -> tuple[Read, Pictures]:
             own = _of_objects(archive, names, objects, settings)
             details.slicing.objects = slicing.objects(settings, own)
             heights = _first(archive, names, by_hand.PROFILES).decode(errors="replace")
-            details.slicing.by_hand = by_hand.read(objects, paint, heights, settings)
+            if paint is not None:
+                details.slicing.by_hand = by_hand.read(objects, paint, heights, settings)
         if profiles.named(settings):
             personal.add(Personal.PROFILES)
         stops = _stops(archive, names, settings)
@@ -117,7 +120,7 @@ def options(path: Path) -> tuple[Settings, list[Chosen]]:
     """Every setting of a project, then those that some of its objects have for themselves."""
     with ZipFile(path) as archive:
         names = set(archive.namelist())
-        settings, objects, _ = _what_is_in(archive, names)
+        settings, objects, _, _ = _what_is_in(archive, names)
         return settings, _of_objects(archive, names, objects, settings)
 
 
@@ -176,13 +179,17 @@ def _drawn(archive: ZipFile) -> list[Drawn]:
     return list(found.values())
 
 
-def _what_is_in(archive: ZipFile, names: set[str]) -> tuple[Settings, list[Item], list[str]]:
-    """The settings, the objects, and the names of those that Cura prints: it has one plate."""
+def _what_is_in(
+    archive: ZipFile, names: set[str]
+) -> tuple[Settings, list[Item], list[str], dict[str, Paint] | None]:
+    """The settings, the objects, and for Cura what it prints on its one plate and its painting."""
     if cura_project.VERSION in names and _MODEL in names:
         model = cura_project.model(archive, _MODEL)
-        settings = cura_project.settings(archive, model.extruders)
-        return settings, model.objects, model.printed
-    return _settings(archive, names), _objects(archive, names), []
+        paint = cura_painting.read(archive, model.pictures)
+        painted = (one.filaments for one in (paint or {}).values())
+        settings = cura_project.settings(archive, model.extruders.union(*painted))
+        return settings, model.objects, model.printed, paint
+    return _settings(archive, names), _objects(archive, names), [], {}
 
 
 def _of_cura(archive: ZipFile, settings: Settings, printed: list[str]) -> Plate:

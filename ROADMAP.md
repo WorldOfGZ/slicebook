@@ -25,7 +25,7 @@ No date is promised. Something you miss?
 - [x] What is done by hand on an object, shown and compared: painted or placed supports, the seam, the fuzzy skin, variable layers
 - [x] The height of each pause, change of colour and change of filament, and a reminder of them in **Print again**
 - [x] The files of Cura: its G-code, its projects and its `.ufp`, with their settings
-- [ ] What is painted in Cura
+- [x] What is painted in Cura, supports included
 
 ## Versions
 

@@ -336,6 +336,17 @@ test('a project and a ufp of Cura say everything', async ({ page, checkAccessibi
   await expect(page.getByRole('img', { name: /Plate 1/ }).or(page.locator('img[src*="plate=1"]')).first()).toBeVisible();
 });
 
+test('what is painted in Cura shows, and its supports count although they are off', async ({ page, checkAccessibility }) => {
+  await send(page, 'Add files', 'tee.3mf', real('cura-5.14.1-painted.3mf'));
+  const settings = page.getByRole('region', { name: 'Print settings' });
+  await expect(settings).toContainText(/Supports\s*Yes\s+on 1 object/, { timeout: 20_000 });
+  await settings.getByRole('button', { name: 'See all the settings' }).click();
+  const all = page.getByRole('dialog', { name: 'Print settings' });
+  await expect(all).toContainText(/Supports added by hand\s*tee\.stl/);
+  await expect(all).toContainText(/Painted seam\s*tee\.stl, lid\.stl/);
+  await checkAccessibility();
+});
+
 test('a plate that no slicer drew shows its object, and says which supports it has', async ({ page, checkAccessibility }) => {
   await send(page, 'Add files', 'hook.3mf', scripted(false));
   const plate = page.getByRole('button', { name: /^Plate 1/ });

@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 
 from slicebook.metadata import values
 from slicebook.metadata.details import ByHand, HandKind, Painted, Stop, StopKind, Varied
-from slicebook.metadata.painting import REFUSED, WANTED, Paint
+from slicebook.metadata.painting import HELD, REFUSED, WANTED, Paint
 from slicebook.metadata.settings import LONGEST_NAME, Settings, Value, number
 from slicebook.metadata.xml import Attributes, Enough, parse
 
@@ -151,11 +151,11 @@ def _on(one: Item, paint: Paint, settings: Settings) -> Iterator[tuple[HandKind,
 
     # Cura writes words where the others write numbers.
     held = any(number(chosen(name)) or chosen(name) == "True" for name in _HOLDING)
-    if placed := asked("", WANTED, {_HELD}):
-        yield HandKind.SUPPORTS, placed
+    if always := asked(HELD, WANTED, {_HELD}):
+        yield HandKind.SUPPORTS, always
     if wanted := asked("supports", WANTED, _ENFORCERS):
         yield HandKind.SUPPORTS if held else HandKind.SUPPORTS_IGNORED, wanted
-    if held and (refused := asked("supports", REFUSED, _BLOCKERS)):
+    if (held or always) and (refused := asked("supports", REFUSED, _BLOCKERS)):
         yield HandKind.SUPPORTS_BLOCKED, refused
     if seam := asked("seam", WANTED) + asked("seam", REFUSED):
         yield HandKind.SEAM, seam

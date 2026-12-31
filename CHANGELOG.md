@@ -8,7 +8,8 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 ### Features
 
 - **The files of Cura say how they were sliced.** Its projects and its `.ufp` give every setting, its G-code what was changed from the profile, and all of them
-  the pauses. A `.ufp` also gives its weight and the picture of its plate. The files that are there are read again after the update.
+  the pauses. A `.ufp` also gives its weight and the picture of its plate. What you paint in Cura shows too. The files that are there are read again
+  after the update.
 - **What you do by hand on an object** shows with the settings of a print, and between two versions: supports painted or kept away, the seam, the
   fuzzy skin, variable layers, and settings for a part of the height. Slicebook says when painted supports are not printed, because they are turned off.
 - Pauses, changes of colour or filament and added G-code show with their height, and **Print again** reminds you of them.
@@ -22,6 +23,7 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
   visitors. They are removed. That script also made one filament count for two.
 - The time of a G-code that Cura makes for an UltiMaker printer was not read.
 - In a project of Cura, a block that keeps supports away was drawn with the object.
+- A project of Cura downloaded from a public link lost what was painted on its objects: the supports that you had painted were not printed.
 - Supports that are only on some objects of a file show as **Yes**, with their number, and as a change between two versions. The page said **No**.
 
 ### Breaking changes

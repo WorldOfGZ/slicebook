@@ -133,6 +133,9 @@ the account until newer ones take their place.
 | STL, OBJ | Every free text: comments, names of objects, material files |
 | JPEG, PNG, WebP | Where and when the photo was taken, the camera, the author, every text. The picture and its colours stay as they are, and so does the side that is up |
 
+When someone painted on an object in Cura, its project holds a picture of it, with a text that says which numbers stand for supports or for the seam.
+That text stays, written again by Slicebook with nothing else in it: without it, the painted supports would be lost.
+
 A file that has one of these names and turns out to be something else is not given at all, and neither is a binary G-code whose settings are packed in
 a way that Slicebook does not read.
 

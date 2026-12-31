@@ -267,6 +267,8 @@ class Model:
     printed: list[str] = field(default_factory=list[str])
     extruders: set[int] = field(default_factory=set[int])
     texts: dict[str, str] = field(default_factory=dict[str, str])
+    # Where the picture of each painted object is in the archive, by its number.
+    pictures: dict[str, str] = field(default_factory=dict[str, str])
 
 
 @dataclass
@@ -277,6 +279,8 @@ class Shape:
     own: dict[str, str] = field(default_factory=dict[str, str])
     # The objects that it is made of, and where.
     parts: list[tuple[str, str]] = field(default_factory=list[tuple[str, str]])
+    # What leads to the picture that was painted on it.
+    group: str = ""
 
     def on(self, setting: str) -> bool:
         return self.own.get(setting) == "True"
@@ -293,20 +297,29 @@ _MOST_OBJECTS = 1000
 _CHUNK = 1024 * 1024
 # In bytes, without the shapes. A project with a thousand objects has less.
 _MOST_KEPT = 4 * 1024 * 1024
-# Where nearly all of a model is: shapes, and what was painted on them.
-_LONG = re.compile(rb"<(mesh|(?:\w{1,20}:)?texture2dgroup)\b")
-_LONGEST_TAG = 64
+# Where nearly all of a model is: shapes, and where each corner is in the picture that was painted.
+_LONG = re.compile(rb"<(?:(mesh)\b|((?:\w{1,20}:)?texture2dgroup)\b([^<>]*+)>)")
+_LONGEST_TAG = 256
+# In the triangles of a shape: its group of corners, which leads to its picture.
+_GROUP = re.compile(rb' pid="(\d{1,9})"')
 
 
 def skeleton(archive: ZipFile, name: str) -> bytes:
-    """A model without its shapes: a few lines, where it had hundreds of thousands."""
-    kept, rest, end = bytearray(), b"", b""
+    """A model without its shapes: a few lines, where it had hundreds of thousands.
+
+    What leads to a picture stays: the group of a painted shape, and the picture of each group.
+    """
+    kept, rest, end, looking = bytearray(), b"", b"", False
     with archive.open(name) as file:
         while content := file.read(_CHUNK):
             rest, at = rest + content, 0
             while True:
                 if end:
                     found = rest.find(end, at)
+                    until = found if found >= 0 else len(rest)
+                    if looking and (group := _GROUP.search(rest, at, until)):
+                        kept += b'<mesh pid="' + group[1] + b'"/>'
+                        looking = False
                     if found < 0:
                         # The start of the end may be there.
                         at = max(at, len(rest) - len(end))
@@ -314,7 +327,10 @@ def skeleton(archive: ZipFile, name: str) -> bytes:
                     at, end = found + len(end), b""
                 elif shape := _LONG.search(rest, at):
                     kept += rest[at : shape.start()]
-                    at, end = shape.end(), b"</" + shape[1] + b">"
+                    at, end = shape.end(), b"</" + (shape[1] or shape[2]) + b">"
+                    looking = bool(shape[1])
+                    if shape[2]:
+                        kept += b"<texture2dgroup" + shape[3].rstrip(b"/") + b"/>"
                 else:
                     last = max(at, len(rest) - _LONGEST_TAG)
                     kept += rest[at:last]
@@ -330,6 +346,8 @@ def model(archive: ZipFile, name: str) -> Model:
     """Read the objects that are on the bed."""
     shapes: dict[str, Shape] = {}
     placed: list[tuple[str, str]] = []
+    groups: dict[str, str] = {}
+    paths: dict[str, str] = {}
     found = Model()
     current: Shape | None = None
     said = ""
@@ -342,6 +360,12 @@ def model(archive: ZipFile, name: str) -> Model:
             current = shapes[attributes.get("id", "")] = Shape(attributes.get("name", ""))
         elif tag == "component" and current:
             current.parts.append(place)
+        elif tag == "mesh" and current:
+            current.group = attributes.get("pid", "")
+        elif tag == "texture2dgroup":
+            groups[attributes.get("id", "")] = attributes.get("texid", "")
+        elif tag.endswith("texture2d"):
+            paths[attributes.get("id", "")] = attributes.get("path", "").lstrip("/")
         elif tag == "build":
             current = None
         elif tag == "item":
@@ -361,7 +385,17 @@ def model(archive: ZipFile, name: str) -> Model:
         }
     for which, _ in placed:
         _stand(found, shapes, which)
+    for one in found.objects:
+        if path := paths.get(groups.get(_group(shapes, one.number), "")):
+            found.pictures[one.number] = path
     return found
+
+
+def _group(shapes: Mapping[str, Shape], which: str) -> str:
+    """Of the object, or of its own shape once it has something else with it."""
+    own = (shapes.get(part) for part, _ in shapes[which].parts)
+    apart = (one.group for one in own if one and not one.name and not _tool(one))
+    return shapes[which].group or next(filter(None, apart), "")
 
 
 def _stand(found: Model, shapes: Mapping[str, Shape], first: str) -> None:

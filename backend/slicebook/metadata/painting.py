@@ -12,6 +12,8 @@ from zipfile import ZipFile
 
 # In a triangle, for all of them but the filaments: here, and here not.
 WANTED, REFUSED = 1, 2
+# Supports that are printed even when the settings turn them off.
+HELD = "held"
 
 _CHUNK = 1024 * 1024
 # A large triangle that is painted finely takes some thousands of digits. No tag is as long as this.

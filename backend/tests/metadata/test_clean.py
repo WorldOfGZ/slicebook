@@ -220,6 +220,64 @@ def test_a_project_of_cura_keeps_its_objects(tmp_path: Path) -> None:
         assert kept in everything
 
 
+def test_what_is_painted_in_cura_is_given(tmp_path: Path) -> None:
+    """A text in each picture says what it is for: without it, no painted support is printed."""
+
+    def told(content: bytes) -> dict[str, tuple[str, bytes]]:
+        found: dict[str, tuple[str, bytes]] = {}
+        with zipfile.ZipFile(io.BytesIO(content)) as project:
+            for name in project.namelist():
+                if name.startswith("3D/Textures/"):
+                    with Image.open(io.BytesIO(project.read(name))) as drawn:
+                        found[name] = drawn.info["Description"], drawn.tobytes()
+        return found
+
+    sent = (FIXTURES / "cura-5.14.1-painted.3mf").read_bytes()
+    before, after = told(sent), told(_clean(tmp_path, ".3mf", sent))
+    assert len(before) == 2
+    assert after == before
+
+
+@pytest.mark.parametrize(
+    ("name", "said", "kept"),
+    [
+        ("Description", '{"support": [0, 1], "of": "Somebody"}', '{"support": [0, 1]}'),
+        ("Description", "The desk of Somebody", None),
+        ("Description", '{"Somebody": [0, 1]}', None),
+        ("Author", '{"support": [0, 1]}', None),
+    ],
+)
+@pytest.mark.parametrize("packed", [False, True])
+def test_nothing_else_is_said_in_a_picture(
+    tmp_path: Path, name: str, said: str, kept: str | None, *, packed: bool
+) -> None:
+    """Whatever goes with what Cura writes, and wherever it is."""
+    words = PngInfo()
+    words.add_text(name, said, zip=packed)
+    drawn = io.BytesIO()
+    Image.new("RGB", (8, 8), "red").save(drawn, "PNG", pnginfo=words)
+    content = _clean(tmp_path, ".3mf", archive(**{"3D/Textures/1.png": drawn.getvalue()}))
+    with zipfile.ZipFile(io.BytesIO(content)) as cleaned:
+        picture_of = cleaned.read("3D/Textures/1.png")
+    with Image.open(io.BytesIO(picture_of)) as after:
+        after.load()
+        assert after.info.get("Description") == kept
+    assert b"Somebody" not in picture_of
+
+
+def test_a_text_that_is_badly_packed_goes(tmp_path: Path) -> None:
+    """Or that would fill the memory once it is unpacked."""
+    whole = io.BytesIO()
+    Image.new("RGB", (8, 8), "red").save(whole, "PNG")
+    start, end = whole.getvalue()[:33], whole.getvalue()[33:]
+    for packed in (b"nothing", zlib.compress(b'{"support": [0, 1]}' + b" " * 10_000_000)):
+        part = b"zTXtDescription\0\0" + packed
+        chunk = struct.pack(">I", len(part) - 4) + part + struct.pack(">I", zlib.crc32(part))
+        drawn = {"3D/Textures/1.png": start + chunk + end}
+        with zipfile.ZipFile(io.BytesIO(_clean(tmp_path, ".3mf", archive(**drawn)))) as cleaned:
+            assert cleaned.read("3D/Textures/1.png") == whole.getvalue()
+
+
 def test_the_folders_and_the_notes_of_a_project_stay_home(tmp_path: Path) -> None:
     """Whether its settings are written as JSON, as lines, or in the parts of an object."""
     lines = "".join(f"; {name} = {value}\n" for name, value in AT_HOME.items())

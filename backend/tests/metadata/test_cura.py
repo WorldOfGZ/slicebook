@@ -14,8 +14,10 @@ from pathlib import Path
 import pytest
 from library import archive
 from metadata.test_readers import FIXTURES, _read
+from PIL import Image
+from PIL.PngImagePlugin import PngInfo
 
-from slicebook.metadata import compare, cura, cura_project, threemf, ufp
+from slicebook.metadata import compare, cura, cura_painting, cura_project, threemf, ufp
 from slicebook.metadata.__main__ import main
 from slicebook.metadata.cura_layers import Layers
 from slicebook.metadata.details import (
@@ -29,6 +31,7 @@ from slicebook.metadata.details import (
     StopKind,
     Supports,
 )
+from slicebook.metadata.painting import HELD, REFUSED, WANTED, Paint
 from slicebook.metadata.settings import Settings
 
 ONE, TWO = "cura-5.14.1", "cura-5.14.1-two-extruders"
@@ -531,17 +534,142 @@ def test_what_is_worked_out_has_a_limit(monkeypatch: pytest.MonkeyPatch) -> None
 def test_a_model_is_read_without_its_shapes(monkeypatch: pytest.MonkeyPatch) -> None:
     """In pieces, wherever they are cut."""
     shape = '<{0}mesh><vertices><vertex x="1"/></vertices></{0}mesh>'
-    painted = "<m:texture2dgroup id='3'><m:tex2coord u='1'/></m:texture2dgroup>"
-    inside = f"<object id='1'><mesh{shape.format('')[5:]}</object>{painted}<object id='2'/>"
+    corners = "<m:texture2dgroup id='3' texid='2'><m:tex2coord u='1'/></m:texture2dgroup>"
+    triangle = '<triangle v1="0" pid="3" p1="0"/>'
+    # The start of a triangle may be in the piece before, and never in all of them.
+    painted = shape.format("").replace("</mesh>", f"{triangle * 3}</mesh>")
+    inside = (
+        f"<object id='1'><mesh{shape.format('')[5:]}</object>{corners}"
+        f"<object id='2'/><object id='4'>{painted}</object>"
+    )
     content = archive(**{"a.model": f"<model>{inside * 3}</model>".encode()})
-    kept = "<object id='1'></object><object id='2'/>" * 3
+    kept = (
+        "<object id='1'></object><texture2dgroup id='3' texid='2'/><object id='2'/>"
+        """<object id='4'><mesh pid="3"/></object>"""
+    ) * 3
     with zipfile.ZipFile(io.BytesIO(content)) as project:
-        for size in (1, 7, 64, 1024):
+        for size in (64, 100, 1024):
             monkeypatch.setattr(cura_project, "_CHUNK", size)
             assert cura_project.skeleton(project, "a.model").decode() == f"<model>{kept}</model>"
         monkeypatch.setattr(cura_project, "_MOST_KEPT", 10)
         with pytest.raises(ValueError, match="around the shapes"):
             cura_project.skeleton(project, "a.model")
+
+
+PAINTED = "cura-5.14.1-painted"
+
+
+def _painted(details: Details) -> dict[HandKind, list[str]] | None:
+    hand = _slicing(details).by_hand
+    return hand and {one.kind: one.names for one in hand.painted}
+
+
+def test_what_is_painted_in_cura(tmp_path: Path) -> None:
+    """Supports, the seam and the second filament, on two objects, one of which has a blocker too.
+
+    Cura printed these supports, although they are turned off in this project.
+    """
+    details = _details(PAINTED, ".3mf", tmp_path)
+    assert _slicing(details).supports == Supports.NONE
+    assert _painted(details) == {
+        HandKind.SUPPORTS: ["tee.stl"],
+        HandKind.SUPPORTS_BLOCKED: ["tee.stl"],
+        HandKind.SEAM: ["tee.stl", "lid.stl"],
+    }
+    # Both objects are for the first extruder.
+    assert len(details.plates[0].filaments) == 2
+
+
+def _picture(note: str | None, points: list[tuple[int, int]], mode: str = "RGB") -> bytes:
+    """What Cura makes for an object: where a point is, and what its bits say."""
+    picture = Image.new(mode, (64, 32))
+    for at, value in points:
+        colour = value & 255, value >> 8 & 255, value >> 16
+        picture.putpixel((at, 0), colour[::-1] if mode == "RGB" else value)
+    words = PngInfo()
+    if note is not None:
+        words.add_text("Description", note)
+    written = io.BytesIO()
+    picture.save(written, "PNG", pnginfo=words)
+    return written.getvalue()
+
+
+def _paint(*pictures: bytes) -> dict[str, Paint] | None:
+    """What is read on objects that have these pictures."""
+    content = archive(**{f"{at}.png": one for at, one in enumerate(pictures)})
+    with zipfile.ZipFile(io.BytesIO(content)) as project:
+        return cura_painting.read(project, {str(at): f"{at}.png" for at in range(len(pictures))})
+
+
+def test_each_use_has_its_own_bits() -> None:
+    """They come in the order in which someone started to paint, and one says nothing of another."""
+    found = _paint(
+        _picture('{"support": [0, 1]}', [(1, 1), (2, 2)]),
+        _picture(
+            '{"extruder": [0, 3], "seam": [8, 9], "support": [10, 11]}', [(1, 0x402), (2, 0xA00)]
+        ),
+        _picture('{"support": [0, 1], "smell": [2, 3]}', [(1, 1), (3, 2), (4, 4)]),
+    )
+    assert found
+    alone, together, other = found.values()
+    held, kept = (HELD, WANTED), ("supports", REFUSED)
+    assert alone.marks.keys() == {held, kept}
+    assert together.marks.keys() == {held, kept, ("seam", REFUSED)}
+    assert together.filaments == {0, 2}
+    assert not alone.filaments
+    # The same place, then another one.
+    assert alone.marks[held] == together.marks[held] == other.marks[held]
+    assert alone.marks[kept] == together.marks[kept] != other.marks[kept]
+
+
+@pytest.mark.parametrize(
+    "note",
+    [
+        *(None, "", "A photo", "[1]", "{}", '{"support": 1}', '{"support": [1]}'),
+        *('{"support": [1, 0]}', '{"support": [-1, 0]}', '{"support": [23, 24]}'),
+        *('{"support": ["a", "b"]}', '{"smell": [0, 1]}', '{"support": [0, 1]' + " " * 200 + "}"),
+        "[" * 150,
+    ],
+)
+def test_the_picture_of_an_object_may_be_no_paint(note: str | None) -> None:
+    """It came with the object, from another program."""
+    paint = _paint(_picture(note, [(1, 1)], "L" if note is None else "RGB"))
+    assert paint == {"0": Paint()}
+
+
+@pytest.mark.parametrize(
+    "picture",
+    [
+        b"",
+        b"\x89PNG and nothing more",
+        _picture('{"support": [0, 1]}', [(1, 1)])[:-40],
+        _picture('{"support": [7, 8]}', [(1, 1)]),
+        _picture('{"support": [0, 1]}', [(1, 1)], "L"),
+    ],
+)
+def test_a_painting_that_cannot_be_read_is_unknown(tmp_path: Path, picture: bytes) -> None:
+    """And not absent: the object that can be read would look like the only one."""
+    fine = _picture('{"support": [0, 1]}', [(1, 1)])
+    assert _paint(fine)
+    assert _paint(fine, picture) is None
+    with zipfile.ZipFile(FIXTURES / f"{PAINTED}.3mf") as real:
+        name = next(one for one in real.namelist() if "Textures" in one)
+    without = _read(tmp_path, ".3mf", _with(f"{PAINTED}.3mf", without=name))
+    assert _painted(without) is None
+    assert _slicing(without).walls
+
+
+def test_a_painting_has_a_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A small file can hold huge pictures, and many of them."""
+    one, two, three = (_picture('{"support": [0, 1]}', [(at, 1)]) for at in (1, 2, 3))
+    monkeypatch.setattr(cura_painting, "_MOST", 2 * 64 * 32)
+    # The copies of an object have the same picture, which is only looked at once.
+    found = _paint(one, two, one, one)
+    assert found
+    assert found["0"] == found["2"] == found["3"] != found["1"]
+    assert _paint(one, two, three) is None
+    monkeypatch.setattr(cura_painting, "_LARGEST", 64 * 31)
+    assert _paint(one) is None
 
 
 MATERIAL = b"""<fdmmaterial xmlns:cura="http://www.ultimaker.com/cura">
