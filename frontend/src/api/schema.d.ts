@@ -2232,6 +2232,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/library/losses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Losses
+         * @description The files that say less than they did before an update had them read again.
+         */
+        get: operations["getLosses"];
+        put?: never;
+        /**
+         * Read Again
+         * @description Read these files once more. It goes on in the background.
+         */
+        post: operations["readAgain"];
+        /**
+         * Forget Losses
+         * @description Empty the list. What the files say now is what the next reading is compared with.
+         */
+        delete: operations["forgetLosses"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/updates": {
         parameters: {
             query?: never;
@@ -4322,6 +4350,46 @@ export interface components {
             trace: string | null;
         };
         /**
+         * Loss
+         * @description Something that a file said, and does not say any more.
+         */
+        Loss: {
+            /** @description `reading` when nothing was read this time: what it said before is still shown */
+            what: components["schemas"]["Lost"];
+            /**
+             * Plate
+             * @description Nothing when it is about the whole file
+             */
+            plate: number | null;
+        };
+        /**
+         * Losses
+         * @description What became of the files that an update had read again.
+         */
+        Losses: {
+            /**
+             * Pending
+             * @description How many versions are still to be read
+             */
+            pending: number;
+            /**
+             * Files
+             * @description 100 at most
+             */
+            files: components["schemas"]["PoorerFile"][];
+            /**
+             * More
+             * @description How many are left out of the list
+             */
+            more: number;
+        };
+        /**
+         * Lost
+         * @description What a file does not say any more, in the words of the interface.
+         * @enum {string}
+         */
+        Lost: "reading" | "picture" | "photos" | "time" | "weight" | "layers" | "filaments" | "objects" | "supports" | "stops" | "by_hand" | "printer" | "settings" | "others";
+        /**
          * Made
          * @description What the prints of a project gave.
          */
@@ -5283,6 +5351,30 @@ export interface components {
             pieces: components["schemas"]["Piece"][];
         };
         Point: number[];
+        /**
+         * PoorerFile
+         * @description A version that says less since it was read again. The file itself did not change.
+         */
+        PoorerFile: {
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Project */
+            project: string;
+            /**
+             * File Id
+             * Format: uuid
+             */
+            file_id: string;
+            /** File */
+            file: string;
+            /** Number */
+            number: number;
+            /** Lost */
+            lost: components["schemas"]["Loss"][];
+        };
         /**
          * Print
          * @description A print that someone wrote down.
@@ -15469,6 +15561,147 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LibraryCheck"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getLosses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Losses"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    readAgain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Losses"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    forgetLosses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Losses"];
                 };
             };
             /** @description Unauthorized */

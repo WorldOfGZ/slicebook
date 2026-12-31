@@ -16,6 +16,8 @@ import UiStatus from '@/components/UiStatus.vue';
 import UiSwitch from '@/components/UiSwitch.vue';
 import { useDates, useSizes } from '@/i18n/format';
 
+import PoorerFiles from './PoorerFiles.vue';
+
 /** What protects from a disk that dies and from a hand that slips. */
 const { t, n } = useI18n();
 const { moment } = useDates();
@@ -143,6 +145,8 @@ const stop = () => checking.run(async () => follow(await unwrap(api.DELETE('/api
       </template>
       <p v-else class="muted">{{ t('check.never') }}</p>
     </UiSection>
+
+    <PoorerFiles />
   </template>
 </template>
 

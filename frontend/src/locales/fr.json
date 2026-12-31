@@ -897,6 +897,36 @@
     "writes_info": "Les problèmes, ce qui a été modifié et ce qui a été refusé.",
     "writes_warning": "Ce qui n'a pas marché, et ce qui a été remplacé ou laissé de côté."
   },
+  "losses": {
+    "again": "Les relire",
+    "by_hand": "ce qui a été fait à la main",
+    "empty": "Vider la liste",
+    "empty_text": "Les fichiers restent comme ils sont. Ce qui manque maintenant ne sera plus signalé.",
+    "filaments": "filaments",
+    "layers": "nombre de couches",
+    "logs": "journal technique",
+    "menu": "Actions sur la liste",
+    "missing": "Il manque : {what}.",
+    "more": "Et {n} de plus.",
+    "none": "Aucun fichier n'en dit moins qu'avant.",
+    "objects": "objets",
+    "on_plate": "{what} (plaque {numbers}) | {what} (plaques {numbers})",
+    "others": "autres informations",
+    "pending": "{n} fichier reste à lire. | {n} fichiers restent à lire.",
+    "photos": "photos",
+    "picture": "image",
+    "printer": "imprimante",
+    "reading": "tout, car il n'a pas pu être lu (ce qu'il disait avant reste affiché)",
+    "settings": "réglages d'impression",
+    "some": "Un fichier en dit moins qu'avant. | {n} fichiers en disent moins qu'avant.",
+    "stops": "pauses et changements",
+    "supports": "supports",
+    "text": "Après une mise à jour, Slicebook relit parfois des fichiers pour en tirer davantage. Un fichier qui en dit alors moins qu'avant apparaît ici.",
+    "time": "durée",
+    "title": "Ce que disent vos fichiers",
+    "weight": "poids",
+    "why": "Commencez par les relire : un disque lent suffit. S'il manque encore quelque chose et que la vérification de la bibliothèque trouve ces fichiers intacts, l'erreur vient de Slicebook. Dites-le-nous, avec le {logs} : il ne nomme aucun fichier."
+  },
   "materials": {
     "by_colour": "Chaque fichier prend celle de sa couleur.",
     "files": "Dans aucun de vos fichiers. | Dans {n} de vos fichiers. | Dans {n} de vos fichiers.",
@@ -1758,6 +1788,16 @@
     "restore": "Restaurer",
     "title": "Corbeille",
     "version": "Version"
+  },
+  "tries": {
+    "changed": "Ce qui a changé",
+    "link": "Réussie en {n} essais",
+    "link_plate": "Plaque {number} : réussie en {n} essais",
+    "same_all": "Rien de ce qui a été noté. Le fichier est le même.",
+    "same_file": "Le fichier est le même.",
+    "show_all": "Afficher les {n} essais",
+    "title": "Du premier essai au bon",
+    "untold": "Ces versions ne disent pas leurs réglages d'impression."
   },
   "two_step": {
     "by_hand": "Ou saisissez cette clé dans l'application",

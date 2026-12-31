@@ -183,6 +183,7 @@ a few details written `name=value`.
 | `a file cannot be read` | Found by the check of the library: the disk fails on this file |
 | `a file could not be read` | What a file says was not found. `reason` is a time that was too long, or an exit code: -9 means that the machine lacks memory |
 | `the details of a file make no sense` | The same: the file is damaged, or its slicer writes something new |
+| `a file says less than it did` | An update had it read again, and found less. `lost` says what, with the number of the plate: `picture:2`. See [After an update](update.md#after-an-update) |
 | `the history of a folder is too long to be read` | The `_slicebook.json` of a folder in `_import` is over 20 MB: the folder is imported as an ordinary one, without its history |
 | `the pictures cannot be listed` | `data/pictures` is not readable |
 | `analysis failed` | A mistake while reading a sliced file. The file is kept |

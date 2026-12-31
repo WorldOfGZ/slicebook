@@ -15,9 +15,19 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - Pauses, changes of colour or filament and added G-code show with their height, and **Print again** reminds you of them.
 - **See all the settings** also gives the order of the objects, the scarf joint, the wall generator, the gap to the supports and the corrected sizes.
   It says when supports are turned on and none is printed. The files that are there are read again after the update.
+- **Settings > Backup** lists the files that say less since they were read again: a picture, a weight or supports that an update lost. Until now,
+  nobody knew.
+- **A `.bgcode` says as much as a `.gcode`**: its pauses and changes of colour, the supports that are really printed, and the weight of each object.
+  Until now, only its settings were read. The files that are there are read again after the update.
+- **What did you change since the print that failed?** Next to a file that came out well after other tries, **Good in 3 tries** opens all of them in order,
+  with the settings, the printer and the spool that changed from one to the next.
+- The objects of a G-code that PrusaSlicer makes for the printers of Prusa have their weight, for a print that failed in part.
 
 ### Fixes
 
+- PrusaSlicer writes the notes of a print twice in a G-code, and public links gave the second ones to the visitors. They are removed, and so is the name of a
+  personal profile that the printer would show on its screen.
+- With PrusaSlicer and a Klipper printer, the names of the objects were in quotes, and what you stopped on the printer was not ticked.
 - A 3MF without a picture of its plate, as scripts and some programs write them, shows its object there. The plate looked empty.
 - In a G-code of Cura, the script "Display Info on LCD" writes the names that you gave to your profile and to your printer. Public links gave them to the
   visitors. They are removed. That script also made one filament count for two.
@@ -25,6 +35,7 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - In a project of Cura, a block that keeps supports away was drawn with the object.
 - A project of Cura downloaded from a public link lost what was painted on its objects: the supports that you had painted were not printed.
 - Supports that are only on some objects of a file show as **Yes**, with their number, and as a change between two versions. The page said **No**.
+- After an import that deletes its originals, the page could go on showing a folder that was gone, or files as missing from it.
 
 ### Breaking changes
 

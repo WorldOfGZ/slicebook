@@ -1,15 +1,18 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import type { Plate, Print } from '@/api/client';
+import type { Plate, Print, Project } from '@/api/client';
 import PrintResult from '@/components/PrintResult.vue';
 import { useDates, useMeasures } from '@/i18n/format';
 
 import { plateOf } from './files';
+import { type Thread, threadsOf } from './tries';
+import TriesDialog from './TriesDialog.vue';
 
 /** What came of printing a version, next to what its slicer expected. */
 const props = defineProps<{
+  project: Project;
   /** The last one first. At least one. */
   prints: Print[];
   plates: Plate[];
@@ -63,6 +66,15 @@ const gaps = computed(() => {
     .filter(Boolean)
     .join(', ');
 });
+
+/** The tries before it went well, for each plate. */
+const threads = computed(() => threadsOf(props.project, props.prints));
+const read = ref<Thread>();
+const reading = ref(false);
+function follow(thread: Thread): void {
+  read.value = thread;
+  reading.value = true;
+}
 </script>
 
 <template>
@@ -75,6 +87,10 @@ const gaps = computed(() => {
     <span v-if="gaps" class="muted">{{ gaps }}</span>
     <span v-if="prints.length > 1" class="muted">{{ count }}</span>
     <button type="button" @click="emit('see', shown)">{{ t('prints.see', prints.length) }}</button>
+    <button v-for="thread in threads" :key="thread.plate ?? 0" type="button" @click="follow(thread)">
+      {{ t(thread.plate ? 'tries.link_plate' : 'tries.link', { n: thread.tries.length, number: thread.plate }) }}
+    </button>
+    <TriesDialog v-if="read" v-model:open="reading" :project="project" :thread="read" />
   </div>
 </template>
 

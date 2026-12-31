@@ -16,14 +16,14 @@ import struct
 import sys
 import zlib
 from collections import deque
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import suppress
 from pathlib import Path
 from typing import IO, Any, BinaryIO
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
-from slicebook.metadata import cura_painting, limit, profiles, threemf
-from slicebook.metadata.settings import LONGEST_NAME, NAMED, PRIVATE, Settings
+from slicebook.metadata import cura_painting, limit, packed, profiles, threemf
+from slicebook.metadata.settings import LONGEST_NAME, NAMED, PRIVATE
 
 _BLOCK = 1024 * 1024
 # The description of a model, with its pictures. One that goes on has no end.
@@ -46,10 +46,17 @@ _GENERATED = re.compile(rb"^(;\s*generated (?:by|with) .*?) (?:on|at) \d{4}-.*$"
 _KEY = re.compile(PRIVATE, re.IGNORECASE)
 _NAMED_KEY = re.compile(NAMED)
 _NAMED = re.compile(r"((?:;\s*+)?(?=\w{1,80}+\s*+=)(" + NAMED + r")\s*+=\s*+)(.*)")
-# What tells where the name of a profile comes from.
+# What tells where the name of a profile comes from, and what someone wrote in it.
 _TELLING = re.compile(
-    rb"(?:;\s*+)?(\w*settings_id|inherits_\w+|filament_ids|printer_model)\s*+=\s*+(.*)"
+    rb"(?:;\s*+)?(\w*settings_id|inherits_\w+|filament_ids|printer_model|"
+    rb"(?:filament_|printer_)?notes)\s*+=\s*+(.*)"
 )
+_NOTES = ("notes", "filament_notes", "printer_notes")
+# Those of filaments are a list: "one";"two"
+_BETWEEN = re.compile(r'"\s*+[;,]\s*+"')
+_ESCAPED = re.compile(r"\\(.)", re.DOTALL)
+# What the printer shows on its screen.
+_MESSAGE = b"M117"
 # Whole profiles that someone saved, next to the settings that they gave.
 _EMBEDDED = re.compile(
     r"metadata/(?:print_setting|process_settings|filament_settings|machine_settings)_\d+\.config"
@@ -104,28 +111,51 @@ type Cleaner = Callable[[Path, Path], None]
 type Names = dict[str, str]
 
 
-def _names(lines: Iterable[bytes]) -> Names:
-    """What replaces the names of profiles. It is told after some of them."""
-    found: Settings = {}
-    for line in lines:
-        # Most lines are movements.
-        if b"=" in line and (told := _TELLING.match(line)):
-            found.setdefault(told[1].decode(), told[2].decode(errors="replace").strip())
-    return profiles.doubtful(found)
+class _People:
+    """What the settings say of someone, and that is written in other places too."""
+
+    def __init__(self, lines: Iterable[bytes] = ()) -> None:
+        self.told: dict[str, str] = {}
+        for line in lines:
+            # Most lines are movements.
+            if b"=" in line and (told := _TELLING.match(line)):
+                self.told.setdefault(told[1].decode(), told[2].decode(errors="replace").strip())
+        # What replaces the names of profiles. It is told after some of them.
+        self.names = profiles.doubtful({**self.told})
+        # PrusaSlicer writes the notes of a print again at the start of the G-code, and Slic3r all
+        # of them.
+        self.notes = {line for name in _NOTES for line in _noted(self.told.get(name, ""))}
+        longest = sorted(self.names, key=len, reverse=True)
+        self._shown = re.compile(rf"(?<!\w)(?:{'|'.join(map(re.escape, longest))})(?!\w)")
+
+    def message(self, line: bytes) -> bytes:
+        """What the start of a print may show: the name of its profile."""
+        if not self.names:
+            return line
+        said = line.decode(errors="surrogateescape")
+        shown = self._shown.sub(lambda one: self.names[one[0]], said)
+        return shown.encode(errors="surrogateescape")
 
 
-def _line(line: bytes, names: Names) -> bytes:
+def _noted(value: str) -> Iterator[bytes]:
+    """Each line of the notes of a setting."""
+    for note in _BETWEEN.split(value.strip('"')):
+        whole = _ESCAPED.sub(lambda one: "\n" if one[1] in "nr" else one[1], note)
+        yield from (line.strip().encode() for line in whole.splitlines() if line.strip())
+
+
+def _line(line: bytes, people: _People) -> bytes:
     """One line of G-code, or of the settings that some slicers write the same way."""
     if not line.startswith(b";"):
-        return line
-    if _CURA.match(line):
+        return people.message(line) if line.startswith(_MESSAGE) else line
+    if _CURA.match(line) or line[1:].strip() in people.notes:
         return b""
     body = line.rstrip(b"\r\n")
     end = line[len(body) :]
     # PrusaSlicer stops at once on a project whose empty settings have no space after the sign.
     cleaned = _GENERATED.sub(rb"\1", _SETTING.sub(lambda one: one[1] + b" " + _words(one), body))
     cleaned = _CURA_PRINTER.sub(rb"\1", cleaned)
-    return _renamed(_PLACED_LINE.sub(rb"\1", cleaned), names) + end
+    return _renamed(_PLACED_LINE.sub(rb"\1", cleaned), people.names) + end
 
 
 def _words(setting: re.Match[bytes]) -> bytes:
@@ -148,9 +178,9 @@ def _renamed(line: bytes, names: Names) -> bytes:
 
 def _gcode(source: Path, copy: Path) -> None:
     with source.open("rb") as reader, copy.open("wb") as writer:
-        names = _names(reader)
+        people = _People(reader)
         reader.seek(0)
-        writer.writelines(_line(line, names) for line in reader)
+        writer.writelines(_line(line, people) for line in reader)
 
 
 def _threemf(source: Path, copy: Path) -> None:
@@ -170,10 +200,10 @@ def _threemf(source: Path, copy: Path) -> None:
             with old.open(entry) as reader, new.open(written, "w", force_zip64=True) as writer:
                 if lower.endswith(".gcode"):
                     with old.open(entry) as first:
-                        names = _names(first)
+                        people = _People(first)
                     digest = hashlib.md5(usedforsecurity=False)
                     for line in reader:
-                        cleaned = _line(line, names)
+                        cleaned = _line(line, people)
                         digest.update(cleaned)
                         writer.write(cleaned)
                     sums[lower + ".md5"] = digest.hexdigest().upper()
@@ -371,8 +401,8 @@ def _settings(content: bytes) -> bytes:
         return json.dumps(kept, ensure_ascii=False, indent=4).encode()
     if content.lstrip().startswith(b";"):
         lines = content.splitlines(keepends=True)
-        names = _names(lines)
-        return b"".join(_line(line, names) for line in lines)
+        people = _People(lines)
+        return b"".join(_line(line, people) for line in lines)
     return _FOLDERS.sub(lambda one: one[1] or one[2], content)
 
 
@@ -395,6 +425,7 @@ def _placed(value: Any) -> Any:
 
 def _bgcode(source: Path, copy: Path) -> None:
     """The same blocks, with their settings cleaned and their sums worked out again."""
+    people = _People()
     with source.open("rb") as reader, copy.open("wb") as writer:
         header = reader.read(10)
         _magic, _version, checksum = struct.unpack("<4sIH", header)
@@ -413,9 +444,17 @@ def _bgcode(source: Path, copy: Path) -> None:
             if kind in _SETTINGS:
                 text = zlib.decompress(data) if compression else data
                 lines = text.split(b"\n")
-                names = _names(lines)
-                data = b"\n".join(_renamed(_ini(line), names) for line in lines)
+                said = _People(lines)
+                data = b"\n".join(_renamed(_ini(line), said.names) for line in lines)
                 compression, whole = 0, len(data)
+                people = said if kind == _CHOSEN else people
+            # Unpacking them takes time, and most profiles are official and have no note of a print.
+            elif kind == _MOVEMENTS and (people.names or people.told.get("notes")):
+                (encoding,) = struct.unpack("<H", parameters)
+                text = packed.text(data, compression, encoding, whole)
+                cleaned = b"".join(_line(line, people) for line in text.splitlines(keepends=True))
+                if cleaned != text:
+                    data, whole = packed.again(cleaned, compression), len(cleaned)
             block = struct.pack("<HHI", kind, compression, whole)
             if compression:
                 block += struct.pack("<I", len(data))
@@ -425,9 +464,9 @@ def _bgcode(source: Path, copy: Path) -> None:
                 writer.write(struct.pack("<I", zlib.crc32(block)))
 
 
-_THUMBNAIL = 5
-_SETTINGS = {0, 2, 3, 4}
-_BLOCKS = {*_SETTINGS, 1, _THUMBNAIL}
+_MOVEMENTS, _CHOSEN, _THUMBNAIL = 1, 2, 5
+_SETTINGS = {0, _CHOSEN, 3, 4}
+_BLOCKS = {*_SETTINGS, _MOVEMENTS, _THUMBNAIL}
 # As they are, or as zlib packs them.
 _READ = {0, 1}
 _INI = re.compile(rb"^(\s*(?:" + PRIVATE.encode() + rb"|produced on)\s*=)(.*)$", re.IGNORECASE)

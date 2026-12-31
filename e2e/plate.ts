@@ -25,8 +25,14 @@ function outline({ at: [x, y], half }: Placed): number[][] {
   });
 }
 
-/** A G-code that names its objects, as OrcaSlicer writes it for Klipper. The bed is 220 mm wide, and a gram is 100 mm of filament. */
-export function plateOf(objects: readonly Placed[], time = '1h 0m 0s', printer = 'Voron 2.4'): Buffer {
+/** What a file says of its settings, in the words of the slicer. */
+export type Settings = Record<string, string | number>;
+
+/**
+ * A G-code that names its objects, as OrcaSlicer writes it for Klipper. The bed is 220 mm wide, and a gram is 100 mm of filament.
+ * It only tells the settings that are given.
+ */
+export function plateOf(objects: readonly Placed[], time = '1h 0m 0s', printer = 'Voron 2.4', settings: Settings = {}): Buffer {
   const marks = objects.map(({ name }) => markOf(objects, name));
   const whole = objects.reduce((sum, { grams }) => sum + grams, 0);
   return Buffer.from([
@@ -48,6 +54,7 @@ export function plateOf(objects: readonly Placed[], time = '1h 0m 0s', printer =
     '; filament_type = PETG',
     '; filament_colour = #F0B010',
     `; printer_model = ${printer}`,
+    ...Object.entries(settings).map(([name, value]) => `; ${name} = ${value}`),
     '',
   ].join('\n'));
 }

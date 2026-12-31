@@ -30,7 +30,7 @@ There is no configuration file. `compose.yaml` only says what the container need
 | **Printers** | Administrators | The printers to follow, and what each one costs |
 | **Integrations** | Administrators | Spoolman and Cost |
 | **Import** | Administrators | Folders that wait in `library/_import` |
-| **Backup** | Administrators | The daily copy, and the check of the library |
+| **Backup** | Administrators | The daily copy, the check of the library, and the files that say less since an [update](update.md#after-an-update) |
 | **Server** | Administrators | What the next table lists |
 | **Activity** | Administrators | Who signed in, and what was changed |
 | **Logs** | Administrators | What the application did, to understand a problem |
@@ -181,6 +181,7 @@ What Slicebook does with some of them:
 | Date of a print | From 1984 to 2100 |
 | An object that is drawn | One kilometre across, and 20 million triangles for a 3MF |
 | Drawing of a missing picture on a phone | Files up to 60 MB |
+| Pauses, printed supports and objects of a G-code | 20 seconds of reading, which is a `.gcode` of several hundred MB, or a `.bgcode` of some 50 MB on a recent computer. Beyond that, only its settings show |
 | Largest number of downloads of a public link | 100000 |
 | Room that Slicebook leaves on a disk | 100 MB: a file that would need them is refused, and so is a cleaned copy for a visitor |
 

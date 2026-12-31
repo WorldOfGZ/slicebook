@@ -3,15 +3,16 @@
 The objects are told apart for a printer that can leave one out (docs/adr/0038).
 
 Slicers mark where each object starts and stops, for the printers that can skip one that came
-loose: Klipper (EXCLUDE_OBJECT_*), and comments in OrcaSlicer, PrusaSlicer and Bambu Studio. What is
-extruded between two marks is the weight of the object. Nothing else says it.
+loose: Klipper (EXCLUDE_OBJECT_*), Marlin and those of Prusa (M486), and comments in OrcaSlicer,
+PrusaSlicer and Bambu Studio. What is extruded between two marks is the weight of the object.
+Nothing else says it.
 """
 
 import re
 import time
 from collections import defaultdict
 from collections.abc import Callable, Iterator, Mapping
-from typing import IO
+from typing import Protocol
 
 from slicebook.metadata import values
 from slicebook.metadata.by_hand import lowest
@@ -27,10 +28,12 @@ _CORNERS = 32
 _LINE = re.compile(
     rb"^(?:"
     # Every movement that lays filament down. Slicers write where before how much.
-    rb"G[0-3] (?:X(-?[\d.]+) )?(?:Y(-?[\d.]+) )?[^;\n]*?E(-?[\d.]+)"
-    rb"|G92 [^;\n]*?E(-?[\d.]+)"
+    # There are no spaces in those of a binary G-code. "++" and "?+" never come back: without a
+    # space to end a number, each part of it would be tried again.
+    rb"G[0-3](?!\d) ?+(?:X(-?[\d.]++) ?+)?+(?:Y(-?[\d.]++) ?+)?+[^;\n]*?E(-?[\d.]+)"
+    rb"|G92(?!\d)[^;\n]*?E(-?[\d.]+)"
     rb"|(M8[23])\b"
-    rb"|EXCLUDE_OBJECT_(START|DEFINE) NAME=(\S+)([^\n]*)"
+    rb"|EXCLUDE_OBJECT_(START|DEFINE) NAME='?([^\s']+)([^\n]*)"
     rb"|(EXCLUDE_OBJECT_END)"
     rb"|; printing object ([^\n]+)"
     rb"|; start printing object, unique label id: (\d+)"
@@ -39,6 +42,8 @@ _LINE = re.compile(
     rb"|;(?:TYPE:| FEATURE: )([^\n]{0,40})"
     rb"|;(?:Z:| Z_HEIGHT: )(\d{1,4}(?:\.\d{1,9})?)"
     rb"|; ?(PAUSE_PRINT|COLOR_CHANGE|CUSTOM_GCODE)[^\n]*(?:\nM117 ([^\n]{0,200}))?"
+    # The number of an object, below zero at its end, and its name once and for all.
+    rb"|M486 (?:S(-?\d+)(?: A([^\n]+))?|A([^\n]+))"
     rb")",
     re.MULTILINE,
 )
@@ -51,7 +56,19 @@ _CORNER = re.compile(rb"\[\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*\]")
 _POINT = re.compile(r"\s*(-?\d+(?:\.\d+)?)x(-?\d+(?:\.\d+)?)\s*")
 # What slicers put after a name: "arm.stl id:0 copy 1", "arm.stl_id_0_copy_1".
 _ADDED = re.compile(r"[ _]id[:_](\d+)[ _]copy[ _](\d+)$", re.IGNORECASE)
-_EXTENSION = re.compile(r"\.(?:3mf|amf|drc|obj|ply|step|stl|stp|svg)$", re.IGNORECASE)
+# "arm.stl (Instance 2)", or "arm_stl_(Instance_2)" for Klipper, which has no dots either.
+_INSTANCE = re.compile(r"[ _]\(Instance[ _]\d+\)$")
+_FORMATS = "3mf|amf|drc|obj|ply|step|stl|stp|svg"
+_EXTENSION = re.compile(rf"\.(?:{_FORMATS})$", re.IGNORECASE)
+_WITHOUT_DOT = re.compile(rf"_({_FORMATS})(?=$|_\(Instance_\d+\)$)", re.IGNORECASE)
+
+
+class Readable(Protocol):
+    """A file, or what is read as one."""
+
+    def read(self, size: int, /) -> bytes:
+        """What comes next, and nothing at the end."""
+        ...
 
 
 class _Reading:
@@ -63,7 +80,7 @@ class _Reading:
         self.names: dict[str, str] = {}
         self.outlines: dict[str, list[Point]] = {}
         # What was laid down of an object that has no outline: left, top, right, bottom.
-        self.reach: dict[str, list[float]] = {}
+        self.reach: dict[str, tuple[float, float, float, float]] = {}
         self.current = ""
         # Unknown until the slicer says something of it.
         self.supports: bool | None = None
@@ -101,8 +118,10 @@ class _Reading:
         self.lengths[self.current] += length
         if length > 0 and found[1] and found[2] and not self._klipper:
             x, y = float(found[1]), float(found[2])
-            reach = self.reach.setdefault(self.current, [x, y, x, y])
-            reach[:] = min(reach[0], x), min(reach[1], y), max(reach[2], x), max(reach[3], y)
+            left, top, right, bottom = self.reach.get(self.current) or (x, y, x, y)
+            # Nearly every line stays inside of what is known: there are millions of them.
+            if not (left < x < right and top < y < bottom):
+                self.reach[self.current] = min(left, x), min(top, y), max(right, x), max(bottom, y)
 
     def _mark(self, found: re.Match[bytes]) -> None:
         if found[4]:
@@ -111,9 +130,10 @@ class _Reading:
             self._relative = found[5] == b"M83"
         elif found[6]:
             self._klipper = True
-            label = _text(found[7]).upper()
+            name = _text(found[7])
+            label = name.upper()
             if found[6] == b"START":
-                self._start(label, self._said or _text(found[7]))
+                self._start(label, self._said or _WITHOUT_DOT.sub(r".\1", name))
             elif outline := [_point(x, y) for x, y in _CORNER.findall(found[8])]:
                 self.outlines[label] = outline
         elif found[10]:
@@ -124,9 +144,20 @@ class _Reading:
         elif found[11]:
             if not self._klipper and not self._comments:
                 self._start(_text(found[11]), "")
+        elif found[_NUMBER] or found[_NAME]:
+            if not self._klipper and not self._comments:
+                self._number(found)
         # Where Klipper has its own marks, the comments around them say nothing more.
         elif found[9] or not self._klipper:
             self.current = ""
+
+    def _number(self, found: re.Match[bytes]) -> None:
+        """Prusa gives each object a number, and says its name before the print starts."""
+        if number := _text(found[_NUMBER] or b""):
+            self.current = "" if number.startswith("-") else number
+        name = _text(found[_NAME] or found[_NUMBERED] or b"").strip('"')
+        if self.current:
+            self.names[self.current] = name or self.names.get(self.current, "")
 
     def _stop(self, kind: StopKind, message: bytes | None) -> None:
         """Only once its height is known, and as many as anyone would read."""
@@ -142,11 +173,12 @@ class _Reading:
 # The groups of what is looked for.
 _LAID = 3
 _TYPE, _HEIGHT, _STOP, _MESSAGE = 13, 14, 15, 16
+_NUMBER, _NUMBERED, _NAME = 17, 18, 19
 
 
 def describe(  # noqa: PLR0913 - a plate, its G-code, and what is known of both
     plate: Plate,
-    file: IO[bytes],
+    file: Readable,
     *,
     metres: float,
     names: Mapping[str, str] | None = None,
@@ -215,10 +247,10 @@ def bed(settings: Settings) -> list[Point]:
 
 def named(text: str) -> str:
     """The name of an object without what slicers add to it."""
-    return values.words(_EXTENSION.sub("", _ADDED.sub("", text))) or ""
+    return values.words(_EXTENSION.sub("", _INSTANCE.sub("", _ADDED.sub("", text)))) or ""
 
 
-def _lines(file: IO[bytes]) -> Iterator[bytes]:
+def _lines(file: Readable) -> Iterator[bytes]:
     rest = b""
     while content := file.read(_CHUNK):
         whole, _, rest = (rest + content).rpartition(b"\n")

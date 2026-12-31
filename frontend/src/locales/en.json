@@ -897,6 +897,36 @@
     "writes_info": "Problems, what was changed and what was refused.",
     "writes_warning": "What did not work, and what was replaced or skipped."
   },
+  "losses": {
+    "again": "Read them again",
+    "by_hand": "what was done by hand",
+    "empty": "Empty the list",
+    "empty_text": "The files stay as they are. What is missing now will not be reported again.",
+    "filaments": "filaments",
+    "layers": "number of layers",
+    "logs": "logs",
+    "menu": "Actions on the list",
+    "missing": "Missing: {what}.",
+    "more": "And {n} more.",
+    "none": "No file says less than before.",
+    "objects": "objects",
+    "on_plate": "{what} (plate {numbers}) | {what} (plates {numbers})",
+    "others": "other details",
+    "pending": "{n} file is still to be read. | {n} files are still to be read.",
+    "photos": "photos",
+    "picture": "picture",
+    "printer": "printer",
+    "reading": "everything, because it could not be read (what it said before is still shown)",
+    "settings": "print settings",
+    "some": "One file says less than before. | {n} files say less than before.",
+    "stops": "pauses and changes",
+    "supports": "supports",
+    "text": "After an update, Slicebook may read files again to find more in them. A file that then says less than before is listed here.",
+    "time": "time",
+    "title": "What your files say",
+    "weight": "weight",
+    "why": "Read them again first: a slow disk is enough. If something is still missing, and the check of the library finds these files intact, Slicebook is at fault. Tell us, with the {logs}: they name no file."
+  },
   "materials": {
     "by_colour": "Each file takes the one of its colour.",
     "files": "In none of your files. | In {n} of your files. | In {n} of your files.",
@@ -1758,6 +1788,16 @@
     "restore": "Restore",
     "title": "Trash",
     "version": "Version"
+  },
+  "tries": {
+    "changed": "What changed",
+    "link": "Good in {n} tries",
+    "link_plate": "Plate {number}: good in {n} tries",
+    "same_all": "Nothing that was written down. The file is the same.",
+    "same_file": "The file is the same.",
+    "show_all": "Show all {n} tries",
+    "title": "From the first try to the good one",
+    "untold": "These versions do not tell their print settings."
   },
   "two_step": {
     "by_hand": "Or type this key in the application",

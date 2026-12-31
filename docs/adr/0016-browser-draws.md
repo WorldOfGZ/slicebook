@@ -1,6 +1,6 @@
 # 0016 - Browsers draw objects, the server reads what slicers write
 
-Accepted, 2026-12-21
+Accepted, 2026-12-21. Completed by [ADR 0055](0055-files-that-say-less.md).
 
 ## Context
 

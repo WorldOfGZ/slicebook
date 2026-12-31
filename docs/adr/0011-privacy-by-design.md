@@ -1,7 +1,7 @@
 # 0011 - Privacy by Design
 
 Accepted, 2026-12-21.
-Completed by [ADR 0030](0030-settings-of-prints.md) and [ADR 0047](0047-an-administrator-allows-sharing.md).
+Completed by [ADR 0030](0030-settings-of-prints.md), [ADR 0047](0047-an-administrator-allows-sharing.md) and [ADR 0056](0056-binary-movements.md).
 
 ## Context
 

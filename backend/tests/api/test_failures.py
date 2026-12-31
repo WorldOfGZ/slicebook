@@ -363,6 +363,62 @@ def test_a_folder_that_goes_away_hides_no_other(
     assert admin.send("GET", "/imports").status_code == 503
 
 
+@pytest.mark.parametrize("read", ["before", "after"])
+@pytest.mark.parametrize("stays", [False, True])
+def test_an_import_that_ends_during_a_look_is_asked_again(
+    admin: Browser, monkeypatch: pytest.MonkeyPatch, read: str, stays: bool
+) -> None:
+    """The page stops asking once it is over, and would keep what was read halfway."""
+    waiting = get_settings().library_dir / imports.FOLDER / "lamp"
+    waiting.mkdir(parents=True)
+    (waiting / "arm.stl").write_bytes(CUBE)
+    if stays:
+        (waiting / "base.stl").write_bytes(TALLER)
+    job = imports.Job(imports.State.RUNNING, done=1, total=1)
+    monkeypatch.setitem(imports._jobs, "lamp", job)
+    real = imports._plan
+
+    def end() -> None:
+        (waiting / "arm.stl").unlink()
+        if not stays:
+            waiting.rmdir()
+        job.state = imports.State.DONE
+
+    def plan(folder: Path) -> Any:
+        if read == "after":
+            end()
+            return real(folder)
+        found = real(folder)
+        end()
+        return found
+
+    with monkeypatch.context() as during:
+        during.setattr(imports, "_plan", plan)
+        (seen,) = admin.send("GET", "/imports").json()
+        assert seen["job"]["state"] == "running"
+    left = admin.send("GET", "/imports").json()
+    assert [(one["files"], one["job"]["state"]) for one in left] == (
+        [([{"name": "base.stl", "versions": 1}], "done")] if stays else []
+    )
+
+
+def test_a_folder_that_goes_away_once_listed_is_not_shown_empty(
+    admin: Browser, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    waiting = get_settings().library_dir / imports.FOLDER / "lamp"
+    waiting.mkdir(parents=True)
+    monkeypatch.setitem(imports._jobs, "lamp", imports.Job(imports.State.DONE, done=1, total=1))
+    real = imports._plain_folder
+
+    def plain(path: Path) -> bool:
+        there = real(path)
+        path.rmdir()
+        return there
+
+    monkeypatch.setattr(imports, "_plain_folder", plain)
+    assert admin.send("GET", "/imports").json() == []
+
+
 def test_an_export_with_holes_is_taken_as_far_as_it_goes(admin: Browser) -> None:
     """People open these folders, and tidy them."""
     waiting = get_settings().library_dir / imports.FOLDER / "lamp"

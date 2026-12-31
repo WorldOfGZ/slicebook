@@ -210,7 +210,7 @@ const remove = () =>
       <p v-if="since && told" role="status">{{ t(`compare.${told}`) }}</p>
     </section>
 
-    <PrintedCard v-if="prints.length && !since" class="known" :prints="prints" :plates="plates" @see="emit('print', $event)" />
+    <PrintedCard v-if="prints.length && !since" class="known" :project="project" :prints="prints" :plates="plates" @see="emit('print', $event)" />
     <VersionDetails
       class="known"
       :class="{ comparing: since }"

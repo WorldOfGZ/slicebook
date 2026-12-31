@@ -3,7 +3,8 @@
 A T whose wings hang in the air, and a lid. One wing asks for supports, the other one refuses them.
 The seam and the fuzzy skin are painted too, the layers of the T are not all as high, the lid is
 denser between two heights, and the print stops once. Each slicer read all of it, sliced it from the
-command line, and wrote it again. The movements were taken out of the G-code of PrusaSlicer.
+command line, and wrote it again. The movements were taken out of the G-code of PrusaSlicer. They
+are in its binary one, which test_readers.py reads.
 """
 
 import json
@@ -110,9 +111,8 @@ def test_files_without_anything_done_by_hand(tmp_path: Path) -> None:
         assert [(one.supports, one.stops) for one in details.plates] == [(False, [])]
     project = _details(FIXTURES / "snapmaker-orca-2.4.2.3mf", ".3mf", tmp_path)
     assert {(one.supports, len(one.stops or [])) for one in project.plates} == {(None, 0)}
-    # Its movements are packed, and nobody looks at them.
     packed = _details(FIXTURES / "prusaslicer-2.7.2.bgcode", ".bgcode", tmp_path)
-    assert [(one.supports, one.stops) for one in packed.plates] == [(None, None)]
+    assert [(one.supports, one.stops) for one in packed.plates] == [(False, [])]
 
 
 def _triangle(paint: str = "", corners: str = 'v1="0" v2="1" v3="2"') -> str:

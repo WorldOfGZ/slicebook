@@ -8,8 +8,8 @@ publishes them on `ghcr.io`, writes the GitHub release from `CHANGELOG.md`, open
 
 1. CI, End to end and Security are green on `main`. They run on each push there, except End to end when only texts
    changed, such as the pull request that files the changelog. The tag always runs it. End to end also fills an instance of every
-   published version, updates it, and compares what it says before and after (`scripts/check_update.py`). A change that is
-   made on purpose is written there, with its reason.
+   published version, updates it, and compares what it says before and after (`scripts/check_update.py`). It also sends it the real
+   files of `backend/tests/fixtures`: none may say less once it is read again. A change that is made on purpose is written there, with its reason.
 2. `CHANGELOG.md` says what changed under `[Unreleased]`. What has to be done before the update is under
    `### Breaking changes`: people read it first. The release and the discussion show the first sentence of each feature, the rest
    opens with a click, and up to four pictures that came into `docs/` since the version before. To read them first:

@@ -21,6 +21,22 @@ You can skip versions. When an update changes the database, Slicebook first keep
 `data/backups`: the last 3, for 30 days. It is there to undo an update, and does not replace a
 [backup](backup.md).
 
+## After an update
+
+A new version often finds more in your files. It then reads them again, in the background: a few minutes, or hours for a very large
+library on a network share. What was known stays on the screen meanwhile.
+
+**Settings > Backup** says how many are left, under **What your files say**. A file that says less than before, a plate without its picture
+for example, is listed there with what is missing:
+
+1. **Read them again**. A disk that was slow or away is enough to miss something.
+2. Something is still missing? [Check the library](backup.md#check-the-library): a damaged file has to be replaced.
+3. The file is intact? Slicebook is at fault. [Tell us](https://github.com/WorldOfGZ/slicebook/issues/new/choose), with what is missing, the
+   slicer that made the file, and the text of **Settings > Logs**, which names no file.
+
+Once a later version corrects it, **Read them again** takes the files off the list, unless the update had them read already. **Empty the list**, in
+the menu next to the title, gives up on what is missing.
+
 ## Know about new versions
 
 The home page asks the question once. If you say yes, your server asks GitHub for the last version, once a day and

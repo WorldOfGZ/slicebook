@@ -93,6 +93,9 @@ docker exec slicebook python -m slicebook check-library
 
 Photos have no fingerprint: the check only says when one is missing. What is in the trash is not checked.
 
+Under the check, **What your files say** is about something else: files that are intact, and that Slicebook reads less well since an
+[update](update.md#after-an-update).
+
 ## With Slicebook stopped
 
 The whole `data` folder can be copied too, as before, once Slicebook is stopped. It brings the pictures as well:
