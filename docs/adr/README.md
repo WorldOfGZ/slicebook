@@ -26,7 +26,7 @@ says "Completed by".
 | [0013](0013-accounts-without-email.md) | Accounts without an e-mail address | | [Accounts](../accounts.md) |
 | [0014](0014-uploads-in-pieces.md) | Files arrive in pieces, and join the library whole | | [Files](../projects.md#files) |
 | [0015](0015-trash.md) | Deleted items wait in a trash | | [The trash](../projects.md#the-trash) |
-| [0016](0016-browser-draws.md) | Browsers draw objects, the server reads what slicers write | | [Files](../projects.md#files), [File formats](../reference.md#file-formats) |
+| [0016](0016-browser-draws.md) | Browsers draw objects, the server reads what slicers write | [0055](0055-files-that-say-less.md) | [Files](../projects.md#files), [File formats](../reference.md#file-formats) |
 | [0017](0017-public-links.md) | Public links give cleaned copies, and one answer when they fail | [0047](0047-an-administrator-allows-sharing.md), [0051](0051-rights-are-checked-again.md) | [Sharing](../sharing.md) |
 | [0018](0018-import-and-export.md) | Folders come in and go out as folders | | [Import folders](../library.md#import-folders) |
 | [0019](0019-light-copies.md) | Large objects are shown from light copies | | [Troubleshooting](../troubleshooting.md#objects) |
@@ -47,7 +47,7 @@ says "Completed by".
 | [0034](0034-files-that-wait.md) | A file can wait for its project | [0052](0052-nothing-crosses-from-one-project-to-another.md) | [Files without a project](../projects.md#files-without-a-project) |
 | [0035](0035-a-complete-object.md) | A complete object is counted from its files | [0038](0038-what-failed-on-a-plate.md), [0039](0039-several-objects-at-once.md), [0041](0041-one-plate-for-two-printers.md), [0048](0048-one-list-of-supplies.md) | [The parts list](../projects.md#the-parts-list) |
 | [0036](0036-old-notes.md) | A note keeps what it said before | | [Notes](../projects.md#notes-photos-and-links) |
-| [0037](0037-copies-and-checks.md) | The database is copied every day, and the library checked on demand | [0051](0051-rights-are-checked-again.md), [0052](0052-nothing-crosses-from-one-project-to-another.md) | [Back up](../backup.md) |
+| [0037](0037-copies-and-checks.md) | The database is copied every day, and the library checked on demand | [0051](0051-rights-are-checked-again.md), [0052](0052-nothing-crosses-from-one-project-to-another.md), [0055](0055-files-that-say-less.md) | [Back up](../backup.md) |
 | [0038](0038-what-failed-on-a-plate.md) | A plate says what failed on it, and the prints what an object came to | [0039](0039-several-objects-at-once.md), [0040](0040-a-complete-object-without-a-cost.md), [0041](0041-one-plate-for-two-printers.md) | [When a part of the plate failed](../printing.md#when-a-part-of-the-plate-failed) |
 | [0039](0039-several-objects-at-once.md) | One print can make several objects | | [The parts list](../projects.md#the-parts-list) |
 | [0040](0040-a-complete-object-without-a-cost.md) | A complete object needs neither a cost nor a sliced file for each part | | [The parts list](../projects.md#the-parts-list) |
@@ -65,3 +65,4 @@ says "Completed by".
 | [0052](0052-nothing-crosses-from-one-project-to-another.md) | Nothing goes from one project to another without a word | | [Files without a project](../projects.md#files-without-a-project) |
 | [0053](0053-done-by-hand.md) | What is done by hand on an object is told, and never shown as printed when it is not | [0054](0054-files-of-cura.md) | [Print settings](../projects.md#print-settings) |
 | [0054](0054-files-of-cura.md) | The settings of Cura are worked out, and what its G-code leaves out stays unknown | | [Files of Cura](../projects.md#files-of-cura) |
+| [0055](0055-files-that-say-less.md) | A file that says less after an update is reported | | [After an update](../update.md#after-an-update) |

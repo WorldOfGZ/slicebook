@@ -3,7 +3,8 @@
 Each file is read by a process of its own, with little memory and little time: a file made to
 exhaust a parser only loses its details (metadata/__main__.py).
 
-A file that the disk refuses is not one that says nothing: it is asked for again later.
+A file that the disk refuses is not one that says nothing: it is asked for again later. One that
+says less than the last time is remembered: nobody would see it (docs/adr/0055).
 """
 
 import tempfile
@@ -19,6 +20,7 @@ from sqlalchemy.orm import Session
 from slicebook.core.database import open_database
 from slicebook.core.errors import AppError, ErrorCode
 from slicebook.core.logging import get_logger
+from slicebook.metadata import said
 from slicebook.metadata.__main__ import EXTENSIONS
 from slicebook.metadata.details import Read
 from slicebook.models import Analysis, FileVersion, Project, ProjectFile, WaitingFile
@@ -182,6 +184,8 @@ def _read_a_version(db: Session) -> bool:
         details = _read(file.name, version.id, project.folder, file.name, version.filename)
     except _Away:
         _put_off(db, version)
+    except _Gone:
+        _save(db, project.id, version.id, None, there=False)
     else:
         _save(db, project.id, version.id, details)
     return True
@@ -199,6 +203,8 @@ def _read_a_waiting_file(db: Session) -> bool:
     except _Away:
         _put_off(db, waiting)
         return True
+    except _Gone:
+        details = None
     with locks.held(waiting_id):
         db.expire_all()
         now = db.get(WaitingFile, waiting_id)
@@ -216,8 +222,12 @@ class _Away(Exception):
     """The disk did not give the file. It may do so later."""
 
 
+class _Gone(Exception):
+    """The file was deleted by hand. The check of the library says so (services/checkup.py)."""
+
+
 def _read(name: str, version_id: uuid.UUID, *place: str) -> dict[str, Any] | None:
-    """What a file says, or nothing when it cannot be understood or was deleted by hand."""
+    """What a file says, or nothing when it cannot be understood."""
     try:
         path = library.readable(*place)
         details = _understand(path, names.split(name)[1].lower(), version_id)
@@ -226,9 +236,7 @@ def _read(name: str, version_id: uuid.UUID, *place: str) -> dict[str, Any] | Non
             library.readable(*place)
     except AppError as exc:
         # The storage layer has logged it.
-        if exc.code == ErrorCode.FILE_MISSING:
-            return None
-        raise _Away from exc
+        raise (_Gone if exc.code == ErrorCode.FILE_MISSING else _Away) from exc
     return details
 
 
@@ -284,8 +292,25 @@ def _tells_objects_apart(version: FileVersion) -> bool:
     return any(plate.get("pieces") for plate in (version.details or {}).get("plates", []))
 
 
+def _compare(version: FileVersion, details: dict[str, Any] | None) -> None:
+    """Remember what the file said, and does not say this time."""
+    already = {(name, plate) for name, plate in version.lost or []}
+    now = said.lost(version.details, details, already)
+    version.lost = now or None
+    if fresh := [one for one in now if one not in already]:
+        # Our own words, and nothing of what the file says.
+        words = " ".join(name if plate is None else f"{name}:{plate}" for name, plate in fresh)
+        kind = names.split(version.filename)[1].lower()
+        logger.warning("a file says less than it did", kind=kind, lost=words)
+
+
 def _save(
-    db: Session, project_id: uuid.UUID, version_id: uuid.UUID, details: dict[str, Any] | None
+    db: Session,
+    project_id: uuid.UUID,
+    version_id: uuid.UUID,
+    details: dict[str, Any] | None,
+    *,
+    there: bool = True,
 ) -> None:
     try:
         with changes.alone(db, project_id) as project:
@@ -294,6 +319,8 @@ def _save(
                 return
             file = changes.child(project.files, version.file_id)
             known = any(map(_tells_objects_apart, file.versions))
+            if there:
+                _compare(version, details)
             # What was read once stays, when a file that is read again is away.
             version.details = details or version.details
             if not known and _tells_objects_apart(version):

@@ -181,6 +181,9 @@ def test_only_administrators_see_them(admin: Browser, invite: Callable[..., Brow
         ("GET", "/library/check"),
         ("POST", "/library/check"),
         ("DELETE", "/library/check"),
+        ("GET", "/library/losses"),
+        ("POST", "/library/losses"),
+        ("DELETE", "/library/losses"),
     ):
         assert member.send(method, path).status_code == 403
 

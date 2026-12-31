@@ -13,7 +13,10 @@ const RUNNING = { started_at: '2026-12-24T09:00:00Z', files: 1, total_files: 4, 
 const LAST = { ended_at: '2026-12-24T09:05:00Z', files: 1204, damaged: [] };
 
 async function start(routes: Record<string, unknown> = {}) {
-  const requests = serve({ 'GET /backups': backups(), 'GET /library/check': check(), ...routes });
+  const losses = { pending: 0, files: [], more: 0 };
+  const requests = serve({
+    'GET /backups': backups(), 'GET /library/check': check(), 'GET /library/losses': losses, ...routes,
+  });
   const wrapper = await open(BackupPage);
   await flushPromises();
   const click = async (text: string) => {

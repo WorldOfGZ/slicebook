@@ -65,3 +65,21 @@ def test_every_version_is_tried() -> None:
     found = check_update.published()
     assert found[:3] == ["0.1.0", "0.2.0", "0.3.0"]
     assert all(re.fullmatch(r"\d+\.\d+\.\d+", one) for one in found)
+
+
+class _Owner:
+    """Someone who asks what the files do not say any more."""
+
+    def get(self, path: str) -> Any:
+        assert path == "/library/losses"
+        lost = [{"what": "printer", "plate": None}, {"what": "picture", "plate": 2}]
+        return {"files": [{"file": "arm.gcode.3mf", "lost": lost}, {"file": "b.3mf", "lost": []}]}
+
+
+def test_a_file_that_says_less_is_a_problem() -> None:
+    """The details are left out of what is compared, and the new version compares them itself."""
+    owner: Any = _Owner()
+    assert list(check_update.poorer(owner)) == [
+        "arm.gcode.3mf does not say any more: printer",
+        "arm.gcode.3mf does not say any more: picture of plate 2",
+    ]

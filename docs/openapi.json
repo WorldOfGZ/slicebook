@@ -11869,6 +11869,182 @@
         ]
       }
     },
+    "/api/v1/library/losses": {
+      "get": {
+        "tags": [
+          "instance"
+        ],
+        "summary": "Get Losses",
+        "description": "The files that say less than they did before an update had them read again.",
+        "operationId": "getLosses",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Losses"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "instance"
+        ],
+        "summary": "Read Again",
+        "description": "Read these files once more. It goes on in the background.",
+        "operationId": "readAgain",
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Losses"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "instance"
+        ],
+        "summary": "Forget Losses",
+        "description": "Empty the list. What the files say now is what the next reading is compared with.",
+        "operationId": "forgetLosses",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Losses"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          },
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      }
+    },
     "/api/v1/updates": {
       "get": {
         "tags": [
@@ -17474,6 +17650,84 @@
         "title": "LogEntry",
         "description": "A line. In English, like the logs of the container: it is made to be shown to others."
       },
+      "Loss": {
+        "properties": {
+          "what": {
+            "$ref": "#/components/schemas/Lost",
+            "description": "`reading` when nothing was read this time: what it said before is still shown"
+          },
+          "plate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate",
+            "description": "Nothing when it is about the whole file"
+          }
+        },
+        "type": "object",
+        "required": [
+          "what",
+          "plate"
+        ],
+        "title": "Loss",
+        "description": "Something that a file said, and does not say any more."
+      },
+      "Losses": {
+        "properties": {
+          "pending": {
+            "type": "integer",
+            "title": "Pending",
+            "description": "How many versions are still to be read"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/PoorerFile"
+            },
+            "type": "array",
+            "title": "Files",
+            "description": "100 at most"
+          },
+          "more": {
+            "type": "integer",
+            "title": "More",
+            "description": "How many are left out of the list"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pending",
+          "files",
+          "more"
+        ],
+        "title": "Losses",
+        "description": "What became of the files that an update had read again."
+      },
+      "Lost": {
+        "type": "string",
+        "enum": [
+          "reading",
+          "picture",
+          "photos",
+          "time",
+          "weight",
+          "layers",
+          "filaments",
+          "objects",
+          "supports",
+          "stops",
+          "by_hand",
+          "printer",
+          "settings",
+          "others"
+        ],
+        "title": "Lost",
+        "description": "What a file does not say any more, in the words of the interface."
+      },
       "Made": {
         "properties": {
           "objects": {
@@ -19391,6 +19645,50 @@
         "type": "array",
         "maxItems": 2,
         "minItems": 2
+      },
+      "PoorerFile": {
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Project Id"
+          },
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "file_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "File Id"
+          },
+          "file": {
+            "type": "string",
+            "title": "File"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "lost": {
+            "items": {
+              "$ref": "#/components/schemas/Loss"
+            },
+            "type": "array",
+            "title": "Lost"
+          }
+        },
+        "type": "object",
+        "required": [
+          "project_id",
+          "project",
+          "file_id",
+          "file",
+          "number",
+          "lost"
+        ],
+        "title": "PoorerFile",
+        "description": "A version that says less since it was read again. The file itself did not change."
       },
       "Print": {
         "properties": {

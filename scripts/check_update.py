@@ -2,7 +2,8 @@
 
 For each version: start it on empty folders, fill it as people do, stop it, then start the new image
 on the same folders. What the API said before must still be said, every file must have the same
-content, and who was signed in must still be. Nothing here touches another container or its data.
+content, and who was signed in must still be. A file that is read again must say all that it did.
+Nothing here touches another container or its data.
 
 Usage: python scripts/check_update.py slicebook:e2e [0.1.0 0.2.0]
 
@@ -250,6 +251,46 @@ def fill(instance: Instance, version: tuple[int, ...]) -> tuple[Person, Person, 
     return owner, guest, Person(instance, token["secret"]), f"/s/{_secret(share)}/data"
 
 
+def send_every_slicer(owner: Person) -> str:
+    """The real files that the tests have, in a project of their own.
+
+    A newer version may find a weight in them, and give another cost: only what is lost matters.
+    """
+    project = f"/projects/{owner.ask('POST', '/projects', {'title': 'Every slicer'})['id']}"
+    for path in sorted(FIXTURES.iterdir()):
+        owner.add(project, path.name, path.read_bytes())
+    until(lambda: _all_read(owner, project), "the files of every slicer are not read")
+    return project
+
+
+def of_every_slicer(owner: Person, project: str) -> dict[str, Answer]:
+    """What people see of their plates."""
+    found = {}
+    for file in owner.get(project)["files"]:
+        at = f"{project}/files/{file['id']}/versions/1"
+        found[file["name"]] = plates(file["versions"][0], _pictures(owner, at))
+    return found
+
+
+def erase(owner: Person, project: str) -> None:
+    """Leave the instance as it was before these files."""
+    # The proof of a session changed with the session itself, once 0.1.0 is updated.
+    owner.get("/session")
+    before = {entry["id"] for entry in owner.get("/trash")}
+    owner.ask("DELETE", project)
+    for entry in owner.get("/trash"):
+        if entry["id"] not in before:
+            owner.ask("DELETE", f"/trash/{entry['id']}")
+
+
+def poorer(owner: Person) -> Iterator[str]:
+    """What the files said before they were read again, and do not say any more."""
+    for file in owner.get("/library/losses")["files"]:
+        for one in file["lost"]:
+            plate = f" of plate {one['plate']}" if one["plate"] else ""
+            yield f"{file['file']} does not say any more: {one['what']}{plate}"
+
+
 def _secret(link: Answer) -> str:
     """The end of the address of an invitation or of a public link."""
     return re.split(r"[/#=]", link["path"])[-1]
@@ -356,13 +397,17 @@ def check(image: str, version: str) -> list[str]:
         instance.start(f"{PUBLISHED}:{version}")
         owner, guest, script, link = fill(instance, number)
         before = seen(owner, guest, link, paths)
+        others = send_every_slicer(owner)
+        known = of_every_slicer(owner, others)
         instance.stop()
 
         instance.start(image)
-        for project in before["/projects"]:
-            path = f"/projects/{project['id']}"
+        for path in [others, *(f"/projects/{project['id']}" for project in before["/projects"])]:
             until(lambda at=path: _all_read(owner, at), "files are not read again")
-        problems = list(lost(before, seen(owner, guest, link, paths)))
+        problems = list(poorer(owner))
+        problems += lost(known, of_every_slicer(owner, others), "plates")
+        erase(owner, others)
+        problems += lost(before, seen(owner, guest, link, paths))
         problems += _still_works(instance, script, before["/projects"][0]["id"])
         instance.stop()
         return problems

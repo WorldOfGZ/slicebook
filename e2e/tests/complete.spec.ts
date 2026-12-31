@@ -190,6 +190,32 @@ test.describe('the owner', () => {
     await checkAccessibility();
     await fits(page);
   });
+
+  test('the files that say less since an update', async ({ page, checkAccessibility }) => {
+    await page.goto('/settings/backup');
+    const section = page.getByRole('region', { name: 'What your files say' });
+    // Other tests send files meanwhile.
+    await expect(section.getByText('No file says less than before.')).toBeVisible({ timeout: 30_000 });
+
+    // Only an update makes one: the answer of the server is written here.
+    const name = 'bracket with a name that is far too long for the screen of a phone.gcode.3mf';
+    const lost = [{ what: 'weight', plate: 1 }, { what: 'picture', plate: 2 }];
+    const file = { project_id: randomUUID(), project: 'Bracket', file_id: randomUUID(), file: name, number: 2, lost };
+    let answer = { pending: 0, files: [file], more: 0 };
+    await page.route('**/api/v1/library/losses', async (route) => {
+      if (route.request().method() === 'DELETE') answer = { pending: 0, files: [], more: 0 };
+      await route.fulfill({ json: answer });
+    });
+    await page.reload();
+    await expect(section.getByText('One file says less than before.')).toBeVisible();
+    await expect(section.getByText('Missing: weight (plate 1), picture (plate 2).')).toBeVisible();
+    await checkAccessibility();
+    await fits(page);
+    await section.getByRole('button', { name: 'Actions on the list' }).click();
+    await page.getByRole('menuitem', { name: 'Empty the list' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Empty the list' }).click();
+    await expect(section.getByText('No file says less than before.')).toBeVisible();
+  });
 });
 
 test.describe('the owner again', () => {

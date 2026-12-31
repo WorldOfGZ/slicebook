@@ -15,6 +15,8 @@ New entries go under `[Unreleased]`, one or two lines each. Versions follow
 - Pauses, changes of colour or filament and added G-code show with their height, and **Print again** reminds you of them.
 - **See all the settings** also gives the order of the objects, the scarf joint, the wall generator, the gap to the supports and the corrected sizes.
   It says when supports are turned on and none is printed. The files that are there are read again after the update.
+- **Settings > Backup** lists the files that say less since they were read again: a picture, a weight or supports that an update lost. Until now,
+  nobody knew.
 
 ### Fixes
 

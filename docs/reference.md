@@ -30,7 +30,7 @@ There is no configuration file. `compose.yaml` only says what the container need
 | **Printers** | Administrators | The printers to follow, and what each one costs |
 | **Integrations** | Administrators | Spoolman and Cost |
 | **Import** | Administrators | Folders that wait in `library/_import` |
-| **Backup** | Administrators | The daily copy, and the check of the library |
+| **Backup** | Administrators | The daily copy, the check of the library, and the files that say less since an [update](update.md#after-an-update) |
 | **Server** | Administrators | What the next table lists |
 | **Activity** | Administrators | Who signed in, and what was changed |
 | **Logs** | Administrators | What the application did, to understand a problem |

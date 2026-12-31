@@ -187,6 +187,10 @@ class FileVersion(Base):
     analysis: Mapped[Analysis] = mapped_column(text_enum(Analysis), default=Analysis.NONE)
     # Read by the server in sliced files and slicer projects (metadata/details.py).
     details: Mapped[dict[str, Any] | None] = mapped_column(JSON, default=None)
+    # What it said before it was read again, and does not say any more (metadata/said.py).
+    lost: Mapped[list[tuple[str, int | None]] | None] = mapped_column(
+        JSON(none_as_null=True), default=None
+    )
     # Measured and drawn by a browser, the only one that reads geometry (schemas/shapes.py).
     shape: Mapped[dict[str, Any] | None] = mapped_column(JSON, default=None)
     picture: Mapped[dict[str, Any] | None] = mapped_column(JSON, default=None)

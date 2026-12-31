@@ -1,4 +1,4 @@
-"""The copies of the database, and the check of the library, for administrators."""
+"""The copies of the database, and what became of the files, for administrators."""
 
 import uuid
 from datetime import datetime
@@ -8,7 +8,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from slicebook.api.access import AdminDep, Db
 from slicebook.core.errors import ErrorCode
-from slicebook.services import backups, checkup, instance
+from slicebook.metadata.said import Lost
+from slicebook.services import backups, checkup, instance, losses
 from slicebook.services.checkup import Trouble
 
 router = APIRouter(tags=["instance"])
@@ -71,6 +72,40 @@ class LibraryCheck(BaseModel):
     running: CheckProgress | None
     last: CheckResult | None
     problem: ErrorCode | None = Field(description="What stopped one before its end")
+
+
+class Loss(BaseModel):
+    """Something that a file said, and does not say any more."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    what: Lost = Field(
+        description="`reading` when nothing was read this time: what it said before is still shown"
+    )
+    plate: int | None = Field(description="Nothing when it is about the whole file")
+
+
+class PoorerFile(BaseModel):
+    """A version that says less since it was read again. The file itself did not change."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    project_id: uuid.UUID
+    project: str
+    file_id: uuid.UUID
+    file: str
+    number: int
+    lost: list[Loss]
+
+
+class Losses(BaseModel):
+    """What became of the files that an update had read again."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    pending: int = Field(description="How many versions are still to be read")
+    files: list[PoorerFile] = Field(description="100 at most")
+    more: int = Field(description="How many are left out of the list")
 
 
 def _describe_backups(db: Db) -> Backups:
@@ -137,3 +172,23 @@ def stop_library_check(db: Db, _caller: AdminDep) -> LibraryCheck:
     """Give up a check. The result of the one before stays."""
     checkup.stop()
     return _describe_check(db)
+
+
+@router.get("/library/losses", operation_id="getLosses")
+def get_losses(db: Db, _caller: AdminDep) -> Losses:
+    """The files that say less than they did before an update had them read again."""
+    return Losses.model_validate(losses.found(db))
+
+
+@router.post("/library/losses", operation_id="readAgain", status_code=status.HTTP_202_ACCEPTED)
+def read_again(db: Db, _caller: AdminDep) -> Losses:
+    """Read these files once more. It goes on in the background."""
+    losses.read_again(db)
+    return Losses.model_validate(losses.found(db))
+
+
+@router.delete("/library/losses", operation_id="forgetLosses")
+def forget_losses(db: Db, _caller: AdminDep) -> Losses:
+    """Empty the list. What the files say now is what the next reading is compared with."""
+    losses.forget(db)
+    return Losses.model_validate(losses.found(db))
