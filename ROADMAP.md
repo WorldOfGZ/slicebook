@@ -8,7 +8,7 @@ the fixes.
 1.0.0 will be the first stable version. It comes when all of this is true:
 
 - [ ] Three months in a row without a bug that loses or damages data
-- [ ] An update tried from every published version, and a backup restored for real
+- [x] An update tried from every published version, and a backup restored for real
 - [ ] Klipper and Bambu Lab printers followed day after day, Safari included
 - [ ] At least five instances run by other people. Slicebook counts nobody, so
       [tell us about yours](https://github.com/WorldOfGZ/slicebook/discussions)
@@ -17,19 +17,16 @@ the fixes.
 Until then, the numbers start with 0 and things move fast: keep a [backup](docs/backup.md), and read what changed before an
 [update](docs/update.md).
 
-## Next: 0.7.0
+## Next: 0.8.0
 
 No date is promised. Something you miss?
 [Say what you are trying to do](https://github.com/WorldOfGZ/slicebook/issues/new/choose).
 
-- [x] What is done by hand on an object, shown and compared: painted or placed supports, the seam, the fuzzy skin, variable layers
-- [x] The height of each pause, change of colour and change of filament, and a reminder of them in **Print again**
-- [x] The files of Cura: its G-code, its projects and its `.ufp`, with their settings
-- [x] What is painted in Cura, supports included
-- [x] A list of the files that say less since an update, for administrators
-- [x] The `.bgcode` of PrusaSlicer read whole: pauses, printed supports and the weight of each object
-- [x] The tries before a good print, and what changed from one to the next
-- [x] The last copy of the database, downloaded from the settings
+- [ ] Files found by their settings, such as the layer height, the filament or the supports
+- [ ] One shopping list for all the projects, with what is still to buy
+- [ ] An MCP server: the assistant that you use, if you use one, can read your Slicebook. Slicebook itself still calls nobody
+- [ ] The interface in German
+- [ ] A copy of the database put back from the settings, without a terminal
 
 ## Versions
 
@@ -43,6 +40,7 @@ No date is promised. Something you miss?
 | 0.4.0 | 2026-12-26 | Files sent from a slicer, a list of what to print, labels with a QR code, and public links that an administrator allows first |
 | 0.5.0 | 2026-12-27 | Screws and inserts shared by all projects, a build sheet to tick on the screen or on paper, and a page for every question |
 | 0.6.0 | 2026-12-30 | A security audit of the whole of Slicebook, and all that it asked for |
+| 0.7.0 | 2026-12-31 | The files of Cura, what is done by hand on an object, and what changed between a failed print and the good one |
 
 ## Done
 
@@ -82,6 +80,10 @@ No date is promised. Something you miss?
 - [x] The temperatures that worked with each filament, from the prints that went well (0.4.0)
 - [x] A label with a QR code, for a box or an object, that leads to what it takes to print it again (0.4.0)
 - [x] A sheet for each project, with what is left to print and to buy, to tick on the screen or on paper (0.5.0)
+- [x] What is done by hand on an object, shown and compared: painted or placed supports, the seam, the fuzzy skin, variable layers (0.7.0)
+- [x] The height of each pause, change of colour and change of filament, and a reminder of them in **Print again** (0.7.0)
+- [x] The files of Cura: its G-code, its projects and its `.ufp`, with their settings and what is painted (0.7.0)
+- [x] The `.bgcode` of PrusaSlicer read whole: pauses, printed supports and the weight of each object (0.7.0)
 
 ### Print journal, optional
 
@@ -91,6 +93,7 @@ No date is promised. Something you miss?
 - [x] Statistics of filament, by month, filament and material (0.3.0)
 - [x] A spool found by its colours or with a search, when a print is written down (0.4.0)
 - [x] A list of what to print next, with the filament that it takes and what is left. Nothing is sent to a printer (0.4.0)
+- [x] The tries before a good print, and what changed from one to the next (0.7.0)
 
 ### Costs, optional
 
@@ -131,3 +134,5 @@ No date is promised. Something you miss?
 - [x] What Slicebook takes on its disks, what is left, and a warning when one is nearly full (0.4.0)
 - [x] Updates from every published version, tried before each release (0.4.0)
 - [x] A security audit of the whole of Slicebook (0.6.0)
+- [x] A list of the files that say less since an update, for administrators (0.7.0)
+- [x] The last copy of the database, downloaded from the settings (0.7.0)
